@@ -1,0 +1,84 @@
+# AGENTS.md
+
+## Project overview
+
+<!-- One paragraph: repo purpose, stack versions, published as npm package or SPA -->
+
+## Package manager
+
+Use **Yarn** only: `yarn install`, `yarn add <pkg>`, `yarn add -D <pkg>`, `yarn <script>`.
+
+## Commands (essentials)
+
+| Task              | Command              |
+| ----------------- | -------------------- |
+| Dev / Storybook   | `yarn start`         |
+| Build             | `yarn build`         |
+| Unit tests        | `yarn test`          |
+| Lint              | `yarn lint`          |
+
+Full reference: [docs/commands.md](docs/commands.md)
+
+## Code structure
+
+| Path                | Role                                      |
+| ------------------- | ----------------------------------------- |
+| `src/...`           | <!-- fill per repo -->                    |
+
+## Non-negotiable conventions
+
+<!-- Repo-specific rules — examples for DC: -->
+- **Exports:** <!-- e.g. build.ts auto-exports; do not hand-edit package.json exports -->
+- **Tests:** import from **`'test-utils'`** — never directly from `@testing-library/react` or `msw`.
+- **i18n:** <!-- namespaces --> — no hard-coded UI strings.
+- **Lint / types / tests:** `yarn lint`, `yarn build`, and `yarn test` must pass before done.
+- **Commits:** Conventional commits: `feat(scope): description`.
+
+## File naming
+
+- Components: `PascalCase.tsx` + `PascalCase.test.tsx`
+- Hooks: `useCamelCase.ts` + `useCamelCase.test.ts`
+- API modules: `camelCase.ts` + `camelCase.test.ts`
+- Stories: `PascalCase.stories.tsx`
+
+## Style (short)
+
+- TypeScript strict; `interface` for object props, `type` for unions.
+- Functional components + hooks; no PropTypes.
+- MUI: prefer `sx` and theme tokens; `@icims-design-system/*` where available.
+
+## On-demand guidance (skills)
+
+Use when the task matches — **not** auto-loaded:
+
+- **TanStack Query:** `tanstack-query-best-practices`
+- **i18n:** `icims-i18n-translations`
+- **UI browser verification:** `verify-ui`
+- **Commands:** [docs/commands.md](docs/commands.md)
+- **Common tasks:** [docs/common-tasks.md](docs/common-tasks.md)
+- **AI setup / usage:** [docs/ai-assisted-development.md](docs/ai-assisted-development.md)
+
+## Keeping AI context files in sync
+
+**Canonical source:** this file.
+
+- **Cursor:** `AGENTS.md` + [`.cursor/commands/`](.cursor/commands/)
+- **Claude:** [`CLAUDE.md`](CLAUDE.md) → `@AGENTS.md` + [`.claude/commands/`](.claude/commands/)
+- **GitHub Copilot:** [`.github/copilot-instructions.md`](.github/copilot-instructions.md) + [`.github/instructions/`](.github/instructions/)
+- **Copilot prompts:** [`.github/prompts/`](.github/prompts/)
+
+Update **`AGENTS.md` first**, then reconcile Copilot mirrors.
+
+## Slash commands (Cursor + Claude)
+
+| Command | Purpose |
+| --- | --- |
+| `/analyze-ticket` | Jira → spec + **Scope contract** + plan (no code) |
+| `/refine-analysis` | Revise v1 analysis after corrections (no code) |
+| `/update-context` | Lasting repo convention → update AGENTS + mirrors |
+| `/code-review` | Pre-PR review |
+| `/generate-code` | Implement after scope signed off |
+| `/generate-unit-tests` | Scoped tests + quality gates |
+| `/create-pr` | Bitbucket PR |
+
+See [ai-context-kit/context-kit/docs/ai-workflow-phases.md](../docs/ai-workflow-phases.md) for phase matrix (sustenance / enhancement / PRD).

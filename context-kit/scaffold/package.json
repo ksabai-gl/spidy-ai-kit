@@ -1,0 +1,16 @@
+{
+  "name": "ai-context-scaffold",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Detect repo stack and scaffold AI context files (dev + QA) for any frontend project",
+  "type": "module",
+  "bin": {
+    "scaffold-ai-context": "./scaffold-ai-context.mjs"
+  },
+  "scripts": {
+    "scaffold": "node ./scaffold-ai-context.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
