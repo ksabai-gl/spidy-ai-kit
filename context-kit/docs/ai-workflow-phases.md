@@ -1,34 +1,199 @@
-# AI workflow phases — when to use what
+---
+body_class: doc
+pdf_options:
+  format: A4
+  printBackground: true
+  displayHeaderFooter: true
+  headerTemplate: '<div></div>'
+  footerTemplate: '<div style="font-size:8pt;color:#5b6b7a;width:100%;padding:0 14mm;font-family:Segoe UI,Calibri,sans-serif;"><span>AI Context Kit · workflow and setup</span><span style="float:right;">Page <span class="pageNumber"></span> / <span class="totalPages"></span></span></div>'
+  margin:
+    top: 14mm
+    bottom: 18mm
+    left: 14mm
+    right: 14mm
+---
 
-> Share with the team. Context files apply in **every phase**; **commands** change by phase.
+<style>
+@page { size: A4; margin: 16mm 14mm 18mm 14mm; }
+html { font-size: 11pt; }
+body { font-family: "Segoe UI", Calibri, "Helvetica Neue", Arial, sans-serif; color: #1a2330; line-height: 1.5; }
+h1 { font-size: 20pt; color: #0b3a5b; margin: 0 0 8pt; }
+h2 { font-size: 13.5pt; color: #0b3a5b; border-bottom: 2.5px solid #1a7a8c; padding-bottom: 4pt; margin: 18pt 0 10pt; page-break-after: avoid; }
+h3 { font-size: 11.5pt; color: #145a73; margin: 12pt 0 6pt; page-break-after: avoid; }
+p, li { font-size: 10.5pt; }
+table { width: 100%; border-collapse: collapse; margin: 8pt 0 12pt; font-size: 9.5pt; }
+th { background: #0b3a5b; color: #fff; text-align: left; padding: 6pt 8pt; }
+td { padding: 5pt 8pt; border-bottom: 1px solid #d5dee6; vertical-align: top; }
+tr:nth-child(even) td { background: #f4f8fa; }
+code, pre { font-family: Consolas, "Cascadia Mono", "Courier New", monospace; font-size: 8.5pt; }
+code { background: #eef3f6; padding: 1pt 4pt; border-radius: 2pt; color: #0b3a5b; }
+pre { background: #0b3a5b; color: #e8f4f7; padding: 10pt 12pt; border-radius: 4pt; white-space: pre-wrap; word-break: break-word; }
+.callout { background: #e8f4f7; border-left: 4px solid #1a7a8c; padding: 8pt 12pt; margin: 8pt 0 12pt; }
+.callout.warn { background: #fef3c7; border-left-color: #d97706; }
+.cover { background: linear-gradient(135deg, #0b3a5b 0%, #1a7a8c 100%); color: #fff; padding: 18pt 20pt; border-radius: 6pt; margin-bottom: 14pt; }
+.cover h1 { color: #fff; font-size: 18pt; }
+.cover p { margin: 4pt 0 0; opacity: 0.95; }
+</style>
+
+<div class="cover">
+<h1>AI Context Kit — workflow, setup, and team reference</h1>
+<p>How to add context files to any frontend repo · daily slash commands · what the script does and does not do</p>
+</div>
+
+This document is for developers and leads. Kit location: `C:\ICIMS\ai-context-kit` (clone once; run against other repos). Companion guide: `ai-assisted-development-guide.md`.
 
 ---
 
-## Context files (always on)
+## 1. What this kit is (and is not)
 
-| Layer | Applies when |
-|-------|----------------|
-| `AGENTS.md` | Every Cursor / Copilot / Claude session in the repo |
-| `.github/instructions/` | Copilot in matching paths |
-| Skills (3) | On demand when task matches |
-| Commands | You invoke explicitly (`/analyze-ticket`, etc.) |
+**It is:** repo-local rules (`AGENTS.md`) plus the **same slash commands** for Cursor, Claude, and Copilot, so AI follows *this* repo instead of generic ChatGPT.
 
-**Context files do not auto-update from ticket chat.** Ticket corrections use **`/refine-analysis`**. Lasting repo rules use **`/update-context`** (leads).
+**It is not:** a magic generator that sees every ATS repo, a token dashboard, or a replacement for code review.
+
+**Bigger advantage:** fewer invented files and tools (example: no Playwright in a library that has none), a shared ticket path, leftovers called out instead of faked.
 
 ---
 
-## Phase matrix
+## 2. Why the scaffold script exists
 
-| Phase | Typical input | Start with | Scope strictness | Ready for code when |
-|-------|---------------|------------|------------------|---------------------|
-| **A — Production / sustenance** | Prod bug, hotfix, validation failure | `/analyze-ticket` (short) or `/refine-analysis` if repro known | **Minimal** — smallest safe change | Scope contract signed; repro confirmed |
-| **B — Enhancement** | Jira story in existing module | `/analyze-ticket` full | **Strict** IN / OUT / LIMITED | P0 answered; **Ready: Yes** |
-| **C — New capability / PRD** | PRD, epic, unclear design | `/analyze-ticket` + human PRD review | IN draft; defer v2 to **LIMITED** | P0 + design sign-off |
-| **D — AI context only** | New convention, new command | `/update-context` | N/A | Plan approved (leads) |
+Without a script, every repo would be hand-copied. The script **detects the stack** and **writes the thin context pack** (commands + `AGENTS.md` templates).
+
+| Benefit | Detail |
+|---------|--------|
+| Any frontend repo | DC library, SPA, or generic frontend — pack chosen from `package.json` / folders |
+| Same commands everywhere | Cursor `.cursor/commands/`, Claude `.claude/commands/`, Copilot `.github/prompts/` |
+| Skip existing | `--apply` does **not** overwrite files that already exist |
+| No bulk skills dump | Skills are optional 0–3; script only *suggests* them |
+| Human still owns truth | Fill `[CONFIRM]`; review `AGENTS.md`; do not treat scaffold as done |
+
+**Output in the target repo:** context files + `.scaffold-ai-context/profile.json` and `report.md`.
 
 ---
 
-## Command flow
+## 3. How to set up context files on a repo
+
+### 3.1 Prerequisites
+
+- Node.js on PATH  
+- Kit cloned (example: `C:\ICIMS\ai-context-kit`)  
+- Target repo path (example: `C:\ICIMS\my-spa`)  
+- Decide repo type: **DC library** vs **SPA**  
+- Pick a **similar reference repo** in your org (do not hardcode another product’s name into `AGENTS.md`)
+
+### 3.2 Run the script (PowerShell)
+
+```powershell
+cd C:\ICIMS\ai-context-kit\context-kit\scaffold
+
+# Dry-run — profile + file plan only (no writes)
+node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo
+
+# Apply — write files; skips anything that already exists
+node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo --apply
+```
+
+Windows wrapper (same thing):
+
+```powershell
+.\scaffold-ai-context.ps1 -RepoPath C:\ICIMS\my-repo
+.\scaffold-ai-context.ps1 -RepoPath C:\ICIMS\my-repo -Apply
+```
+
+<div class="callout warn">
+<strong>Do not use --force on job-dc or prime-activation-spa</strong>
+<code>--apply --force</code> overwrites existing files, including a rich <code>AGENTS.md</code>. Use <code>--force</code> only when you intend to replace scaffold files on an empty or throwaway repo.
+</div>
+
+### 3.3 What the script detects
+
+| Signal | Source |
+|--------|--------|
+| DC vs SPA vs frontend | Storybook, TanStack Router, folders |
+| Unit runner | vitest, jest, mocha in `package.json` |
+| E2e tool | playwright, cypress, selenium — or none |
+| React / Vite versions | `package.json` |
+| Bitbucket project/repo | `git remote` |
+| Default branch | `origin/HEAD` |
+
+Packs: `dc-vitest`, `spa-vitest-playwright`, `spa-vitest-cypress`, `spa-vitest-selenium`, `spa-vitest-only`, `generic-frontend`.
+
+### 3.4 After apply (required)
+
+1. Open the **target repo** as workspace root in Cursor.  
+2. Fill every **`[CONFIRM]`** in `AGENTS.md` (and related docs).  
+3. Optional: add a similar repo to the workspace and run the bootstrap prompt (`context-kit/prompts/bootstrap-new-dc-repo.md` or `bootstrap-new-spa-repo.md`) to enrich from a reference.  
+4. Walk `context-kit/checklist-new-repo.md`.  
+5. Commit **context files only** when a lead approves — not mixed with a product ticket.
+
+### 3.5 Existing repo that already has AI files
+
+Use `--apply` **without** `--force` (adds missing files only). Lasting rule changes later: **`/update-context`**, not a re-scaffold.
+
+---
+
+## 4. What gets created (commands)
+
+Every slash command is written for **all three tools**:
+
+| Tool | Path |
+|------|------|
+| Cursor | `.cursor/commands/<name>.md` |
+| Claude | `.claude/commands/<name>.md` |
+| Copilot | `.github/prompts/` + `.github/copilot-instructions.md` |
+
+| Command | Purpose |
+|---------|---------|
+| `/analyze-ticket` | Jira → spec + Scope contract + plan (**no code**) |
+| `/refine-analysis` | Correct v1 after PM/dev feedback (chat; no `AGENTS.md`) |
+| `/update-context` | Lasting repo convention → `AGENTS.md` + mirrors (leads) |
+| `/generate-code` | Implement after **Ready: Yes** |
+| `/generate-unit-tests` | Hooks / utils only |
+| `/generate-integration-tests` | Component + provider + MSW |
+| `/generate-e2e-tests` | Only if this repo already has an e2e runner |
+| `/code-review` | Ticket files vs base |
+| `/final-report` | Delivery report **after** code review (tests, coverage, findings) |
+| `/create-pr` | PR (Bitbucket in job-dc: into `master`; ticket-only branch if mixed) |
+
+**Always-on (not a command):** root `AGENTS.md`, `CLAUDE.md` → `@AGENTS.md`, folder `src/**/AGENTS.md`, Copilot `instructions`.
+
+**Skills (optional):** 0–3 (e.g. verify-ui, tanstack-query, i18n). Not installed by the script. Commands + `AGENTS.md` are enough to start.
+
+---
+
+## 5. Command rules (every tool, every command)
+
+1. Read **this** repo first (`package.json`, folders, `AGENTS.md`).  
+2. Do **not invent** files, tools, tests, or other repos.  
+3. Do not say N/A until you searched and can cite a path.  
+4. Do not recommend extra slash commands unless they apply here **and** this ticket.  
+5. If nothing is found: say what you checked, then **ask**.  
+6. Test commands **do not** rewrite production to go green.
+
+**Reports:** actual results only. Omit tokens if the tool did not show a count. Save `docs/reports/<TICKET>-<command>-YYYY-MM-DD.md`.
+
+---
+
+## 6. Daily workflow (after setup)
+
+Context files apply in **every** phase. You **invoke** commands.
+
+| Phase | Typical input | Start with | Ready for code when |
+|-------|---------------|------------|---------------------|
+| **A — Sustenance** | Prod bug, hotfix | Short `/analyze-ticket` or `/refine-analysis` | Smallest safe change; repro confirmed |
+| **B — Enhancement** | Jira in an existing module | Full `/analyze-ticket` | Scope contract; P0 answered; **Ready: Yes** |
+| **C — New / PRD** | PRD, unclear design | `/analyze-ticket` + human design sign-off | P0 + sign-off |
+| **D — Context only** | New convention | `/update-context` | Lead approved |
+
+**Ticket path (numbered — use this if diagrams do not print):**
+
+1. `/analyze-ticket`  
+2. Scope wrong? `/refine-analysis`  
+3. `/generate-code`  
+4. `/generate-unit-tests` then `/generate-integration-tests` (only layers this ticket changed)  
+5. `/generate-e2e-tests` **only** if `package.json` has playwright/cypress/selenium  
+6. `/code-review`  
+7. `/final-report` (includes review findings)  
+8. `/create-pr`
 
 ```mermaid
 flowchart TD
@@ -44,50 +209,33 @@ flowchart TD
   Report --> PR["/create-pr"]
 ```
 
-| Step | Command | Output |
-|------|---------|--------|
-| 1 | `/analyze-ticket` | Spec + plan + **Scope contract** (v1) |
-| 2 | `/refine-analysis` | Revised plan + **changelog v1→v2** (after PM/dev corrections) |
-| 3 | `/generate-code` | Implementation (only if **Ready: Yes**) |
-| 4 | `/generate-unit-tests` | Unit tests (hooks / utils) |
-| 5 | `/generate-integration-tests` | Integration tests (component + MSW) |
-| 6 | `/code-review` | Review ticket files vs base |
-| 7 | `/final-report` | Final ticket report (tests, coverage, **code-review findings**, leftovers, PR ready) |
-| 8 | `/create-pr` | Bitbucket PR |
-
-**Repo rules changed?** → `/update-context` (not `/refine-analysis`).
-
 ---
 
-## Scope contract (required in every analyze / refine)
-
-Every analysis **must** include:
+## 7. Scope contract (required in analyze / refine)
 
 | Label | Meaning |
 |-------|---------|
-| **IN SCOPE** | Will implement in this ticket |
-| **OUT OF SCOPE** | Explicitly excluded — do not touch |
-| **LIMITED** | Partial, host-only, or follow-up ticket |
-| **IRRELEVANT** | Mentioned but no work |
+| **IN SCOPE** | Implement in this ticket, this repo |
+| **OUT OF SCOPE** | Do not touch |
+| **LIMITED** | Partial, host SPA, or follow-up |
+| **IRRELEVANT** | Mentioned; no work |
 
-Reviewers should reject plans missing **OUT OF SCOPE**.
+Reject plans that omit **OUT OF SCOPE**.
+
+Guesses: **`[INFERRED — CONFIRM]`**. Cross-repo work the AI cannot see → LIMITED leftover + ask; do not invent the other service.
 
 ---
 
-## When the user corrects the analysis
+## 8. Corrections vs lasting rules
 
 | Do | Don't |
-|----|-------|
-| Run **`/refine-analysis`** with corrections pasted | Re-run full `/analyze-ticket` from scratch (unless ticket changed) |
-| Treat user corrections as **authoritative** for product/scope | Auto-edit `AGENTS.md` for one-ticket fixes |
-| Document **Conflicts** if correction contradicts code | Silently adopt wrong user statements |
-| Promote to `AGENTS.md` only if **lasting** API/convention | Put Jira IDs in AGENTS.md |
+|----|--------|
+| `/refine-analysis` with v1 + corrections | Re-run full analyze unless the Jira changed |
+| User product/scope corrections are authoritative | Auto-edit `AGENTS.md` for one ticket |
+| Conflicts table if chat contradicts code | Silent wrong plan |
+| `/update-context` for lasting API/convention | Put Jira IDs in `AGENTS.md` |
 
----
-
-## Conflicts (how AI responds)
-
-If user input contradicts the codebase:
+Conflict shape before code:
 
 ```markdown
 ## Conflict
@@ -96,23 +244,50 @@ If user input contradicts the codebase:
 - **Recommendation:** … — confirm before `/generate-code`
 ```
 
-Proceed to code only after explicit confirmation on conflicts.
+---
+
+## 9. Multiple ATS repos (monolith vs services)
+
+Context is **per repo**. Scaffold **each** DC/SPA.
+
+- Working in job-dc → job-dc `AGENTS.md` only.  
+- Cross-repo ticket → open the other repo (or add it to the workspace) and analyze **there**. Two PRs if two codebases change.  
+- The kit does **not** auto-load every ATS repo. That is intentional (avoids wrong SPA code inside a library).
+
+---
+
+## 10. PDF for sharing
+
+From a machine with Node:
+
+```powershell
+cd C:\ICIMS\ai-context-kit\context-kit\docs
+npx --yes md-to-pdf ai-workflow-phases.md
+```
+
+Mermaid in that PDF may not render; the numbered ticket path in §6 is the source of truth.
+
+Proof example (measured, not invented): `job-dc/docs/reports/ATS-131433-final-report-2026-08-14.pdf`.
 
 ---
 
 ## Quick reference
 
 ```
-New ticket           → /analyze-ticket
-Scope corrected      → /refine-analysis
-Repo rule changed    → /update-context (leads)
-Code (scope signed)  → /generate-code
-Tests                → /generate-unit-tests then /generate-integration-tests
-                       (only the layers this ticket changed — do not invent or skip with N/A without evidence)
-E2e                  → /generate-e2e-tests only after confirming this repo has a runner (`package.json`)
-Code review          → /code-review
-Final report         → /final-report (includes review findings)
-PR                   → /create-pr
+SETUP (once per repo)
+  Dry-run     → node scaffold-ai-context.mjs --repo <path>
+  Apply       → same + --apply   (no --force on rich AGENTS.md)
+  Then        → fill [CONFIRM], checklist-new-repo.md, lead commit
+
+TICKET
+  New ticket           → /analyze-ticket
+  Scope corrected      → /refine-analysis
+  Repo rule changed    → /update-context (leads)
+  Code                 → /generate-code
+  Tests                → unit then integration (e2e only if runner exists)
+  Review               → /code-review
+  Report               → /final-report
+  PR                   → /create-pr
 ```
 
-See also: [ai-assisted-development-guide.md](../../ai-assisted-development-guide.md)
+See also: `context-kit/README.md` · `scaffold/README.md` · `checklist-new-repo.md` · `docs/team-demo-briefing.md`
