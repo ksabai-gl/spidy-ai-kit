@@ -57,6 +57,7 @@ Suggested: {{SKILLS_SUGGESTED}}
 | Command | Purpose |
 |---------|---------|
 | `/analyze-ticket` | Spec + Scope contract + Test scope |
+| `/cross-repo-ticket` | One Jira, 2+ repos: one plan per repo, N PRs (producers first) |
 | `/refine-analysis` | Correct v1 analysis |
 | `/update-context` | Lasting repo rules |
 | `/generate-code` | Implement |
@@ -70,5 +71,6 @@ Suggested: {{SKILLS_SUGGESTED}}
 Same commands in **Cursor** (`.cursor/commands/`), **Claude** (`.claude/commands/`), **Copilot** (`.github/prompts/`).
 
 - **AI guide:** [docs/ai-assisted-development.md](docs/ai-assisted-development.md)
+- **Commands (do / don’t):** [docs/commands.md](docs/commands.md)
 - **Testing / QA:** [docs/testing.md](docs/testing.md)
 - **Validation gate:** [docs/testing/validation-gate.md](docs/testing/validation-gate.md)

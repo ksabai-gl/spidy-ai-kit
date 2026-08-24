@@ -16,3 +16,5 @@ Applies to **Cursor**, **Claude**, and **Copilot** for **every** slash command.
 **Wrong:** rewrite production so a new test passes.  
 **Right:** "Checked `package.json` — no playwright/cypress. No `test/` or `e2e/`. Stop and ask."  
 **Right:** test failed at `CandidateListContext.tsx` — report it; leave the failing test.
+
+**Cross-repo:** If this ticket needs other Git repos, do **not** invent them. If those folders are in the workspace, `/cross-repo-ticket` (one plan per repo, N PRs, producers first). If any required repo is not open, stop and ask. One Bitbucket PR cannot span two remotes.

@@ -264,6 +264,9 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 
 ## 8. Commands reference
 
+**Playbook (input, steps, do / don’t, execution plan):** `context-kit/docs/slash-commands-playbook.md`  
+**Classroom:** `context-kit/docs/classroom-training-plan.md` · **Workflow:** `context-kit/docs/ai-workflow-phases.md`
+
 **Every command** (Cursor, Claude, Copilot) follows `docs/command-rules.md`:
 
 1. Analyze **this** repo first (`package.json`, folders, `AGENTS.md`).
@@ -290,6 +293,20 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 **When:** Start of every non-trivial ticket.
 
 **Mandatory output:** Work phase (A/B/C), **Scope contract** (IN / OUT / LIMITED / IRRELEVANT), Conflicts (if any).
+
+If leftover is another Git repo: **LIMITED** — do not invent it. Add that folder and run **`/cross-repo-ticket`**, or `/analyze-ticket` in that repo.
+
+---
+
+### `/cross-repo-ticket`
+
+**Purpose:** One Jira that spans **two or more open repos** (2–5+). One Scope contract per repo, one PR per remote that changes. **No mixed patch. No code** until each changing repo is Ready: Yes.
+
+**Input:** Jira (+ Confluence if you have it). **Every involved folder** must be in the Cursor workspace. Do not add unrelated ATS repos.
+
+**Output:** Numbered merge order. Producers first, consumers last. Same Jira on every PR. Paths cited per repo. Repos with no code change: **no PR**.
+
+**When:** `/analyze-ticket` named leftovers in other repos, or a reviewer asked to combine library + host (+ more).
 
 ---
 
@@ -378,6 +395,28 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 **Follows:** `.github/prompts/integration-test-generator.prompt.md`
 
 **When:** After `/generate-unit-tests`. SPA e2e is a separate command: `/generate-e2e-tests`.
+
+**Do:** only changed UI/provider. **Don’t:** mix with unit; invent MSW if this repo has no that pattern.
+
+---
+
+### `/generate-e2e-tests`
+
+**Purpose:** Browser e2e only if **this** repo already has Playwright, Cypress, or Selenium.
+
+**When:** After integration, **only** if `package.json` has that runner. DC libraries usually have none — leftover goes to the host SPA.
+
+**Do:** cite `package.json`. **Don’t:** add Playwright “because every app needs e2e.”
+
+---
+
+### `/final-report`
+
+**Purpose:** Delivery evidence **after** `/code-review`. Measured tests, coverage, leftovers. No invented tokens.
+
+**When:** After review, before `/create-pr`. Save `docs/reports/<TICKET>-…md`.
+
+**Do:** actual pass/fail. **Don’t:** invent %; report before review.
 
 ---
 
@@ -501,7 +540,7 @@ A: No. It reduces wrong-layer and wrong-pattern suggestions. Human review and te
 A: It produces too many files to review, burns tokens, and is hard to keep accurate per repo. Thin context + optional skills is intentional.
 
 **Q: What if the fix is in the SPA, not the DC?**  
-A: `/analyze-ticket` should flag that. Run analyze in **both** workspaces or add SPA to the Cursor workspace.
+A: `/analyze-ticket` should flag that as LIMITED. Add **every involved** repo to the workspace and run **`/cross-repo-ticket`**. One PR per remote, producers first.
 
 **Q: Copilot vs Cursor — do we maintain two systems?**  
 A: One canonical **`AGENTS.md`**. Copilot files are mirrors; Cursor uses AGENTS + commands directly.

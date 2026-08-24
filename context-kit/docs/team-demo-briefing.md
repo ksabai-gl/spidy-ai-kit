@@ -14,7 +14,9 @@ Not a magic code generator. Not a second Jira bot.
 **Repo rules + the same slash commands** in Cursor, Copilot, and Claude, so AI follows *this* repo.
 
 - `AGENTS.md` = how this DC/SPA works  
-- `/analyze-ticket` → `/refine-analysis` → `/generate-code` → tests → `/code-review` → `/final-report` → `/create-pr`
+- `/analyze-ticket` → (`/cross-repo-ticket` if 2+ remotes) → `/refine-analysis` if needed → `/generate-code` → tests → `/code-review` → `/final-report` → `/create-pr`
+
+Handouts: `docs/slash-commands-playbook.md` (each command) · `docs/classroom-training-plan.md` (execution plan).
 
 **Bigger advantage:** fewer wrong files, fewer invented tools (e.g. Playwright in a library that has none), same workflow for every developer.
 
@@ -85,7 +87,7 @@ Not a magic code generator. Not a second Jira bot.
    (skips existing; **never `--force`** on job-dc / prime).  
 3. Fill `[CONFIRM]`, run `checklist-new-repo.md`.  
 4. Daily: paste Jira into `/analyze-ticket` in **that** repo.  
-5. Cross-repo ticket: two workspaces or two PRs; leftover called out in the report.
+5. Cross-repo ticket: add **all involved** folders; `/cross-repo-ticket`; one PR per remote.
 
 ---
 

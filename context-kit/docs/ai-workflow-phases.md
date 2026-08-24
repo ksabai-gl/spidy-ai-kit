@@ -144,6 +144,7 @@ Every slash command is written for **all three tools**:
 | Command | Purpose |
 |---------|---------|
 | `/analyze-ticket` | Jira → spec + Scope contract + plan (**no code**) |
+| `/cross-repo-ticket` | One Jira, **2+ open repos** → one plan per repo, N PRs (producers first). Stop if any required folder is missing |
 | `/refine-analysis` | Correct v1 after PM/dev feedback (chat; no `AGENTS.md`) |
 | `/update-context` | Lasting repo convention → `AGENTS.md` + mirrors (leads) |
 | `/generate-code` | Implement after **Ready: Yes** |
@@ -157,6 +158,8 @@ Every slash command is written for **all three tools**:
 **Always-on (not a command):** root `AGENTS.md`, `CLAUDE.md` → `@AGENTS.md`, folder `src/**/AGENTS.md`, Copilot `instructions`.
 
 **Skills (optional):** 0–3 (e.g. verify-ui, tanstack-query, i18n). Not installed by the script. Commands + `AGENTS.md` are enough to start.
+
+Full per-command **input / steps / do / don’t:** `docs/slash-commands-playbook.md` (and its PDF). Summary below.
 
 ---
 
@@ -187,18 +190,64 @@ Context files apply in **every** phase. You **invoke** commands.
 **Ticket path (numbered — use this if diagrams do not print):**
 
 1. `/analyze-ticket`  
-2. Scope wrong? `/refine-analysis`  
-3. `/generate-code`  
-4. `/generate-unit-tests` then `/generate-integration-tests` (only layers this ticket changed)  
-5. `/generate-e2e-tests` **only** if `package.json` has playwright/cypress/selenium  
-6. `/code-review`  
-7. `/final-report` (includes review findings)  
-8. `/create-pr`
+2. Other remotes leftover? `/cross-repo-ticket` (all involved folders open)  
+3. Scope wrong? `/refine-analysis`  
+4. `/generate-code` (only after **Ready: Yes**)  
+5. `/generate-unit-tests` then `/generate-integration-tests` (only layers this ticket changed)  
+6. `/generate-e2e-tests` **only** if `package.json` has playwright/cypress/selenium  
+7. `/code-review`  
+8. `/final-report` (includes review findings)  
+9. `/create-pr`
+
+### 6.1 Execution plan — single repo (do in this order)
+
+1. Open **this** repo as workspace root (not all of `C:\ICIMS`).  
+2. Run **`/analyze-ticket`**. Paste Jira. Add Confluence PRD/SDR if you have it (Jira is often ~30% of the spec). **No code.**  
+3. Read the **Scope contract**. Reject a plan with no OUT OF SCOPE. Guess = `[INFERRED — CONFIRM]`.  
+4. If LIMITED names **other Git remotes**: add those folders and go to §6.2. Else continue.  
+5. Scope wrong? **`/refine-analysis`** with v1 + corrections. Do not edit `AGENTS.md` for one ticket.  
+6. **Ready: Yes?** Then **`/generate-code`**. If Ready: No, stop.  
+7. **`/generate-unit-tests`** if hooks/utils changed.  
+8. **`/generate-integration-tests`** if component/provider/ref changed.  
+9. **`/generate-e2e-tests`** only if this repo already has that runner.  
+10. **`/code-review`** then **`/final-report`** then **`/create-pr`**. One remote = one Bitbucket PR.
+
+Lasting convention (leads, not a ticket): **`/update-context`**.
+
+### 6.2 Execution plan — two or more repos
+
+1. Add **only** the folders this Jira needs.  
+2. **`/cross-repo-ticket`** + Jira (+ Confluence).  
+3. Get one plan per repo + numbered merge order (libraries first, SPAs last).  
+4. For **each** changing repo: Ready: Yes → generate-code **in that repo** → tests → review → report → create-pr.  
+5. Link all PR URLs on the Jira. Consumers: **Depends on** producer PRs. Merge producers first.
+
+If a required folder is missing, **stop**. Do not invent that service. N remotes that change → **N PRs**.
+
+### 6.3 Each command — input, benefit, do / don’t
+
+| Command | Input | Benefit | Do | Don’t |
+|---------|-------|---------|----|--------|
+| `/analyze-ticket` | Jira (+ Confluence) | Scope before code | Cite real paths; leftovers LIMITED | Write code; treat Jira as 100% spec |
+| `/cross-repo-ticket` | Jira + 2+ open folders | One plan per remote | Stop if folder missing; producers first | One PR for two remotes; add all ATS repos |
+| `/refine-analysis` | v1 + corrections | Fix the plan, not AGENTS | User corrections win | Re-analyze unless Jira changed |
+| `/update-context` | Lasting rule (leads) | Future tickets follow the repo | `AGENTS.md` first | Encode a Jira id |
+| `/generate-code` | Ready: Yes plan | Implement IN SCOPE only | Smallest change | Before Ready: Yes; LIMITED leftovers |
+| `/generate-unit-tests` | Changed hooks/utils | Honest unit coverage | Keep failing tests | Patch `src/` to go green; e2e |
+| `/generate-integration-tests` | Changed UI/provider | Wired behaviour + MSW | Same runner as unit | Mix with unit command |
+| `/generate-e2e-tests` | Flow **and** existing runner | Browser proof if tool exists | Cite `package.json` | Add Playwright on a DC with none |
+| `/code-review` | Diff vs base | Findings before the report | `file:line` comments | Skip; paste checklist as “review” |
+| `/final-report` | Measured test output | QA evidence | 83/83 if you ran it | Invent tokens / % |
+| `/create-pr` | Ticket-only branch | One Bitbucket PR | Same Jira; Depends-on if consumer | Mix kit files; `gh` for Bitbucket |
 
 ```mermaid
 flowchart TD
   Jira[Jira / bug / PRD] --> Analyze["/analyze-ticket"]
-  Analyze --> Scope{Scope contract OK?}
+  Analyze --> Multi{Other remotes?}
+  Multi -->|Yes| Cross["/cross-repo-ticket"]
+  Multi -->|No| Scope
+  Cross --> Scope
+  Scope{Scope contract OK?}
   Scope -->|No| Refine["/refine-analysis + corrections"]
   Refine --> Scope
   Scope -->|Yes| Code["/generate-code"]
@@ -251,8 +300,8 @@ Conflict shape before code:
 Context is **per repo**. Scaffold **each** DC/SPA.
 
 - Working in job-dc → job-dc `AGENTS.md` only.  
-- Cross-repo ticket → open the other repo (or add it to the workspace) and analyze **there**. Two PRs if two codebases change.  
-- The kit does **not** auto-load every ATS repo. That is intentional (avoids wrong SPA code inside a library).
+- Cross-repo ticket → add **every involved** folder and run **`/cross-repo-ticket`**. Same Jira, **one PR per remote**; producers merge first.  
+- The kit does **not** auto-load every ATS repo. Naming a repo in chat is not enough if that folder is not open.
 
 ---
 
@@ -263,6 +312,8 @@ From a machine with Node:
 ```powershell
 cd C:\ICIMS\ai-context-kit\context-kit\docs
 npx --yes md-to-pdf ai-workflow-phases.md
+npx --yes md-to-pdf slash-commands-playbook.md
+npx --yes md-to-pdf classroom-training-plan.md
 ```
 
 Mermaid in that PDF may not render; the numbered ticket path in §6 is the source of truth.
@@ -281,6 +332,7 @@ SETUP (once per repo)
 
 TICKET
   New ticket           → /analyze-ticket
+  Other repo leftover  → /cross-repo-ticket (all involved folders open)
   Scope corrected      → /refine-analysis
   Repo rule changed    → /update-context (leads)
   Code                 → /generate-code
@@ -290,4 +342,4 @@ TICKET
   PR                   → /create-pr
 ```
 
-See also: `context-kit/README.md` · `scaffold/README.md` · `checklist-new-repo.md` · `docs/team-demo-briefing.md`
+See also: `docs/slash-commands-playbook.md` · `docs/classroom-training-plan.md` · `context-kit/README.md` · `scaffold/README.md` · `checklist-new-repo.md` · `docs/team-demo-briefing.md`

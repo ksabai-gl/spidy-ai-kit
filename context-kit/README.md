@@ -12,6 +12,9 @@ Reusable prompts, templates, and a **scaffold script** for creating or updating 
 | Artifact | Path | When |
 |----------|------|------|
 | **Usage guide** | [ai-assisted-development-guide.md](../ai-assisted-development-guide.md) | Daily workflow |
+| **Slash commands playbook** | [docs/slash-commands-playbook.md](./docs/slash-commands-playbook.md) | Each command: input, steps, do / don’t |
+| **Workflow / setup** | [docs/ai-workflow-phases.md](./docs/ai-workflow-phases.md) | Scaffold + ticket path |
+| **Classroom plan** | [docs/classroom-training-plan.md](./docs/classroom-training-plan.md) | Training + execution plan |
 | **Scaffold script** | [scaffold/README.md](./scaffold/README.md) | Auto-generate context for a repo |
 | **Bootstrap (library)** | [prompts/bootstrap-new-dc-repo.md](./prompts/bootstrap-new-dc-repo.md) | Component library |
 | **Bootstrap (SPA)** | [prompts/bootstrap-new-spa-repo.md](./prompts/bootstrap-new-spa-repo.md) | SPA |
@@ -23,6 +26,7 @@ Reusable prompts, templates, and a **scaffold script** for creating or updating 
 | Command | Purpose |
 |---------|---------|
 | `/analyze-ticket` | Spec + Scope contract + Test scope |
+| `/cross-repo-ticket` | One Jira, 2+ repos → one PR per remote (producers first) |
 | `/refine-analysis` | Correct v1 analysis |
 | `/update-context` | Lasting repo rules |
 | `/generate-code` | Implement |
