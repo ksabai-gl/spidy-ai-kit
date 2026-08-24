@@ -82,6 +82,7 @@ Do these in order. Skip a test command only with **evidence** (no runner / no fi
   <div class="vstep"><strong>10. /code-review</strong> — ticket files vs base.</div>
   <div class="vstep"><strong>11. /final-report</strong> — after review. Measured tests only.</div>
   <div class="vstep"><strong>12. /create-pr</strong> — one Git remote = one Bitbucket PR. Ticket files only.</div>
+  <div class="vstep"><strong>13. /address-review</strong> — if reviewers comment. Paste comments. Re-run after push to re-verify.</div>
 </div>
 
 **Lasting repo rule (not a ticket):** `/update-context` (leads). Not a re-scaffold.
@@ -263,6 +264,22 @@ If a required folder is missing, the command **stops**. Do not invent that servi
 
 ---
 
+### `/address-review`
+
+| | |
+|--|--|
+| **Purpose** | Handle **reviewer comments** after `/create-pr`. Same command to **re-verify** after a push. |
+| **When** | Comments on the PR, or you want to check the branch again |
+| **Input** | PR URL + **pasted comments** (MCP optional; URL-only often fails SSO) |
+| **Output** | Classified list; code fixes in **this** repo; optional push; paste-ready PR reply |
+
+**How to use:** paste comments → classify (code / `/update-context` / other repo LIMITED / push back) → fix this repo → tests → push **only if asked**.
+
+**Do:** ticket branch only; re-run after push.  
+**Don’t:** implement every comment; auto-push; copy SPA files into a DC PR.
+
+---
+
 ## Global do / don’t (all commands)
 
 | Do | Don’t |
@@ -289,5 +306,6 @@ Ready: Yes              → /generate-code
                         → /code-review
                         → /final-report
                         → /create-pr
+Reviewer comments        → /address-review   (re-run after push)
 Lasting rule (leads)    → /update-context
 ```

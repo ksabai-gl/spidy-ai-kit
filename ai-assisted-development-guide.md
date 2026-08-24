@@ -438,6 +438,17 @@ If leftover is another Git repo: **LIMITED** — do not invent it. Add that fold
 
 ---
 
+### `/address-review`
+
+**Purpose:** Classify and act on **reviewer comments** after `/create-pr`. Same command to **re-verify** after you push.
+
+**Input:** PR URL + pasted comments (MCP optional; URL-only often fails SSO).
+
+**Do:** ticket branch only; other remotes LIMITED; push only if asked.  
+**Don’t:** implement every comment; auto-push; mix kit files.
+
+---
+
 ## 9. Before you ask AI to write code
 
 Provide (in chat or prerequisite notes):
@@ -645,6 +656,7 @@ NEW TICKET
   9. /code-review
   10. /final-report
   11. /create-pr
+  12. Reviewer comments? /address-review (re-run after push to re-verify)
 
 REPO RULE CHANGED → /update-context (leads)
 SOURCE OF TRUTH: AGENTS.md

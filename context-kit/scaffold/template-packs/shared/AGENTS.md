@@ -67,6 +67,7 @@ Suggested: {{SKILLS_SUGGESTED}}
 | `/code-review` | Review ticket files vs base |
 | `/final-report` | Final ticket report after `/code-review` (includes review findings) |
 | `/create-pr` | PR → **{{PR_BASE}}** |
+| `/address-review` | Reviewer comments → classify, fix this repo, optional push. Re-run to re-verify |
 
 Same commands in **Cursor** (`.cursor/commands/`), **Claude** (`.claude/commands/`), **Copilot** (`.github/prompts/`).
 

@@ -36,6 +36,7 @@ Reusable prompts, templates, and a **scaffold script** for creating or updating 
 | `/code-review` | Review ticket files vs base |
 | `/final-report` | Final ticket report after `/code-review` (includes review findings) |
 | `/create-pr` | Open PR |
+| `/address-review` | Reviewer comments → classify/fix this repo. Re-run after push to re-verify |
 
 **Every command:** [docs/command-rules.md](./scaffold/template-packs/shared/docs/command-rules.md) — analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply.
 

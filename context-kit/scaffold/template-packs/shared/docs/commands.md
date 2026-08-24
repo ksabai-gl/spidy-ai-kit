@@ -16,7 +16,8 @@ See package.json scripts — [CONFIRM and document key scripts here].
 4. **Ready: Yes** → `/generate-code`  
 5. `/generate-unit-tests` then `/generate-integration-tests` (only layers this ticket changed)  
 6. `/generate-e2e-tests` **only** if this repo already has playwright/cypress/selenium  
-7. `/code-review` → `/final-report` → `/create-pr` (one Git remote = one Bitbucket PR)
+7. `/code-review` → `/final-report` → `/create-pr` (one Git remote = one Bitbucket PR)  
+8. Reviewer comments? `/address-review` (paste comments). Re-run after push to re-verify.
 
 Lasting repo rule (leads): `/update-context`.
 
@@ -33,4 +34,5 @@ Lasting repo rule (leads): `/update-context`.
 | `/code-review` | Diff vs base | `file:line` vs `AGENTS.md` | Skip; paste checklist as review |
 | `/final-report` | Measured test output | Named leftovers | Invent tokens / % |
 | `/create-pr` | Ticket-only branch | Same Jira; Depends-on if consumer | Mix kit files into a product PR |
+| `/address-review` | PR URL + pasted comments | Classify; fix this repo; push only if asked | Implement every comment; auto-push; copy other-repo files |
 

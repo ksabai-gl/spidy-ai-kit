@@ -154,6 +154,7 @@ Every slash command is written for **all three tools**:
 | `/code-review` | Ticket files vs base |
 | `/final-report` | Delivery report **after** code review (tests, coverage, findings) |
 | `/create-pr` | PR (Bitbucket in job-dc: into `master`; ticket-only branch if mixed) |
+| `/address-review` | Reviewer comments → classify, fix this repo, optional push. Re-run after push to re-verify |
 
 **Always-on (not a command):** root `AGENTS.md`, `CLAUDE.md` → `@AGENTS.md`, folder `src/**/AGENTS.md`, Copilot `instructions`.
 
@@ -197,7 +198,8 @@ Context files apply in **every** phase. You **invoke** commands.
 6. `/generate-e2e-tests` **only** if `package.json` has playwright/cypress/selenium  
 7. `/code-review`  
 8. `/final-report` (includes review findings)  
-9. `/create-pr`
+9. `/create-pr`  
+10. Reviewer comments? `/address-review` (re-run after push to re-verify)
 
 ### 6.1 Execution plan — single repo (do in this order)
 
@@ -210,7 +212,8 @@ Context files apply in **every** phase. You **invoke** commands.
 7. **`/generate-unit-tests`** if hooks/utils changed.  
 8. **`/generate-integration-tests`** if component/provider/ref changed.  
 9. **`/generate-e2e-tests`** only if this repo already has that runner.  
-10. **`/code-review`** then **`/final-report`** then **`/create-pr`**. One remote = one Bitbucket PR.
+10. **`/code-review`** then **`/final-report`** then **`/create-pr`**. One remote = one Bitbucket PR.  
+11. Reviewer comments? **`/address-review`**. After you push, run it again (or `/code-review`) to re-verify.
 
 Lasting convention (leads, not a ticket): **`/update-context`**.
 
@@ -239,6 +242,7 @@ If a required folder is missing, **stop**. Do not invent that service. N remotes
 | `/code-review` | Diff vs base | Findings before the report | `file:line` comments | Skip; paste checklist as “review” |
 | `/final-report` | Measured test output | QA evidence | 83/83 if you ran it | Invent tokens / % |
 | `/create-pr` | Ticket-only branch | One Bitbucket PR | Same Jira; Depends-on if consumer | Mix kit files; `gh` for Bitbucket |
+| `/address-review` | PR URL + pasted comments | Fix this repo; re-verify after push | Classify; push only if asked | Implement every comment; auto-push |
 
 ```mermaid
 flowchart TD
@@ -256,6 +260,10 @@ flowchart TD
   Integ --> Review["/code-review"]
   Review --> Report["/final-report"]
   Report --> PR["/create-pr"]
+  PR --> Comments{Reviewer comments?}
+  Comments -->|Yes| Address["/address-review"]
+  Address --> Comments
+  Comments -->|No / done| Done[Merged]
 ```
 
 ---
@@ -340,6 +348,7 @@ TICKET
   Review               → /code-review
   Report               → /final-report
   PR                   → /create-pr
+  Reviewer comments    → /address-review  (re-run after push)
 ```
 
 See also: `docs/slash-commands-playbook.md` · `docs/classroom-training-plan.md` · `context-kit/README.md` · `scaffold/README.md` · `checklist-new-repo.md` · `docs/team-demo-briefing.md`

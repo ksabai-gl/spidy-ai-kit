@@ -22,7 +22,7 @@
 ## Flow
 
 ```
-/analyze-ticket → /generate-code → /generate-unit-tests → /generate-integration-tests → /code-review → /final-report → /create-pr
+/analyze-ticket → /generate-code → /generate-unit-tests → /generate-integration-tests → /code-review → /final-report → /create-pr → /address-review (if comments; re-run to re-verify)
 ```
 
 Unit: **{{UNIT_TEST_RUNNER}}** · E2e: **{{E2E_TEST_RUNNER}}**

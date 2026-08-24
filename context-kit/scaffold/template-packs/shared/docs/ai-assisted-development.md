@@ -13,7 +13,8 @@ Every slash command: [command-rules.md](./command-rules.md) — analyze this rep
 5. [Validation gate](./testing/validation-gate.md)
 6. `/generate-unit-tests` then `/generate-integration-tests` · {{GENERATE_E2E_COMMAND}}
 7. `/code-review` (ticket files vs base)
-8. `/final-report` (includes review findings) → `/create-pr` → **{{PR_BASE}}**
+8. `/final-report` (includes review findings) → `/create-pr` → **{{PR_BASE}}**  
+9. Reviewer comments → `/address-review` (re-run after push to re-verify)
 
 ## Testing
 

@@ -299,6 +299,7 @@ Context files apply in every phase. You **invoke** the commands.
 7. `/code-review` — ticket files vs base  
 8. `/final-report` — after review; tests, coverage, findings, leftovers  
 9. `/create-pr` — one Git repo = one Bitbucket PR  
+10. Reviewer comments? `/address-review` — paste comments; re-run after push to re-verify  
 
 <div class="flow">
   <div class="step"><span class="n">1</span>Analyze</div>
@@ -366,6 +367,7 @@ If a required folder is missing, **stop**. Do not invent that service. Do not ad
 | `/code-review` | Diff vs default branch | `file:line` findings vs `AGENTS.md` | Skip; paste the checklist into the report |
 | `/final-report` | This run’s tests + review | Measured pass/fail; named leftovers | Invent tokens or “90% accuracy” |
 | `/create-pr` | Ticket-only branch | One Bitbucket PR; Depends-on if consumer | Mix kit files; `gh pr create` for Bitbucket |
+| `/address-review` | PR URL + pasted comments | Classify; fix this repo; re-run after push | Implement every comment; auto-push |
 
 **Benefits of this path:** same sequence for every developer; scope visible before code; QA gets measured tests; leftovers labelled instead of faked.
 
@@ -540,4 +542,5 @@ TICKET
   Review           → /code-review
   Report           → /final-report
   PR               → /create-pr   (one Git repo = one PR)
+  Reviewer comments→ /address-review  (re-run after push to re-verify)
 ```

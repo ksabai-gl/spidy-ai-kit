@@ -29,6 +29,7 @@ Use after bootstrap prompt (human + AI) or manual setup.
 - [ ] `.cursor/commands/generate-integration-tests.md`
 - [ ] `.cursor/commands/final-report.md`
 - [ ] `.cursor/commands/create-pr.md`
+- [ ] `.cursor/commands/address-review.md`
 - [ ] `.cursor/commands/code-review.md`
 - [ ] `.claude/commands/` mirrors of the same commands
 - [ ] `.github/copilot-instructions.md`
@@ -41,6 +42,7 @@ Use after bootstrap prompt (human + AI) or manual setup.
 - [ ] `.github/prompts/integration-test-generator.prompt.md`
 - [ ] `.github/prompts/final-report.prompt.md`
 - [ ] `.github/prompts/create-pr.prompt.md`
+- [ ] `.github/prompts/address-review.prompt.md`
 - [ ] `docs/commands.md`
 - [ ] `docs/command-rules.md` (analyze first; no invented files; no N/A without evidence)
 - [ ] `docs/testing/quality-report.md` (actual results only; share via `docs/reports/`)
