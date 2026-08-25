@@ -3,9 +3,9 @@
  * ai-context-kit scaffold — detect repo stack and generate AI context (dev + QA).
  *
  * Usage:
- *   node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo              # dry-run (default)
+ *   node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo
  *   node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo --apply
- *   node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo --apply --force
+ *   node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo --apply --force --confirm-overwrite
  */
 
 import path from 'node:path';
@@ -21,11 +21,20 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCAFFOLD_ROOT = __dirname;
 
 function parseArgs(argv) {
-  const opts = { repo: null, apply: false, force: false, json: false };
+  const opts = {
+    repo: null,
+    apply: false,
+    force: false,
+    confirmOverwrite: false,
+    overwriteAgents: false,
+    json: false,
+  };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--apply') opts.apply = true;
     else if (a === '--force') opts.force = true;
+    else if (a === '--confirm-overwrite') opts.confirmOverwrite = true;
+    else if (a === '--overwrite-agents') opts.overwriteAgents = true;
     else if (a === '--json') opts.json = true;
     else if (a === '--repo' || a === '-r') opts.repo = argv[++i];
     else if (a === '--help' || a === '-h') opts.help = true;
@@ -41,15 +50,20 @@ ai-context-kit scaffold
   and generate AI context files for dev + QA validation.
 
 Options:
-  --repo, -r <path>   Target repo root (required)
-  --apply             Write files (default: dry-run plan only)
-  --force             Overwrite existing files when using --apply
-  --json              Print profile as JSON
+  --repo, -r <path>      Target repo root (required)
+  --apply                Write missing files only (default: dry-run plan)
+  --force                Allow replacing existing scaffold files (not AGENTS.md)
+  --confirm-overwrite    Required with --force (second human yes)
+  --overwrite-agents     Also replace AGENTS.md / CLAUDE.md / copilot-instructions
+                         (requires --force --confirm-overwrite). Do not use on
+                         a rich AGENTS.md (job-dc, prime).
+  --json                 Print profile as JSON
   --help, -h
 
 Examples:
   node scaffold-ai-context.mjs --repo C:\\ICIMS\\my-dc
   node scaffold-ai-context.mjs --repo C:\\ICIMS\\my-spa --apply
+  node scaffold-ai-context.mjs --repo C:\\ICIMS\\my-spa --apply --force --confirm-overwrite
 
 Kit location: ai-context-kit/context-kit/scaffold/
 After apply: review AGENTS.md [CONFIRM] items + run checklist-new-repo.md
@@ -87,17 +101,44 @@ for (const target of files.keys()) {
 }
 
 if (!opts.apply) {
-  console.log('\nDry-run only. Re-run with --apply to write files.');
+  console.log('\nDry-run only. Re-run with --apply to write missing files.');
+  console.log('Refresh commands without wiping AGENTS.md: --apply --force --confirm-overwrite');
   console.log('Then: review AGENTS.md, fill [CONFIRM], paste bootstrap prompt in Cursor.');
   process.exit(0);
 }
 
-const result = applyGeneration(SCAFFOLD_ROOT, profile, { force: opts.force });
+if (opts.confirmOverwrite && !opts.force) {
+  console.error('Error: --confirm-overwrite is only valid with --force.');
+  process.exit(1);
+}
+if (opts.force && !opts.confirmOverwrite) {
+  console.error('Error: --force requires --confirm-overwrite (second yes).');
+  console.error('AGENTS.md is still kept unless you also pass --overwrite-agents.');
+  process.exit(1);
+}
+if (opts.overwriteAgents && (!opts.force || !opts.confirmOverwrite)) {
+  console.error('Error: --overwrite-agents requires --force --confirm-overwrite.');
+  console.error('Do not use --overwrite-agents on a rich AGENTS.md (job-dc / prime).');
+  process.exit(1);
+}
+
+const result = applyGeneration(SCAFFOLD_ROOT, profile, {
+  force: opts.force,
+  overwriteAgents: opts.overwriteAgents,
+});
 console.log('\nApplied.');
 console.log(`Created/updated (${result.created.length}):`);
 result.created.forEach((f) => console.log(`  + ${f}`));
+if (result.overwritten?.length) {
+  console.log(`Overwritten (${result.overwritten.length}):`);
+  result.overwritten.forEach((f) => console.log(`  ! ${f}`));
+}
 if (result.skipped.length) {
-  console.log(`Skipped (${result.skipped.length}) — use --force to overwrite:`);
+  console.log(`Skipped existing (${result.skipped.length}) — add --force --confirm-overwrite to replace:`);
   result.skipped.forEach((f) => console.log(`  ~ ${f}`));
+}
+if (result.protectedSkipped?.length) {
+  console.log(`Protected, not overwritten (${result.protectedSkipped.length}) — needs --overwrite-agents:`);
+  result.protectedSkipped.forEach((f) => console.log(`  * ${f}`));
 }
 console.log(`\nReport: ${path.join(profile.repoPath, '.scaffold-ai-context', 'report.md')}`);

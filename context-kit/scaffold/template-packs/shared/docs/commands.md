@@ -6,7 +6,7 @@ See package.json scripts — [CONFIRM and document key scripts here].
 
 **Testing:** [testing.md](./testing.md)
 
-**Every slash command:** [command-rules.md](./command-rules.md) — analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply. Cross-repo leftover: `/cross-repo-ticket` if the other folder is in the workspace.
+**Every slash command:** [command-rules.md](./command-rules.md) — analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply. **Do not create or edit until the user approves.** Cross-repo leftover: `/cross-repo-ticket` if the other folder is in the workspace.
 
 ## Ticket path (execute in this order)
 
@@ -17,7 +17,7 @@ See package.json scripts — [CONFIRM and document key scripts here].
 5. `/generate-unit-tests` then `/generate-integration-tests` (only layers this ticket changed)  
 6. `/generate-e2e-tests` **only** if this repo already has playwright/cypress/selenium  
 7. `/code-review` → `/final-report` → `/create-pr` (one Git remote = one Bitbucket PR)  
-8. Reviewer comments? `/address-review` (paste comments). Re-run after push to re-verify.
+8. Reviewer comments? `/address-review` (paste comments) — **analysis only until you approve**. Re-run after push to re-verify.
 
 Lasting repo rule (leads): `/update-context`.
 
@@ -27,12 +27,12 @@ Lasting repo rule (leads): `/update-context`.
 | `/cross-repo-ticket` | Jira + 2+ open folders | Stop if folder missing; producers first | One PR for two remotes |
 | `/refine-analysis` | v1 + corrections | User corrections win | Put one-ticket scope in `AGENTS.md` |
 | `/update-context` | Lasting convention | `AGENTS.md` first | Encode a Jira id |
-| `/generate-code` | Ready: Yes | IN SCOPE in this repo | Before Ready: Yes; LIMITED leftovers |
-| `/generate-unit-tests` | Changed hooks/utils | Keep failing tests | Patch `src/` to go green |
-| `/generate-integration-tests` | Changed UI/provider | Same runner as unit | Mix with unit command |
-| `/generate-e2e-tests` | Flow + existing runner | Cite `package.json` | Invent Playwright |
-| `/code-review` | Diff vs base | `file:line` vs `AGENTS.md` | Skip; paste checklist as review |
+| `/generate-code` | Ready: Yes | Propose files, **stop**, then IN SCOPE after yes | Edit before approval; LIMITED leftovers |
+| `/generate-unit-tests` | Changed hooks/utils | Propose tests, **stop**, then write after yes | Patch `src/` to go green |
+| `/generate-integration-tests` | Changed UI/provider | Propose tests, **stop**, then write after yes | Mix with unit command |
+| `/generate-e2e-tests` | Flow + existing runner | Propose specs, **stop**, then write after yes | Invent Playwright |
+| `/code-review` | Diff vs base | `file:line` vs `AGENTS.md` | Skip; patch files in the same turn |
 | `/final-report` | Measured test output | Named leftovers | Invent tokens / % |
-| `/create-pr` | Ticket-only branch | Same Jira; Depends-on if consumer | Mix kit files into a product PR |
-| `/address-review` | PR URL + pasted comments | Classify; fix this repo; push only if asked | Implement every comment; auto-push; copy other-repo files |
+| `/create-pr` | Ticket-only branch | Draft PR, **stop**, sync (fetch/pull/merge base), then open after yes | Mix kit files into a product PR; push stale; force-push |
+| `/address-review` | PR URL + pasted comments | Classify valid/invalid; **stop**; fix after yes | Implement every comment; apply a bad suggestion; auto-push |
 

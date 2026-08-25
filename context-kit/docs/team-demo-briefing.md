@@ -14,7 +14,7 @@ Not a magic code generator. Not a second Jira bot.
 **Repo rules + the same slash commands** in Cursor, Copilot, and Claude, so AI follows *this* repo.
 
 - `AGENTS.md` = how this DC/SPA works  
-- `/analyze-ticket` → (`/cross-repo-ticket` if 2+ remotes) → `/refine-analysis` if needed → `/generate-code` → tests → `/code-review` → `/final-report` → `/create-pr` → `/address-review` if comments (re-run after push)
+- `/analyze-ticket` → (`/cross-repo-ticket` if 2+ remotes) → `/refine-analysis` if needed → `/generate-code` (after yes) → tests (after yes) → `/code-review` → `/final-report` → `/create-pr` (after yes) → `/address-review` if comments (analyze first; re-run after push)
 
 Handouts: `docs/slash-commands-playbook.md` (each command) · `docs/classroom-training-plan.md` (execution plan).
 

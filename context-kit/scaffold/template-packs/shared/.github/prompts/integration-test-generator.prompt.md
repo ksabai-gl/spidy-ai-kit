@@ -7,6 +7,8 @@ description: 'Integration tests only — component + provider + MSW. Not unit. N
 
 Follow [`.cursor/commands/generate-integration-tests.md`](../../.cursor/commands/generate-integration-tests.md).
 
+**HARD GATE:** propose tests → **stop** → write after **yes / apply / go**.
+
 - **{{UNIT_TEST_RUNNER}}** + MSW in `src/`
 - Import from **{{TEST_IMPORT}}**
 - Run: `{{UNIT_TEST_CMD}}`

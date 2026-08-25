@@ -77,9 +77,9 @@ Update **`AGENTS.md` first**, then reconcile Copilot mirrors.
 | `/refine-analysis` | Revise v1 analysis after corrections (no code) |
 | `/update-context` | Lasting repo convention → update AGENTS + mirrors |
 | `/code-review` | Pre-PR review |
-| `/generate-code` | Implement after scope signed off |
-| `/generate-unit-tests` | Scoped tests + quality gates |
-| `/create-pr` | Bitbucket PR |
-| `/address-review` | Reviewer comments; re-run after push to re-verify |
+| `/generate-code` | Implement after scope signed off (propose, then wait) |
+| `/generate-unit-tests` | Scoped tests + quality gates (propose, then wait) |
+| `/create-pr` | Bitbucket PR (draft, then wait) |
+| `/address-review` | Classify comments first; fix only after approval |
 
 See [ai-context-kit/context-kit/docs/ai-workflow-phases.md](../docs/ai-workflow-phases.md) for phase matrix (sustenance / enhancement / PRD).

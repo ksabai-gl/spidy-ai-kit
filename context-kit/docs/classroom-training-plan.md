@@ -269,8 +269,8 @@ Windows wrapper (same thing):
 ```
 
 <div class="callout warn">
-<strong>Do not use --force on job-dc or prime-activation-spa</strong><br/>
-<code>--apply --force</code> overwrites existing files, including a rich <code>AGENTS.md</code>. Use <code>--force</code> only on an empty or throwaway repo.
+<strong>Do not use --overwrite-agents on job-dc or prime-activation-spa</strong><br/>
+<code>--force</code> requires <code>--confirm-overwrite</code> and still keeps <code>AGENTS.md</code>. Use <code>--overwrite-agents</code> only on an empty or throwaway repo.
 </div>
 
 ### 6.3 After apply (required)
@@ -299,7 +299,7 @@ Context files apply in every phase. You **invoke** the commands.
 7. `/code-review` — ticket files vs base  
 8. `/final-report` — after review; tests, coverage, findings, leftovers  
 9. `/create-pr` — one Git repo = one Bitbucket PR  
-10. Reviewer comments? `/address-review` — paste comments; re-run after push to re-verify  
+10. Reviewer comments? `/address-review` — paste comments; **analysis first, fix after you approve**; re-run after push to re-verify  
 
 <div class="flow">
   <div class="step"><span class="n">1</span>Analyze</div>
@@ -360,14 +360,14 @@ If a required folder is missing, **stop**. Do not invent that service. Do not ad
 | `/cross-repo-ticket` | Same Jira. **Every involved folder open** | Stop if a folder is missing; producers first; N PRs | One PR for two remotes; add all of `C:\ICIMS` |
 | `/refine-analysis` | v1 analysis + bullet corrections | User corrections win; conflict table if chat ≠ code | Re-run full analyze unless Jira changed; edit `AGENTS.md` |
 | `/update-context` | Lasting convention (leads) | Update `AGENTS.md` first, then Copilot mirrors | Encode a Jira id; use this for one-ticket scope |
-| `/generate-code` | Approved plan (**Ready: Yes**) | Smallest IN SCOPE change in **this** repo | Before Ready: Yes; implement LIMITED leftovers |
-| `/generate-unit-tests` | Changed hooks / utils | Keep a failing test if production is wrong | Full UI trees; patch `src/` to go green |
-| `/generate-integration-tests` | Changed component / provider / ref | Same runner as unit; MSW when this repo uses it | Mix with the unit command |
-| `/generate-e2e-tests` | User flow **and** existing runner | Check `package.json` first; DC libs usually skip | Add Playwright “because every app needs e2e” |
-| `/code-review` | Diff vs default branch | `file:line` findings vs `AGENTS.md` | Skip; paste the checklist into the report |
+| `/generate-code` | Approved plan (**Ready: Yes**) | Propose files, **stop**, then smallest IN SCOPE change | Edit before approval; LIMITED leftovers |
+| `/generate-unit-tests` | Changed hooks / utils | Propose tests, **stop**, then write after yes | Full UI trees; patch `src/` to go green |
+| `/generate-integration-tests` | Changed component / provider / ref | Propose tests, **stop**, then write after yes | Mix with the unit command |
+| `/generate-e2e-tests` | User flow **and** existing runner | Propose specs, **stop**, then write after yes | Add Playwright “because every app needs e2e” |
+| `/code-review` | Diff vs default branch | `file:line` findings vs `AGENTS.md` | Skip; patch files in the same turn |
 | `/final-report` | This run’s tests + review | Measured pass/fail; named leftovers | Invent tokens or “90% accuracy” |
-| `/create-pr` | Ticket-only branch | One Bitbucket PR; Depends-on if consumer | Mix kit files; `gh pr create` for Bitbucket |
-| `/address-review` | PR URL + pasted comments | Classify; fix this repo; re-run after push | Implement every comment; auto-push |
+| `/create-pr` | Ticket-only branch | Draft, **stop**, fetch/pull/merge base, then open after yes | Mix kit files; `gh pr create` for Bitbucket; push stale |
+| `/address-review` | PR URL + pasted comments | Classify valid/invalid; **stop**; fix after yes | Implement every comment; apply a bad suggestion; auto-push |
 
 **Benefits of this path:** same sequence for every developer; scope visible before code; QA gets measured tests; leftovers labelled instead of faked.
 
@@ -542,5 +542,5 @@ TICKET
   Review           → /code-review
   Report           → /final-report
   PR               → /create-pr   (one Git repo = one PR)
-  Reviewer comments→ /address-review  (re-run after push to re-verify)
+  Reviewer comments→ /address-review  (analyze first; re-run after push)
 ```

@@ -82,7 +82,7 @@ Do these in order. Skip a test command only with **evidence** (no runner / no fi
   <div class="vstep"><strong>10. /code-review</strong> — ticket files vs base.</div>
   <div class="vstep"><strong>11. /final-report</strong> — after review. Measured tests only.</div>
   <div class="vstep"><strong>12. /create-pr</strong> — one Git remote = one Bitbucket PR. Ticket files only.</div>
-  <div class="vstep"><strong>13. /address-review</strong> — if reviewers comment. Paste comments. Re-run after push to re-verify.</div>
+  <div class="vstep"><strong>13. /address-review</strong> — if reviewers comment. Paste comments. Analysis first; fix after you approve. Re-run after push to re-verify.</div>
 </div>
 
 **Lasting repo rule (not a ticket):** `/update-context` (leads). Not a re-scaffold.
@@ -175,8 +175,8 @@ If a required folder is missing, the command **stops**. Do not invent that servi
 | **Input** | Approved plan |
 | **Output** | Ticket files only — follow `AGENTS.md` |
 
-**Do:** smallest change; public API in the library if hosts need it.  
-**Don’t:** run before Ready: Yes; implement LIMITED leftovers; mix kit files into the ticket.
+**Do:** smallest change; public API in the library if hosts need it. Propose files → **stop** → implement after **yes**.  
+**Don’t:** edit in the first turn; run before Ready: Yes; implement LIMITED leftovers; mix kit files into the ticket.
 
 ---
 
@@ -259,8 +259,8 @@ If a required folder is missing, the command **stops**. Do not invent that servi
 | **Input** | Ticket-only branch; PR base from `AGENTS.md` |
 | **Output** | PR with Summary, Scope, Test plan, Risk; Depends-on if consumer |
 
-**Do:** same Jira id; ticket files only; if mixed branch, new `feat/<TICKET>-…` from base.  
-**Don’t:** `gh pr create` for Bitbucket; mix `AGENTS.md`/scaffold into a product PR; merge consumer before producer.
+**Do:** draft title/body → **stop** → after **yes**, `git fetch` + pull this branch + merge PR base, then push (no force) → open PR; same Jira id; ticket files only; if mixed branch, new `feat/<TICKET>-…` from base.  
+**Don’t:** open the PR in the first turn; push a stale branch; force-push through conflicts; `gh pr create` for Bitbucket; mix `AGENTS.md`/scaffold into a product PR; merge consumer before producer.
 
 ---
 
@@ -271,12 +271,12 @@ If a required folder is missing, the command **stops**. Do not invent that servi
 | **Purpose** | Handle **reviewer comments** after `/create-pr`. Same command to **re-verify** after a push. |
 | **When** | Comments on the PR, or you want to check the branch again |
 | **Input** | PR URL + **pasted comments** (MCP optional; URL-only often fails SSO) |
-| **Output** | Classified list; code fixes in **this** repo; optional push; paste-ready PR reply |
+| **Output** | Turn 1: classified list (valid / invalid / partial). Turn 2 (after **yes**): code fixes in **this** repo; optional push; paste-ready PR reply |
 
-**How to use:** paste comments → classify (code / `/update-context` / other repo LIMITED / push back) → fix this repo → tests → push **only if asked**.
+**How to use:** paste comments → classify → **stop** → after approval, fix this repo → tests → if they asked to push: fetch / pull / merge PR base first (stop on conflicts) → push **only if asked**.
 
 **Do:** ticket branch only; re-run after push.  
-**Don’t:** implement every comment; auto-push; copy SPA files into a DC PR.
+**Don’t:** analyze and edit in the same turn; implement every comment; apply a suggested patch that undoes the ticket; auto-push; copy SPA files into a DC PR.
 
 ---
 
@@ -290,6 +290,8 @@ If a required folder is missing, the command **stops**. Do not invent that servi
 | N/A only with cited `package.json` / path | Invent e2e, files, or closed SPAs |
 | Keep failing new tests | Patch production to go green |
 | Fill `[CONFIRM]`; human review | `--force` on rich job-dc / prime `AGENTS.md` |
+| Propose in chat, then wait for **yes** | Create/edit/push in the same turn as the analysis |
+| Fetch + pull + merge PR base before push | Push a stale branch; force-push through conflicts |
 
 ---
 
@@ -306,6 +308,6 @@ Ready: Yes              → /generate-code
                         → /code-review
                         → /final-report
                         → /create-pr
-Reviewer comments        → /address-review   (re-run after push)
+Reviewer comments        → /address-review   (analyze; approve; re-run after push)
 Lasting rule (leads)    → /update-context
 ```

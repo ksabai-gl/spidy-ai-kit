@@ -37,7 +37,7 @@ Also update:
 - Confirm `/analyze-ticket` would mention the new area
 - No contradictions between root AGENTS and Copilot mirrors
 
-Plan first if the change touches more than 5 files; otherwise implement and show diff summary.
+Plan first. List files. **Stop.** Implement only after approval.
 
 ---
 

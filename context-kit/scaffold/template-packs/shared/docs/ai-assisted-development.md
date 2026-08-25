@@ -2,7 +2,7 @@
 
 Reference: **{{REFERENCE_REPO}}** · Full guide: `ai-context-kit/ai-assisted-development-guide.md`
 
-Every slash command: [command-rules.md](./command-rules.md) — analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply.
+Every slash command: [command-rules.md](./command-rules.md) — analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply. **Human approval before create / edit.**
 
 ## Quick start
 
@@ -14,7 +14,7 @@ Every slash command: [command-rules.md](./command-rules.md) — analyze this rep
 6. `/generate-unit-tests` then `/generate-integration-tests` · {{GENERATE_E2E_COMMAND}}
 7. `/code-review` (ticket files vs base)
 8. `/final-report` (includes review findings) → `/create-pr` → **{{PR_BASE}}**  
-9. Reviewer comments → `/address-review` (re-run after push to re-verify)
+9. Reviewer comments → `/address-review` (analyze first, stop until you approve; re-run after push)
 
 ## Testing
 

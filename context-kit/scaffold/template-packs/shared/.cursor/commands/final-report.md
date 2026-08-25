@@ -1,6 +1,6 @@
 # Final report — {{REPO_NAME}}
 
-Produce a **final ticket report** for the current work. No code. No file edits unless the user asks to save the report.
+No file edits unless the user asks to save the report. Do not `git commit` or `git push`.
 
 **Not a postmortem** (those are for incidents). This is the shareable delivery record before `/create-pr`.
 

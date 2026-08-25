@@ -15,11 +15,11 @@ cd C:\path\to\ai-context-kit\context-kit\scaffold
 # 1. Dry-run — profile + file plan only
 node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo
 
-# 2. Apply — write scaffold files (skips existing)
+# 2. Apply — write missing files only (skips existing)
 node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo --apply
 
-# 3. Overwrite existing
-node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo --apply --force
+# 3. Overwrite existing scaffold files (keeps AGENTS.md unless --overwrite-agents)
+node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo --apply --force --confirm-overwrite
 ```
 
 Or:
@@ -27,6 +27,7 @@ Or:
 ```powershell
 .\scaffold-ai-context.ps1 -RepoPath C:\ICIMS\my-repo
 .\scaffold-ai-context.ps1 -RepoPath C:\ICIMS\my-repo -Apply
+.\scaffold-ai-context.ps1 -RepoPath C:\ICIMS\my-repo -Apply -Force -ConfirmOverwrite
 ```
 
 ---
@@ -75,7 +76,7 @@ Or:
 | Claude | `.claude/commands/` |
 | Copilot | `.github/prompts/` + `.github/copilot-instructions.md` |
 
-Every command follows [docs/command-rules.md](template-packs/shared/docs/command-rules.md): analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply.
+Every command follows [docs/command-rules.md](template-packs/shared/docs/command-rules.md): analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply; **do not create or edit until the user approves**.
 
 **Output in target repo:** `.scaffold-ai-context/profile.json` + `report.md`
 

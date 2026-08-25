@@ -100,8 +100,8 @@ Windows wrapper (same thing):
 ```
 
 <div class="callout warn">
-<strong>Do not use --force on job-dc or prime-activation-spa</strong>
-<code>--apply --force</code> overwrites existing files, including a rich <code>AGENTS.md</code>. Use <code>--force</code> only when you intend to replace scaffold files on an empty or throwaway repo.
+<strong>Do not use --overwrite-agents on job-dc or prime-activation-spa</strong>
+<code>--force</code> alone does nothing. You must pass <code>--confirm-overwrite</code>. That refreshes commands and <strong>keeps</strong> <code>AGENTS.md</code>. <code>--overwrite-agents</code> replaces <code>AGENTS.md</code> — only on an empty or throwaway repo.
 </div>
 
 ### 3.3 What the script detects
@@ -154,7 +154,7 @@ Every slash command is written for **all three tools**:
 | `/code-review` | Ticket files vs base |
 | `/final-report` | Delivery report **after** code review (tests, coverage, findings) |
 | `/create-pr` | PR (Bitbucket in job-dc: into `master`; ticket-only branch if mixed) |
-| `/address-review` | Reviewer comments → classify, fix this repo, optional push. Re-run after push to re-verify |
+| `/address-review` | Reviewer comments → classify, **stop for approval**, then fix this repo, optional push. Re-run after push to re-verify |
 
 **Always-on (not a command):** root `AGENTS.md`, `CLAUDE.md` → `@AGENTS.md`, folder `src/**/AGENTS.md`, Copilot `instructions`.
 
@@ -171,7 +171,9 @@ Full per-command **input / steps / do / don’t:** `docs/slash-commands-playbook
 3. Do not say N/A until you searched and can cite a path.  
 4. Do not recommend extra slash commands unless they apply here **and** this ticket.  
 5. If nothing is found: say what you checked, then **ask**.  
-6. Test commands **do not** rewrite production to go green.
+6. Test commands **do not** rewrite production to go green.  
+7. **Human approval before create / edit.** Propose in chat, **stop**, wait for **yes / apply / go**. Slash command ≠ permission to change files.  
+8. **Git / scaffold.** Do not commit, push, or `--overwrite-agents` unless asked. Before push/PR: fetch, pull, merge latest base; stop on conflicts. `--force` needs `--confirm-overwrite`.
 
 **Reports:** actual results only. Omit tokens if the tool did not show a count. Save `docs/reports/<TICKET>-<command>-YYYY-MM-DD.md`.
 
@@ -199,7 +201,7 @@ Context files apply in **every** phase. You **invoke** commands.
 7. `/code-review`  
 8. `/final-report` (includes review findings)  
 9. `/create-pr`  
-10. Reviewer comments? `/address-review` (re-run after push to re-verify)
+10. Reviewer comments? `/address-review` (analyze first; fix only after you approve; re-run after push to re-verify)
 
 ### 6.1 Execution plan — single repo (do in this order)
 
@@ -213,7 +215,7 @@ Context files apply in **every** phase. You **invoke** commands.
 8. **`/generate-integration-tests`** if component/provider/ref changed.  
 9. **`/generate-e2e-tests`** only if this repo already has that runner.  
 10. **`/code-review`** then **`/final-report`** then **`/create-pr`**. One remote = one Bitbucket PR.  
-11. Reviewer comments? **`/address-review`**. After you push, run it again (or `/code-review`) to re-verify.
+11. Reviewer comments? **`/address-review`**. First response is **analysis only**. After you approve, it fixes. After you push, run it again (or `/code-review`) to re-verify.
 
 Lasting convention (leads, not a ticket): **`/update-context`**.
 
@@ -235,14 +237,14 @@ If a required folder is missing, **stop**. Do not invent that service. N remotes
 | `/cross-repo-ticket` | Jira + 2+ open folders | One plan per remote | Stop if folder missing; producers first | One PR for two remotes; add all ATS repos |
 | `/refine-analysis` | v1 + corrections | Fix the plan, not AGENTS | User corrections win | Re-analyze unless Jira changed |
 | `/update-context` | Lasting rule (leads) | Future tickets follow the repo | `AGENTS.md` first | Encode a Jira id |
-| `/generate-code` | Ready: Yes plan | Implement IN SCOPE only | Smallest change | Before Ready: Yes; LIMITED leftovers |
-| `/generate-unit-tests` | Changed hooks/utils | Honest unit coverage | Keep failing tests | Patch `src/` to go green; e2e |
-| `/generate-integration-tests` | Changed UI/provider | Wired behaviour + MSW | Same runner as unit | Mix with unit command |
-| `/generate-e2e-tests` | Flow **and** existing runner | Browser proof if tool exists | Cite `package.json` | Add Playwright on a DC with none |
-| `/code-review` | Diff vs base | Findings before the report | `file:line` comments | Skip; paste checklist as “review” |
+| `/generate-code` | Ready: Yes plan | Implement IN SCOPE only | Propose files, **stop**, then edit after yes | Before approval; LIMITED leftovers |
+| `/generate-unit-tests` | Changed hooks/utils | Honest unit coverage | Propose tests, **stop**, then write after yes | Patch `src/` to go green; e2e |
+| `/generate-integration-tests` | Changed UI/provider | Wired behaviour + MSW | Propose tests, **stop**, then write after yes | Mix with unit command |
+| `/generate-e2e-tests` | Flow **and** existing runner | Browser proof if tool exists | Propose specs, **stop**, then write after yes | Add Playwright on a DC with none |
+| `/code-review` | Diff vs base | Findings before the report | `file:line` comments | Skip; patch files in the same turn |
 | `/final-report` | Measured test output | QA evidence | 83/83 if you ran it | Invent tokens / % |
-| `/create-pr` | Ticket-only branch | One Bitbucket PR | Same Jira; Depends-on if consumer | Mix kit files; `gh` for Bitbucket |
-| `/address-review` | PR URL + pasted comments | Fix this repo; re-verify after push | Classify; push only if asked | Implement every comment; auto-push |
+| `/create-pr` | Ticket-only branch | One Bitbucket PR | Draft, **stop**, fetch/pull/merge base, then open after yes | Mix kit files; `gh` for Bitbucket; push stale |
+| `/address-review` | PR URL + pasted comments | Correct only valid comments | Classify; **stop**; fix after yes | Implement every comment; apply a bad suggestion; auto-push |
 
 ```mermaid
 flowchart TD
@@ -348,7 +350,7 @@ TICKET
   Review               → /code-review
   Report               → /final-report
   PR                   → /create-pr
-  Reviewer comments    → /address-review  (re-run after push)
+  Reviewer comments    → /address-review  (analyze first; re-run after push)
 ```
 
 See also: `docs/slash-commands-playbook.md` · `docs/classroom-training-plan.md` · `context-kit/README.md` · `scaffold/README.md` · `checklist-new-repo.md` · `docs/team-demo-briefing.md`

@@ -1,5 +1,7 @@
 # Generate e2e tests — {{REPO_NAME}}
 
+**HARD GATE:** If you would add or edit specs, propose them → **stop**. Write only after **yes / apply / go**.
+
 **Before you act:** Read `package.json` (deps + scripts) and look for `test/`, `e2e/`, `playwright.config.*`, `cypress.config.*`.
 
 - **If Playwright / Cypress / Selenium is present** — generate e2e for this ticket only. Do not add extra unrelated specs.

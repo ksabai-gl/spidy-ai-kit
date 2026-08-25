@@ -274,6 +274,10 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 3. Do **not** say N/A until you searched and can cite evidence.
 4. Do **not** recommend extra slash commands unless they apply to this repo **and** this ticket.
 5. If nothing relevant: say what you checked + ask — do not hallucinate or create placeholders.
+6. Test commands do **not** rewrite production to go green.
+7. **Human approval before create / edit.** Propose in chat, **stop**, wait for **yes / apply / go**. Slash command ≠ permission to change files. Reviewer comments can be wrong.
+8. **Git.** Do not commit, push, or open a PR until asked. Before push/PR: fetch, pull this branch, merge latest base; stop on conflicts.
+9. **Scaffold.** Do not `--overwrite-agents` on a rich `AGENTS.md`. `--force` needs `--confirm-overwrite`.
 
 ### `/analyze-ticket`
 
@@ -428,7 +432,9 @@ If leftover is another Git repo: **LIMITED** — do not invent it. Add that fold
 
 **Key behavior:**
 
-- If current branch mixes ticket work + agent/docs commits (e.g. on `ai-adoption`), **automatically** create `feat/<TICKET>-<slug>` from `master` with ticket-only files — no back-and-forth questions
+- Draft the PR (branch, title, body) and **stop**. Create the branch, commit, push, or open the PR only after **yes**
+- After yes: `git fetch`, `git pull --ff-only` if the branch is on the remote, `git merge origin/<PR base>`. Conflicts → stop. Then push (no `--force`) and open the PR
+- If the branch mixes ticket work + agent/docs commits, **propose** `feat/<TICKET>-<slug>` from `master` with ticket-only files — do not create it until approved
 - Uses Bitbucket REST / UI — **not** `gh pr create`
 - PR body: Summary, Scope, Test plan, Risk
 
@@ -440,12 +446,12 @@ If leftover is another Git repo: **LIMITED** — do not invent it. Add that fold
 
 ### `/address-review`
 
-**Purpose:** Classify and act on **reviewer comments** after `/create-pr`. Same command to **re-verify** after you push.
+**Purpose:** Classify reviewer comments after `/create-pr`. Same command to **re-verify** after you push.
 
 **Input:** PR URL + pasted comments (MCP optional; URL-only often fails SSO).
 
-**Do:** ticket branch only; other remotes LIMITED; push only if asked.  
-**Don’t:** implement every comment; auto-push; mix kit files.
+**Do:** analysis first (valid / invalid / partial); **stop**; fix only after approval; ticket branch only; other remotes LIMITED; push only if asked.  
+**Don’t:** analyze and edit in the same turn; implement every comment; apply a suggested patch that undoes the ticket; auto-push; mix kit files.
 
 ---
 
@@ -656,7 +662,7 @@ NEW TICKET
   9. /code-review
   10. /final-report
   11. /create-pr
-  12. Reviewer comments? /address-review (re-run after push to re-verify)
+  12. Reviewer comments? /address-review (analyze first; fix after you approve; re-run after push)
 
 REPO RULE CHANGED → /update-context (leads)
 SOURCE OF TRUTH: AGENTS.md

@@ -28,3 +28,5 @@ Agent prompts: [`.github/prompts/`](prompts/). Same set as Cursor / Claude: anal
 4. Do **not** suggest extra slash commands unless they apply here **and** this ticket.
 5. If nothing relevant: say what you checked + ask — do not hallucinate.
 6. **Test commands do not change production code.** Keep failing tests in the report; developers own the product fix.
+7. **Human approval before create / edit.** Propose in chat, **stop**, wait for **yes / apply / go**. Reviewer comments can be wrong.
+8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. Before push or PR: fetch, pull, merge latest base; stop on conflicts.

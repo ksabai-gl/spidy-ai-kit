@@ -1,6 +1,8 @@
 # Cross-repo ticket — {{REPO_NAME}}
 
-Use when **one Jira** needs **two or more Git repos** (2, 3, 5 — as many as the ticket requires). **No code** until each repo’s Scope contract is **Ready: Yes**.
+Use when **one Jira** needs **two or more Git repos** (2, 3, 5 — as many as the ticket requires).
+
+**HARD GATE:** This command is **plans only**. Do not generate code, commit, push, or open a PR here — even if a repo looks Ready: Yes. After the user approves the per-repo plans, they run `/generate-code` **in that repo**.
 
 Follow [docs/command-rules.md](../../docs/command-rules.md). Same command in Claude and Copilot.
 
