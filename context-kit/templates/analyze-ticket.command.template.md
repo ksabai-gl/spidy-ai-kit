@@ -1,17 +1,18 @@
 # Analyze ticket — {{REPO_NAME}}
 
-Analyze the Jira ticket pasted below. Developer runs `/analyze-ticket` with Jira details only.
+Analyze the Jira ticket pasted below. Developer runs `/analyze-ticket` with the Jira key (MCP fetch) or pasted issue.
 
 Ground everything in [`AGENTS.md`](../../AGENTS.md) and relevant `src/**/AGENTS.md`.
 
-**Follow** [`.github/prompts/analyze-ticket.prompt.md`](../../.github/prompts/analyze-ticket.prompt.md).
+**Follow** [`.cursor/commands/analyze-ticket.md`](../../.cursor/commands/analyze-ticket.md) (two turns). Copilot: [`.github/prompts/analyze-ticket.prompt.md`](../../.github/prompts/analyze-ticket.prompt.md).
 
 ## Rules
 
-- No code, no file edits — spec + plan only.
+- **Turn 1:** reading only (Jira + linked Confluence, else search from Jira text). **Stop.** Ask URL / paste / PDF only if search fails.
+- **Turn 2:** after yes — spec + Scope contract + plan. No code, no file edits.
 - Mark guesses `[INFERRED — CONFIRM]`.
-- **Mandatory Scope contract** — IN / OUT / LIMITED / IRRELEVANT.
-- If scope is wrong after v1, use **`/refine-analysis`** — do not restart from scratch.
+- **Mandatory Scope contract in Turn 2** — IN / OUT / LIMITED / IRRELEVANT.
+- If the **plan** is wrong after Turn 2, use **`/refine-analysis`**. Corrections before the plan stay on Turn 1.
 
 ## Focus for {{REPO_NAME}}
 
@@ -22,8 +23,8 @@ Ground everything in [`AGENTS.md`](../../AGENTS.md) and relevant `src/**/AGENTS.
 - i18n: `{{namespaces}}`
 - Storybook + MSW; tests via `'test-utils'`
 
-End with P0 questions and readiness before coding.
+Turn 2 ends with P0 questions and readiness before coding.
 
 ## Jira ticket details
 
-<!-- Paste Jira ticket below. -->
+<!-- Paste Jira key or ticket below. -->

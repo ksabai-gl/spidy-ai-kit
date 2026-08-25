@@ -47,7 +47,7 @@ Use **reference repo** only for structure — all paths and names must match **t
 
 ### Step 3 — Verification
 
-- [ ] `/analyze-ticket` references real paths here
+- [ ] `/analyze-ticket` Turn 1 references a real Jira key and **stops** before the plan
 - [ ] Tests follow this repo's test-helper convention
 - [ ] lint / test / build pass
 

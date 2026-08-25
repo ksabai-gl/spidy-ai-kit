@@ -4,6 +4,12 @@ Use when **one Jira** needs **two or more Git repos** (2, 3, 5 — as many as th
 
 **HARD GATE:** This command is **plans only**. Do not generate code, commit, push, or open a PR here — even if a repo looks Ready: Yes. After the user approves the per-repo plans, they run `/generate-code` **in that repo**.
 
+**Two turns (same as `/analyze-ticket`).** Do not invent `/jira-analysis`.
+
+**Turn 1 — reading only.** This Jira + Confluence (**linked pages**, else **search from Jira text**). List **every involved repo** in the workspace. Restate the shared problem / AC / gaps. **Stop.** No per-repo Scope contract, no file maps, no merge-order plan, no Ready: Yes.
+
+**Turn 2 — after yes / looks good / go** (or accepted corrections). Then one plan per repo + numbered merge order. Still no code.
+
 Follow [docs/command-rules.md](../../docs/command-rules.md). Same command in Claude and Copilot.
 
 ## When to use
@@ -18,11 +24,20 @@ Follow [docs/command-rules.md](../../docs/command-rules.md). Same command in Cla
 
 1. List workspace folders. Name **every** repo this ticket needs. If **any** required repo is **not** open, **stop**. Say which folders to add (File → Add Folder to Workspace), then re-run `/cross-repo-ticket`. Do not invent missing repos.
 2. Read **each** open involved repo’s `package.json` + `AGENTS.md`. Do not mix stacks.
-3. Paste Jira (and Confluence PRD/SDR if you have them) below. If Confluence is missing, remaining design is LIMITED / `[INFERRED — CONFIRM]`.
+3. Paste the Jira key (or issue) below. Fetch **this issue**. Confluence: **linked pages first**; if none, **search from the Jira text** (not a space crawl). Fetch only pages that match this ticket. **Ask** for URL / paste / PDF only if search is empty or ambiguous. Do **not** invent the spec.
 
 Do **not** add every ATS repo “just in case.” Only folders this ticket actually needs.
 
-## Output (required)
+## Turn 1 — output, then stop
+
+1. **Sources** — Jira key; Confluence page ids/titles (or “none — asked to paste”).
+2. **Problem / AC / Jira vs Confluence** — shared reading. `[INFERRED — CONFIRM]` on guesses.
+3. **Repos** — every involved folder that is open; any **missing** required folder → **stop** (do not invent it).
+4. **Open questions** — understanding blockers only.
+
+Then **stop**. Ask: accept this reading, or send corrections?
+
+## Turn 2 — output (required)
 
 Produce **one plan per involved repo**, not one mixed patch. Example with 5 remotes → **5 PRs**.
 

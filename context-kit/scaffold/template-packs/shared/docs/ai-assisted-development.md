@@ -6,8 +6,8 @@ Every slash command: [command-rules.md](./command-rules.md) — analyze this rep
 
 ## Quick start
 
-1. `/analyze-ticket` + Jira
-2. Other-repo leftover → `/cross-repo-ticket` (all involved folders open)
+1. `/analyze-ticket` + Jira (Turn 1 reading → **stop** → Turn 2 plan after yes)
+2. Other-repo leftover → `/cross-repo-ticket` (all involved folders open; same two turns)
 3. `/refine-analysis` if scope wrong
 4. `/generate-code` **in the owning repo**
 5. [Validation gate](./testing/validation-gate.md)

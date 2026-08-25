@@ -143,8 +143,8 @@ Every slash command is written for **all three tools**:
 
 | Command | Purpose |
 |---------|---------|
-| `/analyze-ticket` | Jira → spec + Scope contract + plan (**no code**) |
-| `/cross-repo-ticket` | One Jira, **2+ open repos** → one plan per repo, N PRs (producers first). Stop if any required folder is missing |
+| `/analyze-ticket` | Two turns: Jira + linked Confluence **reading**, then Scope + plan after yes (**no code**) |
+| `/cross-repo-ticket` | Same two turns. One Jira, **2+ open repos** → one plan per repo, N PRs (producers first). Stop if any required folder is missing |
 | `/refine-analysis` | Correct v1 after PM/dev feedback (chat; no `AGENTS.md`) |
 | `/update-context` | Lasting repo convention → `AGENTS.md` + mirrors (leads) |
 | `/generate-code` | Implement after **Ready: Yes** |
@@ -172,7 +172,7 @@ Full per-command **input / steps / do / don’t:** `docs/slash-commands-playbook
 4. Do not recommend extra slash commands unless they apply here **and** this ticket.  
 5. If nothing is found: say what you checked, then **ask**.  
 6. Test commands **do not** rewrite production to go green.  
-7. **Human approval before create / edit.** Propose in chat, **stop**, wait for **yes / apply / go**. Slash command ≠ permission to change files.  
+7. **Human approval before create / edit.** Propose in chat, **stop**, wait for **yes / apply / go**. Slash command ≠ permission to change files. `/analyze-ticket` Turn 1 also **stops** before the plan.  
 8. **Git / scaffold.** Do not commit, push, or `--overwrite-agents` unless asked. Before push/PR: fetch, pull, merge latest base; stop on conflicts. `--force` needs `--confirm-overwrite`.
 
 **Reports:** actual results only. Omit tokens if the tool did not show a count. Save `docs/reports/<TICKET>-<command>-YYYY-MM-DD.md`.
@@ -192,8 +192,8 @@ Context files apply in **every** phase. You **invoke** commands.
 
 **Ticket path (numbered — use this if diagrams do not print):**
 
-1. `/analyze-ticket`  
-2. Other remotes leftover? `/cross-repo-ticket` (all involved folders open)  
+1. `/analyze-ticket` (Turn 1 reading → **stop** → Turn 2 plan after yes)  
+2. Other remotes leftover? `/cross-repo-ticket` (all involved folders open; same two turns)  
 3. Scope wrong? `/refine-analysis`  
 4. `/generate-code` (only after **Ready: Yes**)  
 5. `/generate-unit-tests` then `/generate-integration-tests` (only layers this ticket changed)  
@@ -206,8 +206,8 @@ Context files apply in **every** phase. You **invoke** commands.
 ### 6.1 Execution plan — single repo (do in this order)
 
 1. Open **this** repo as workspace root (not all of `C:\ICIMS`).  
-2. Run **`/analyze-ticket`**. Paste Jira. Add Confluence PRD/SDR if you have it (Jira is often ~30% of the spec). **No code.**  
-3. Read the **Scope contract**. Reject a plan with no OUT OF SCOPE. Guess = `[INFERRED — CONFIRM]`.  
+2. Run **`/analyze-ticket`**. Paste Jira key. Confluence: linked pages first; if none, search from the Jira text. **Turn 1:** restate AC/gaps, **stop**. After **yes**, **Turn 2:** Scope + plan. **No code.** Jira is often ~30% of the spec.  
+3. Read the **Scope contract** (Turn 2). Reject a plan with no OUT OF SCOPE. Guess = `[INFERRED — CONFIRM]`.  
 4. If LIMITED names **other Git remotes**: add those folders and go to §6.2. Else continue.  
 5. Scope wrong? **`/refine-analysis`** with v1 + corrections. Do not edit `AGENTS.md` for one ticket.  
 6. **Ready: Yes?** Then **`/generate-code`**. If Ready: No, stop.  
@@ -222,7 +222,7 @@ Lasting convention (leads, not a ticket): **`/update-context`**.
 ### 6.2 Execution plan — two or more repos
 
 1. Add **only** the folders this Jira needs.  
-2. **`/cross-repo-ticket`** + Jira (+ Confluence).  
+2. **`/cross-repo-ticket`** + Jira (+ linked Confluence). Turn 1 reading → **stop** → Turn 2 plans after yes.  
 3. Get one plan per repo + numbered merge order (libraries first, SPAs last).  
 4. For **each** changing repo: Ready: Yes → generate-code **in that repo** → tests → review → report → create-pr.  
 5. Link all PR URLs on the Jira. Consumers: **Depends on** producer PRs. Merge producers first.
@@ -233,8 +233,8 @@ If a required folder is missing, **stop**. Do not invent that service. N remotes
 
 | Command | Input | Benefit | Do | Don’t |
 |---------|-------|---------|----|--------|
-| `/analyze-ticket` | Jira (+ Confluence) | Scope before code | Cite real paths; leftovers LIMITED | Write code; treat Jira as 100% spec |
-| `/cross-repo-ticket` | Jira + 2+ open folders | One plan per remote | Stop if folder missing; producers first | One PR for two remotes; add all ATS repos |
+| `/analyze-ticket` | Jira key (+ linked Confluence) | Reading before plan | Turn 1 **stop**; no link → search from Jira text | Crawl a space; invent Confluence; plan in Turn 1 |
+| `/cross-repo-ticket` | Jira + 2+ open folders | One plan per remote | Turn 1 **stop**; producers first | One PR for two remotes; add all ATS repos |
 | `/refine-analysis` | v1 + corrections | Fix the plan, not AGENTS | User corrections win | Re-analyze unless Jira changed |
 | `/update-context` | Lasting rule (leads) | Future tickets follow the repo | `AGENTS.md` first | Encode a Jira id |
 | `/generate-code` | Ready: Yes plan | Implement IN SCOPE only | Propose files, **stop**, then edit after yes | Before approval; LIMITED leftovers |
@@ -248,8 +248,11 @@ If a required folder is missing, **stop**. Do not invent that service. N remotes
 
 ```mermaid
 flowchart TD
-  Jira[Jira / bug / PRD] --> Analyze["/analyze-ticket"]
-  Analyze --> Multi{Other remotes?}
+  Jira[Jira / bug / PRD] --> Analyze1["/analyze-ticket T1: reading"]
+  Analyze1 --> ReadingOK{Reading accepted?}
+  ReadingOK -->|No / corrections| Analyze1
+  ReadingOK -->|Yes| Analyze2["T2: Scope + plan"]
+  Analyze2 --> Multi{Other remotes?}
   Multi -->|Yes| Cross["/cross-repo-ticket"]
   Multi -->|No| Scope
   Cross --> Scope
@@ -270,7 +273,7 @@ flowchart TD
 
 ---
 
-## 7. Scope contract (required in analyze / refine)
+## 7. Scope contract (required in analyze Turn 2 / refine)
 
 | Label | Meaning |
 |-------|---------|
@@ -341,7 +344,7 @@ SETUP (once per repo)
   Then        → fill [CONFIRM], checklist-new-repo.md, lead commit
 
 TICKET
-  New ticket           → /analyze-ticket
+  New ticket           → /analyze-ticket (T1 reading → stop → T2 plan)
   Other repo leftover  → /cross-repo-ticket (all involved folders open)
   Scope corrected      → /refine-analysis
   Repo rule changed    → /update-context (leads)

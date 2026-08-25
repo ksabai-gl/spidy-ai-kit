@@ -58,8 +58,8 @@ Suggested: {{SKILLS_SUGGESTED}}
 
 | Command | Purpose |
 |---------|---------|
-| `/analyze-ticket` | Spec + Scope contract + Test scope |
-| `/cross-repo-ticket` | One Jira, 2+ repos: one plan per repo, N PRs (producers first) |
+| `/analyze-ticket` | Two turns: Jira + linked Confluence reading, then Scope + plan after yes |
+| `/cross-repo-ticket` | Same two turns; 2+ repos: one plan per repo, N PRs (producers first) |
 | `/refine-analysis` | Correct v1 analysis |
 | `/update-context` | Lasting repo rules |
 | `/generate-code` | Implement |

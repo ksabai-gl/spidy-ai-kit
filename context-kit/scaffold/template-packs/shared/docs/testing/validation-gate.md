@@ -22,7 +22,7 @@
 ## Flow
 
 ```
-/analyze-ticket → (approve) /generate-code → (approve) /generate-unit-tests → (approve) /generate-integration-tests → /code-review → /final-report → (approve) /create-pr → /address-review (analyze; approve before fix; re-run to re-verify)
+/analyze-ticket (reading → yes → plan) → (approve) /generate-code → (approve) /generate-unit-tests → (approve) /generate-integration-tests → /code-review → /final-report → (approve) /create-pr → /address-review (analyze; approve before fix; re-run to re-verify)
 ```
 
 Unit: **{{UNIT_TEST_RUNNER}}** · E2e: **{{E2E_TEST_RUNNER}}**

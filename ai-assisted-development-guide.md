@@ -93,11 +93,13 @@ That difference is the ROI.
 
 ```mermaid
 flowchart LR
-  Jira[Jira ticket] --> Cmd["/analyze-ticket"]
-  Cmd --> AGENTS[AGENTS.md + instructions]
-  AGENTS --> Plan[Spec + file map + P0 questions]
-  Plan --> Dev[Developer confirms scope]
-  Dev --> Impl[Implement with skills]
+  Jira[Jira ticket] --> T1["/analyze-ticket T1 reading"]
+  T1 --> Accept{User accepts?}
+  Accept -->|No| T1
+  Accept -->|Yes| T2["T2 Scope + plan"]
+  T2 --> AGENTS[AGENTS.md + instructions]
+  AGENTS --> Dev[Developer confirms Ready]
+  Dev --> Impl[Implement after yes]
   Impl --> Verify[yarn lint / test / build]
   Verify --> Review["/code-review"]
   Review --> Report["/final-report"]
@@ -204,7 +206,7 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 
 ### 6.3 Add workflows (commands)
 
-- [ ] **`.cursor/commands/analyze-ticket.md`** — spec + plan only, no code
+- [ ] **`.cursor/commands/analyze-ticket.md`** — two-turn reading then plan; no code
 - [ ] **`.cursor/commands/code-review.md`** — pre-PR checklist
 - [ ] Mirror in **`.claude/commands/`** and **`.github/prompts/`**
 
@@ -216,7 +218,7 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 
 ### 6.5 Verify
 
-- [ ] Paste a sample Jira ticket into **`/analyze-ticket`** — output references real paths
+- [ ] Paste a sample Jira key into **`/analyze-ticket`** — Turn 1 restates the ticket and **stops** (no plan yet)
 - [ ] Ask AI to write a test — uses **`'test-utils'`**, not RTL directly
 - [ ] `yarn lint && yarn test && yarn build` still pass (no accidental codegen)
 
@@ -230,17 +232,17 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 |------|--------|
 | 1 | Open repo in **Cursor** (or VS Code with Copilot) — workspace root = the repo |
 | 2 | Optional: fill **developer prerequisite notes** (known files, assumptions, Figma links) |
-| 3 | Run **`/analyze-ticket`** and paste Jira ID, title, description, acceptance criteria |
-| 4 | Read output: FRs, **Scope contract**, edge cases, **`[INFERRED — CONFIRM]`** items |
-| 5 | **Scope wrong?** Run **`/refine-analysis`** with v1 + corrections (do not re-analyze from scratch) |
+| 3 | Run **`/analyze-ticket`** and paste the Jira key (or issue). Turn 1 restates Jira + linked Confluence — **stop**. |
+| 4 | Accept or correct the reading. Then Turn 2: FRs, **Scope contract**, edge cases, **`[INFERRED — CONFIRM]`** |
+| 5 | **Plan wrong?** Run **`/refine-analysis`** with v1 + corrections (do not re-analyze from scratch) |
 | 6 | Answer **P0 questions** before coding |
-| 6 | Reproduce in **Storybook** or local app if possible |
-| 7 | **`/generate-code`** (or implement manually following plan) |
-| 8 | **`/generate-unit-tests`** then **`/generate-integration-tests`** |
-| 9 | Run **`yarn lint`**, **`yarn test`**, **`yarn build`** |
-| 10 | Run **`/code-review`** on the ticket-file diff |
-| 11 | Run **`/final-report`** (includes review findings) |
-| 12 | **`/create-pr`** → Bitbucket into **`master`** |
+| 7 | Reproduce in **Storybook** or local app if possible |
+| 8 | **`/generate-code`** (or implement manually following plan) |
+| 9 | **`/generate-unit-tests`** then **`/generate-integration-tests`** |
+| 10 | Run **`yarn lint`**, **`yarn test`**, **`yarn build`** |
+| 11 | Run **`/code-review`** on the ticket-file diff |
+| 12 | Run **`/final-report`** (includes review findings) |
+| 13 | **`/create-pr`** → Bitbucket into **`master`** |
 
 ### Workflow B — Small fix / bug (skip full analyze if obvious)
 
@@ -275,17 +277,19 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 4. Do **not** recommend extra slash commands unless they apply to this repo **and** this ticket.
 5. If nothing relevant: say what you checked + ask — do not hallucinate or create placeholders.
 6. Test commands do **not** rewrite production to go green.
-7. **Human approval before create / edit.** Propose in chat, **stop**, wait for **yes / apply / go**. Slash command ≠ permission to change files. Reviewer comments can be wrong.
+7. **Human approval before create / edit.** Propose in chat, **stop**, wait for **yes / apply / go**. Slash command ≠ permission to change files. Reviewer comments can be wrong. `/analyze-ticket` Turn 1 also stops before the plan.
 8. **Git.** Do not commit, push, or open a PR until asked. Before push/PR: fetch, pull this branch, merge latest base; stop on conflicts.
 9. **Scaffold.** Do not `--overwrite-agents` on a rich `AGENTS.md`. `--force` needs `--confirm-overwrite`.
 
 ### `/analyze-ticket`
 
-**Purpose:** Requirement spec + repo-grounded implementation plan. **No code changes.**
+**Purpose:** Two-turn requirement analysis. **Turn 1:** Jira + linked Confluence reading only. **Turn 2 (after yes):** repo-grounded Scope + plan. **No code changes.** Do not add `/jira-analysis`.
 
-**Input:** Jira ID, headline, description, acceptance criteria, scope.
+**Input:** Jira key (MCP fetch this issue only, or paste). Confluence: linked pages first; if none, search from summary/AC text. Ask for URL / paste / PDF only if search is empty or ambiguous. Do **not** crawl a space or invent PRD/SDR.
 
-**Output:**
+**Turn 1 output:** problem, AC, Jira vs Confluence, questions. Then **stop**. If Confluence is missing, **Need from you** and stop.
+
+**Turn 2 output:**
 
 - Summary and functional requirements (FR-1, FR-2, …)
 - Business rules and edge cases
@@ -294,9 +298,12 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 - Test / Storybook plan
 - P0 blockers and readiness verdict
 
+**Do:** cite real paths; mark leftovers LIMITED; missing Confluence → ask URL / paste / PDF.  
+**Don’t:** write code; invent Playwright; invent PRD/SDR; treat Jira as 100% of the spec; invent another repo.
+
 **When:** Start of every non-trivial ticket.
 
-**Mandatory output:** Work phase (A/B/C), **Scope contract** (IN / OUT / LIMITED / IRRELEVANT), Conflicts (if any).
+**Mandatory Turn 2 output:** Work phase (A/B/C), **Scope contract** (IN / OUT / LIMITED / IRRELEVANT), Conflicts (if any).
 
 If leftover is another Git repo: **LIMITED** — do not invent it. Add that folder and run **`/cross-repo-ticket`**, or `/analyze-ticket` in that repo.
 
@@ -304,7 +311,7 @@ If leftover is another Git repo: **LIMITED** — do not invent it. Add that fold
 
 ### `/cross-repo-ticket`
 
-**Purpose:** One Jira that spans **two or more open repos** (2–5+). One Scope contract per repo, one PR per remote that changes. **No mixed patch. No code** until each changing repo is Ready: Yes.
+**Purpose:** One Jira that spans **two or more open repos** (2–5+). Same two turns as analyze. One Scope contract per repo, one PR per remote that changes. **No mixed patch. No code** until each changing repo is Ready: Yes.
 
 **Input:** Jira (+ Confluence if you have it). **Every involved folder** must be in the Cursor workspace. Do not add unrelated ATS repos.
 
@@ -316,7 +323,7 @@ If leftover is another Git repo: **LIMITED** — do not invent it. Add that fold
 
 ### `/refine-analysis`
 
-**Purpose:** Revise a prior `/analyze-ticket` after PM/dev/lead corrections. **No code changes.**
+**Purpose:** Revise a prior `/analyze-ticket` **Turn 2** after PM/dev/lead corrections. **No code changes.** Corrections before a plan exists stay on analyze Turn 1.
 
 **Input:** Prior analysis (v1) + bullet list of corrections.
 
@@ -652,8 +659,9 @@ _Add anything not covered by generic AGENTS template:_
 ```
 NEW TICKET
   1. Open repo in Cursor
-  2. /analyze-ticket + paste Jira
-  3. Scope wrong? → /refine-analysis (v1 + corrections)
+  2. /analyze-ticket + Jira key
+     T1 reading → stop → accept/correct → T2 Scope + plan
+  3. Plan wrong? → /refine-analysis (v1 + corrections)
   4. Confirm Scope contract & P0
   5. /generate-code (only if Ready: Yes)
   6. /generate-unit-tests

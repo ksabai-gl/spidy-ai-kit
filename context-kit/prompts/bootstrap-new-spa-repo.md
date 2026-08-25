@@ -47,7 +47,7 @@ Use **reference SPA** for command structure only — content must match **this**
 
 ### Step 3 — Verification
 
-- Sample `/analyze-ticket` uses real routes/modules here
+- Sample `/analyze-ticket` Turn 1 uses a real Jira key and **stops** (no plan yet)
 - lint / test / build pass
 
 ### Repo-specific inputs

@@ -14,7 +14,7 @@ Not a magic code generator. Not a second Jira bot.
 **Repo rules + the same slash commands** in Cursor, Copilot, and Claude, so AI follows *this* repo.
 
 - `AGENTS.md` = how this DC/SPA works  
-- `/analyze-ticket` → (`/cross-repo-ticket` if 2+ remotes) → `/refine-analysis` if needed → `/generate-code` (after yes) → tests (after yes) → `/code-review` → `/final-report` → `/create-pr` (after yes) → `/address-review` if comments (analyze first; re-run after push)
+- `/analyze-ticket` (T1 reading → stop → T2 plan) → (`/cross-repo-ticket` if 2+ remotes) → `/refine-analysis` if needed → `/generate-code` (after yes) → tests (after yes) → `/code-review` → `/final-report` → `/create-pr` (after yes) → `/address-review` if comments (analyze first; re-run after push)
 
 Handouts: `docs/slash-commands-playbook.md` (each command) · `docs/classroom-training-plan.md` (execution plan).
 
@@ -86,7 +86,7 @@ Handouts: `docs/slash-commands-playbook.md` (each command) · `docs/classroom-tr
    `node scaffold/scaffold-ai-context.mjs --repo <path> --apply`  
    (skips existing; **never `--force`** on job-dc / prime).  
 3. Fill `[CONFIRM]`, run `checklist-new-repo.md`.  
-4. Daily: paste Jira into `/analyze-ticket` in **that** repo.  
+4. Daily: paste Jira key into `/analyze-ticket` in **that** repo (Turn 1 first).  
 5. Cross-repo ticket: add **all involved** folders; `/cross-repo-ticket`; one PR per remote.
 
 ---

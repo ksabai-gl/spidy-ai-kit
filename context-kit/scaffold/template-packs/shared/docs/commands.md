@@ -10,8 +10,8 @@ See package.json scripts — [CONFIRM and document key scripts here].
 
 ## Ticket path (execute in this order)
 
-1. `/analyze-ticket` — Jira (+ Confluence if you have it). **No code.** Scope: IN / OUT / LIMITED / IRRELEVANT.  
-2. Other remotes leftover? `/cross-repo-ticket` (all involved folders open). N remotes → N PRs.  
+1. `/analyze-ticket` — two turns: Jira + linked Confluence **reading** (stop), then after **yes** Scope + plan. **No code.**  
+2. Other remotes leftover? `/cross-repo-ticket` (all involved folders open; same two turns). N remotes → N PRs.  
 3. Scope wrong? `/refine-analysis` (v1 + corrections). Do not edit `AGENTS.md`.  
 4. **Ready: Yes** → `/generate-code`  
 5. `/generate-unit-tests` then `/generate-integration-tests` (only layers this ticket changed)  
@@ -23,8 +23,8 @@ Lasting repo rule (leads): `/update-context`.
 
 | Command | Input | Do | Don’t |
 |---------|-------|----|--------|
-| `/analyze-ticket` | Jira (+ Confluence) | Cite real paths; leftovers LIMITED | Write code; treat Jira as 100% spec |
-| `/cross-repo-ticket` | Jira + 2+ open folders | Stop if folder missing; producers first | One PR for two remotes |
+| `/analyze-ticket` | Jira key | Turn 1 **stop**; Confluence link **or** search from Jira text; ask paste only if that fails | Write code; plan in Turn 1; crawl a space; invent Confluence |
+| `/cross-repo-ticket` | Jira + 2+ open folders | Turn 1 reading **stop**; then one plan per remote | One PR for two remotes; plan in Turn 1 |
 | `/refine-analysis` | v1 + corrections | User corrections win | Put one-ticket scope in `AGENTS.md` |
 | `/update-context` | Lasting convention | `AGENTS.md` first | Encode a Jira id |
 | `/generate-code` | Ready: Yes | Propose files, **stop**, then IN SCOPE after yes | Edit before approval; LIMITED leftovers |

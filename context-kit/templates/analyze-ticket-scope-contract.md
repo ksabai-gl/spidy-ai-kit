@@ -1,6 +1,6 @@
-# Scope contract block (include in analyze-ticket + refine-analysis prompts)
+# Scope contract block (include in analyze-ticket **Turn 2** + refine-analysis prompts)
 
-Copy this section into `.github/prompts/analyze-ticket.prompt.md` and `refine-analysis.prompt.md`.
+Copy this section into Turn 2 of `/analyze-ticket` and into `refine-analysis.prompt.md`. **Do not** emit this block in Turn 1.
 
 ---
 

@@ -113,7 +113,7 @@ Once per repo (setup) is separate from every ticket (daily work).
     <h4>Developers (build)</h4>
     <ul>
       <li>Open <strong>one repo</strong> in Cursor</li>
-      <li><code>/analyze-ticket</code> → Scope contract before code</li>
+      <li><code>/analyze-ticket</code> — Turn 1 reading, <strong>stop</strong>; Turn 2 Scope after yes</li>
       <li>Wrong plan? <code>/refine-analysis</code> (not a new guess)</li>
       <li><code>/generate-code</code> only after Ready: Yes</li>
       <li>Unit then integration on <em>changed</em> files</li>
@@ -205,7 +205,7 @@ Once per repo (setup) is separate from every ticket (daily work).
 
 ## 5. Why we use a Scope contract
 
-`/analyze-ticket` and `/refine-analysis` **must** produce a Scope contract **before any code**.
+`/analyze-ticket` **Turn 2** and `/refine-analysis` **must** produce a Scope contract **before any code**. Turn 1 is reading only.
 
 | Label | Meaning | Example |
 |-------|---------|---------|
@@ -290,8 +290,8 @@ Without a script, every repo would be hand-copied. The script **detects the stac
 
 Context files apply in every phase. You **invoke** the commands.
 
-1. `/analyze-ticket` — Jira → spec + **Scope contract** + plan (**no code**)  
-2. Other remotes leftover? `/cross-repo-ticket` — all involved folders open; N PRs  
+1. `/analyze-ticket` — Turn 1: Jira + linked Confluence reading (**stop**). Turn 2 after yes: spec + **Scope contract** + plan (**no code**)  
+2. Other remotes leftover? `/cross-repo-ticket` — all involved folders open; same two turns; N PRs  
 3. Scope wrong? `/refine-analysis` — correct v1; do not edit `AGENTS.md`  
 4. `/generate-code` — only after **Ready: Yes**  
 5. `/generate-unit-tests` then `/generate-integration-tests` (only layers this ticket changed)  
@@ -319,7 +319,7 @@ Context files apply in every phase. You **invoke** the commands.
 **Always-on (not a command):** root `AGENTS.md`.  
 **Lasting repo rule** (leads): `/update-context` — not a re-scaffold.
 
-In class, walk the **execution plan** below. Live demo can stop after `/analyze-ticket` unless there is extra time. Homework continues the path on a real Jira.
+In class, walk the **execution plan** below. Live demo can stop after `/analyze-ticket` **Turn 1** unless there is extra time. Homework continues the path on a real Jira.
 
 Full cards (purpose, input, steps): `docs/slash-commands-playbook.md`.
 
@@ -329,9 +329,9 @@ Do these in order. Skip a test command only with **evidence** (no runner / nothi
 
 <div class="flow-v">
   <div class="vstep"><strong>1. Open this repo</strong> as the Cursor workspace root (not all of C:\ICIMS).</div>
-  <div class="vstep"><strong>2. /analyze-ticket</strong> — paste Jira. Add Confluence PRD/SDR if you have it (Jira is often ~30% of the spec). No code.</div>
-  <div class="vstep"><strong>3. Check Scope</strong> — IN / OUT / LIMITED / IRRELEVANT. Reject a plan with no OUT OF SCOPE.</div>
-  <div class="vstep"><strong>4. Other remotes?</strong> If LIMITED names other Git repos: add those folders → <code>/cross-repo-ticket</code> (see 7B). Else continue.</div>
+  <div class="vstep"><strong>2. /analyze-ticket Turn 1</strong> — paste Jira key. Fetch only linked Confluence (or paste one page). Restate AC/gaps. <strong>Stop.</strong> Jira is often ~30% of the spec.</div>
+  <div class="vstep"><strong>3. Accept or correct</strong> — then Turn 2: Scope contract + plan. Reject a plan with no OUT OF SCOPE.</div>
+  <div class="vstep"><strong>4. Other remotes?</strong> If LIMITED names other Git repos: add those folders → <code>/cross-repo-ticket</code> (same two turns; see 7B). Else continue.</div>
   <div class="vstep"><strong>5. Wrong plan?</strong> <code>/refine-analysis</code> with v1 + corrections. Do not edit AGENTS.md for one ticket.</div>
   <div class="vstep"><strong>6. Ready: Yes?</strong> Then <code>/generate-code</code>. If Ready: No, stop.</div>
   <div class="vstep"><strong>7–8. Tests</strong> — unit (hooks/utils) then integration (component + MSW). Only layers this ticket changed.</div>
@@ -345,7 +345,7 @@ Do these in order. Skip a test command only with **evidence** (no runner / nothi
 Example: 5 remotes that change → **5 PRs**. Same Jira on every title.
 
 1. Add **only** the folders this Jira needs (File → Add Folder to Workspace).  
-2. Run **`/cross-repo-ticket`**. Paste Jira (+ Confluence).  
+2. Run **`/cross-repo-ticket`**. Paste Jira (+ linked Confluence). Turn 1 reading → **stop** → Turn 2 plans after yes.  
 3. Get **one plan per repo** + numbered merge order (libraries first, SPAs last).  
 4. For **each** changing repo: Ready: Yes → `/generate-code` **in that repo** → tests → `/code-review` → `/final-report` → `/create-pr`.  
 5. Link all PR URLs on the Jira. Consumer PRs: **Depends on** producer PRs. Merge producers first.
@@ -356,8 +356,8 @@ If a required folder is missing, **stop**. Do not invent that service. Do not ad
 
 | Command | Parameters (what you paste) | Do | Don’t |
 |---------|-----------------------------|----|--------|
-| `/analyze-ticket` | Jira id + AC. Confluence PRD/SDR if you have it | Cite real paths; leftovers LIMITED; ask if Confluence is missing | Write code; invent Playwright; treat Jira as 100% of the spec |
-| `/cross-repo-ticket` | Same Jira. **Every involved folder open** | Stop if a folder is missing; producers first; N PRs | One PR for two remotes; add all of `C:\ICIMS` |
+| `/analyze-ticket` | Jira key + AC | Turn 1 **stop**; no link → search from Jira text; ask URL / paste / PDF only if that fails | Write code; plan in Turn 1; crawl a space; invent PRD/SDR |
+| `/cross-repo-ticket` | Same Jira. **Every involved folder open** | Turn 1 **stop**; producers first; N PRs | One PR for two remotes; add all of `C:\ICIMS` |
 | `/refine-analysis` | v1 analysis + bullet corrections | User corrections win; conflict table if chat ≠ code | Re-run full analyze unless Jira changed; edit `AGENTS.md` |
 | `/update-context` | Lasting convention (leads) | Update `AGENTS.md` first, then Copilot mirrors | Encode a Jira id; use this for one-ticket scope |
 | `/generate-code` | Approved plan (**Ready: Yes**) | Propose files, **stop**, then smallest IN SCOPE change | Edit before approval; LIMITED leftovers |
@@ -504,7 +504,7 @@ Reports: actual results only. Omit tokens if the tool did not show a count.
 ## 13. Homework (after class)
 
 1. Dry-run scaffold on **their** repo (no `--force`).  
-2. Run `/analyze-ticket` on one real Jira — stop at the Scope contract **and test-scope** (unit / integration / e2e or N/A + evidence); send to a lead.  
+2. Run `/analyze-ticket` on one real Jira — **stop after Turn 1**, send the reading to a lead; after yes, Turn 2 Scope + test-scope; send that too.  
 3. Do not mix context files into a product ticket PR.
 
 ---
@@ -533,7 +533,7 @@ SETUP (once per repo)
   Then     → fill [CONFIRM], checklist, lead commit
 
 TICKET
-  /analyze-ticket  → Scope: IN / OUT / LIMITED / IRRELEVANT
+  /analyze-ticket  → T1 reading (stop) → T2 Scope: IN / OUT / LIMITED / IRRELEVANT
   Other repo       → /cross-repo-ticket (all involved folders open; N PRs)
   Wrong scope      → /refine-analysis
   Code             → /generate-code

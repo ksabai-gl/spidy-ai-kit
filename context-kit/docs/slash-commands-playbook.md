@@ -71,10 +71,10 @@ Do these in order. Skip a test command only with **evidence** (no runner / no fi
 
 <div class="flow-v">
   <div class="vstep"><strong>1. Open this repo</strong> as the Cursor workspace root (not all of C:\ICIMS).</div>
-  <div class="vstep"><strong>2. /analyze-ticket</strong> — paste Jira. Add Confluence PRD/SDR if you have it (Jira is often ~30% of the spec). No code.</div>
-  <div class="vstep"><strong>3. Check Scope</strong> — IN / OUT / LIMITED / IRRELEVANT. Reject a plan with no OUT OF SCOPE. Guess = [INFERRED — CONFIRM].</div>
-  <div class="vstep"><strong>4. Other remotes?</strong> If LIMITED names other repos: add those folders → <code>/cross-repo-ticket</code> (see plan B). Else continue here.</div>
-  <div class="vstep"><strong>5. Wrong plan?</strong> <code>/refine-analysis</code> with v1 + corrections. Do not edit AGENTS.md for one ticket.</div>
+  <div class="vstep"><strong>2. /analyze-ticket Turn 1</strong> — paste Jira key. Fetch only linked Confluence pages (or paste one page). Restate AC/gaps. <strong>Stop.</strong> No plan yet. Jira is often ~30% of the spec.</div>
+  <div class="vstep"><strong>3. Accept or correct</strong> — yes / looks good / corrections. Then <strong>Turn 2</strong>: Scope contract + plan. Reject a plan with no OUT OF SCOPE. Guess = [INFERRED — CONFIRM].</div>
+  <div class="vstep"><strong>4. Other remotes?</strong> If LIMITED names other repos: add those folders → <code>/cross-repo-ticket</code> (same two turns; see plan B). Else continue here.</div>
+  <div class="vstep"><strong>5. Wrong plan?</strong> <code>/refine-analysis</code> with v1 + corrections (after Turn 2). Do not edit AGENTS.md for one ticket.</div>
   <div class="vstep"><strong>6. Ready: Yes?</strong> Then <code>/generate-code</code>. If Ready: No, stop.</div>
   <div class="vstep"><strong>7. /generate-unit-tests</strong> if hooks/utils changed.</div>
   <div class="vstep"><strong>8. /generate-integration-tests</strong> if component/provider/ref changed.</div>
@@ -94,7 +94,7 @@ Do these in order. Skip a test command only with **evidence** (no runner / no fi
 Example: 5 remotes that change → **5 PRs**. Same Jira on every title.
 
 1. Add **only** the folders this Jira needs (File → Add Folder to Workspace).  
-2. `/cross-repo-ticket` + Jira (+ Confluence).  
+2. `/cross-repo-ticket` + Jira (+ linked Confluence). Turn 1 reading → **stop** → Turn 2 per-repo plans after yes.  
 3. Get **one plan per repo** + numbered merge order (libraries first, SPAs last).  
 4. For **each** changing repo: Ready: Yes → `/generate-code` **in that repo** → tests → `/code-review` → `/final-report` → `/create-pr`.  
 5. Link all PR URLs on the Jira. Consumer PRs say **Depends on** producer PRs.  
@@ -110,15 +110,15 @@ If a required folder is missing, the command **stops**. Do not invent that servi
 
 | | |
 |--|--|
-| **Purpose** | Spec + Scope + test-scope + plan. **No code.** |
+| **Purpose** | Two turns: Jira + linked Confluence **reading**, then Scope + plan after yes. **No code.** |
 | **When** | Start of every non-trivial ticket in **this** repo |
-| **Input** | Jira (id, AC). Confluence PRD/SDR if you have it |
-| **Output** | Phase A/B/C, Scope contract, file map, P0 questions, Ready: Yes/No |
+| **Input** | Jira key. Confluence: linked pages, else search from Jira text — not a board or space |
+| **Output** | **Turn 1:** restated AC, Jira vs Confluence, questions. **Turn 2 (after yes):** Phase A/B/C, Scope contract, file map, P0, Ready: Yes/No |
 
-**How to use:** open this repo → run command → paste Jira → confirm Scope before any generate.
+**How to use:** open this repo → run command → paste Jira key → accept or correct the reading → then get Scope + plan.
 
-**Do:** cite real paths; mark leftovers LIMITED; ask if Confluence is missing.  
-**Don’t:** write code; invent Playwright; treat Jira as 100% of the spec; invent another repo.
+**Do:** stop after Turn 1; linked Confluence first, else search from Jira text; ask URL / paste / PDF only if search is empty/ambiguous.  
+**Don’t:** crawl a space; invent PRD/SDR; write the plan in Turn 1; treat Jira as 100% of the spec; add `/jira-analysis`.
 
 ---
 
@@ -126,15 +126,15 @@ If a required folder is missing, the command **stops**. Do not invent that servi
 
 | | |
 |--|--|
-| **Purpose** | One Jira, **2+ open repos** → one plan each, N PRs |
+| **Purpose** | One Jira, **2+ open repos** → two turns, then one plan each, N PRs |
 | **When** | Analyze leftover LIMITED in other remotes, or reviewer said “combine” |
 | **Input** | Jira + all involved folders in the workspace |
-| **Output** | Per-repo scope, merge order, Depends-on sentences |
+| **Output** | **Turn 1:** shared reading + repo list. **Turn 2 (after yes):** per-repo scope, merge order, Depends-on sentences |
 
-**How to use:** add folders → run command → paste Jira → do **not** generate a mixed patch.
+**How to use:** add folders → run command → paste Jira → accept reading → do **not** generate a mixed patch.
 
-**Do:** stop if a required folder is missing; producers first.  
-**Don’t:** add all of `C:\ICIMS`; one Bitbucket PR for two remotes; copy SPA files into a DC PR.
+**Do:** Turn 1 **stop**; stop if a required folder is missing; producers first.  
+**Don’t:** plan in Turn 1; add all of `C:\ICIMS`; one Bitbucket PR for two remotes; copy SPA files into a DC PR.
 
 ---
 
@@ -143,8 +143,8 @@ If a required folder is missing, the command **stops**. Do not invent that servi
 | | |
 |--|--|
 | **Purpose** | Correct v1 after PM/dev feedback. **No code. No AGENTS.md.** |
-| **When** | Scope/files/assumptions in v1 were wrong |
-| **Input** | v1 analysis + bullet corrections |
+| **When** | Scope/files/assumptions in Turn 2 were wrong |
+| **Input** | v1 analysis (after Turn 2) + bullet corrections |
 | **Output** | v1→v2 changelog, updated Scope, Ready for code |
 
 **Do:** user corrections win; conflict table if chat ≠ code.  
@@ -285,7 +285,7 @@ If a required folder is missing, the command **stops**. Do not invent that servi
 | Do | Don’t |
 |----|--------|
 | Open the owning repo (or all involved folders for cross-repo) | Parent `AGENTS.md` under `C:\ICIMS` that writes all code |
-| Scope contract before generate-code | Code from Jira paste alone |
+| Scope contract before generate-code | Code from Jira paste alone; plan in analyze Turn 1 |
 | N remotes that change → N PRs | One PR for two Git remotes |
 | N/A only with cited `package.json` / path | Invent e2e, files, or closed SPAs |
 | Keep failing new tests | Patch production to go green |
@@ -298,8 +298,10 @@ If a required folder is missing, the command **stops**. Do not invent that servi
 ## Quick order (board)
 
 ```
-/analyze-ticket
-  leftover other repos? → /cross-repo-ticket
+/analyze-ticket Turn 1 (Jira + linked Confluence) → stop
+  user accepts / corrections
+/analyze-ticket Turn 2 (Scope + plan)
+  leftover other repos? → /cross-repo-ticket (same two turns)
   scope wrong?          → /refine-analysis
 Ready: Yes              → /generate-code
                         → /generate-unit-tests

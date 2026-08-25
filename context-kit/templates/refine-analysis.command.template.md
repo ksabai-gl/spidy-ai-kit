@@ -1,6 +1,6 @@
 # Refine analysis — {{REPO_NAME}}
 
-Revise a prior **`/analyze-ticket`** output using developer/PM corrections. **No code, no file edits.**
+Revise a prior **`/analyze-ticket` Turn 2** (Scope + plan) using developer/PM corrections. **No code, no file edits.** Corrections before a plan exists stay on analyze Turn 1.
 
 **Follow** [`.github/prompts/refine-analysis.prompt.md`](../../.github/prompts/refine-analysis.prompt.md).
 
