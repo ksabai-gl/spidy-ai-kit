@@ -117,7 +117,7 @@ Once per repo (setup) is separate from every ticket (daily work).
       <li>Wrong plan? <code>/refine-analysis</code> (not a new guess)</li>
       <li><code>/generate-code</code> only after Ready: Yes</li>
       <li>Unit then integration on <em>changed</em> files</li>
-      <li><code>/code-review</code> then <code>/create-pr</code></li>
+      <li><code>/quality-gate</code> then <code>/code-review</code> then <code>/create-pr</code></li>
     </ul>
   </div>
   <div class="lane qa">
@@ -296,10 +296,11 @@ Context files apply in every phase. You **invoke** the commands.
 4. `/generate-code` — only after **Ready: Yes**  
 5. `/generate-unit-tests` then `/generate-integration-tests` (only layers this ticket changed)  
 6. `/generate-e2e-tests` **only** if `package.json` has playwright / cypress / selenium  
-7. `/code-review` — ticket files vs base  
-8. `/final-report` — after review; tests, coverage, findings, leftovers  
-9. `/create-pr` — one Git repo = one Bitbucket PR  
-10. Reviewer comments? `/address-review` — paste comments; **analysis first, fix after you approve**; re-run after push to re-verify  
+7. `/quality-gate` — live `package.json`; report; **stop** if fail; fix after yes **or** explicit continue-despite-fail  
+8. `/code-review` — ticket files vs base (not lint/test)  
+9. `/final-report` — after review; tests, coverage, findings, leftovers  
+10. `/create-pr` — one Git repo = one Bitbucket PR (`/quality-gate` passed **or** explicit waive)  
+11. Reviewer comments? `/address-review` — paste comments; **analysis first, fix after you approve**; re-run after push to re-verify  
 
 <div class="flow">
   <div class="step"><span class="n">1</span>Analyze</div>
@@ -310,7 +311,7 @@ Context files apply in every phase. You **invoke** the commands.
   <div class="arrow">→</div>
   <div class="step"><span class="n">4–5</span>Unit + integration</div>
   <div class="arrow">→</div>
-  <div class="step"><span class="n">6</span>Code review</div>
+  <div class="step"><span class="n">6</span>/quality-gate + review</div>
   <div class="arrow">→</div>
   <div class="step go"><span class="n">7–8</span>Report → PR</div>
 </div>
@@ -336,7 +337,7 @@ Do these in order. Skip a test command only with **evidence** (no runner / nothi
   <div class="vstep"><strong>6. Ready: Yes?</strong> Then <code>/generate-code</code>. If Ready: No, stop.</div>
   <div class="vstep"><strong>7–8. Tests</strong> — unit (hooks/utils) then integration (component + MSW). Only layers this ticket changed.</div>
   <div class="vstep"><strong>9. E2e</strong> — <code>/generate-e2e-tests</code> only if this repo already has Playwright/Cypress/Selenium.</div>
-  <div class="vstep"><strong>10–12. Ship</strong> — <code>/code-review</code> → <code>/final-report</code> → <code>/create-pr</code> (one remote = one Bitbucket PR).</div>
+  <div class="vstep"><strong>10–13. Ship</strong> — <code>/quality-gate</code> → <code>/code-review</code> → <code>/final-report</code> → <code>/create-pr</code> (one remote = one Bitbucket PR).</div>
 </div>
 <p class="cap">Lasting repo rule (leads, not a ticket): /update-context. Never --force scaffold to “refresh” AGENTS.md on job-dc / prime.</p>
 
@@ -347,7 +348,7 @@ Example: 5 remotes that change → **5 PRs**. Same Jira on every title.
 1. Add **only** the folders this Jira needs (File → Add Folder to Workspace).  
 2. Run **`/cross-repo-ticket`**. Paste Jira (+ linked Confluence). Turn 1 reading → **stop** → Turn 2 plans after yes.  
 3. Get **one plan per repo** + numbered merge order (libraries first, SPAs last).  
-4. For **each** changing repo: Ready: Yes → `/generate-code` **in that repo** → tests → `/code-review` → `/final-report` → `/create-pr`.  
+4. For **each** changing repo: Ready: Yes → `/generate-code` **in that repo** → tests → `/quality-gate` → `/code-review` → `/final-report` → `/create-pr`.  
 5. Link all PR URLs on the Jira. Consumer PRs: **Depends on** producer PRs. Merge producers first.
 
 If a required folder is missing, **stop**. Do not invent that service. Do not add every ATS repo “just in case.”
@@ -364,9 +365,10 @@ If a required folder is missing, **stop**. Do not invent that service. Do not ad
 | `/generate-unit-tests` | Changed hooks / utils | Propose tests, **stop**, then write after yes | Full UI trees; patch `src/` to go green |
 | `/generate-integration-tests` | Changed component / provider / ref | Propose tests, **stop**, then write after yes | Mix with the unit command |
 | `/generate-e2e-tests` | User flow **and** existing runner | Propose specs, **stop**, then write after yes | Add Playwright “because every app needs e2e” |
-| `/code-review` | Diff vs default branch | `file:line` findings vs `AGENTS.md` | Skip; patch files in the same turn |
+| `/quality-gate` | Live `package.json` | Re-read scripts; table; **stop** if fail; fix after yes **or** explicit continue-despite-fail | Invent Prettier/`sonar-scanner`; mix with `/code-review`; fix or continue in Turn 1 |
+| `/code-review` | Diff vs default branch | `file:line` findings vs `AGENTS.md`; gate passed **or** explicit waive | Run lint/test here; treat this command as a waive; patch files in the same turn |
 | `/final-report` | This run’s tests + review | Measured pass/fail; named leftovers | Invent tokens or “90% accuracy” |
-| `/create-pr` | Ticket-only branch | Draft, **stop**, fetch/pull/merge base, then open after yes | Mix kit files; `gh pr create` for Bitbucket; push stale |
+| `/create-pr` | Ticket-only branch | Draft, **stop**, gate passed **or** explicit waive, fetch/pull/merge base, then open after yes | Open PR on a failed gate without waive; mix kit files; `gh pr create` for Bitbucket; push stale |
 | `/address-review` | PR URL + pasted comments | Classify valid/invalid; **stop**; fix after yes | Implement every comment; apply a bad suggestion; auto-push |
 
 **Benefits of this path:** same sequence for every developer; scope visible before code; QA gets measured tests; leftovers labelled instead of faked.
@@ -405,7 +407,7 @@ The kit does **not** invent a new test stack. It uses **this repo’s** runner f
 3. **DC libraries** (job-dc): typically unit + integration. **No e2e** unless the repo already has it.  
 4. **SPAs:** e2e only if Playwright/Cypress/Selenium is already in `package.json`. Do not add Playwright “because every app needs e2e.”  
 5. New test fails against existing `src/` → **keep the failure** in the report. Do **not** patch production to go green. Developers own the product fix.  
-6. Before PR: validation gate — lint / test / build, `/code-review`, test-scope evidence (path or N/A + evidence).
+6. Before PR: `/quality-gate` from live `package.json` (stop if fail; fix after yes **or** explicit continue-despite-fail — do not invent Prettier or `sonar-scanner`), then `/code-review`, test-scope evidence (path or N/A + evidence). Sonar = CI after push if this repo has it.
 
 **Coverage:** report **measured** numbers from the run (example: `useSelections.ts` statements 100%). Do not invent a company-wide coverage %. Gate in job-dc-style libs is typically **>85% statements** on the files this ticket touched — confirm in that repo’s `AGENTS.md`.
 
@@ -539,6 +541,7 @@ TICKET
   Code             → /generate-code
   Tests            → unit (hooks) then integration (component+MSW)
                    → e2e only if this repo already has a runner
+  Quality gate     → /quality-gate  (stop if fail; fix after yes or explicit waive)
   Review           → /code-review
   Report           → /final-report
   PR               → /create-pr   (one Git repo = one PR)

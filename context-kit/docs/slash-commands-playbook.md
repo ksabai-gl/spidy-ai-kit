@@ -79,10 +79,11 @@ Do these in order. Skip a test command only with **evidence** (no runner / no fi
   <div class="vstep"><strong>7. /generate-unit-tests</strong> if hooks/utils changed.</div>
   <div class="vstep"><strong>8. /generate-integration-tests</strong> if component/provider/ref changed.</div>
   <div class="vstep"><strong>9. /generate-e2e-tests</strong> only if this repo already has Playwright/Cypress/Selenium.</div>
-  <div class="vstep"><strong>10. /code-review</strong> — ticket files vs base.</div>
-  <div class="vstep"><strong>11. /final-report</strong> — after review. Measured tests only.</div>
-  <div class="vstep"><strong>12. /create-pr</strong> — one Git remote = one Bitbucket PR. Ticket files only.</div>
-  <div class="vstep"><strong>13. /address-review</strong> — if reviewers comment. Paste comments. Analysis first; fix after you approve. Re-run after push to re-verify.</div>
+  <div class="vstep"><strong>10. /quality-gate</strong> — re-read <code>package.json</code> (scripts can change). Run lint / format if present / test / build. Table of pass/fail. If fail: propose fixes, <strong>stop</strong>. Fix after yes, <strong>or</strong> continue despite fail only if they say so explicitly. Do not invent Prettier or <code>sonar-scanner</code>.</div>
+  <div class="vstep"><strong>11. /code-review</strong> — ticket files vs base. Do not run lint/test here.</div>
+  <div class="vstep"><strong>12. /final-report</strong> — after review. Measured tests only.</div>
+  <div class="vstep"><strong>13. /create-pr</strong> — one Git remote = one Bitbucket PR. Ticket files only. <code>/quality-gate</code> passed <strong>or</strong> explicit waive.</div>
+  <div class="vstep"><strong>14. /address-review</strong> — if reviewers comment. Paste comments. Analysis first; fix after you approve. Re-run after push to re-verify.</div>
 </div>
 
 **Lasting repo rule (not a ticket):** `/update-context` (leads). Not a re-scaffold.
@@ -96,7 +97,7 @@ Example: 5 remotes that change → **5 PRs**. Same Jira on every title.
 1. Add **only** the folders this Jira needs (File → Add Folder to Workspace).  
 2. `/cross-repo-ticket` + Jira (+ linked Confluence). Turn 1 reading → **stop** → Turn 2 per-repo plans after yes.  
 3. Get **one plan per repo** + numbered merge order (libraries first, SPAs last).  
-4. For **each** changing repo: Ready: Yes → `/generate-code` **in that repo** → tests → `/code-review` → `/final-report` → `/create-pr`.  
+4. For **each** changing repo: Ready: Yes → `/generate-code` **in that repo** → tests → `/quality-gate` → `/code-review` → `/final-report` → `/create-pr`.  
 5. Link all PR URLs on the Jira. Consumer PRs say **Depends on** producer PRs.  
 6. Merge producers first. Do not merge a SPA that calls an API that is not published yet.
 
@@ -222,17 +223,31 @@ If a required folder is missing, the command **stops**. Do not invent that servi
 
 ---
 
+### `/quality-gate`
+
+| | |
+|--|--|
+| **Purpose** | Run this repo’s quality scripts and report pass/fail |
+| **When** | After tests, **before** `/code-review` |
+| **Input** | Live `package.json` (re-read every time — scripts can change) |
+| **Output** | Table: lint / format-if-present / test / build / Sonar. If fail: proposed fixes, **stop** |
+
+**Do:** use current scripts; skip missing ones; **stop** if fail; **fix** after yes; **continue despite fail** only on explicit waive (“continue anyway”).  
+**Don’t:** invent Prettier or `sonar-scanner`; mix with `/code-review`; edit or continue in Turn 1; treat “yes” or `/code-review` as a waive.
+
+---
+
 ### `/code-review`
 
 | | |
 |--|--|
 | **Purpose** | Ticket files vs base + `AGENTS.md` |
-| **When** | After tests, **before** `/final-report` |
+| **When** | After `/quality-gate` passed **or** explicit waive, **before** `/final-report` |
 | **Input** | Diff vs default branch |
 | **Output** | Approve / comments with `file:line` — not a pasted checklist |
 
-**Do:** scope, leftovers, host wiring called out.  
-**Don’t:** skip; pretend review happened; paste the review checklist into the report.
+**Do:** findings only; require `/quality-gate` passed this session **or** an explicit continue-despite-fail.  
+**Don’t:** run lint/test/build here; treat `/code-review` as a waive; pretend review happened; paste the review checklist into the report.
 
 ---
 
@@ -259,8 +274,8 @@ If a required folder is missing, the command **stops**. Do not invent that servi
 | **Input** | Ticket-only branch; PR base from `AGENTS.md` |
 | **Output** | PR with Summary, Scope, Test plan, Risk; Depends-on if consumer |
 
-**Do:** draft title/body → **stop** → after **yes**, `git fetch` + pull this branch + merge PR base, then push (no force) → open PR; same Jira id; ticket files only; if mixed branch, new `feat/<TICKET>-…` from base.  
-**Don’t:** open the PR in the first turn; push a stale branch; force-push through conflicts; `gh pr create` for Bitbucket; mix `AGENTS.md`/scaffold into a product PR; merge consumer before producer.
+**Do:** draft title/body → **stop** → after **yes**, `git fetch` + pull this branch + merge PR base, then push (no force) → open PR; same Jira id; ticket files only; if mixed branch, new `feat/<TICKET>-…` from base. `/quality-gate` passed **or** explicit waive.  
+**Don’t:** open the PR in the first turn; open a PR on a failed gate without an explicit waive; invent `sonar-scanner` or CI jobs; push a stale branch; force-push through conflicts; `gh pr create` for Bitbucket; mix `AGENTS.md`/scaffold into a product PR; merge consumer before producer.
 
 ---
 
@@ -287,7 +302,7 @@ If a required folder is missing, the command **stops**. Do not invent that servi
 | Open the owning repo (or all involved folders for cross-repo) | Parent `AGENTS.md` under `C:\ICIMS` that writes all code |
 | Scope contract before generate-code | Code from Jira paste alone; plan in analyze Turn 1 |
 | N remotes that change → N PRs | One PR for two Git remotes |
-| N/A only with cited `package.json` / path | Invent e2e, files, or closed SPAs |
+| N/A only with cited `package.json` / path | Invent e2e, Prettier, `sonar-scanner`, files, or closed SPAs |
 | Keep failing new tests | Patch production to go green |
 | Fill `[CONFIRM]`; human review | `--force` on rich job-dc / prime `AGENTS.md` |
 | Propose in chat, then wait for **yes** | Create/edit/push in the same turn as the analysis |
@@ -307,6 +322,7 @@ Ready: Yes              → /generate-code
                         → /generate-unit-tests
                         → /generate-integration-tests
                         → /generate-e2e-tests   (only if runner exists)
+                        → /quality-gate         (stop if fail; fix after yes or explicit continue-despite-fail)
                         → /code-review
                         → /final-report
                         → /create-pr

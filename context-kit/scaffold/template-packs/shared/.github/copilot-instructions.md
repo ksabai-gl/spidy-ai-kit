@@ -11,13 +11,13 @@ Mirror of root [`AGENTS.md`](../AGENTS.md). Update **AGENTS.md first**, then thi
 | Unit tests | `{{UNIT_TEST_CMD}}` |
 | E2e | `{{E2E_TEST_CMD}}` |
 
-Agent prompts: [`.github/prompts/`](prompts/). Same set as Cursor / Claude: analyze-ticket, cross-repo-ticket, refine-analysis, update-context, generate-code, generate-unit-tests, generate-integration-tests, final-report, code-review, create-pr, address-review.
+Agent prompts: [`.github/prompts/`](prompts/). Same set as Cursor / Claude: analyze-ticket, cross-repo-ticket, refine-analysis, update-context, generate-code, generate-unit-tests, generate-integration-tests, quality-gate, final-report, code-review, create-pr, address-review.
 
 ## Non-negotiables
 
 - Tests: import from **{{TEST_IMPORT}}**
 - i18n: `useTranslation(['{{I18N_NAMESPACE}}'])` — no hard-coded UI strings
-- Lint / test / build must pass before done
+- Quality gate: `/quality-gate` (this repo’s lint / test / build; format only if that script exists). **Stop** if fail; fix after yes **or** continue despite fail only on explicit waive. Sonar is CI, not a local `sonar-scanner` unless `package.json` has it. `/code-review` is separate.
 - {{ROUTER_NOTE}}
 
 ## AI commands — analyze first

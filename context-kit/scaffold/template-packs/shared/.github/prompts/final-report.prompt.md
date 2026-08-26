@@ -9,7 +9,7 @@ Follow [`.cursor/commands/final-report.md`](../../.cursor/commands/final-report.
 
 Produce a **final ticket report**. No code. Not a postmortem.
 
-After tests **and** `/code-review`. Then `/create-pr`.
+After tests, `/quality-gate`, **and** `/code-review`. Then `/create-pr`.
 
 Required sections: Summary, Scope delivered, Changes, Tests / validation, Metrics (actual numbers only — [docs/testing/quality-report.md](../../docs/testing/quality-report.md)), **Code review** (from the review that already ran — omit if skipped; do not paste the checklist), Risks / follow-ups, Ready for PR. Save `docs/reports/` for sharing.
 

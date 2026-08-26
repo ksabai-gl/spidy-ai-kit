@@ -33,7 +33,8 @@ Reusable prompts, templates, and a **scaffold script** for creating or updating 
 | `/generate-unit-tests` | Unit (hooks / utils) |
 | `/generate-integration-tests` | Integration (component + MSW) |
 | `/generate-e2e-tests` | E2e / automation (if repo has e2e runner) |
-| `/code-review` | Review ticket files vs base |
+| `/quality-gate` | Live `package.json` scripts; report; **stop** if fail; fix after yes **or** explicit continue-despite-fail |
+| `/code-review` | Review ticket files vs base (not lint/test) |
 | `/final-report` | Final ticket report after `/code-review` (includes review findings) |
 | `/create-pr` | Open PR |
 | `/address-review` | Reviewer comments → analyze first, stop; fix after approval. Re-run after push to re-verify |

@@ -100,7 +100,7 @@ flowchart LR
   T2 --> AGENTS[AGENTS.md + instructions]
   AGENTS --> Dev[Developer confirms Ready]
   Dev --> Impl[Implement after yes]
-  Impl --> Verify[yarn lint / test / build]
+  Impl --> Verify["/quality-gate"]
   Verify --> Review["/code-review"]
   Review --> Report["/final-report"]
   Report --> PR[Pull request]
@@ -220,7 +220,7 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 
 - [ ] Paste a sample Jira key into **`/analyze-ticket`** — Turn 1 restates the ticket and **stops** (no plan yet)
 - [ ] Ask AI to write a test — uses **`'test-utils'`**, not RTL directly
-- [ ] `yarn lint && yarn test && yarn build` still pass (no accidental codegen)
+- [ ] This repo’s quality gate from `package.json` still passes (lint / format if present / test / build — no accidental codegen)
 
 ---
 
@@ -239,8 +239,8 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 | 7 | Reproduce in **Storybook** or local app if possible |
 | 8 | **`/generate-code`** (or implement manually following plan) |
 | 9 | **`/generate-unit-tests`** then **`/generate-integration-tests`** |
-| 10 | Run **`yarn lint`**, **`yarn test`**, **`yarn build`** |
-| 11 | Run **`/code-review`** on the ticket-file diff |
+| 10 | Run **`/quality-gate`**. Re-read `package.json` (scripts can change). Report pass/fail. If fail: propose fixes → **stop**. **Fix** only after **yes**. **Continue despite fail** only if they say so **explicitly** (“continue anyway”). `yes` alone = fix, not waive. Do **not** invent Prettier or `sonar-scanner`. Sonar = CI after push if this repo has it. |
+| 11 | Run **`/code-review`** on the ticket-file diff (do not run lint/test here). If `/quality-gate` failed without an explicit waive, stop. |
 | 12 | Run **`/final-report`** (includes review findings) |
 | 13 | **`/create-pr`** → Bitbucket into **`master`** |
 
@@ -250,7 +250,7 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 |------|--------|
 | 1 | Stay in repo workspace (context auto-loaded) |
 | 2 | Point AI at specific file: “Fix X in `src/...` following AGENTS.md” |
-| 3 | Run tests + lint |
+| 3 | Run **`/quality-gate`** |
 | 4 | **`/code-review`** before PR |
 
 ### Workflow C — Copilot-only developer
@@ -353,20 +353,32 @@ If leftover is another Git repo: **LIMITED** — do not invent it. Add that fold
 
 ---
 
+### `/quality-gate`
+
+**Purpose:** Run this repo’s quality scripts. Separate from `/code-review`.
+
+**Follows:** `.cursor/commands/quality-gate.md`
+
+**Behavior:** Re-read `package.json` each time (scripts can change). Run lint / format-if-present / test / build. Table of pass/fail. If anything fails: propose the smallest fix → **stop**. **Fix** only after **yes**. **Continue despite fail** only if they say so **explicitly** (“continue anyway”). `yes` alone = fix, not waive. Do not invent Prettier or `sonar-scanner`. Do not patch `src/` to make tests pass unless the user approved that product fix.
+
+**When:** After tests, before `/code-review`.
+
+---
+
 ### `/code-review`
 
-**Purpose:** Pre-PR review against repo rules.
+**Purpose:** Pre-PR review against repo rules. Does **not** run lint/test/build.
 
 **Checks (typical):**
 
+- `/quality-gate` passed this session **or** explicit continue-despite-fail
 - Matches `AGENTS.md` conventions
 - Tests use `'test-utils'`
 - i18n: no hard-coded strings
 - No hand-edited `package.json` exports (DC libs)
-- Lint / types / tests considered
 - Scope minimal — no drive-by refactors
 
-**When:** After tests, before `/final-report`. Findings go into the final report.
+**When:** After `/quality-gate` passed **or** an explicit waive, before `/final-report`. Findings go into the final report.
 
 ---
 
@@ -440,6 +452,7 @@ If leftover is another Git repo: **LIMITED** — do not invent it. Add that fold
 **Key behavior:**
 
 - Draft the PR (branch, title, body) and **stop**. Create the branch, commit, push, or open the PR only after **yes**
+- `/quality-gate` passed this session **or** the user **explicitly** waived. Failed gate + `/create-pr` is not a waive. List waived failures in the PR body. Do not invent `sonar-scanner`; Sonar is CI after push if this repo has it
 - After yes: `git fetch`, `git pull --ff-only` if the branch is on the remote, `git merge origin/<PR base>`. Conflicts → stop. Then push (no `--force`) and open the PR
 - If the branch mixes ticket work + agent/docs commits, **propose** `feat/<TICKET>-<slug>` from `master` with ticket-only files — do not create it until approved
 - Uses Bitbucket REST / UI — **not** `gh pr create`
@@ -519,7 +532,7 @@ Ask both: “Write a test for this feature.”
 - Work with **repo root** as workspace folder
 - **`/analyze-ticket`** before non-trivial work
 - Update **`AGENTS.md` first**, then Copilot mirrors
-- Run **`yarn lint`**, **`yarn test`**, **`yarn build`** before claiming done
+- Run **`/quality-gate`** before `/code-review` — live `package.json` scripts; **stop** if fail; fix after yes **or** explicit continue-despite-fail; do not invent Prettier or `sonar-scanner`
 - Keep **skills minimal** — remove unused ones
 - Mark unknowns **`[INFERRED — CONFIRM]`** in plans
 
@@ -666,7 +679,7 @@ NEW TICKET
   5. /generate-code (only if Ready: Yes)
   6. /generate-unit-tests
   7. /generate-integration-tests
-  8. yarn lint/test/build
+  8. /quality-gate (re-read package.json; stop if fail; fix after yes or explicit continue-despite-fail)
   9. /code-review
   10. /final-report
   11. /create-pr

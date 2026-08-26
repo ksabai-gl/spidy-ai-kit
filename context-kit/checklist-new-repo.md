@@ -30,12 +30,14 @@ Use after bootstrap prompt (human + AI) or manual setup.
 - [ ] `.cursor/commands/final-report.md`
 - [ ] `.cursor/commands/create-pr.md`
 - [ ] `.cursor/commands/address-review.md`
+- [ ] `.cursor/commands/quality-gate.md`
 - [ ] `.cursor/commands/code-review.md`
 - [ ] `.claude/commands/` mirrors of the same commands
 - [ ] `.github/copilot-instructions.md`
 - [ ] `.github/prompts/analyze-ticket.prompt.md`
 - [ ] `.github/prompts/cross-repo-ticket.prompt.md`
 - [ ] `.github/prompts/refine-analysis.prompt.md`
+- [ ] `.github/prompts/quality-gate.prompt.md`
 - [ ] `.github/prompts/code-reviewer.prompt.md`
 - [ ] `.github/prompts/code-generator.prompt.md`
 - [ ] `.github/prompts/unit-test-generator.prompt.md`
@@ -77,9 +79,7 @@ Use after bootstrap prompt (human + AI) or manual setup.
 - [ ] `/refine-analysis` with v1 + corrections → updated Scope contract, no AGENTS.md edit
 - [ ] `/analyze-ticket` + sample Jira → real file paths, P0 questions
 - [ ] Ask AI for a test snippet → uses `'test-utils'` (or repo convention)
-- [ ] `yarn lint` passes
-- [ ] `yarn test` passes
-- [ ] `yarn build` passes
+- [ ] `/quality-gate` (live `package.json` lint / format if present / test / build — skip a script that does not exist; **stop** if fail; fix after yes **or** explicit continue-despite-fail)
 - [ ] No stale `.sync-domain-component-agent-config.json`
 
 ---

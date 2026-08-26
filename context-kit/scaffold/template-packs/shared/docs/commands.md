@@ -16,7 +16,7 @@ See package.json scripts — [CONFIRM and document key scripts here].
 4. **Ready: Yes** → `/generate-code`  
 5. `/generate-unit-tests` then `/generate-integration-tests` (only layers this ticket changed)  
 6. `/generate-e2e-tests` **only** if this repo already has playwright/cypress/selenium  
-7. `/code-review` → `/final-report` → `/create-pr` (one Git remote = one Bitbucket PR)  
+7. `/quality-gate` (live `package.json`; report; **stop** if fail; fix after yes **or** explicit continue-despite-fail) → `/code-review` → `/final-report` → `/create-pr`  
 8. Reviewer comments? `/address-review` (paste comments) — **analysis only until you approve**. Re-run after push to re-verify.
 
 Lasting repo rule (leads): `/update-context`.
@@ -31,8 +31,9 @@ Lasting repo rule (leads): `/update-context`.
 | `/generate-unit-tests` | Changed hooks/utils | Propose tests, **stop**, then write after yes | Patch `src/` to go green |
 | `/generate-integration-tests` | Changed UI/provider | Propose tests, **stop**, then write after yes | Mix with unit command |
 | `/generate-e2e-tests` | Flow + existing runner | Propose specs, **stop**, then write after yes | Invent Playwright |
-| `/code-review` | Diff vs base | `file:line` vs `AGENTS.md` | Skip; patch files in the same turn |
+| `/quality-gate` | This repo’s `package.json` | Re-read scripts; run; table; **stop** if fail; fix after yes **or** explicit continue-despite-fail | Invent Prettier/`sonar-scanner`; mix with `/code-review`; fix or continue in Turn 1 |
+| `/code-review` | Diff vs base | Findings `file:line` vs `AGENTS.md`; gate passed **or** explicit waive | Run lint/test here; treat this command as a waive; patch files in the same turn |
 | `/final-report` | Measured test output | Named leftovers | Invent tokens / % |
-| `/create-pr` | Ticket-only branch | Draft PR, **stop**, sync (fetch/pull/merge base), then open after yes | Mix kit files into a product PR; push stale; force-push |
+| `/create-pr` | Ticket-only branch | Draft PR, **stop**, gate passed **or** explicit waive, sync, then open after yes | Open PR on a failed gate without waive; invent CI jobs; mix kit files; force-push |
 | `/address-review` | PR URL + pasted comments | Classify valid/invalid; **stop**; fix after yes | Implement every comment; apply a bad suggestion; auto-push |
 

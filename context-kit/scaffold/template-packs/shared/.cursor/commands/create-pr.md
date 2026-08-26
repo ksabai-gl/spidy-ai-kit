@@ -4,6 +4,8 @@ PR base: **`{{PR_BASE}}`** · Bitbucket: **{{BITBUCKET_PROJECT}}** / **{{BITBUCK
 
 Include **AI validation** section from [validation-gate.md](../../docs/testing/validation-gate.md).
 
+**Quality gate:** this PR requires `/quality-gate` this session. If it **failed**, do **not** open the PR unless the user **explicitly** waived (“continue anyway” / “proceed with failures”). A failed gate + `/create-pr` is **not** a waive. List waived failures in the PR body. If the gate was skipped, **stop**. SonarQube = **CI after push** if this repo has it — do not invent `sonar-scanner`. `/code-review` is separate (findings, not scripts).
+
 Follow **{{REFERENCE_REPO}}** create-pr prompt for full template.
 
 **HARD GATE:** Show branch, title, and PR body draft → **stop**. Create a branch, commit, push, or open the PR only after **yes / apply / go**.

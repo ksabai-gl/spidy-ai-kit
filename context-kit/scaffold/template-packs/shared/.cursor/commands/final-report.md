@@ -8,7 +8,7 @@ No file edits unless the user asks to save the report. Do not `git commit` or `g
 
 After `/generate-code` + tests (and e2e if this repo has them) **and** `/code-review`.
 
-Order: tests → `/code-review` → **`/final-report`** → `/create-pr`.
+Order: tests → `/quality-gate` → `/code-review` → **`/final-report`** → `/create-pr`.
 
 ## Output (required)
 
@@ -31,7 +31,8 @@ One paragraph: problem → change → result.
 | Unit | path + coverage % | pass/fail |
 | Component | path | pass/fail |
 | E2e | path or N/A | |
-| Lint / build | commands | pass/fail |
+| Lint / format / build | commands from `package.json` | pass/fail **or** fail + explicit waive |
+| Sonar / CI | pipeline result or N/A + evidence | |
 | Manual QA | steps or N/A | |
 
 ## Metrics
@@ -51,7 +52,7 @@ If `/code-review` was skipped, **omit this section** — do not write N/A or inv
 - …
 
 ## Ready for PR
-Yes | No — blockers: … (use the code-review verdict)
+Yes | No — blockers: … (use the code-review verdict; if `/quality-gate` failed, only Yes if the user explicitly waived)
 ```
 
 Ground in git diff + test output + the review that already ran. Mark guesses `[INFERRED — CONFIRM]`.

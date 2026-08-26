@@ -12,7 +12,7 @@ Every slash command: [command-rules.md](./command-rules.md) — analyze this rep
 4. `/generate-code` **in the owning repo**
 5. [Validation gate](./testing/validation-gate.md)
 6. `/generate-unit-tests` then `/generate-integration-tests` · {{GENERATE_E2E_COMMAND}}
-7. `/code-review` (ticket files vs base)
+7. `/quality-gate` (live `package.json`; **stop** if fail; fix after yes **or** explicit continue-despite-fail) then `/code-review` (ticket files vs base)
 8. `/final-report` (includes review findings) → `/create-pr` → **{{PR_BASE}}**  
 9. Reviewer comments → `/address-review` (analyze first, stop until you approve; re-run after push)
 

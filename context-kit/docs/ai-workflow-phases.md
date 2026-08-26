@@ -151,7 +151,8 @@ Every slash command is written for **all three tools**:
 | `/generate-unit-tests` | Hooks / utils only |
 | `/generate-integration-tests` | Component + provider + MSW |
 | `/generate-e2e-tests` | Only if this repo already has an e2e runner |
-| `/code-review` | Ticket files vs base |
+| `/quality-gate` | Live `package.json` scripts; report; **stop** if fail; fix after yes **or** explicit continue-despite-fail |
+| `/code-review` | Ticket files vs base (not lint/test) |
 | `/final-report` | Delivery report **after** code review (tests, coverage, findings) |
 | `/create-pr` | PR (Bitbucket in job-dc: into `master`; ticket-only branch if mixed) |
 | `/address-review` | Reviewer comments → classify, **stop for approval**, then fix this repo, optional push. Re-run after push to re-verify |
@@ -198,10 +199,11 @@ Context files apply in **every** phase. You **invoke** commands.
 4. `/generate-code` (only after **Ready: Yes**)  
 5. `/generate-unit-tests` then `/generate-integration-tests` (only layers this ticket changed)  
 6. `/generate-e2e-tests` **only** if `package.json` has playwright/cypress/selenium  
-7. `/code-review`  
-8. `/final-report` (includes review findings)  
-9. `/create-pr`  
-10. Reviewer comments? `/address-review` (analyze first; fix only after you approve; re-run after push to re-verify)
+7. `/quality-gate` (live `package.json`; report; fix after yes if fail)  
+8. `/code-review`  
+9. `/final-report` (includes review findings)  
+10. `/create-pr`  
+11. Reviewer comments? `/address-review` (analyze first; fix only after you approve; re-run after push to re-verify)
 
 ### 6.1 Execution plan — single repo (do in this order)
 
@@ -214,7 +216,7 @@ Context files apply in **every** phase. You **invoke** commands.
 7. **`/generate-unit-tests`** if hooks/utils changed.  
 8. **`/generate-integration-tests`** if component/provider/ref changed.  
 9. **`/generate-e2e-tests`** only if this repo already has that runner.  
-10. **`/code-review`** then **`/final-report`** then **`/create-pr`**. One remote = one Bitbucket PR.  
+10. **`/quality-gate`** then **`/code-review`** then **`/final-report`** then **`/create-pr`**. One remote = one Bitbucket PR. Gate: re-read `package.json`; **stop** if fail; **fix** after yes, or **continue despite fail** only if they say so explicitly. Do not invent Prettier or `sonar-scanner`.  
 11. Reviewer comments? **`/address-review`**. First response is **analysis only**. After you approve, it fixes. After you push, run it again (or `/code-review`) to re-verify.
 
 Lasting convention (leads, not a ticket): **`/update-context`**.
@@ -224,7 +226,7 @@ Lasting convention (leads, not a ticket): **`/update-context`**.
 1. Add **only** the folders this Jira needs.  
 2. **`/cross-repo-ticket`** + Jira (+ linked Confluence). Turn 1 reading → **stop** → Turn 2 plans after yes.  
 3. Get one plan per repo + numbered merge order (libraries first, SPAs last).  
-4. For **each** changing repo: Ready: Yes → generate-code **in that repo** → tests → review → report → create-pr.  
+4. For **each** changing repo: Ready: Yes → generate-code **in that repo** → tests → `/quality-gate` → review → report → create-pr.  
 5. Link all PR URLs on the Jira. Consumers: **Depends on** producer PRs. Merge producers first.
 
 If a required folder is missing, **stop**. Do not invent that service. N remotes that change → **N PRs**.
@@ -241,9 +243,10 @@ If a required folder is missing, **stop**. Do not invent that service. N remotes
 | `/generate-unit-tests` | Changed hooks/utils | Honest unit coverage | Propose tests, **stop**, then write after yes | Patch `src/` to go green; e2e |
 | `/generate-integration-tests` | Changed UI/provider | Wired behaviour + MSW | Propose tests, **stop**, then write after yes | Mix with unit command |
 | `/generate-e2e-tests` | Flow **and** existing runner | Browser proof if tool exists | Propose specs, **stop**, then write after yes | Add Playwright on a DC with none |
-| `/code-review` | Diff vs base | Findings before the report | `file:line` comments | Skip; patch files in the same turn |
+| `/quality-gate` | Live `package.json` | Honest lint/test/build | Re-read scripts; **stop** if fail; fix after yes **or** explicit continue-despite-fail | Invent Prettier/`sonar-scanner`; mix with `/code-review`; fix or continue in Turn 1 |
+| `/code-review` | Diff vs base | Findings before the report | `file:line` comments; gate passed **or** explicit waive | Run lint/test here; treat this command as a waive; patch files in the same turn |
 | `/final-report` | Measured test output | QA evidence | 83/83 if you ran it | Invent tokens / % |
-| `/create-pr` | Ticket-only branch | One Bitbucket PR | Draft, **stop**, fetch/pull/merge base, then open after yes | Mix kit files; `gh` for Bitbucket; push stale |
+| `/create-pr` | Ticket-only branch | One Bitbucket PR | Draft, **stop**, gate passed **or** explicit waive, fetch/pull/merge base, then open after yes | Open PR on a failed gate without waive; mix kit files; `gh` for Bitbucket; push stale |
 | `/address-review` | PR URL + pasted comments | Correct only valid comments | Classify; **stop**; fix after yes | Implement every comment; apply a bad suggestion; auto-push |
 
 ```mermaid
@@ -262,7 +265,8 @@ flowchart TD
   Scope -->|Yes| Code["/generate-code"]
   Code --> Unit["/generate-unit-tests"]
   Unit --> Integ["/generate-integration-tests"]
-  Integ --> Review["/code-review"]
+  Integ --> Gate["/quality-gate"]
+  Gate --> Review["/code-review"]
   Review --> Report["/final-report"]
   Report --> PR["/create-pr"]
   PR --> Comments{Reviewer comments?}
@@ -350,6 +354,7 @@ TICKET
   Repo rule changed    → /update-context (leads)
   Code                 → /generate-code
   Tests                → unit then integration (e2e only if runner exists)
+  Quality gate         → /quality-gate (stop if fail; fix after yes or explicit waive)
   Review               → /code-review
   Report               → /final-report
   PR                   → /create-pr

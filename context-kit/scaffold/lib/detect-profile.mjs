@@ -30,6 +30,21 @@ function fileExists(root, rel) {
   return fs.existsSync(path.join(root, rel)) && fs.statSync(path.join(root, rel)).isFile();
 }
 
+function detectFormatScript(scriptKeys) {
+  const order = ['format:check', 'prettier:check', 'check-format', 'lint:prettier', 'format', 'prettier'];
+  return order.find((k) => scriptKeys.includes(k)) || null;
+}
+
+function fileContains(root, rel, needle) {
+  try {
+    const full = path.join(root, rel);
+    if (!fs.existsSync(full) || !fs.statSync(full).isFile()) return false;
+    return fs.readFileSync(full, 'utf8').toLowerCase().includes(needle.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 function globExists(root, pattern) {
   // simple: check common paths for pattern intent
   return false;
@@ -193,6 +208,14 @@ export function detectProfile(repoPath) {
     folders,
     srcTopLevel: srcDirs,
     scripts: Object.keys(scripts),
+    qualityGate: {
+      formatScript: detectFormatScript(Object.keys(scripts)),
+      hasSonar:
+        fileExists(root, 'sonar-project.properties') ||
+        Object.keys(scripts).some((k) => k === 'sonar' || k.startsWith('sonar:')) ||
+        fileContains(root, 'bitbucket-pipelines.yml', 'sonar') ||
+        fileContains(root, 'Jenkinsfile', 'sonar'),
+    },
     git: {
       remote,
       bitbucketProject: bb.project,

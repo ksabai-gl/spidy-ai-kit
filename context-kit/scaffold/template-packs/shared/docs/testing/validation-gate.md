@@ -2,13 +2,19 @@
 
 **Rule:** No AI PR without completing checked **Test scope** items from `/analyze-ticket`.
 
+## Quality gate — `/quality-gate`
+
+{{QUALITY_GATE_CHECKLIST}}
+
+Re-read `package.json` each run (scripts can change). If any **local** checkbox fails: report → **stop**. **Fix** only after **yes**. **Continue despite fail** only if the user says so **explicitly** (not implied by `/code-review` or `/create-pr`). Do not treat `/code-review` as a substitute. Do not open a PR unless passed **or** explicitly waived.
+
 ## Always
 
-- [ ] `yarn lint` / test / build (or repo equivalent)
-- [ ] `/code-review`
+- [ ] `/quality-gate` (this repo’s scripts only)
+- [ ] `/code-review` (findings only — separate command)
 - [ ] Test scope evidence in PR
 
-**N/A:** only after you searched this repo (`package.json` + folders). Cite evidence. Do not invent a missing layer. Do not list extra slash commands that do not apply.
+**N/A:** only after you searched this repo (`package.json` + folders). Cite evidence. Do not invent a missing layer (Prettier, Sonar scanner, e2e). Do not list extra slash commands that do not apply.
 
 ## Test scope checklist (in PR)
 
@@ -22,7 +28,7 @@
 ## Flow
 
 ```
-/analyze-ticket (reading → yes → plan) → (approve) /generate-code → (approve) /generate-unit-tests → (approve) /generate-integration-tests → /code-review → /final-report → (approve) /create-pr → /address-review (analyze; approve before fix; re-run to re-verify)
+/analyze-ticket (reading → yes → plan) → (approve) /generate-code → (approve) tests → /quality-gate (report; fix after yes **or** explicit continue-despite-fail) → /code-review → /final-report → (approve) /create-pr → CI Sonar if this repo has it → /address-review
 ```
 
 Unit: **{{UNIT_TEST_RUNNER}}** · E2e: **{{E2E_TEST_RUNNER}}**

@@ -38,7 +38,7 @@ Create/update:
 
 - `AGENTS.md`, `CLAUDE.md`, `docs/commands.md`, `docs/common-tasks.md`, `docs/ai-assisted-development.md`
 - `src/**/AGENTS.md` for major areas (api, components, hooks, test-utils, stories — as applicable)
-- `.cursor/commands/` + `.claude/commands/` + `.github/prompts/` (always all three): analyze-ticket, cross-repo-ticket, refine-analysis, update-context, code-review, generate-code, generate-unit-tests, generate-integration-tests, final-report, create-pr
+- `.cursor/commands/` + `.claude/commands/` + `.github/prompts/` (always all three): analyze-ticket, cross-repo-ticket, refine-analysis, update-context, quality-gate, code-review, generate-code, generate-unit-tests, generate-integration-tests, final-report, create-pr
 - `.github/copilot-instructions.md`, `.github/instructions/`
 - `docs/testing.md` + unit-test doc for detected runner (Vitest/Jest/Mocha)
 - **Skills:** optional — recommend 0–3 based on repo; see org examples if any

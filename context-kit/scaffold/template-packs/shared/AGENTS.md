@@ -43,7 +43,7 @@ Full: [docs/command-rules.md](docs/command-rules.md)
 4. Do **not** suggest extra slash commands unless they apply to this repo **and** this ticket.
 5. If nothing relevant: say what you checked + ask — do not hallucinate or create placeholders.
 6. **Test commands do not change production code.** Keep failing tests in the report; developers own the product fix.
-7. **Human approval before create / edit.** Slash command ≠ permission to change files. Propose in chat, **stop**, wait for **yes / apply / go**. `/address-review`: classify comments first — they can be wrong.
+7. **Human approval before create / edit.** Slash command ≠ permission to change files. Propose in chat, **stop**, wait for **yes / apply / go**. `/quality-gate` and `/address-review`: report first — they can be wrong to auto-fix.
 8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. Before push or `/create-pr`: fetch, pull this branch, merge `origin/{{PR_BASE}}`; stop on conflicts.
 
 ## Skills (optional — not required for context)
@@ -66,7 +66,8 @@ Suggested: {{SKILLS_SUGGESTED}}
 | `/generate-unit-tests` | Unit (hooks / utils) |
 | `/generate-integration-tests` | Integration (component + MSW) |
 | {{GENERATE_E2E_COMMAND}} | E2e / browser automation |
-| `/code-review` | Review ticket files vs base |
+| `/quality-gate` | Live `package.json` scripts; report; **stop** if fail; fix after yes **or** explicit continue-despite-fail |
+| `/code-review` | Review ticket files vs base (not lint/test) |
 | `/final-report` | Final ticket report after `/code-review` (includes review findings) |
 | `/create-pr` | PR → **{{PR_BASE}}** |
 | `/address-review` | Reviewer comments → **analyze first, stop**; fix only after approval. Re-run to re-verify |

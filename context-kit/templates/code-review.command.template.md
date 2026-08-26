@@ -14,7 +14,7 @@ Read [`AGENTS.md`](../../AGENTS.md) and relevant `src/**/AGENTS.md`.
 - [ ] API/query changes follow TanStack Query patterns
 - [ ] Stories updated for UI changes (CSF3 + MSW if applicable)
 - [ ] Scope minimal — no unrelated refactors
-- [ ] `yarn lint`, `yarn test`, `yarn build` expected to pass
+- [ ] `/quality-gate` passed this session — do not re-run lint/test here; do not invent Prettier or `sonar-scanner`
 
 ## Output
 

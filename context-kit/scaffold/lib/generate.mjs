@@ -32,6 +32,34 @@ export function renderTemplate(content, vars) {
   return out;
 }
 
+function runPrefix(packageManager) {
+  if (packageManager === 'yarn') return 'yarn';
+  if (packageManager === 'pnpm') return 'pnpm';
+  return 'npm run';
+}
+
+/** Checkboxes from this repo's package.json — do not invent tools. */
+export function buildQualityGateChecklist(profile) {
+  const scripts = profile.scripts || [];
+  const run = runPrefix(profile.packageManager);
+  const lines = [
+    'Scripts from this repo’s `package.json` (re-read each run — they can change). Do **not** invent a tool that is not here.',
+  ];
+  if (scripts.includes('lint')) lines.push(`- [ ] \`${run} lint\``);
+  const formatScript = profile.qualityGate?.formatScript;
+  if (formatScript) lines.push(`- [ ] \`${run} ${formatScript}\``);
+  if (scripts.includes('test')) lines.push(`- [ ] \`${run} test\` (must pass)`);
+  if (scripts.includes('build')) lines.push(`- [ ] \`${run} build\``);
+  if (profile.qualityGate?.hasSonar) {
+    lines.push(
+      '- [ ] **CI quality gate (SonarQube)** — after push, paste the pipeline result. Do **not** run `sonar-scanner` unless it is a script in `package.json`.',
+    );
+  } else {
+    lines.push('- [ ] SonarQube — **N/A** (no sonar config/script in this repo; cite evidence)');
+  }
+  return lines.join('\n');
+}
+
 export function buildTemplateVars(profile) {
   const testImport = profile.testing.unit === 'vitest' ? "'test-utils'" : '[CONFIRM test helper path]';
   const unitCmd = profile.scripts.includes('test') ? 'yarn test' : '[CONFIRM]';
@@ -81,6 +109,7 @@ export function buildTemplateVars(profile) {
     GENERATE_E2E_COMMAND: profile.testing.e2e !== 'none' ? '/generate-e2e-tests' : '(skip — no e2e runner)',
     ROUTER_NOTE: profile.stack.tanstackRouter ? 'Run `yarn generate-routes` after route changes.' : '',
     I18N_NAMESPACE: profile.repoName,
+    QUALITY_GATE_CHECKLIST: buildQualityGateChecklist(profile),
   };
 }
 
@@ -101,6 +130,8 @@ export function formatProfileYaml(profile) {
     `packageManager: ${profile.packageManager}`,
     `unitTest: ${profile.testing.unit}`,
     `e2eTest: ${profile.testing.e2e}`,
+    `formatScript: ${profile.qualityGate?.formatScript || 'none'}`,
+    `hasSonar: ${profile.qualityGate?.hasSonar ? 'yes' : 'no'}`,
     `prBase: ${profile.prBase}`,
     `bitbucket: ${profile.git.bitbucketProject}/${profile.git.bitbucketRepo}`,
     `suggestedSkills: [${profile.suggestedSkills.join(', ')}]`,
