@@ -2,7 +2,7 @@
 
 Follow [docs/command-rules.md](../../docs/command-rules.md). Same command in Claude and Copilot. Copilot: [`.github/prompts/analyze-ticket.prompt.md`](../../.github/prompts/analyze-ticket.prompt.md).
 
-**HARD GATE:** Do **not** add `/jira-analysis`. This command has **two turns**. Calling `/analyze-ticket` is **not** approval to write the implementation plan.
+**HARD GATE:** Do **not** add `/jira-analysis`. This command has **two turns**. Calling `/analyze-ticket` is **not** approval to write the implementation plan. After Turn 1 the user can correct the reading **now** before Turn 2.
 
 **Turn 1 — reading only.** This Jira, then Confluence: **linked pages first**; if none, **search from the Jira text** (not the whole space). Restate the ticket. **Stop.** No Scope contract, no file map, no implementation steps, no Ready: Yes.
 
@@ -58,9 +58,10 @@ Apply accepted corrections. Then:
 - Work phase A/B/C
 - **Scope contract** (IN / OUT / LIMITED / IRRELEVANT) — reject a plan with no OUT OF SCOPE
 - **Test scope** checkboxes (or N/A + evidence)
-- File map — cite paths that exist in **this** repo
-- Implementation plan (this repo only)
-- Ready for `/generate-code`: Yes | No
+- File map — cite paths that **exist** in **this** repo only. No extra files “just in case.”
+- Implementation plan (this repo only) — smallest steps; reuse existing modules
+- Ready for `/generate-code`: **Yes** only if P0 questions are answered and Confluence (or explicit Jira-only) is enough. If not: **Ready: No**, list **Need from you**, **stop**
+- If you found a **lasting** repo convention (not this Jira): **ask** whether to run `/update-context`. Do not edit `AGENTS.md` here.
 
 If leftover is another Git repo: **LIMITED**. Do not invent that repo. If **all** involved folders are in the workspace, run **`/cross-repo-ticket`**. If any are missing, tell the user to add them. N remotes that change → N PRs, same Jira.
 
@@ -74,6 +75,8 @@ If leftover is another Git repo: **LIMITED**. Do not invent that repo. If **all*
 - Treat Jira as the full spec
 - Invent Confluence/PRD/SDR/standards when search found nothing useful
 - Skip Confluence search just because the Jira has **no link**
+- Ready: Yes while open questions or contradictions remain
+- A file map of new folders that do not exist in this repo
 
 ## Jira ticket
 

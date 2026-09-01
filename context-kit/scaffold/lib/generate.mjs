@@ -50,6 +50,20 @@ export function buildQualityGateChecklist(profile) {
   if (formatScript) lines.push(`- [ ] \`${run} ${formatScript}\``);
   if (scripts.includes('test')) lines.push(`- [ ] \`${run} test\` (must pass)`);
   if (scripts.includes('build')) lines.push(`- [ ] \`${run} build\``);
+  const auditScript = ['audit', 'security', 'veracode'].find((k) => scripts.includes(k));
+  if (auditScript) {
+    lines.push(`- [ ] \`${run} ${auditScript}\` (high/critical; **60s max** — timeout = skipped, not fail)`);
+  } else {
+    const auditCmd =
+      profile.packageManager === 'pnpm'
+        ? '`pnpm audit --audit-level high --prod`'
+        : profile.packageManager === 'npm'
+          ? '`npm audit --omit=dev --audit-level=high`'
+          : '`yarn npm audit --environment production --severity high` (Yarn Berry) or `yarn audit --groups dependencies --level high` (Yarn 1)';
+    lines.push(
+      `- [ ] **Dependency advisories** (high/critical) — ${auditCmd}. **60s max.** Timeout / no network = skipped (not fail). Do not install. Do not invent Veracode.`,
+    );
+  }
   if (profile.qualityGate?.hasSonar) {
     lines.push(
       '- [ ] **CI quality gate (SonarQube)** — after push, paste the pipeline result. Do **not** run `sonar-scanner` unless it is a script in `package.json`.',

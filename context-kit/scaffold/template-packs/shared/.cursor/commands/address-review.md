@@ -8,7 +8,7 @@ Follow [docs/command-rules.md](../../docs/command-rules.md). Same command in Cla
 
 Calling **`/address-review` is not approval to edit.** Reviewer comments and Bitbucket “suggested changes” can be **wrong**.
 
-**Turn 1 — analyze only.** Fetch or read the comments. For **each** comment, output a table, then **stop**. Do not edit, commit, or push.
+**Turn 1 — analyze only.** Fetch or read the comments. For **each** comment, output a table (**Will apply** / skip / push back), then **stop**. Do not edit, commit, or push. The user can change which rows to apply **now**.
 
 | Comment (file:line + author) | Valid? | Why (cite a path) | Proposal |
 |------------------------------|--------|-------------------|----------|
@@ -16,7 +16,7 @@ Calling **`/address-review` is not approval to edit.** Reviewer comments and Bit
 
 **Partial** = intent is right, suggested code is wrong (propose the correct fix).
 
-**Turn 2 — after the user says yes / apply / go / implement.** Do only the rows they approved, in **one pass**. Ticket files only. Run the matching tests. Show the diff. **Do not push** unless they asked. If they asked to push: **Git sync** first ([docs/command-rules.md](../../docs/command-rules.md) — `git fetch`, `git pull --ff-only` if the branch is on the remote, `git merge origin/{{PR_BASE}}`). Conflicts → stop. Then `git push` (no `--force`). Same PR, same branch. Offer a short reply they can paste on the PR.
+**Turn 2 — after the user says yes / apply / go / implement.** Do only the rows they approved, in **one pass**. Ticket files only. Run the matching tests. Show the diff. **Do not push** unless they asked. If they asked to push: run **`/push-code`** (or the same steps: fetch + `pull --ff-only` + `git push`, no `--force`, no merge of `origin/{{PR_BASE}}`). Conflicts / ff-only failure → stop. Same PR, same branch. Offer a short reply they can paste on the PR.
 
 ## Input
 
@@ -45,7 +45,8 @@ Same PR, same branch. No new scaffold. No auto-loop.
 
 - Analyze and edit in the **same** turn  
 - Auto-push on every comment  
-- Push without fetch / pull / merge of `origin/{{PR_BASE}}`  
+- Push without `/push-code` (or fetch + `pull --ff-only`)  
+- Merge `origin/{{PR_BASE}}` unless the user asked to rebase onto latest base  
 - Force-push  
 - Put tokens or MCP config in the repo  
 - Mix kit/scaffold files into the ticket PR  

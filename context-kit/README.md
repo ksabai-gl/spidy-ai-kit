@@ -36,7 +36,8 @@ Reusable prompts, templates, and a **scaffold script** for creating or updating 
 | `/quality-gate` | Live `package.json` scripts; report; **stop** if fail; fix after yes **or** explicit continue-despite-fail |
 | `/code-review` | Review ticket files vs base (not lint/test) |
 | `/final-report` | Final ticket report after `/code-review` (includes review findings) |
-| `/create-pr` | Open PR |
+| `/push-code` | Push this feature branch (no merge of PR base) |
+| `/create-pr` | Open Bitbucket PR from feature branch (does **not** merge) |
 | `/address-review` | Reviewer comments → analyze first, stop; fix after approval. Re-run after push to re-verify |
 
 **Every command:** [docs/command-rules.md](./scaffold/template-packs/shared/docs/command-rules.md) — analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply; **human approval before create / edit**.
@@ -48,10 +49,17 @@ Reusable prompts, templates, and a **scaffold script** for creating or updating 
 ### A — Scaffold (fastest for many repos)
 
 ```powershell
-node scaffold/scaffold-ai-context.mjs --repo <path> --apply
+cd C:\ICIMS\ai-context-kit\context-kit\scaffold
+
+# First time (missing files only)
+node scaffold-ai-context.mjs --repo <path> --apply
+
+# Refresh commands after a kit change (keeps AGENTS.md)
+node scaffold-ai-context.mjs --repo C:\ICIMS\job-dc --apply --force --confirm-overwrite
+node scaffold-ai-context.mjs --repo C:\ICIMS\application-spa --apply --force --confirm-overwrite
 ```
 
-Fill `[CONFIRM]` → bootstrap prompt with **your** reference repo → checklist.
+Never `--overwrite-agents` on a rich `AGENTS.md`. Fill `[CONFIRM]` → bootstrap prompt with **your** reference repo → checklist.
 
 ### B — Bootstrap (full quality)
 

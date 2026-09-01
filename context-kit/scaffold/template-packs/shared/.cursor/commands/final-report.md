@@ -8,7 +8,7 @@ No file edits unless the user asks to save the report. Do not `git commit` or `g
 
 After `/generate-code` + tests (and e2e if this repo has them) **and** `/code-review`.
 
-Order: tests → `/quality-gate` → `/code-review` → **`/final-report`** → `/create-pr`.
+Order: tests → `/quality-gate` → `/code-review` → **`/final-report`** → `/push-code` → `/create-pr`.
 
 ## Output (required)
 

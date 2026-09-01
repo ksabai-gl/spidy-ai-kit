@@ -6,7 +6,7 @@ See package.json scripts — [CONFIRM and document key scripts here].
 
 **Testing:** [testing.md](./testing.md)
 
-**Every slash command:** [command-rules.md](./command-rules.md) — analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply. **Do not create or edit until the user approves.** Cross-repo leftover: `/cross-repo-ticket` if the other folder is in the workspace.
+**Every slash command:** [command-rules.md](./command-rules.md) — analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply. **Do not create or edit until the user approves.** If info is missing, ask and stop. No redundant code. Ask permission before `/update-context`; then follow the new context. Cross-repo leftover: `/cross-repo-ticket` if the other folder is in the workspace.
 
 ## Ticket path (execute in this order)
 
@@ -16,7 +16,7 @@ See package.json scripts — [CONFIRM and document key scripts here].
 4. **Ready: Yes** → `/generate-code`  
 5. `/generate-unit-tests` then `/generate-integration-tests` (only layers this ticket changed)  
 6. `/generate-e2e-tests` **only** if this repo already has playwright/cypress/selenium  
-7. `/quality-gate` (live `package.json`; report; **stop** if fail; fix after yes **or** explicit continue-despite-fail) → `/code-review` → `/final-report` → `/create-pr`  
+7. `/quality-gate` (live `package.json`; report; **stop** if fail; fix after yes **or** explicit continue-despite-fail) → `/code-review` → `/final-report` → `/push-code` → `/create-pr`  
 8. Reviewer comments? `/address-review` (paste comments) — **analysis only until you approve**. Re-run after push to re-verify.
 
 Lasting repo rule (leads): `/update-context`.
@@ -31,9 +31,10 @@ Lasting repo rule (leads): `/update-context`.
 | `/generate-unit-tests` | Changed hooks/utils | Propose tests, **stop**, then write after yes | Patch `src/` to go green |
 | `/generate-integration-tests` | Changed UI/provider | Propose tests, **stop**, then write after yes | Mix with unit command |
 | `/generate-e2e-tests` | Flow + existing runner | Propose specs, **stop**, then write after yes | Invent Playwright |
-| `/quality-gate` | This repo’s `package.json` | Re-read scripts; run; table; **stop** if fail; fix after yes **or** explicit continue-despite-fail | Invent Prettier/`sonar-scanner`; mix with `/code-review`; fix or continue in Turn 1 |
+| `/quality-gate` | This repo’s `package.json` | Re-read scripts; run lint/test/build + dependency advisories (60s max); table; **stop** if fail; fix after yes **or** explicit continue-despite-fail | Invent Prettier/`sonar-scanner`/Veracode; mix with `/code-review`; stall on audit; fix or continue in Turn 1 |
 | `/code-review` | Diff vs base | Findings `file:line` vs `AGENTS.md`; gate passed **or** explicit waive | Run lint/test here; treat this command as a waive; patch files in the same turn |
 | `/final-report` | Measured test output | Named leftovers | Invent tokens / % |
-| `/create-pr` | Ticket-only branch | Draft PR, **stop**, gate passed **or** explicit waive, sync, then open after yes | Open PR on a failed gate without waive; invent CI jobs; mix kit files; force-push |
+| `/push-code` | Current feature branch | File table + draft push, **stop**, then fetch + `pull --ff-only` + `git push` after yes | Merge `{{PR_BASE}}`; `--force`; push from `{{PR_BASE}}`; unasked `.md` / kit / reports |
+| `/create-pr` | Feature branch already on origin | Draft PR, **stop**, gate passed **or** explicit waive, then create Bitbucket PR after yes | Merge `{{PR_BASE}}` or the PR; invent CI jobs; mix kit files; `gh`; create while on `{{PR_BASE}}` |
 | `/address-review` | PR URL + pasted comments | Classify valid/invalid; **stop**; fix after yes | Implement every comment; apply a bad suggestion; auto-push |
 

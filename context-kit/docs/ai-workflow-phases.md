@@ -62,7 +62,7 @@ Without a script, every repo would be hand-copied. The script **detects the stac
 |---------|--------|
 | Any frontend repo | DC library, SPA, or generic frontend — pack chosen from `package.json` / folders |
 | Same commands everywhere | Cursor `.cursor/commands/`, Claude `.claude/commands/`, Copilot `.github/prompts/` |
-| Skip existing | `--apply` does **not** overwrite files that already exist |
+| Skip existing | `--apply` does **not** overwrite files that already exist. Refresh: `--apply --force --confirm-overwrite` (still keeps `AGENTS.md`) |
 | No bulk skills dump | Skills are optional 0–3; script only *suggests* them |
 | Human still owns truth | Fill `[CONFIRM]`; review `AGENTS.md`; do not treat scaffold as done |
 
@@ -85,11 +85,21 @@ Without a script, every repo would be hand-copied. The script **detects the stac
 ```powershell
 cd C:\ICIMS\ai-context-kit\context-kit\scaffold
 
-# Dry-run — profile + file plan only (no writes)
+# 1. Dry-run — profile + file plan only (no writes)
 node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo
 
-# Apply — write files; skips anything that already exists
+# 2. First time — write missing files only (skips anything that already exists)
 node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo --apply
+
+# 3. Refresh commands / docs from the kit (keeps AGENTS.md)
+node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo --apply --force --confirm-overwrite
+```
+
+Same for this org’s two consumers:
+
+```powershell
+node scaffold-ai-context.mjs --repo C:\ICIMS\job-dc --apply --force --confirm-overwrite
+node scaffold-ai-context.mjs --repo C:\ICIMS\application-spa --apply --force --confirm-overwrite
 ```
 
 Windows wrapper (same thing):
@@ -97,10 +107,11 @@ Windows wrapper (same thing):
 ```powershell
 .\scaffold-ai-context.ps1 -RepoPath C:\ICIMS\my-repo
 .\scaffold-ai-context.ps1 -RepoPath C:\ICIMS\my-repo -Apply
+.\scaffold-ai-context.ps1 -RepoPath C:\ICIMS\my-repo -Apply -Force -ConfirmOverwrite
 ```
 
 <div class="callout warn">
-<strong>Do not use --overwrite-agents on job-dc or prime-activation-spa</strong>
+<strong>Do not use --overwrite-agents on job-dc, application-spa, or prime-activation-spa</strong>
 <code>--force</code> alone does nothing. You must pass <code>--confirm-overwrite</code>. That refreshes commands and <strong>keeps</strong> <code>AGENTS.md</code>. <code>--overwrite-agents</code> replaces <code>AGENTS.md</code> — only on an empty or throwaway repo.
 </div>
 
@@ -127,7 +138,14 @@ Packs: `dc-vitest`, `spa-vitest-playwright`, `spa-vitest-cypress`, `spa-vitest-s
 
 ### 3.5 Existing repo that already has AI files
 
-Use `--apply` **without** `--force` (adds missing files only). Lasting rule changes later: **`/update-context`**, not a re-scaffold.
+| Goal | Command |
+|------|---------|
+| Add only files that are missing | `--apply` (no `--force`) |
+| Refresh slash commands + `docs/command-rules.md` from the kit | `--apply --force --confirm-overwrite` |
+| Change lasting product rules in `AGENTS.md` | **`/update-context`** — not a re-scaffold |
+| Replace `AGENTS.md` with the thin template | `--overwrite-agents` — **do not** use on job-dc / application-spa / prime |
+
+`--apply` alone will **not** update `/push-code` if that file already exists.
 
 ---
 
@@ -151,10 +169,11 @@ Every slash command is written for **all three tools**:
 | `/generate-unit-tests` | Hooks / utils only |
 | `/generate-integration-tests` | Component + provider + MSW |
 | `/generate-e2e-tests` | Only if this repo already has an e2e runner |
-| `/quality-gate` | Live `package.json` scripts; report; **stop** if fail; fix after yes **or** explicit continue-despite-fail |
+| `/quality-gate` | Live `package.json` scripts + fast dependency advisories (60s max); report; **stop** if fail; fix after yes **or** explicit continue-despite-fail |
 | `/code-review` | Ticket files vs base (not lint/test) |
 | `/final-report` | Delivery report **after** code review (tests, coverage, findings) |
-| `/create-pr` | PR (Bitbucket in job-dc: into `master`; ticket-only branch if mixed) |
+| `/push-code` | Analyze files, then push this feature branch to origin (no unasked `.md`/kit; no merge of `master`) |
+| `/create-pr` | Open Bitbucket PR: feature branch → `master` (does **not** merge) |
 | `/address-review` | Reviewer comments → classify, **stop for approval**, then fix this repo, optional push. Re-run after push to re-verify |
 
 **Always-on (not a command):** root `AGENTS.md`, `CLAUDE.md` → `@AGENTS.md`, folder `src/**/AGENTS.md`, Copilot `instructions`.
@@ -167,14 +186,20 @@ Full per-command **input / steps / do / don’t:** `docs/slash-commands-playbook
 
 ## 5. Command rules (every tool, every command)
 
+Source of truth in each repo: `docs/command-rules.md`. Summary:
+
 1. Read **this** repo first (`package.json`, folders, `AGENTS.md`).  
 2. Do **not invent** files, tools, tests, or other repos.  
 3. Do not say N/A until you searched and can cite a path.  
 4. Do not recommend extra slash commands unless they apply here **and** this ticket.  
 5. If nothing is found: say what you checked, then **ask**.  
 6. Test commands **do not** rewrite production to go green.  
-7. **Human approval before create / edit.** Propose in chat, **stop**, wait for **yes / apply / go**. Slash command ≠ permission to change files. `/analyze-ticket` Turn 1 also **stops** before the plan.  
-8. **Git / scaffold.** Do not commit, push, or `--overwrite-agents` unless asked. Before push/PR: fetch, pull, merge latest base; stop on conflicts. `--force` needs `--confirm-overwrite`.
+7. **Preview → stop → yes → then apply.** Print will-apply vs will-ignore, **stop**, wait for **yes / apply / go**. Slash command ≠ permission to change files. User may change the list **now**. `/analyze-ticket` Turn 1 also **stops** before the plan.  
+8. **Git / scaffold.** Do not commit, push, or `--overwrite-agents` unless asked. `/push-code` analyzes files then pushes this feature branch (no unasked `.md`/kit; no merge of the PR base). `/create-pr` opens the Bitbucket PR (does not merge). `--force` needs `--confirm-overwrite`.  
+9. **Not enough information → stop and ask.** Do not invent AC, Confluence, or files. Mark guesses `[INFERRED — CONFIRM]`. Do not mark Ready: Yes.  
+10. **Smallest acceptable change.** IN SCOPE in this repo only. No redundant files, duplicate helpers, or drive-by refactors.  
+11. **Context is the source of truth.** Re-read `AGENTS.md` at the start of every command. Ask permission before `/update-context`. After yes, later work **must** follow the new `AGENTS.md`.  
+12. **Cross-repo and Confluence.** This ticket’s pages only. If Jira and Confluence contradict, stop and ask. `/cross-repo-ticket` is plans only; `/generate-code` runs in the **owning** repo.
 
 **Reports:** actual results only. Omit tokens if the tool did not show a count. Save `docs/reports/<TICKET>-<command>-YYYY-MM-DD.md`.
 
@@ -202,8 +227,9 @@ Context files apply in **every** phase. You **invoke** commands.
 7. `/quality-gate` (live `package.json`; report; fix after yes if fail)  
 8. `/code-review`  
 9. `/final-report` (includes review findings)  
-10. `/create-pr`  
-11. Reviewer comments? `/address-review` (analyze first; fix only after you approve; re-run after push to re-verify)
+10. `/push-code`  
+11. `/create-pr`  
+12. Reviewer comments? `/address-review` (analyze first; fix only after you approve; re-run after push to re-verify)
 
 ### 6.1 Execution plan — single repo (do in this order)
 
@@ -216,7 +242,7 @@ Context files apply in **every** phase. You **invoke** commands.
 7. **`/generate-unit-tests`** if hooks/utils changed.  
 8. **`/generate-integration-tests`** if component/provider/ref changed.  
 9. **`/generate-e2e-tests`** only if this repo already has that runner.  
-10. **`/quality-gate`** then **`/code-review`** then **`/final-report`** then **`/create-pr`**. One remote = one Bitbucket PR. Gate: re-read `package.json`; **stop** if fail; **fix** after yes, or **continue despite fail** only if they say so explicitly. Do not invent Prettier or `sonar-scanner`.  
+10. **`/quality-gate`** then **`/code-review`** then **`/final-report`** then **`/push-code`** then **`/create-pr`**. One remote = one Bitbucket PR. Gate: re-read `package.json`; **stop** if fail; **fix** after yes, or **continue despite fail** only if they say so explicitly. Do not invent Prettier or `sonar-scanner`. `/create-pr` does **not** merge.  
 11. Reviewer comments? **`/address-review`**. First response is **analysis only**. After you approve, it fixes. After you push, run it again (or `/code-review`) to re-verify.
 
 Lasting convention (leads, not a ticket): **`/update-context`**.
@@ -226,7 +252,7 @@ Lasting convention (leads, not a ticket): **`/update-context`**.
 1. Add **only** the folders this Jira needs.  
 2. **`/cross-repo-ticket`** + Jira (+ linked Confluence). Turn 1 reading → **stop** → Turn 2 plans after yes.  
 3. Get one plan per repo + numbered merge order (libraries first, SPAs last).  
-4. For **each** changing repo: Ready: Yes → generate-code **in that repo** → tests → `/quality-gate` → review → report → create-pr.  
+4. For **each** changing repo: Ready: Yes → generate-code **in that repo** → tests → `/quality-gate` → review → report → `/push-code` → `/create-pr`.  
 5. Link all PR URLs on the Jira. Consumers: **Depends on** producer PRs. Merge producers first.
 
 If a required folder is missing, **stop**. Do not invent that service. N remotes that change → **N PRs**.
@@ -246,7 +272,8 @@ If a required folder is missing, **stop**. Do not invent that service. N remotes
 | `/quality-gate` | Live `package.json` | Honest lint/test/build | Re-read scripts; **stop** if fail; fix after yes **or** explicit continue-despite-fail | Invent Prettier/`sonar-scanner`; mix with `/code-review`; fix or continue in Turn 1 |
 | `/code-review` | Diff vs base | Findings before the report | `file:line` comments; gate passed **or** explicit waive | Run lint/test here; treat this command as a waive; patch files in the same turn |
 | `/final-report` | Measured test output | QA evidence | 83/83 if you ran it | Invent tokens / % |
-| `/create-pr` | Ticket-only branch | One Bitbucket PR | Draft, **stop**, gate passed **or** explicit waive, fetch/pull/merge base, then open after yes | Open PR on a failed gate without waive; mix kit files; `gh` for Bitbucket; push stale |
+| `/push-code` | Feature branch (not `master`) | Branch on origin | File table + draft, **stop**, fetch + `pull --ff-only` + push after yes | Merge `master`; `--force`; push from `master`; unasked `.md` / kit |
+| `/create-pr` | Feature branch already on origin | One Bitbucket PR | Draft, **stop**, gate passed **or** explicit waive, create PR after yes (no merge) | Merge `master` or the PR; mix kit files; `gh`; create while on `master` |
 | `/address-review` | PR URL + pasted comments | Correct only valid comments | Classify; **stop**; fix after yes | Implement every comment; apply a bad suggestion; auto-push |
 
 ```mermaid
@@ -268,7 +295,8 @@ flowchart TD
   Integ --> Gate["/quality-gate"]
   Gate --> Review["/code-review"]
   Review --> Report["/final-report"]
-  Report --> PR["/create-pr"]
+  Report --> Push["/push-code"]
+  Push --> PR["/create-pr"]
   PR --> Comments{Reviewer comments?}
   Comments -->|Yes| Address["/address-review"]
   Address --> Comments
@@ -331,6 +359,7 @@ cd C:\ICIMS\ai-context-kit\context-kit\docs
 npx --yes md-to-pdf ai-workflow-phases.md
 npx --yes md-to-pdf slash-commands-playbook.md
 npx --yes md-to-pdf classroom-training-plan.md
+npx --yes md-to-pdf Cursor_MCP_Jira_Confluence_Setup.md
 ```
 
 Mermaid in that PDF may not render; the numbered ticket path in §6 is the source of truth.
@@ -344,7 +373,9 @@ Proof example (measured, not invented): `job-dc/docs/reports/ATS-131433-final-re
 ```
 SETUP (once per repo)
   Dry-run     → node scaffold-ai-context.mjs --repo <path>
-  Apply       → same + --apply   (no --force on rich AGENTS.md)
+  First time  → same + --apply
+  Refresh     → same + --apply --force --confirm-overwrite  (keeps AGENTS.md)
+  Never       → --overwrite-agents on job-dc / application-spa / prime
   Then        → fill [CONFIRM], checklist-new-repo.md, lead commit
 
 TICKET
@@ -357,6 +388,7 @@ TICKET
   Quality gate         → /quality-gate (stop if fail; fix after yes or explicit waive)
   Review               → /code-review
   Report               → /final-report
+  Push                 → /push-code
   PR                   → /create-pr
   Reviewer comments    → /address-review  (analyze first; re-run after push)
 ```

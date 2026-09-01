@@ -9,7 +9,7 @@
 
 Run: `{{E2E_TEST_CMD}}` · Reference: **{{REFERENCE_REPO}}**
 
-**HARD GATE:** If you would add or edit specs, propose them → **stop**. Write only after **yes / apply / go**.
+**HARD GATE:** If you would add or edit specs, print the Preview (**Will apply** vs **Will ignore**) → **stop**. Write only the “Will apply” rows after **yes / apply / go**.
 
 **Before you act:** Confirm e2e exists in **this** repo (`package.json` + e2e folder). If it does not, stop and say so with evidence — do not invent Playwright/Cypress. If it does, generate only for in-scope user journeys (not extra specs). If a spec **fails against existing app code**, keep the failure in the report — do not change production or skip the spec to go green.
 

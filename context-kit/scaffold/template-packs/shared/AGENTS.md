@@ -44,7 +44,8 @@ Full: [docs/command-rules.md](docs/command-rules.md)
 5. If nothing relevant: say what you checked + ask — do not hallucinate or create placeholders.
 6. **Test commands do not change production code.** Keep failing tests in the report; developers own the product fix.
 7. **Human approval before create / edit.** Slash command ≠ permission to change files. Propose in chat, **stop**, wait for **yes / apply / go**. `/quality-gate` and `/address-review`: report first — they can be wrong to auto-fix.
-8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. Before push or `/create-pr`: fetch, pull this branch, merge `origin/{{PR_BASE}}`; stop on conflicts.
+8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. **`/push-code`** analyzes files then pushes this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`). **`/create-pr`** opens the Bitbucket PR (does not merge).
+9. **Not enough info → ask and stop.** No redundant files. Re-read `AGENTS.md` every command. Ask permission before `/update-context`; after yes, follow the new context.
 
 ## Skills (optional — not required for context)
 
@@ -66,10 +67,11 @@ Suggested: {{SKILLS_SUGGESTED}}
 | `/generate-unit-tests` | Unit (hooks / utils) |
 | `/generate-integration-tests` | Integration (component + MSW) |
 | {{GENERATE_E2E_COMMAND}} | E2e / browser automation |
-| `/quality-gate` | Live `package.json` scripts; report; **stop** if fail; fix after yes **or** explicit continue-despite-fail |
+| `/quality-gate` | Live `package.json` scripts + fast dependency advisories (60s max); report; **stop** if fail; fix after yes **or** explicit continue-despite-fail |
 | `/code-review` | Review ticket files vs base (not lint/test) |
 | `/final-report` | Final ticket report after `/code-review` (includes review findings) |
-| `/create-pr` | PR → **{{PR_BASE}}** |
+| `/push-code` | Analyze files, then push this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`) |
+| `/create-pr` | Open Bitbucket PR: feature branch → **{{PR_BASE}}** (does **not** merge) |
 | `/address-review` | Reviewer comments → **analyze first, stop**; fix only after approval. Re-run to re-verify |
 
 Same commands in **Cursor** (`.cursor/commands/`), **Claude** (`.claude/commands/`), **Copilot** (`.github/prompts/`).

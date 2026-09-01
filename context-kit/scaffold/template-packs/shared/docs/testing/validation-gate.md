@@ -14,7 +14,7 @@ Re-read `package.json` each run (scripts can change). If any **local** checkbox 
 - [ ] `/code-review` (findings only — separate command)
 - [ ] Test scope evidence in PR
 
-**N/A:** only after you searched this repo (`package.json` + folders). Cite evidence. Do not invent a missing layer (Prettier, Sonar scanner, e2e). Do not list extra slash commands that do not apply.
+**N/A:** only after you searched this repo (`package.json` + folders). Cite evidence. Do not invent a missing layer (Prettier, Sonar scanner, Veracode, e2e). Do not list extra slash commands that do not apply.
 
 ## Test scope checklist (in PR)
 
@@ -28,7 +28,7 @@ Re-read `package.json` each run (scripts can change). If any **local** checkbox 
 ## Flow
 
 ```
-/analyze-ticket (reading → yes → plan) → (approve) /generate-code → (approve) tests → /quality-gate (report; fix after yes **or** explicit continue-despite-fail) → /code-review → /final-report → (approve) /create-pr → CI Sonar if this repo has it → /address-review
+/analyze-ticket (reading → yes → plan) → (approve) /generate-code → (approve) tests → /quality-gate (report; fix after yes **or** explicit continue-despite-fail) → /code-review → /final-report → (approve) /push-code → (approve) /create-pr → CI Sonar if this repo has it → /address-review
 ```
 
 Unit: **{{UNIT_TEST_RUNNER}}** · E2e: **{{E2E_TEST_RUNNER}}**

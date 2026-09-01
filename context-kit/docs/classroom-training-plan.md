@@ -62,11 +62,13 @@ pre { background: #0b3a5b; color: #e8f4f7; padding: 10pt 12pt; border-radius: 4p
 .sc.lim { background: #1a7a8c; }
 .sc.irr { background: #94a3b8; }
 .cap { font-size: 8.5pt; color: #5b6b7a; margin: -4pt 0 10pt; }
+.ex { background: #fff; border: 1px dashed #1a7a8c; padding: 6pt 10pt; margin: 4pt 0 10pt; border-radius: 4pt; font-size: 9pt; }
+.ex b { color: #0b3a5b; }
 </style>
 
 <div class="cover">
 <h1>AI Context Kit — classroom + manager demo</h1>
-<p>How the kit is used in real Dev and QA work · flowcharts · measured metrics only (ATS-131433)</p>
+<p>How the kit is used in real Dev and QA work · step-by-step ticket path with simple examples · measured metrics only (ATS-131433)</p>
 </div>
 
 **Audience:** frontend developers, QA, and engineering managers.  
@@ -85,7 +87,7 @@ pre { background: #0b3a5b; color: #e8f4f7; padding: 10pt 12pt; border-radius: 4p
 
 After this class, each person should be able to:
 
-1. Scaffold context on **one** repo (`--apply`; never `--force` on job-dc / prime).  
+1. Scaffold context on **one** repo (`--apply`; refresh with `--force --confirm-overwrite`; never `--overwrite-agents` on job-dc / application-spa / prime).  
 2. Run the ticket path in **that** repo.  
 3. If another repo is needed: **open it and check files** — do not use one parent agent that writes all the code.
 
@@ -102,7 +104,7 @@ Once per repo (setup) is separate from every ticket (daily work).
   <div class="arrow">→</div>
   <div class="step"><span class="n">ONCE</span>Fill [CONFIRM]</div>
   <div class="arrow">→</div>
-  <div class="step go"><span class="n">EVERY TICKET</span>Analyze → code → tests → review → report → PR</div>
+  <div class="step go"><span class="n">EVERY TICKET</span>Analyze → code → tests → gate → review → report → push → PR</div>
 </div>
 <p class="cap">Setup is a lead/dev task. Daily work is the same path for Dev and QA evidence.</p>
 
@@ -117,7 +119,8 @@ Once per repo (setup) is separate from every ticket (daily work).
       <li>Wrong plan? <code>/refine-analysis</code> (not a new guess)</li>
       <li><code>/generate-code</code> only after Ready: Yes</li>
       <li>Unit then integration on <em>changed</em> files</li>
-      <li><code>/quality-gate</code> then <code>/code-review</code> then <code>/create-pr</code></li>
+      <li><code>/quality-gate</code> (lint/test/build + fast dependency advisories) then <code>/code-review</code> then <code>/final-report</code></li>
+      <li><code>/push-code</code> then <code>/create-pr</code> — create does <strong>not</strong> merge</li>
     </ul>
   </div>
   <div class="lane qa">
@@ -150,7 +153,7 @@ Once per repo (setup) is separate from every ticket (daily work).
 - Same slash commands in **Cursor, Claude, and Copilot**.  
 - **Scope contract** stops “fix the whole ATS in one chat.”  
 - Leftovers labelled **LIMITED** instead of fake code for a closed repo.  
-- Shared path: analyze → code → tests → review → report → PR.  
+- Shared path: analyze → code → tests → gate → review → report → push → PR.  
 - Scaffold detects stack so each frontend repo gets the right pack (DC vs SPA, Vitest, e2e or none).
 
 ### Pros
@@ -159,7 +162,7 @@ Once per repo (setup) is separate from every ticket (daily work).
 |-----|--------|
 | Fewer wrong files / tools | Example: no Playwright in a library that has none |
 | Same workflow for every developer | Commands, not personal prompt paste |
-| Skip existing on apply | `--apply` does not overwrite a rich `AGENTS.md` |
+| Skip existing on apply | `--apply` does not overwrite a rich `AGENTS.md`. Refresh commands: `--apply --force --confirm-overwrite` |
 | Honest leftovers | Host SPA / other DC called out, not invented |
 | Tests stay honest | New tests do not patch `src/` to go green |
 | Human still owns truth | Fill `[CONFIRM]`; lead reviews; PR review required |
@@ -174,7 +177,7 @@ Once per repo (setup) is separate from every ticket (daily work).
 | Setup cost | Scaffold + fill `[CONFIRM]` + checklist before the first ticket |
 | Can go stale | If `AGENTS.md` is wrong, AI follows the wrong rule — use `/update-context` |
 | Two Git repos ≠ one PR | Same Jira still needs two Bitbucket PRs |
-| `--force` is dangerous | Overwrites rich context (do not use on job-dc / prime) |
+| `--overwrite-agents` is dangerous | Replaces rich `AGENTS.md`. Do not use on job-dc / application-spa / prime. Refresh commands with `--apply --force --confirm-overwrite` instead |
 | Not a QA replacement | Does not replace manual QA, code review, or incident process |
 
 **Without vs with (one-slide view)**
@@ -196,8 +199,8 @@ Once per repo (setup) is separate from every ticket (daily work).
 | 0–10 min | What this is + **Dev vs QA diagram** | §1–2 live: one repo `AGENTS.md` + swim lanes |
 | 10–20 min | Benefits, **pros and cons** | Walk §3. Do not skip cons |
 | 20–35 min | Proof + **metrics cards** | ATS-131433: v1→v2, 83/83, LIMITED leftover |
-| 35–50 min | Setup flowchart (hands-on) | Dry-run then `--apply`. Never `--force` on job-dc |
-| 50–75 min | Ticket path + **command playbook** | Execution plan §7A; each command do/don’t; `/analyze-ticket` live |
+| 35–50 min | Setup flowchart (hands-on) | Dry-run then `--apply`. Refresh: `--force --confirm-overwrite`. Never `--overwrite-agents` on job-dc |
+| 50–75 min | Ticket path + **simple example** | Execution plan §7A + worked example §7D; each command do/don’t; `/analyze-ticket` live |
 | 75–85 min | Many-repos flowchart | Repo by repo. Two PRs. Both folders open to compare |
 | 85–90 min | Q&A | Section 12 table |
 
@@ -257,8 +260,18 @@ cd C:\ICIMS\ai-context-kit\context-kit\scaffold
 # Step 1 — Dry-run (profile + file plan only, no writes)
 node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo
 
-# Step 2 — Apply (writes files; skips anything that already exists)
+# Step 2 — First time (writes missing files only)
 node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo --apply
+
+# Step 3 — Refresh commands from the kit (keeps AGENTS.md)
+node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo --apply --force --confirm-overwrite
+```
+
+Same for this org’s two consumers:
+
+```powershell
+node scaffold-ai-context.mjs --repo C:\ICIMS\job-dc --apply --force --confirm-overwrite
+node scaffold-ai-context.mjs --repo C:\ICIMS\application-spa --apply --force --confirm-overwrite
 ```
 
 Windows wrapper (same thing):
@@ -266,10 +279,15 @@ Windows wrapper (same thing):
 ```powershell
 .\scaffold-ai-context.ps1 -RepoPath C:\ICIMS\my-repo
 .\scaffold-ai-context.ps1 -RepoPath C:\ICIMS\my-repo -Apply
+.\scaffold-ai-context.ps1 -RepoPath C:\ICIMS\my-repo -Apply -Force -ConfirmOverwrite
 ```
 
+<div class="ex">
+<b>Example:</b> Target is <code>C:\ICIMS\job-dc</code>. Dry-run prints the profile (DC + Vitest, no Playwright). <code>--apply</code> writes commands if they are missing. To <strong>update</strong> existing command files after a kit change, use <code>--apply --force --confirm-overwrite</code>. That still <strong>keeps</strong> the rich <code>AGENTS.md</code>.
+</div>
+
 <div class="callout warn">
-<strong>Do not use --overwrite-agents on job-dc or prime-activation-spa</strong><br/>
+<strong>Do not use --overwrite-agents on job-dc, application-spa, or prime-activation-spa</strong><br/>
 <code>--force</code> requires <code>--confirm-overwrite</code> and still keeps <code>AGENTS.md</code>. Use <code>--overwrite-agents</code> only on an empty or throwaway repo.
 </div>
 
@@ -288,7 +306,7 @@ Without a script, every repo would be hand-copied. The script **detects the stac
 
 ## 7. Ticket path (daily work)
 
-Context files apply in every phase. You **invoke** the commands.
+Context files apply in every phase. You **invoke** the commands. **Hard gate:** Preview (**will apply** vs **will ignore**) → **stop** until the human says **yes / apply / go**. They can change the list **now**.
 
 1. `/analyze-ticket` — Turn 1: Jira + linked Confluence reading (**stop**). Turn 2 after yes: spec + **Scope contract** + plan (**no code**)  
 2. Other remotes leftover? `/cross-repo-ticket` — all involved folders open; same two turns; N PRs  
@@ -296,33 +314,34 @@ Context files apply in every phase. You **invoke** the commands.
 4. `/generate-code` — only after **Ready: Yes**  
 5. `/generate-unit-tests` then `/generate-integration-tests` (only layers this ticket changed)  
 6. `/generate-e2e-tests` **only** if `package.json` has playwright / cypress / selenium  
-7. `/quality-gate` — live `package.json`; report; **stop** if fail; fix after yes **or** explicit continue-despite-fail  
+7. `/quality-gate` — live `package.json`; lint / test / build + **dependency advisories** (high/critical, **60s max**); **stop** if fail; fix after yes **or** explicit continue-despite-fail  
 8. `/code-review` — ticket files vs base (not lint/test)  
 9. `/final-report` — after review; tests, coverage, findings, leftovers  
-10. `/create-pr` — one Git repo = one Bitbucket PR (`/quality-gate` passed **or** explicit waive)  
-11. Reviewer comments? `/address-review` — paste comments; **analysis first, fix after you approve**; re-run after push to re-verify  
+10. `/push-code` — analyze files first; refuse unasked `.md`/kit; push this feature branch (does **not** merge the PR base; does **not** open a PR)  
+11. `/create-pr` — Bitbucket PR from the feature branch (`/quality-gate` passed **or** explicit waive). Does **not** merge. Branch must already be on origin.  
+12. Reviewer comments? `/address-review` — paste comments; **analysis first, fix after you approve**; re-run after push to re-verify  
 
 <div class="flow">
   <div class="step"><span class="n">1</span>Analyze</div>
   <div class="arrow">→</div>
-  <div class="step warn"><span class="n">2</span>Refine if scope wrong</div>
+  <div class="step warn"><span class="n">2</span>Refine if needed</div>
   <div class="arrow">→</div>
   <div class="step"><span class="n">3</span>Code</div>
   <div class="arrow">→</div>
   <div class="step"><span class="n">4–5</span>Unit + integration</div>
   <div class="arrow">→</div>
-  <div class="step"><span class="n">6</span>/quality-gate + review</div>
+  <div class="step"><span class="n">6</span>Gate + review</div>
   <div class="arrow">→</div>
-  <div class="step go"><span class="n">7–8</span>Report → PR</div>
+  <div class="step go"><span class="n">7–9</span>Report → push → PR</div>
 </div>
-<p class="cap">E2e sits after integration <em>only</em> if this repo already has Playwright / Cypress / Selenium. Loop back to Refine until Ready: Yes.</p>
+<p class="cap">E2e sits after integration <em>only</em> if this repo already has Playwright / Cypress / Selenium. <code>/create-pr</code> opens the PR; it does not merge it. Loop back to Refine until Ready: Yes.</p>
 
 **Always-on (not a command):** root `AGENTS.md`.  
 **Lasting repo rule** (leads): `/update-context` — not a re-scaffold.
 
-In class, walk the **execution plan** below. Live demo can stop after `/analyze-ticket` **Turn 1** unless there is extra time. Homework continues the path on a real Jira.
+In class, walk **7A** then the **simple example** table right under it. Live demo can stop after `/analyze-ticket` **Turn 1** unless there is extra time. Homework continues the path on a real Jira.
 
-Full cards (purpose, input, steps): `docs/slash-commands-playbook.md`.
+Full cards (Does / Does not): `docs/slash-commands-playbook.md`.
 
 ### 7A. Step-by-step execution plan (single repo)
 
@@ -330,16 +349,47 @@ Do these in order. Skip a test command only with **evidence** (no runner / nothi
 
 <div class="flow-v">
   <div class="vstep"><strong>1. Open this repo</strong> as the Cursor workspace root (not all of C:\ICIMS).</div>
-  <div class="vstep"><strong>2. /analyze-ticket Turn 1</strong> — paste Jira key. Fetch only linked Confluence (or paste one page). Restate AC/gaps. <strong>Stop.</strong> Jira is often ~30% of the spec.</div>
-  <div class="vstep"><strong>3. Accept or correct</strong> — then Turn 2: Scope contract + plan. Reject a plan with no OUT OF SCOPE.</div>
-  <div class="vstep"><strong>4. Other remotes?</strong> If LIMITED names other Git repos: add those folders → <code>/cross-repo-ticket</code> (same two turns; see 7B). Else continue.</div>
+  <div class="vstep"><strong>2. /analyze-ticket Turn 1</strong> — paste the Jira key. Fetch linked Confluence (or search from the Jira text). Restate AC/gaps. <strong>Stop.</strong> No plan yet.</div>
+  <div class="vstep"><strong>3. You say yes</strong> — then Turn 2: Scope contract + plan. Reject a plan with no OUT OF SCOPE. Guess = [INFERRED — CONFIRM].</div>
+  <div class="vstep"><strong>4. Other remotes?</strong> If LIMITED names other Git repos: add those folders → <code>/cross-repo-ticket</code> (see 7B). Else continue.</div>
   <div class="vstep"><strong>5. Wrong plan?</strong> <code>/refine-analysis</code> with v1 + corrections. Do not edit AGENTS.md for one ticket.</div>
-  <div class="vstep"><strong>6. Ready: Yes?</strong> Then <code>/generate-code</code>. If Ready: No, stop.</div>
-  <div class="vstep"><strong>7–8. Tests</strong> — unit (hooks/utils) then integration (component + MSW). Only layers this ticket changed.</div>
-  <div class="vstep"><strong>9. E2e</strong> — <code>/generate-e2e-tests</code> only if this repo already has Playwright/Cypress/Selenium.</div>
-  <div class="vstep"><strong>10–13. Ship</strong> — <code>/quality-gate</code> → <code>/code-review</code> → <code>/final-report</code> → <code>/create-pr</code> (one remote = one Bitbucket PR).</div>
+  <div class="vstep"><strong>6. Ready: Yes?</strong> Then <code>/generate-code</code> — AI proposes files, <strong>stops</strong>; you say yes; then it edits.</div>
+  <div class="vstep"><strong>7. /generate-unit-tests</strong> if hooks/utils changed. Propose → stop → write after yes.</div>
+  <div class="vstep"><strong>8. /generate-integration-tests</strong> if component/provider/ref changed. Propose → stop → write after yes.</div>
+  <div class="vstep"><strong>9. /generate-e2e-tests</strong> only if this repo already has Playwright/Cypress/Selenium.</div>
+  <div class="vstep"><strong>10. /quality-gate</strong> — lint / test / build + dependency advisories (60s max). Table. If fail: stop. Fix after yes, or continue despite fail only if they say so explicitly.</div>
+  <div class="vstep"><strong>11. /code-review</strong> — ticket files vs base. Do not run lint/test here.</div>
+  <div class="vstep"><strong>12. /final-report</strong> — measured tests + review findings. No push.</div>
+  <div class="vstep"><strong>13. /push-code</strong> — analyze files first; refuse unasked <code>.md</code>/kit. Push this feature branch only. Does <strong>not</strong> merge master. Does not open a PR.</div>
+  <div class="vstep"><strong>14. /create-pr</strong> — Bitbucket PR: feature branch → master. Does <strong>not</strong> merge. Branch must already be on origin.</div>
+  <div class="vstep"><strong>15. /address-review</strong> — if reviewers comment. Classify first; fix after you approve. Push fixes with <code>/push-code</code>.</div>
 </div>
-<p class="cap">Lasting repo rule (leads, not a ticket): /update-context. Never --force scaffold to “refresh” AGENTS.md on job-dc / prime.</p>
+<p class="cap">Lasting repo rule (leads, not a ticket): /update-context. Refresh slash commands with --apply --force --confirm-overwrite. Never --overwrite-agents on job-dc / application-spa / prime.</p>
+
+### Simple example (one ticket in job-dc)
+
+Use this in class. Same Jira as the metrics in §9: **ATS-131433** (keep bulk selection after an individual carousel action). Workspace = `job-dc` only.
+
+| Step | You type | Simple example of what happens |
+|------|----------|--------------------------------|
+| 1 | Open `C:\ICIMS\job-dc` as the Cursor root | Not `C:\ICIMS`. Commands read **this** `AGENTS.md`. |
+| 2 | `/analyze-ticket` then paste `ATS-131433` | Turn 1 restates AC (keep other selected ids). **Stops.** No code. |
+| 3 | `yes` | Turn 2 Scope: **IN** = `deselectByIds` in job-dc. **LIMITED** = host SPA must call the new ref. **OUT** = rewrite the SPA in this PR. |
+| 4 | Skip `/cross-repo-ticket` | SPA leftover is LIMITED, not a second open folder in this demo. |
+| 5 | Optional `/refine-analysis` | v1 was too wide (list + preview). v2 = carousel + `useSelections` only. |
+| 6 | `/generate-code` → after draft, `yes` | Adds `deselectByIds` on carousel/list refs. Ticket files only. |
+| 7–8 | `/generate-unit-tests` then `/generate-integration-tests` | Hook tests + component/MSW tests. Does **not** add Playwright (job-dc has none). |
+| 9 | Skip e2e | `package.json` has no Playwright — cite that and stop. |
+| 10 | `/quality-gate` | Table: lint, test, build, **dependency advisories** (60s). If test is 83/83, that row passes. Audit timeout = skipped, not fail. |
+| 11 | `/code-review` | Findings on ticket files vs `master`. No lint rerun. |
+| 12 | `/final-report` | Measured **83/83**, named LIMITED leftover. |
+| 13 | `/push-code` → `yes` | File table first (`src/` only for this ticket). Then `git fetch` → `pull --ff-only` → `git push -u`. Still on `feat/ATS-131433-…`. **No** kit `.md`. **No** merge of `master`. |
+| 14 | `/create-pr` → `yes` | Opens Bitbucket PR **feature branch → master**. Prints the PR URL. **Does not click Merge.** |
+| 15 | `/address-review` if comments | Classify each comment → you approve rows → fix → `/push-code` again on the **same** branch. |
+
+<div class="ex">
+<b>Say out loud:</b> “Analyze stops. Code waits for yes. Gate is lint/test/build plus a fast CVE check — not Veracode. Push is not a PR. Create-PR is not a merge.”
+</div>
 
 ### 7B. Step-by-step execution plan (2 or more repos)
 
@@ -348,10 +398,14 @@ Example: 5 remotes that change → **5 PRs**. Same Jira on every title.
 1. Add **only** the folders this Jira needs (File → Add Folder to Workspace).  
 2. Run **`/cross-repo-ticket`**. Paste Jira (+ linked Confluence). Turn 1 reading → **stop** → Turn 2 plans after yes.  
 3. Get **one plan per repo** + numbered merge order (libraries first, SPAs last).  
-4. For **each** changing repo: Ready: Yes → `/generate-code` **in that repo** → tests → `/quality-gate` → `/code-review` → `/final-report` → `/create-pr`.  
+4. For **each** changing repo: Ready: Yes → `/generate-code` **in that repo** → tests → `/quality-gate` → `/code-review` → `/final-report` → `/push-code` → `/create-pr`.  
 5. Link all PR URLs on the Jira. Consumer PRs: **Depends on** producer PRs. Merge producers first.
 
 If a required folder is missing, **stop**. Do not invent that service. Do not add every ATS repo “just in case.”
+
+<div class="ex">
+<b>Example:</b> Same Jira needs <code>job-dc</code> (new ref) and the host SPA (call the ref). Open both folders. <code>/cross-repo-ticket</code> → two plans → two PRs. Merge job-dc first. SPA PR body: <b>Depends on</b> the job-dc PR. Never one Bitbucket PR for both remotes.
+</div>
 
 ### 7C. Each command — what to do / what not to do
 
@@ -365,16 +419,17 @@ If a required folder is missing, **stop**. Do not invent that service. Do not ad
 | `/generate-unit-tests` | Changed hooks / utils | Propose tests, **stop**, then write after yes | Full UI trees; patch `src/` to go green |
 | `/generate-integration-tests` | Changed component / provider / ref | Propose tests, **stop**, then write after yes | Mix with the unit command |
 | `/generate-e2e-tests` | User flow **and** existing runner | Propose specs, **stop**, then write after yes | Add Playwright “because every app needs e2e” |
-| `/quality-gate` | Live `package.json` | Re-read scripts; table; **stop** if fail; fix after yes **or** explicit continue-despite-fail | Invent Prettier/`sonar-scanner`; mix with `/code-review`; fix or continue in Turn 1 |
+| `/quality-gate` | Live `package.json` | Re-read scripts; lint/test/build + dependency advisories (high/critical, **60s max**); table; **stop** if fail; timeout on audit = skipped | Invent Prettier/`sonar-scanner`/Veracode; mix with `/code-review`; stall on audit; fix or continue in Turn 1 |
 | `/code-review` | Diff vs default branch | `file:line` findings vs `AGENTS.md`; gate passed **or** explicit waive | Run lint/test here; treat this command as a waive; patch files in the same turn |
 | `/final-report` | This run’s tests + review | Measured pass/fail; named leftovers | Invent tokens or “90% accuracy” |
-| `/create-pr` | Ticket-only branch | Draft, **stop**, gate passed **or** explicit waive, fetch/pull/merge base, then open after yes | Open PR on a failed gate without waive; mix kit files; `gh pr create` for Bitbucket; push stale |
+| `/push-code` | Feature branch (not `master`) | File table + draft, **stop**, fetch + `pull --ff-only` + push after yes | Merge `master`; `--force`; open a PR here; unasked `.md` / kit |
+| `/create-pr` | Feature branch already on origin | Draft, **stop**, gate passed **or** explicit waive, create Bitbucket PR after yes | Merge the PR or `master`; mix kit files; `gh pr create`; skip `/push-code` |
 | `/address-review` | PR URL + pasted comments | Classify valid/invalid; **stop**; fix after yes | Implement every comment; apply a bad suggestion; auto-push |
 
 **Benefits of this path:** same sequence for every developer; scope visible before code; QA gets measured tests; leftovers labelled instead of faked.
 
 **Pros:** fewer invented tools/files; Cursor/Claude/Copilot share commands; `--apply` does not overwrite rich `AGENTS.md`.  
-**Cons:** hallucination not gone; tokens not measured; other repo must be **open**; N remotes → N PRs; `--force` can wipe context.
+**Cons:** hallucination not gone; tokens not measured; other repo must be **open**; N remotes → N PRs; `--overwrite-agents` can wipe context.
 
 ---
 
@@ -407,7 +462,7 @@ The kit does **not** invent a new test stack. It uses **this repo’s** runner f
 3. **DC libraries** (job-dc): typically unit + integration. **No e2e** unless the repo already has it.  
 4. **SPAs:** e2e only if Playwright/Cypress/Selenium is already in `package.json`. Do not add Playwright “because every app needs e2e.”  
 5. New test fails against existing `src/` → **keep the failure** in the report. Do **not** patch production to go green. Developers own the product fix.  
-6. Before PR: `/quality-gate` from live `package.json` (stop if fail; fix after yes **or** explicit continue-despite-fail — do not invent Prettier or `sonar-scanner`), then `/code-review`, test-scope evidence (path or N/A + evidence). Sonar = CI after push if this repo has it.
+6. Before PR: `/quality-gate` from live `package.json` (lint / test / build + **dependency advisories**, 60s max — do not invent Prettier, `sonar-scanner`, or Veracode). Then `/code-review`, then `/final-report`, then `/push-code`, then `/create-pr` (does **not** merge). Test-scope evidence (path or N/A + evidence). Sonar / Veracode = CI after push if this repo has them.
 
 **Coverage:** report **measured** numbers from the run (example: `useSelections.ts` statements 100%). Do not invent a company-wide coverage %. Gate in job-dc-style libs is typically **>85% statements** on the files this ticket touched — confirm in that repo’s `AGENTS.md`.
 
@@ -483,7 +538,13 @@ Context is **per repo**. Scaffold **each** DC/SPA. Do not create one `AGENTS.md`
 2. Do **not invent** files, tools, tests, or other repos.  
 3. Do not say N/A until you searched and can cite a path.  
 4. If nothing is found: say what you checked, then **ask**.  
-5. Test commands do **not** rewrite production to go green.
+5. Test commands do **not** rewrite production to go green.  
+6. **Preview → stop → yes.** Will apply vs will ignore. User may change the list **now**.  
+7. **`/push-code`** pushes this feature branch (no merge of `master`). **`/create-pr`** opens the Bitbucket PR (does not merge).  
+8. **`/quality-gate`** includes a fast dependency-advisory check (60s max). It is not Veracode.  
+9. **Not enough info → ask and stop.** Do not invent AC, Confluence, or files. No redundant code.  
+10. **Context.** Re-read `AGENTS.md` every command. Ask before `/update-context`; after yes, follow the new context.  
+11. **Cross-repo / Confluence.** This ticket’s pages only. If Jira and Confluence contradict, stop and ask. Generate-code only in the owning repo.
 
 Reports: actual results only. Omit tokens if the tool did not show a count.
 
@@ -498,6 +559,9 @@ Reports: actual results only. Omit tokens if the tool did not show a count.
 | One context for all of `C:\ICIMS`? | **No.** One context per repo. |
 | Feature spans two or more repos? | Add all involved folders. `/cross-repo-ticket`. Same Jira, one PR per remote, producers first. |
 | Always generate e2e? | **No.** Only if this repo already has Playwright/Cypress/Selenium. job-dc-style DCs: unit + integration. |
+| `/create-pr` merges to master? | **No.** It **opens** the Bitbucket PR. Someone still reviews and clicks Merge. |
+| `/push-code` vs `/create-pr`? | Push = branch on origin. Create-PR = open the PR. If the branch is not on origin, create-pr **stops** and tells you `/push-code` first. |
+| Security / Veracode in the gate? | Gate runs a **fast lockfile CVE check** (high/critical, 60s). Not Veracode. Org SAST stays CI. Timeout = skipped, not fail. |
 | One PR for two Git repos? | **Not possible.** Link both PRs on the Jira. |
 | Time saved? | Not measured. Show the path, not days saved. |
 
@@ -505,9 +569,10 @@ Reports: actual results only. Omit tokens if the tool did not show a count.
 
 ## 13. Homework (after class)
 
-1. Dry-run scaffold on **their** repo (no `--force`).  
-2. Run `/analyze-ticket` on one real Jira — **stop after Turn 1**, send the reading to a lead; after yes, Turn 2 Scope + test-scope; send that too.  
-3. Do not mix context files into a product ticket PR.
+1. Dry-run scaffold on **their** repo. First time: `--apply`. Refresh commands: `--apply --force --confirm-overwrite` (never `--overwrite-agents` on a rich `AGENTS.md`).  
+2. Run `/analyze-ticket` on one real Jira — **stop after Turn 1**, send the reading to a lead; after yes, Turn 2 Scope + test-scope; send that too. Use the §7 simple-example table as the checklist.  
+3. Do not mix context files into a product ticket PR.  
+4. On a throwaway branch only: try `/quality-gate` and confirm the table has lint / test / build / dependency advisories — do not invent Veracode.
 
 ---
 
@@ -522,7 +587,7 @@ Reports: actual results only. Omit tokens if the tool did not show a count.
 | `job-dc/docs/reports/ATS-131433-final-report-2026-08-14.pdf` | Live proof |
 | `context-kit/checklist-new-repo.md` | After they apply |
 
-**Close:** Setup once per repo. Daily: analyze → (cross-repo if needed) → refine → code → tests → review → report → PR. Dev builds; QA checks the report and leftovers. Metrics for managers: **83/83 tests**, v1→v2 scope, named LIMITED leftover — not tokens or fake %.
+**Close:** Setup once per repo. Daily: analyze → (cross-repo if needed) → refine → code → tests → **quality-gate** → review → report → **push-code** → **create-pr** (does not merge). Dev builds; QA checks the report and leftovers. Metrics for managers: **83/83 tests**, v1→v2 scope, named LIMITED leftover — not tokens or fake %.
 
 ---
 
@@ -531,7 +596,9 @@ Reports: actual results only. Omit tokens if the tool did not show a count.
 ```
 SETUP (once per repo)
   Dry-run  → node scaffold-ai-context.mjs --repo <path>
-  Apply    → same + --apply   (no --force on rich AGENTS.md)
+  First    → same + --apply
+  Refresh  → same + --apply --force --confirm-overwrite  (keeps AGENTS.md)
+  Never    → --overwrite-agents on job-dc / application-spa / prime
   Then     → fill [CONFIRM], checklist, lead commit
 
 TICKET
@@ -541,9 +608,10 @@ TICKET
   Code             → /generate-code
   Tests            → unit (hooks) then integration (component+MSW)
                    → e2e only if this repo already has a runner
-  Quality gate     → /quality-gate  (stop if fail; fix after yes or explicit waive)
+  Quality gate     → /quality-gate  (lint/test/build + advisories 60s; stop if fail)
   Review           → /code-review
   Report           → /final-report
-  PR               → /create-pr   (one Git repo = one PR)
+  Push             → /push-code
+  PR               → /create-pr   (one Git repo = one PR; does not merge)
   Reviewer comments→ /address-review  (analyze first; re-run after push)
 ```

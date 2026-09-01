@@ -18,8 +18,9 @@ node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo
 # 2. Apply — write missing files only (skips existing)
 node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo --apply
 
-# 3. Overwrite existing scaffold files (keeps AGENTS.md unless --overwrite-agents)
-node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo --apply --force --confirm-overwrite
+# 3. Refresh existing command files (keeps AGENTS.md — do not add --overwrite-agents)
+node scaffold-ai-context.mjs --repo C:\ICIMS\job-dc --apply --force --confirm-overwrite
+node scaffold-ai-context.mjs --repo C:\ICIMS\application-spa --apply --force --confirm-overwrite
 ```
 
 Or:

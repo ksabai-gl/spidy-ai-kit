@@ -11,13 +11,13 @@ Mirror of root [`AGENTS.md`](../AGENTS.md). Update **AGENTS.md first**, then thi
 | Unit tests | `{{UNIT_TEST_CMD}}` |
 | E2e | `{{E2E_TEST_CMD}}` |
 
-Agent prompts: [`.github/prompts/`](prompts/). Same set as Cursor / Claude: analyze-ticket, cross-repo-ticket, refine-analysis, update-context, generate-code, generate-unit-tests, generate-integration-tests, quality-gate, final-report, code-review, create-pr, address-review.
+Agent prompts: [`.github/prompts/`](prompts/). Same set as Cursor / Claude: analyze-ticket, cross-repo-ticket, refine-analysis, update-context, generate-code, generate-unit-tests, generate-integration-tests, quality-gate, final-report, code-review, push-code, create-pr, address-review.
 
 ## Non-negotiables
 
 - Tests: import from **{{TEST_IMPORT}}**
 - i18n: `useTranslation(['{{I18N_NAMESPACE}}'])` — no hard-coded UI strings
-- Quality gate: `/quality-gate` (this repo’s lint / test / build; format only if that script exists). **Stop** if fail; fix after yes **or** continue despite fail only on explicit waive. Sonar is CI, not a local `sonar-scanner` unless `package.json` has it. `/code-review` is separate.
+- Quality gate: `/quality-gate` (this repo’s lint / test / build; format only if that script exists; dependency advisories high/critical, **60s max**). **Stop** if fail; fix after yes **or** continue despite fail only on explicit waive. Audit timeout = skipped. Sonar / Veracode are CI, not a local scanner unless `package.json` has it. `/code-review` is separate.
 - {{ROUTER_NOTE}}
 
 ## AI commands — analyze first
@@ -28,5 +28,6 @@ Agent prompts: [`.github/prompts/`](prompts/). Same set as Cursor / Claude: anal
 4. Do **not** suggest extra slash commands unless they apply here **and** this ticket.
 5. If nothing relevant: say what you checked + ask — do not hallucinate.
 6. **Test commands do not change production code.** Keep failing tests in the report; developers own the product fix.
-7. **Human approval before create / edit.** Propose in chat, **stop**, wait for **yes / apply / go**. Reviewer comments can be wrong.
-8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. Before push or PR: fetch, pull, merge latest base; stop on conflicts.
+7. **Preview → stop → yes → then apply.** Print will-apply vs will-ignore, **stop**, wait for **yes / apply / go**. Reviewer comments can be wrong. User may change the list **now**.
+8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. `/push-code` analyzes files then pushes this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`). `/create-pr` opens the Bitbucket PR (does not merge).
+9. **Not enough info → ask and stop.** No redundant files. Re-read `AGENTS.md` every command. Ask permission before `/update-context`; after yes, follow the new context.

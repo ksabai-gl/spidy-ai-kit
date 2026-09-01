@@ -10,13 +10,29 @@ Do **not** hardcode a tool list. Open **this** repo’s `package.json` **now**. 
 
 {{QUALITY_GATE_CHECKLIST}}
 
-Skip a checkbox that has no matching script. Do **not** invent Prettier, `sonar-scanner`, or a format script that is not here.
+Skip a checkbox that has no matching script. Do **not** invent Prettier, `sonar-scanner`, Veracode, Snyk, or a format script that is not here.
 
-SonarQube is **CI after push** unless `package.json` already has a sonar script. Note that; do not run a scanner that is not a script here.
+SonarQube / org SAST (Veracode) are **CI after push** unless `package.json` already has that script. Note that; do not run a scanner that is not a script here.
+
+## Dependency advisories (keep this fast)
+
+Lockfile CVEs only — not SAST, not Veracode. **Do not `yarn install` / `npm install` first.** **Do not wait more than 60 seconds.**
+
+1. If `package.json` has `audit`, `security`, or `veracode` — run **that** script (still 60s max).
+2. Else run the package manager audit, **high/critical only** (low/moderate: list, do **not** fail):
+   - Yarn Berry: `yarn npm audit --environment production --severity high`
+   - Yarn 1: `yarn audit --groups dependencies --level high`
+   - npm: `npm audit --omit=dev --audit-level=high`
+   - pnpm: `pnpm audit --audit-level high --prod`
+3. If the command is unknown, try the other Yarn form once. If both fail to start: **skipped** + evidence.
+4. If still running at **60 seconds**: kill it, mark **skipped (timeout / registry)** — **not** fail. Continue lint/test/build.
+5. No network / 401 to the registry: **skipped (network)** — not fail.
+
+This row must not stall the gate. Lint / test / build still run even if audit is skipped.
 
 ## Turn 1 — run and report (no edits)
 
-Run each **local** script that exists (lint / format-if-present / test / build). Then output:
+Run each **local** script that exists (lint / format-if-present / test / build) **and** the dependency-advisories check above. Then output:
 
 ```markdown
 # Quality gate — <TICKET or branch>
@@ -26,6 +42,7 @@ Run each **local** script that exists (lint / format-if-present / test / build).
 | format | … | pass / fail / skipped | … |
 | test | … | pass / fail / skipped | … |
 | build | … | pass / fail / skipped | … |
+| dependency advisories | … | pass / fail / skipped (timeout or no script) | high/critical only; 60s max |
 | Sonar | CI / N/A + evidence | … | … |
 
 ## Failures
@@ -37,7 +54,7 @@ Run each **local** script that exists (lint / format-if-present / test / build).
 
 If **all local checks pass:** say ready for `/code-review`. **Stop.** Do not edit files.
 
-If **any local check fails:** show the table + proposed fixes. **Stop.** Do **not** fix and do **not** continue in this turn.
+If **any local check fails:** show the table + Preview of proposed fixes (**Will apply** vs skip). **Stop.** Do **not** fix and do **not** continue in this turn.
 
 Ask the user to choose:
 
@@ -53,6 +70,7 @@ Apply **only** the approved items.
 - Lint / format: use this repo’s fix script if it exists (`lint:fix`, `format`). Do not invent Prettier.
 - Test failed against existing product code: **keep the failure** unless the user approved a product fix, or the **test** itself is wrong. Do not patch `src/` to go green on your own.
 - Build: only the approved smallest fix.
+- Dependency advisories: smallest version bump for the **high/critical** package (do not blanket `yarn upgrade`). Re-run the audit (60s max).
 - Re-run the failed checks after a fix. Report the new table.
 
 ## Turn 2b — continue despite fail (explicit waive only)
@@ -63,6 +81,6 @@ No file edits unless they also approved a fix. State in chat (and later in `/fin
 - Exact user words that waived them
 - Remaining risk
 
-Then they may proceed to `/code-review`. `/create-pr` still drafts and **stops**; opening the PR needs its own yes, and the body must list the waived failures.
+Then they may proceed to `/code-review`. `/create-pr` still drafts and **stops**; it creates the PR after yes (does **not** merge). The body must list the waived failures.
 
 **Before you act:** [docs/command-rules.md](../../docs/command-rules.md) — do not invent tools; do not N/A without evidence; do not mix this command with `/code-review`.

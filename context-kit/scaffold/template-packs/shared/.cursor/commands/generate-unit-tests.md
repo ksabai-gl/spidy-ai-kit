@@ -9,9 +9,11 @@
 
 Import: **{{TEST_IMPORT}}**. Run: `{{UNIT_TEST_CMD}}`
 
-**HARD GATE:** Propose which tests (paths + assertions) → **stop**. Write tests only after **yes / apply / go**.
+**HARD GATE:** Print the Preview (which test files / assertions **Will apply** vs **Will ignore**) → **stop**. Write only the “Will apply” rows after **yes / apply / go**.
 
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md) — if there is no new/changed unit to test, say what you checked and stop. Do not invent tests or skip with N/A without evidence. If a new test fails against existing production code, keep the failure in the report — do not patch `src/` to go green.
+**Before you act:** [docs/command-rules.md](../../docs/command-rules.md). Re-read `AGENTS.md`. If there is no new/changed unit to test, say what you checked and **stop**. Do not invent tests. Do not duplicate assertions already covered next to the same file. If a new test fails against existing production code, keep the failure in the report — do not patch `src/` to go green.
+
+Propose **only** the units this ticket changed. No extra test files “for completeness.”
 
 End with [docs/testing/quality-report.md](../../docs/testing/quality-report.md).
 

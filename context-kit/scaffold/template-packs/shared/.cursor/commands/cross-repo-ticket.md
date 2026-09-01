@@ -2,11 +2,11 @@
 
 Use when **one Jira** needs **two or more Git repos** (2, 3, 5 — as many as the ticket requires).
 
-**HARD GATE:** This command is **plans only**. Do not generate code, commit, push, or open a PR here — even if a repo looks Ready: Yes. After the user approves the per-repo plans, they run `/generate-code` **in that repo**.
+**HARD GATE:** This command is **plans only**. Do not generate code, commit, push, or open a PR here — even if a repo looks Ready: Yes. After the user approves the per-repo plans, they run `/generate-code` **in that repo** (workspace root = that folder). Re-read **that** repo’s `AGENTS.md` there.
 
 **Two turns (same as `/analyze-ticket`).** Do not invent `/jira-analysis`.
 
-**Turn 1 — reading only.** This Jira + Confluence (**linked pages**, else **search from Jira text**). List **every involved repo** in the workspace. Restate the shared problem / AC / gaps. **Stop.** No per-repo Scope contract, no file maps, no merge-order plan, no Ready: Yes.
+**Turn 1 — reading only.** This Jira + Confluence (**linked pages**, else **search from Jira text**). List **every involved repo** in the workspace. Restate the shared problem / AC / gaps. If Confluence is missing or **contradicts** Jira: **ask**, **stop**. No per-repo Scope contract, no file maps, no merge-order plan, no Ready: Yes.
 
 **Turn 2 — after yes / looks good / go** (or accepted corrections). Then one plan per repo + numbered merge order. Still no code.
 
@@ -72,6 +72,9 @@ Never merge a consumer before the producer API exists in a version that consumer
 - Generate code **only** in the repo that owns the file, after **Ready: Yes** for that repo (`/generate-code` there).
 - Do not treat a parent `C:\ICIMS` `AGENTS.md` as the source of truth. Context stays per repo.
 - Public API needed by a host belongs in the **producer** PR, documented for consumers.
+- Confluence: same rules as `/analyze-ticket` (this ticket only). Do not apply a generic wiki page to every remote.
+- Each repo’s plan cites **that** repo’s existing files. No redundant work duplicated across remotes.
+- Ready: Yes **per repo** only when that repo’s P0s are answered. Otherwise Ready: No and **Need from you**.
 
 ## Ticket
 

@@ -242,7 +242,8 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 | 10 | Run **`/quality-gate`**. Re-read `package.json` (scripts can change). Report pass/fail. If fail: propose fixes → **stop**. **Fix** only after **yes**. **Continue despite fail** only if they say so **explicitly** (“continue anyway”). `yes` alone = fix, not waive. Do **not** invent Prettier or `sonar-scanner`. Sonar = CI after push if this repo has it. |
 | 11 | Run **`/code-review`** on the ticket-file diff (do not run lint/test here). If `/quality-gate` failed without an explicit waive, stop. |
 | 12 | Run **`/final-report`** (includes review findings) |
-| 13 | **`/create-pr`** → Bitbucket into **`master`** |
+| 13 | **`/push-code`** → analyze files first; refuse unasked `.md`/kit; push this feature branch (does **not** merge `master`) |
+| 14 | **`/create-pr`** → Bitbucket PR from this feature branch into **`master`** (does **not** merge) |
 
 ### Workflow B — Small fix / bug (skip full analyze if obvious)
 
@@ -277,9 +278,13 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 4. Do **not** recommend extra slash commands unless they apply to this repo **and** this ticket.
 5. If nothing relevant: say what you checked + ask — do not hallucinate or create placeholders.
 6. Test commands do **not** rewrite production to go green.
-7. **Human approval before create / edit.** Propose in chat, **stop**, wait for **yes / apply / go**. Slash command ≠ permission to change files. Reviewer comments can be wrong. `/analyze-ticket` Turn 1 also stops before the plan.
-8. **Git.** Do not commit, push, or open a PR until asked. Before push/PR: fetch, pull this branch, merge latest base; stop on conflicts.
-9. **Scaffold.** Do not `--overwrite-agents` on a rich `AGENTS.md`. `--force` needs `--confirm-overwrite`.
+7. **Preview → stop → yes → then apply.** Print will-apply vs will-ignore, **stop**, wait for **yes / apply / go**. Slash command ≠ permission to change files. Reviewer comments can be wrong. `/analyze-ticket` Turn 1 also stops before the plan.
+8. **Git.** Do not commit, push, or open a PR until asked. **`/push-code`** analyzes files then pushes this feature branch (no unasked `.md`/kit; no merge of the PR base). **`/create-pr`** opens the Bitbucket PR (does not merge).
+9. **Scaffold.** Do not `--overwrite-agents` on a rich `AGENTS.md` (job-dc, application-spa, prime). `--force` needs `--confirm-overwrite`. That pair refreshes commands and **keeps** `AGENTS.md`.
+10. **Not enough information → stop and ask.** Do not invent AC, Confluence, or files.
+11. **Smallest acceptable change.** No redundant code. IN SCOPE in this repo only.
+12. **Context.** Re-read `AGENTS.md` every command. Ask permission before `/update-context`; after yes, follow the new context.
+13. **Cross-repo / Confluence.** This ticket’s pages only. Plans per repo; code only in the owning repo.
 
 ### `/analyze-ticket`
 
@@ -359,7 +364,7 @@ If leftover is another Git repo: **LIMITED** — do not invent it. Add that fold
 
 **Follows:** `.cursor/commands/quality-gate.md`
 
-**Behavior:** Re-read `package.json` each time (scripts can change). Run lint / format-if-present / test / build. Table of pass/fail. If anything fails: propose the smallest fix → **stop**. **Fix** only after **yes**. **Continue despite fail** only if they say so **explicitly** (“continue anyway”). `yes` alone = fix, not waive. Do not invent Prettier or `sonar-scanner`. Do not patch `src/` to make tests pass unless the user approved that product fix.
+**Behavior:** Re-read `package.json` each time (scripts can change). Run lint / format-if-present / test / build + dependency advisories (high/critical only, **60s max**; timeout = skipped). Table of pass/fail. If anything fails: propose the smallest fix → **stop**. **Fix** only after **yes**. **Continue despite fail** only if they say so **explicitly** (“continue anyway”). `yes` alone = fix, not waive. Do not invent Prettier, `sonar-scanner`, or Veracode. Do not patch `src/` to make tests pass unless the user approved that product fix.
 
 **When:** After tests, before `/code-review`.
 
@@ -443,22 +448,43 @@ If leftover is another Git repo: **LIMITED** — do not invent it. Add that fold
 
 ---
 
+### `/push-code`
+
+**Purpose:** Push the **current feature branch** to origin. Does **not** merge `master`. Does **not** open a PR.
+
+**Follows:** `.cursor/commands/push-code.md`
+
+**Key behavior:**
+
+- **Analyze files first:** `git diff --name-only master...HEAD`. Classify each path (ticket / kit / extra `.md` / junk / secret)
+- Do **not** push unasked `.md` (`AGENTS.md`, commands, kit docs), `.scaffold-ai-context/`, reports, coverage, or secrets
+- If kit/md/junk is already committed: **stop**. Propose a ticket-only branch. Do not create it until **yes**
+- Show branch, file table, and commits to push → **stop**. Push only after **yes**
+- Refuse if current branch is `master` (or this repo’s PR base)
+- After yes: `git fetch`, `git pull --ff-only` if the branch is on the remote, `git push -u origin HEAD` (no `--force`). Do **not** `git merge origin/master`
+- Then tell them to run `/create-pr`
+
+**When:** After `/final-report`, before `/create-pr`.
+
+---
+
 ### `/create-pr`
 
-**Purpose:** Open a **Bitbucket** PR into **`master`** with a real description and **branch hygiene**.
+**Purpose:** Open a **Bitbucket** PR from the **feature branch** into **`master`**. Creating the PR is **not** merging it.
 
 **Follows:** `.github/prompts/create-pr.prompt.md`
 
 **Key behavior:**
 
-- Draft the PR (branch, title, body) and **stop**. Create the branch, commit, push, or open the PR only after **yes**
+- Draft the PR (branch, title, body) and **stop**. Create the PR only after **yes**
 - `/quality-gate` passed this session **or** the user **explicitly** waived. Failed gate + `/create-pr` is not a waive. List waived failures in the PR body. Do not invent `sonar-scanner`; Sonar is CI after push if this repo has it
-- After yes: `git fetch`, `git pull --ff-only` if the branch is on the remote, `git merge origin/<PR base>`. Conflicts → stop. Then push (no `--force`) and open the PR
+- Branch must already be on origin. If not: **stop** and tell them `/push-code` first
+- After yes: create the Bitbucket PR (REST with `BITBUCKET_TOKEN`, or GitLens). Do **not** `git merge origin/<PR base>`. Do **not** merge/decline the PR
 - If the branch mixes ticket work + agent/docs commits, **propose** `feat/<TICKET>-<slug>` from `master` with ticket-only files — do not create it until approved
-- Uses Bitbucket REST / UI — **not** `gh pr create`
+- Uses Bitbucket REST / GitLens — **not** `gh pr create`
 - PR body: Summary, Scope, Test plan, Risk
 
-**When:** After `/final-report` (which already includes `/code-review` findings), ready to open the PR.
+**When:** After `/push-code`, ready to open the PR.
 
 **Reference implementation:** a similar repo in your org with the full command set (see `examples/` in ai-context-kit).
 
@@ -682,8 +708,9 @@ NEW TICKET
   8. /quality-gate (re-read package.json; stop if fail; fix after yes or explicit continue-despite-fail)
   9. /code-review
   10. /final-report
-  11. /create-pr
-  12. Reviewer comments? /address-review (analyze first; fix after you approve; re-run after push)
+  11. /push-code
+  12. /create-pr
+  13. Reviewer comments? /address-review (analyze first; fix after you approve; re-run after push)
 
 REPO RULE CHANGED → /update-context (leads)
 SOURCE OF TRUTH: AGENTS.md

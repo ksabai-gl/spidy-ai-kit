@@ -7,7 +7,7 @@ description: 'Unit tests only — hooks/utils. Not integration. Not e2e.'
 
 Follow [`.cursor/commands/generate-unit-tests.md`](../../.cursor/commands/generate-unit-tests.md).
 
-**HARD GATE:** propose tests → **stop** → write after **yes / apply / go**.
+**HARD GATE:** Print Preview (which tests **Will apply** vs **Will ignore**) → **stop** → write only “Will apply” after **yes / apply / go**.
 
 - **{{UNIT_TEST_RUNNER}}** in `src/`
 - Import from **{{TEST_IMPORT}}**

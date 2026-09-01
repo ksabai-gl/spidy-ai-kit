@@ -11,9 +11,9 @@ Import: **{{TEST_IMPORT}}**. Run: `{{UNIT_TEST_CMD}}`
 
 Same runner as unit tests. Different **scope**: render a real component/provider, hit the MSW seam, assert user-visible / public-ref behavior.
 
-**HARD GATE:** Propose which tests (component + assertions) → **stop**. Write tests only after **yes / apply / go**.
+**HARD GATE:** Print the Preview (which test files / assertions **Will apply** vs **Will ignore**) → **stop**. Write only the “Will apply” rows after **yes / apply / go**.
 
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md) — if there is no wired UI/provider change, say what you checked and stop. Do not invent components or skip with N/A without evidence. If a new test fails against existing production code, keep the failure in the report — do not patch `src/` to go green.
+**Before you act:** [docs/command-rules.md](../../docs/command-rules.md). Re-read `AGENTS.md`. If there is no wired UI/provider change, say what you checked and **stop**. Do not invent components. Do not add extra specs for untouched flows. If a new test fails against existing production code, keep the failure in the report — do not patch `src/` to go green.
 
 End with [docs/testing/quality-report.md](../../docs/testing/quality-report.md).
 

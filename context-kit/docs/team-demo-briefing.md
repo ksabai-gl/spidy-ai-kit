@@ -14,7 +14,7 @@ Not a magic code generator. Not a second Jira bot.
 **Repo rules + the same slash commands** in Cursor, Copilot, and Claude, so AI follows *this* repo.
 
 - `AGENTS.md` = how this DC/SPA works  
-- `/analyze-ticket` (T1 reading → stop → T2 plan) → (`/cross-repo-ticket` if 2+ remotes) → `/refine-analysis` if needed → `/generate-code` (after yes) → tests (after yes) → `/quality-gate` (report; fix after yes **or** explicit continue-despite-fail) → `/code-review` → `/final-report` → `/create-pr` (after yes) → `/address-review` if comments (analyze first; re-run after push)
+- `/analyze-ticket` (T1 reading → stop → T2 plan) → (`/cross-repo-ticket` if 2+ remotes) → `/refine-analysis` if needed → `/generate-code` (after yes) → tests (after yes) → `/quality-gate` (report; fix after yes **or** explicit continue-despite-fail) → `/code-review` → `/final-report` → `/push-code` → `/create-pr` (after yes; does **not** merge) → `/address-review` if comments (analyze first; re-run after push)
 
 Handouts: `docs/slash-commands-playbook.md` (each command) · `docs/classroom-training-plan.md` (execution plan).
 
@@ -31,7 +31,7 @@ Handouts: `docs/slash-commands-playbook.md` (each command) · `docs/classroom-tr
 | **Tokens?** | The tool **did not show a token count**. Omit. Next time: screenshot the tool usage panel if you want that metric. |
 | **Will it cover everything?** | **No.** Per repo. Cross-repo (job-dc vs host SPA) is labelled **LIMITED leftover**, not invented. |
 | **Edge cases / other ATS repos?** | Each repo gets its own context. Open that repo (or add it to the workspace). Context will not silently read a repo that is not there. |
-| **Strategy?** | Scaffold each frontend repo. Don’t `--force` over a rich `AGENTS.md`. Ticket PRs stay ticket-only. |
+| **Strategy?** | Scaffold each frontend repo. Refresh commands with `--apply --force --confirm-overwrite`. Don’t `--overwrite-agents` over a rich `AGENTS.md`. Ticket PRs stay ticket-only. |
 
 ---
 
@@ -82,9 +82,9 @@ Handouts: `docs/slash-commands-playbook.md` (each command) · `docs/classroom-tr
 **Plan**
 
 1. Clone `ai-context-kit` once.  
-2. For a **new** repo:  
-   `node scaffold/scaffold-ai-context.mjs --repo <path> --apply`  
-   (skips existing; **never `--force`** on job-dc / prime).  
+2. For a **new** repo: `node scaffold/scaffold-ai-context.mjs --repo <path> --apply`  
+   To **refresh** commands after a kit change: add `--force --confirm-overwrite` (keeps `AGENTS.md`).  
+   **Never `--overwrite-agents`** on job-dc / application-spa / prime.  
 3. Fill `[CONFIRM]`, run `checklist-new-repo.md`.  
 4. Daily: paste Jira key into `/analyze-ticket` in **that** repo (Turn 1 first).  
 5. Cross-repo ticket: add **all involved** folders; `/cross-repo-ticket`; one PR per remote.

@@ -1,14 +1,12 @@
 ---
 mode: 'agent'
-description: 'Open a PR with a real description. Base branch {{PR_BASE}}.'
+description: 'Create a Bitbucket PR from the current feature branch into {{PR_BASE}}. Do not merge.'
 ---
 
 # Create PR — {{REPO_NAME}}
 
 Follow [`.cursor/commands/create-pr.md`](../../.cursor/commands/create-pr.md).
 
-PR base: **{{PR_BASE}}**. Include Test scope / validation evidence in the body. `/quality-gate` passed **or** explicit waive. Failed gate + this command is not a waive. Do not invent Sonar CLI.
+PR base: **{{PR_BASE}}**. Include Test scope / validation evidence. `/quality-gate` passed **or** explicit waive.
 
-**HARD GATE:** Draft the PR → **stop**. Open it only after **yes / apply / go**. After yes: fetch / pull / merge `origin/{{PR_BASE}}` before push. Stop on conflicts.
-
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md) — N/A in the PR body only with evidence from this repo. Do not invent CI jobs or extra commands.
+**HARD GATE:** Draft title/body + **files in PR** vs **files left out** → **stop**. User may change scope **now**. After **yes**: create the Bitbucket PR from this feature branch. Do **not** merge `origin/{{PR_BASE}}`. Do **not** merge the PR. If the branch is not on origin, stop and tell them `/push-code`. Do not `gh pr create`.

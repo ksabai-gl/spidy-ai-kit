@@ -28,6 +28,7 @@ Use after bootstrap prompt (human + AI) or manual setup.
 - [ ] `.cursor/commands/generate-unit-tests.md`
 - [ ] `.cursor/commands/generate-integration-tests.md`
 - [ ] `.cursor/commands/final-report.md`
+- [ ] `.cursor/commands/push-code.md`
 - [ ] `.cursor/commands/create-pr.md`
 - [ ] `.cursor/commands/address-review.md`
 - [ ] `.cursor/commands/quality-gate.md`
@@ -43,6 +44,7 @@ Use after bootstrap prompt (human + AI) or manual setup.
 - [ ] `.github/prompts/unit-test-generator.prompt.md`
 - [ ] `.github/prompts/integration-test-generator.prompt.md`
 - [ ] `.github/prompts/final-report.prompt.md`
+- [ ] `.github/prompts/push-code.prompt.md`
 - [ ] `.github/prompts/create-pr.prompt.md`
 - [ ] `.github/prompts/address-review.prompt.md`
 - [ ] `docs/commands.md`
@@ -79,7 +81,7 @@ Use after bootstrap prompt (human + AI) or manual setup.
 - [ ] `/refine-analysis` with v1 + corrections → updated Scope contract, no AGENTS.md edit
 - [ ] `/analyze-ticket` + sample Jira → real file paths, P0 questions
 - [ ] Ask AI for a test snippet → uses `'test-utils'` (or repo convention)
-- [ ] `/quality-gate` (live `package.json` lint / format if present / test / build — skip a script that does not exist; **stop** if fail; fix after yes **or** explicit continue-despite-fail)
+- [ ] `/quality-gate` (live `package.json` lint / format if present / test / build + dependency advisories 60s max — skip a script that does not exist; **stop** if fail; fix after yes **or** explicit continue-despite-fail)
 - [ ] No stale `.sync-domain-component-agent-config.json`
 
 ---

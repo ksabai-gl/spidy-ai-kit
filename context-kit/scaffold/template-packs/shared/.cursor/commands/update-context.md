@@ -2,9 +2,13 @@
 
 Lasting repo rules only. Follow `ai-context-kit/context-kit/prompts/update-existing-context.md` (path relative to where you cloned the kit).
 
-**HARD GATE:** List the context files you would change → **stop**. Edit only after **yes / apply / go**.
+**HARD GATE:** Print the Preview (context files **Will apply** vs **Will ignore**) → **stop**. Edit only the “Will apply” rows after **yes / apply / go**. Calling this command is **not** permission.
 
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md) — do not invent files or tools that are not in this repo.
+If you are in another command and notice a lasting convention: **ask** “May I run `/update-context`?” Do not edit `AGENTS.md` from `/generate-code` or a ticket plan.
+
+**After yes:** update `AGENTS.md` first, then Copilot mirrors. Then say: later `/generate-code` / tests / review **must re-read** this `AGENTS.md`.
+
+**Before you act:** [docs/command-rules.md](../../docs/command-rules.md) — lasting rule only; no Jira id; do not invent files.
 
 ## What changed
 
