@@ -130,7 +130,7 @@ curl.exe -s -H "Authorization: Bearer YOUR_CONFLUENCE_PAT" "https://confluence.i
 
 JSON for your account = token works. Empty or auth error = recreate the token and update `mcp.json`.
 
-Once green: `/analyze-ticket` can read the Jira key and linked Confluence pages. It still reads only matching pages, never a whole space.
+Once green: `/analyze-ticket` can read the Jira key. Confluence: linked page, or search only if Jira is not enough. Never a whole space.
 
 ---
 

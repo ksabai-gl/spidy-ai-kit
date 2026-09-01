@@ -6,7 +6,7 @@ Use when **one Jira** needs **two or more Git repos** (2, 3, 5 — as many as th
 
 **Two turns (same as `/analyze-ticket`).** Do not invent `/jira-analysis`.
 
-**Turn 1 — reading only.** This Jira + Confluence (**linked pages**, else **search from Jira text**). List **every involved repo** in the workspace. Restate the shared problem / AC / gaps. If Confluence is missing or **contradicts** Jira: **ask**, **stop**. No per-repo Scope contract, no file maps, no merge-order plan, no Ready: Yes.
+**Turn 1 — reading only.** This Jira + this repo first. Confluence: **linked page only**, or **search only if Jira is not enough**. **Repos table** (same evidence rules as `/analyze-ticket`): this checkout + **named** remotes from Jira / AGENTS — not every ATS folder. Restate AC / gaps. If a fetched page **contradicts** Jira: **ask**, **stop**. No per-repo plans in Turn 1.
 
 **Turn 2 — after yes / looks good / go** (or accepted corrections). Then one plan per repo + numbered merge order. Still no code.
 
@@ -22,18 +22,20 @@ Follow [docs/command-rules.md](../../docs/command-rules.md). Same command in Cla
 
 ## Before you act
 
-1. List workspace folders. Name **every** repo this ticket needs. If **any** required repo is **not** open, **stop**. Say which folders to add (File → Add Folder to Workspace), then re-run `/cross-repo-ticket`. Do not invent missing repos.
+1. List workspace folders. Name **every** repo this ticket needs, then give each a **Local status**: **open** / **on disk** (cloned nearby, not in the workspace) / **not cloned**. If any required repo is not **open**, **stop** and say exactly what to do — add the folder, or **clone it first** then add it. Do not invent missing repos or plan their files.
 2. Read **each** open involved repo’s `package.json` + `AGENTS.md`. Do not mix stacks.
-3. Paste the Jira key (or issue) below. Fetch **this issue**. Confluence: **linked pages first**; if none, **search from the Jira text** (not a space crawl). Fetch only pages that match this ticket. **Ask** for URL / paste / PDF only if search is empty or ambiguous. Do **not** invent the spec.
+3. Paste the Jira key (or issue) below. Fetch **this issue**. Confluence: same as `/analyze-ticket` — linked page, or search **only if Jira is not enough**. Do **not** invent the spec.
 
 Do **not** add every ATS repo “just in case.” Only folders this ticket actually needs.
 
 ## Turn 1 — output, then stop
 
-1. **Sources** — Jira key; Confluence page ids/titles (or “none — asked to paste”).
-2. **Problem / AC / Jira vs Confluence** — shared reading. `[INFERRED — CONFIRM]` on guesses.
-3. **Repos** — every involved folder that is open; any **missing** required folder → **stop** (do not invent it).
-4. **Open questions** — understanding blockers only.
+1. **Type** — Jira issuetype → **Bug** / **Support** / **Story**.  
+2. **Jira** — headline + description facts.  
+3. **This repo (each open folder)** — matching paths or `none found`.  
+4. **Repos** — table: Repo | Role (producer/consumer/read-only) | Change this ticket? | **Local status** | Evidence. **This workspace enough?** Any required remote not **open** → say add-folder or clone-first, **stop**. End with *"Wrong repo? Reply with the correct name."* — a correction updates the table only; **stop again**.  
+5. **Sources** — Jira key; Confluence: linked **or** `skipped (Jira enough)` **or** search hits.  
+6. **Gaps** — Need from you if blocked.
 
 Then **stop**. Ask: accept this reading, or send corrections?
 
@@ -52,9 +54,21 @@ Produce **one plan per involved repo**, not one mixed patch. Example with 5 remo
 For **each** repo:
 
 - Scope contract (IN / OUT / LIMITED / IRRELEVANT)
-- Files that exist **in that repo** (cite paths). Do not write another repo’s files into this one
+- **Files to change** table (below) — paths that exist **in that repo**. Do not write another repo’s files into this one
 - Test layers that apply **there** (or N/A + evidence)
 - Merge order: numbered list (1 = no dependencies, then dependents)
+
+### Files to change (per repo, required)
+
+| Repo | File | Change | Why | Depends on |
+|------|------|--------|-----|------------|
+| repo A (producer) | existing path | edit / new / test | AC line | — |
+| repo B (consumer) | existing path | edit / new / test | calls repo A’s API | repo A PR |
+
+- One block per repo. Folder **not open** → no rows; say `folder not open — add it and re-run`. Do not guess that repo’s paths.
+- Consumer rows name the **producer** they wait on. Producer merges first.
+- Read-only repo (API check, no change) → **no rows, no PR**.
+- **Nothing is applied here.** Every row is a proposal. Code happens later in `/generate-code`, **in the owning repo**, after that repo is **Ready: Yes** and the user says yes there.
 
 If a repo is only **read** for an API check (no code change), say so: **no PR**.
 
@@ -74,7 +88,8 @@ Never merge a consumer before the producer API exists in a version that consumer
 - Public API needed by a host belongs in the **producer** PR, documented for consumers.
 - Confluence: same rules as `/analyze-ticket` (this ticket only). Do not apply a generic wiki page to every remote.
 - Each repo’s plan cites **that** repo’s existing files. No redundant work duplicated across remotes.
-- Ready: Yes **per repo** only when that repo’s P0s are answered. Otherwise Ready: No and **Need from you**.
+- Ready **per repo**, same test as `/analyze-ticket`: resolve what you can from that repo’s code + Jira; assumptions are fine if you list them (*“Assuming X, because `path`”*); **Ready: No only for a real must-ask**, and ask it plainly with your suggested answer.
+- **Both turns are chat only.** No edit, create, commit, push, or PR in this command — in **any** open folder. Plans are suggestions until the user approves them repo by repo.
 
 ## Ticket
 

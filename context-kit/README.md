@@ -25,7 +25,7 @@ Reusable prompts, templates, and a **scaffold script** for creating or updating 
 
 | Command | Purpose |
 |---------|---------|
-| `/analyze-ticket` | Two turns: Jira + linked Confluence reading, then Scope + plan after yes |
+| `/analyze-ticket` | Two turns: Jira headline + description + this repo + type + **Repos** table (this repo enough?); confirm; then Scope + plan after yes |
 | `/cross-repo-ticket` | Same two turns; 2+ repos → one PR per remote (producers first) |
 | `/refine-analysis` | Correct v1 analysis |
 | `/update-context` | Lasting repo rules |

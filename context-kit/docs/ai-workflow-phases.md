@@ -161,7 +161,7 @@ Every slash command is written for **all three tools**:
 
 | Command | Purpose |
 |---------|---------|
-| `/analyze-ticket` | Two turns: Jira + linked Confluence **reading**, then Scope + plan after yes (**no code**) |
+| `/analyze-ticket` | Two turns: Jira type + this repo first + **Repos** table (`this repo enough` or named remotes); Confluence only if linked or Jira not enough; then Scope + plan after yes (**no code**) |
 | `/cross-repo-ticket` | Same two turns. One Jira, **2+ open repos** → one plan per repo, N PRs (producers first). Stop if any required folder is missing |
 | `/refine-analysis` | Correct v1 after PM/dev feedback (chat; no `AGENTS.md`) |
 | `/update-context` | Lasting repo convention → `AGENTS.md` + mirrors (leads) |
@@ -177,6 +177,8 @@ Every slash command is written for **all three tools**:
 | `/address-review` | Reviewer comments → classify, **stop for approval**, then fix this repo, optional push. Re-run after push to re-verify |
 
 **Always-on (not a command):** root `AGENTS.md`, `CLAUDE.md` → `@AGENTS.md`, folder `src/**/AGENTS.md`, Copilot `instructions`.
+
+**One next step:** a command that finished ends with `Next: /<command>` + why. It never runs it. Stopped, failed, or Ready: No → it says what it needs instead.
 
 **Skills (optional):** 0–3 (e.g. verify-ui, tanstack-query, i18n). Not installed by the script. Commands + `AGENTS.md` are enough to start.
 
@@ -199,7 +201,7 @@ Source of truth in each repo: `docs/command-rules.md`. Summary:
 9. **Not enough information → stop and ask.** Do not invent AC, Confluence, or files. Mark guesses `[INFERRED — CONFIRM]`. Do not mark Ready: Yes.  
 10. **Smallest acceptable change.** IN SCOPE in this repo only. No redundant files, duplicate helpers, or drive-by refactors.  
 11. **Context is the source of truth.** Re-read `AGENTS.md` at the start of every command. Ask permission before `/update-context`. After yes, later work **must** follow the new `AGENTS.md`.  
-12. **Cross-repo and Confluence.** This ticket’s pages only. If Jira and Confluence contradict, stop and ask. `/cross-repo-ticket` is plans only; `/generate-code` runs in the **owning** repo.
+12. **Cross-repo and Confluence.** Linked page, or search only if Jira is not enough. If they contradict, stop and ask. `/cross-repo-ticket` is plans only; `/generate-code` runs in the **owning** repo.
 13. **Crisp chat.** Tables and bullets. Exact plan / result only. No extra paragraphs.
 
 **Reports:** actual results only. Omit tokens if the tool did not show a count. Save `docs/reports/<TICKET>-<command>-YYYY-MM-DD.md`.
@@ -235,7 +237,7 @@ Context files apply in **every** phase. You **invoke** commands.
 ### 6.1 Execution plan — single repo (do in this order)
 
 1. Open **this** repo as workspace root (not all of `C:\ICIMS`).  
-2. Run **`/analyze-ticket`**. Paste Jira key. Confluence: linked pages first; if none, search from the Jira text. **Turn 1:** restate AC/gaps, **stop**. After **yes**, **Turn 2:** Scope + plan. **No code.** Jira is often ~30% of the spec.  
+2. Run **`/analyze-ticket`**. Paste Jira key. Read headline + description. Search this repo. Name type. Fill the **Repos** table (`this repo enough` or named remotes + evidence). Confluence only if Jira is not enough. If still blocked: **ask**. **Turn 1 stop and confirm.** After **yes**, Turn 2 plan. **No code.**  
 3. Read the **Scope contract** (Turn 2). Reject a plan with no OUT OF SCOPE. Guess = `[INFERRED — CONFIRM]`.  
 4. If LIMITED names **other Git remotes**: add those folders and go to §6.2. Else continue.  
 5. Scope wrong? **`/refine-analysis`** with v1 + corrections. Do not edit `AGENTS.md` for one ticket.  
@@ -251,7 +253,7 @@ Lasting convention (leads, not a ticket): **`/update-context`**.
 ### 6.2 Execution plan — two or more repos
 
 1. Add **only** the folders this Jira needs.  
-2. **`/cross-repo-ticket`** + Jira (+ linked Confluence). Turn 1 reading → **stop** → Turn 2 plans after yes.  
+2. **`/cross-repo-ticket`** + Jira. Turn 1 reading → **stop** → Turn 2 plans after yes. Confluence only if linked or Jira not enough.  
 3. Get one plan per repo + numbered merge order (libraries first, SPAs last).  
 4. For **each** changing repo: Ready: Yes → generate-code **in that repo** → tests → `/quality-gate` → review → report → `/push-code` → `/create-pr`.  
 5. Link all PR URLs on the Jira. Consumers: **Depends on** producer PRs. Merge producers first.
@@ -262,7 +264,7 @@ If a required folder is missing, **stop**. Do not invent that service. N remotes
 
 | Command | Input | Benefit | Do | Don’t |
 |---------|-------|---------|----|--------|
-| `/analyze-ticket` | Jira key (+ linked Confluence) | Reading before plan | Turn 1 **stop**; no link → search from Jira text | Crawl a space; invent Confluence; plan in Turn 1 |
+| `/analyze-ticket` | Jira key | Reading before plan | Turn 1 **stop**; Confluence only if linked or Jira not enough | Search wiki on every bug; crawl a space; plan in Turn 1 |
 | `/cross-repo-ticket` | Jira + 2+ open folders | One plan per remote | Turn 1 **stop**; producers first | One PR for two remotes; add all ATS repos |
 | `/refine-analysis` | v1 + corrections | Fix the plan, not AGENTS | User corrections win | Re-analyze unless Jira changed |
 | `/update-context` | Lasting rule (leads) | Future tickets follow the repo | `AGENTS.md` first | Encode a Jira id |

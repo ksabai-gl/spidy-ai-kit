@@ -78,7 +78,7 @@ Do these in order. Skip a test command only with **evidence** (no runner / no fi
 
 <div class="flow-v">
   <div class="vstep"><strong>1. Open this repo</strong> as the Cursor workspace root (not all of C:\ICIMS).</div>
-  <div class="vstep"><strong>2. /analyze-ticket Turn 1</strong> — paste Jira key. Fetch only linked Confluence pages (or paste one page). Restate AC/gaps. <strong>Stop.</strong> No plan yet. Jira is often ~30% of the spec.</div>
+  <div class="vstep"><strong>2. /analyze-ticket Turn 1</strong> — headline + description + this repo + type + <strong>Repos</strong> table (this repo enough?). Confirm. Confluence only if Jira not enough. <strong>Stop.</strong></div>
   <div class="vstep"><strong>3. Accept or correct</strong> — yes / looks good / corrections. Then <strong>Turn 2</strong>: Scope contract + plan. Reject a plan with no OUT OF SCOPE. Guess = [INFERRED — CONFIRM].</div>
   <div class="vstep"><strong>4. Other remotes?</strong> If LIMITED names other repos: add those folders → <code>/cross-repo-ticket</code> (same two turns; see plan B). Else continue here.</div>
   <div class="vstep"><strong>5. Wrong plan?</strong> <code>/refine-analysis</code> with v1 + corrections (after Turn 2). Do not edit AGENTS.md for one ticket.</div>
@@ -103,7 +103,7 @@ Do these in order. Skip a test command only with **evidence** (no runner / no fi
 Example: 5 remotes that change → **5 PRs**. Same Jira on every title.
 
 1. Add **only** the folders this Jira needs (File → Add Folder to Workspace).  
-2. `/cross-repo-ticket` + Jira (+ linked Confluence). Turn 1 reading → **stop** → Turn 2 per-repo plans after yes.  
+2. `/cross-repo-ticket` + Jira. Turn 1 reading → **stop** → Turn 2 per-repo plans after yes. Confluence only if linked or Jira not enough.  
 3. Get **one plan per repo** + numbered merge order (libraries first, SPAs last).  
 4. For **each** changing repo: Ready: Yes → `/generate-code` **in that repo** → tests → `/quality-gate` → `/code-review` → `/final-report` → `/push-code` → `/create-pr`.  
 5. Link all PR URLs on the Jira. Consumer PRs say **Depends on** producer PRs.  
@@ -117,37 +117,42 @@ If a required folder is missing, the command **stops**. Do not invent that servi
 
 Same shape for every command: **Does** / **Does not**, then when / input / output / hard gate.
 
+**Every command ends with one next step.** A command that **finished** prints `Next: /<command>` + a few words why — it does **not** run it. A command that stopped for approval, failed the gate, or is **Ready: No** prints **what it needs** instead. Chain: `docs/command-rules.md` rule 16.
+
 ---
 
 ### `/analyze-ticket`
 
-Two turns: Jira + Confluence **reading**, then Scope + plan after yes. **No code.**
+Two turns: Jira + type + this repo, then Scope + plan after yes. **No code.**
 
 **Does**
 
-- Turn 1: fetch **this** Jira issue, then linked Confluence (else search from the Jira text) → restate AC / gaps / Jira vs Confluence → **stop**
-- Turn 2 (after **yes**): Scope contract (IN / OUT / LIMITED / IRRELEVANT) + file map + plan + Ready: Yes/No
-- Marks other Git remotes as **LIMITED** (does not invent them)
-- Asks for URL / paste / PDF only if search is empty or ambiguous
-- Ready: Yes only if P0s are answered; otherwise **Need from you** and Ready: No
+- Turn 1: **Type** + Jira headline/description + this repo paths + **Repos** table (`this repo enough` or named remotes + evidence). Confluence only if Jira not enough. If still blocked: **Need from you**. **Stop and confirm.**
+- Turn 2 (after **yes**): Scope + **Files to change** table (Repo | File | Change | Why) + plan **sized to type** (Bug/Support = smallest; Story = full Scope)
+- Dependent-repo rows are **suggestions** — no edit there; `folder not open — confirm path` if it is not in the workspace
+- Marks other Git remotes as **LIMITED** (names them from Jira/AGENTS; does not invent them)
+- Asks for URL / paste / PDF only if Confluence **search was needed** and hits were empty or ambiguous
+- **Aims for Ready: Yes** — resolves open points from this repo + Jira first; unclear-but-patterned choices become `[ASSUMED — confirm]` defaults, not blockers
+- Ready: No **only** for a real **P0** (not derivable **and** hits behaviour / API / data / permissions / security), always with a recommended default
 - Asks permission for `/update-context` if a lasting repo rule showed up (does not edit `AGENTS.md` here)
 
 **Does not**
 
 - Write the Scope / plan in Turn 1
 - Write code, create files, or mark Ready: Yes in Turn 1
+- Search Confluence on every ticket (skip when Jira is enough)
 - Crawl a Confluence space or fetch a Jira board
 - Invent PRD / SDR / standards when search found nothing
-- Treat Jira as 100% of the spec (Jira is often ~30%)
 - Add a `/jira-analysis` command
-- Ready: Yes while Confluence contradicts Jira or questions are open
+- Ready: Yes while a fetched Confluence page contradicts Jira or questions are open
+- Guess files, AC, or a second repo that Jira/this repo did not name
 - A file map of folders that do not exist in this repo
 
 | | |
 |--|--|
 | **When** | Start of every non-trivial ticket in **this** repo |
-| **Input** | Jira key. Confluence: linked pages first, else search from ticket text |
-| **Output** | Turn 1: sources, problem, AC, questions. Turn 2: Scope + plan |
+| **Input** | Jira key. Confluence only if linked or Jira not enough |
+| **Output** | Turn 1: Type, Jira facts, repo paths, **Repos** table, gaps. Turn 2: Scope + **Files to change** + plan |
 | **Hard gate** | Stop after Turn 1. Turn 2 only after **yes / looks good / go** |
 
 ---
@@ -158,8 +163,8 @@ One Jira, **2+ open repos** → two turns, then **one plan per repo**, N PRs. **
 
 **Does**
 
-- Turn 1: shared Jira + Confluence reading + list every involved folder → **stop**
-- Turn 2 (after **yes**): per-repo Scope, file map, test layers, numbered merge order (producers first)
+- Turn 1: shared Jira + **Repos** table (named remotes + evidence). Confluence only if linked or Jira not enough. If a required folder is missing → **stop**
+- Turn 2 (after **yes**): per-repo Scope, **Files to change** table (Repo | File | Change | Why | Depends on), test layers, numbered merge order (producers first)
 - Stops if a required folder is **not** in the workspace (says which folders to add)
 - Same Jira id on every PR title; consumer PRs get **Depends on** sentences
 - If Jira and Confluence **contradict**: ask, stop — do not pick a side
@@ -180,7 +185,7 @@ One Jira, **2+ open repos** → two turns, then **one plan per repo**, N PRs. **
 |--|--|
 | **When** | Analyze leftover LIMITED in other remotes, or reviewer said “combine” |
 | **Input** | Jira + **all** involved folders open in the workspace |
-| **Output** | Turn 1: shared reading + repo list. Turn 2: N plans + merge order |
+| **Output** | Turn 1: shared reading + **Repos** table. Turn 2: N plans (each with **Files to change**) + merge order |
 | **Hard gate** | Stop after Turn 1. After plans are approved, `/generate-code` **in that repo** |
 
 Skip if the ticket only changes this repo — use `/analyze-ticket` only.
@@ -546,7 +551,7 @@ Reviewer comments after `/create-pr`. Same command to **re-verify** after a push
 ## Quick order (board)
 
 ```
-/analyze-ticket Turn 1 (Jira + linked Confluence) → stop
+/analyze-ticket Turn 1 (Jira + Repos table; Confluence only if needed) → stop
   user accepts / corrections
 /analyze-ticket Turn 2 (Scope + plan)
   leftover other repos? → /cross-repo-ticket (same two turns)

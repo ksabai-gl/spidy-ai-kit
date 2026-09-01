@@ -308,7 +308,7 @@ Without a script, every repo would be hand-copied. The script **detects the stac
 
 Context files apply in every phase. You **invoke** the commands. **Hard gate:** Preview (**will apply** vs **will ignore**) → **stop** until the human says **yes / apply / go**. They can change the list **now**. **Chat:** tables and short bullets only — no extra paragraphs.
 
-1. `/analyze-ticket` — Turn 1: Jira + linked Confluence reading (**stop**). Turn 2 after yes: spec + **Scope contract** + plan (**no code**)  
+1. `/analyze-ticket` — Turn 1: headline + description + this repo + type + **Repos** table (this repo enough?). Confirm (**stop**). Confluence only if Jira not enough. Turn 2 after yes.  
 2. Other remotes leftover? `/cross-repo-ticket` — all involved folders open; same two turns; N PRs  
 3. Scope wrong? `/refine-analysis` — correct v1; do not edit `AGENTS.md`  
 4. `/generate-code` — only after **Ready: Yes**  
@@ -349,7 +349,7 @@ Do these in order. Skip a test command only with **evidence** (no runner / nothi
 
 <div class="flow-v">
   <div class="vstep"><strong>1. Open this repo</strong> as the Cursor workspace root (not all of C:\ICIMS).</div>
-  <div class="vstep"><strong>2. /analyze-ticket Turn 1</strong> — paste the Jira key. Fetch linked Confluence (or search from the Jira text). Restate AC/gaps. <strong>Stop.</strong> No plan yet.</div>
+  <div class="vstep"><strong>2. /analyze-ticket Turn 1</strong> — headline + description + this repo + type + <strong>Repos</strong> table (this repo enough?). Confirm. Confluence only if Jira not enough. <strong>Stop.</strong></div>
   <div class="vstep"><strong>3. You say yes</strong> — then Turn 2: Scope contract + plan. Reject a plan with no OUT OF SCOPE. Guess = [INFERRED — CONFIRM].</div>
   <div class="vstep"><strong>4. Other remotes?</strong> If LIMITED names other Git repos: add those folders → <code>/cross-repo-ticket</code> (see 7B). Else continue.</div>
   <div class="vstep"><strong>5. Wrong plan?</strong> <code>/refine-analysis</code> with v1 + corrections. Do not edit AGENTS.md for one ticket.</div>
@@ -373,7 +373,7 @@ Use this in class. Same Jira as the metrics in §9: **ATS-131433** (keep bulk se
 | Step | You type | Simple example of what happens |
 |------|----------|--------------------------------|
 | 1 | Open `C:\ICIMS\job-dc` as the Cursor root | Not `C:\ICIMS`. Commands read **this** `AGENTS.md`. |
-| 2 | `/analyze-ticket` then paste `ATS-131433` | Turn 1 restates AC (keep other selected ids). **Stops.** No code. |
+| 2 | `/analyze-ticket` then paste `ATS-131433` | Turn 1 restates AC + **Repos** table (`job-dc` enough; host SPA named LIMITED). **Stops.** No code. |
 | 3 | `yes` | Turn 2 Scope: **IN** = `deselectByIds` in job-dc. **LIMITED** = host SPA must call the new ref. **OUT** = rewrite the SPA in this PR. |
 | 4 | Skip `/cross-repo-ticket` | SPA leftover is LIMITED, not a second open folder in this demo. |
 | 5 | Optional `/refine-analysis` | v1 was too wide (list + preview). v2 = carousel + `useSelections` only. |
@@ -396,7 +396,7 @@ Use this in class. Same Jira as the metrics in §9: **ATS-131433** (keep bulk se
 Example: 5 remotes that change → **5 PRs**. Same Jira on every title.
 
 1. Add **only** the folders this Jira needs (File → Add Folder to Workspace).  
-2. Run **`/cross-repo-ticket`**. Paste Jira (+ linked Confluence). Turn 1 reading → **stop** → Turn 2 plans after yes.  
+2. Run **`/cross-repo-ticket`**. Paste Jira. Turn 1 reading → **stop** → Turn 2 plans after yes. Confluence only if linked or Jira not enough.  
 3. Get **one plan per repo** + numbered merge order (libraries first, SPAs last).  
 4. For **each** changing repo: Ready: Yes → `/generate-code` **in that repo** → tests → `/quality-gate` → `/code-review` → `/final-report` → `/push-code` → `/create-pr`.  
 5. Link all PR URLs on the Jira. Consumer PRs: **Depends on** producer PRs. Merge producers first.
@@ -411,7 +411,7 @@ If a required folder is missing, **stop**. Do not invent that service. Do not ad
 
 | Command | Parameters (what you paste) | Do | Don’t |
 |---------|-----------------------------|----|--------|
-| `/analyze-ticket` | Jira key + AC | Turn 1 **stop**; no link → search from Jira text; ask URL / paste / PDF only if that fails | Write code; plan in Turn 1; crawl a space; invent PRD/SDR |
+| `/analyze-ticket` | Jira key + AC | Turn 1 **stop**; **Repos** table; no link → search from Jira text; ask URL / paste / PDF only if that fails | Write code; plan in Turn 1; invent a remote; crawl a space; invent PRD/SDR |
 | `/cross-repo-ticket` | Same Jira. **Every involved folder open** | Turn 1 **stop**; producers first; N PRs | One PR for two remotes; add all of `C:\ICIMS` |
 | `/refine-analysis` | v1 analysis + bullet corrections | User corrections win; conflict table if chat ≠ code | Re-run full analyze unless Jira changed; edit `AGENTS.md` |
 | `/update-context` | Lasting convention (leads) | Update `AGENTS.md` first, then Copilot mirrors | Encode a Jira id; use this for one-ticket scope |
@@ -544,7 +544,7 @@ Context is **per repo**. Scaffold **each** DC/SPA. Do not create one `AGENTS.md`
 8. **`/quality-gate`** includes a fast dependency-advisory check (60s max). It is not Veracode.  
 9. **Not enough info → ask and stop.** Do not invent AC, Confluence, or files. No redundant code.  
 10. **Context.** Re-read `AGENTS.md` every command. Ask before `/update-context`; after yes, follow the new context.  
-11. **Cross-repo / Confluence.** This ticket’s pages only. If Jira and Confluence contradict, stop and ask. Generate-code only in the owning repo.
+11. **Cross-repo / Confluence.** Linked page or search only if Jira is not enough. If they contradict, stop and ask. Generate-code only in the owning repo.
 
 Reports: actual results only. Omit tokens if the tool did not show a count.
 

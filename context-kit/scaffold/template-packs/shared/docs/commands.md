@@ -6,11 +6,11 @@ See package.json scripts — [CONFIRM and document key scripts here].
 
 **Testing:** [testing.md](./testing.md)
 
-**Every slash command:** [command-rules.md](./command-rules.md) — analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply. **Do not create or edit until the user approves.** If info is missing, ask and stop. No redundant code. Ask permission before `/update-context`; then follow the new context. Cross-repo leftover: `/cross-repo-ticket` if the other folder is in the workspace.
+**Every slash command:** [command-rules.md](./command-rules.md) — analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply. A command that **finished** ends with **one** `Next: /<command>` (chain in the rules); if it stopped or failed, it says what it needs instead. **Do not create or edit until the user approves.** If info is missing, ask and stop. No redundant code. Ask permission before `/update-context`; then follow the new context. Cross-repo leftover: `/cross-repo-ticket` if the other folder is in the workspace.
 
 ## Ticket path (execute in this order)
 
-1. `/analyze-ticket` — two turns: Jira + linked Confluence **reading** (stop), then after **yes** Scope + plan. **No code.**  
+1. `/analyze-ticket` — two turns: Jira headline + description + this repo + type + **Repos** table (this repo enough or named remotes). Confirm (stop). Confluence only if Jira not enough. Then after **yes** Scope + plan. **No code.**  
 2. Other remotes leftover? `/cross-repo-ticket` (all involved folders open; same two turns). N remotes → N PRs.  
 3. Scope wrong? `/refine-analysis` (v1 + corrections). Do not edit `AGENTS.md`.  
 4. **Ready: Yes** → `/generate-code`  
@@ -23,8 +23,8 @@ Lasting repo rule (leads): `/update-context`.
 
 | Command | Input | Do | Don’t |
 |---------|-------|----|--------|
-| `/analyze-ticket` | Jira key | Turn 1 **stop**; Confluence link **or** search from Jira text; ask paste only if that fails | Write code; plan in Turn 1; crawl a space; invent Confluence |
-| `/cross-repo-ticket` | Jira + 2+ open folders | Turn 1 reading **stop**; then one plan per remote | One PR for two remotes; plan in Turn 1 |
+| `/analyze-ticket` | Jira key | Turn 1 **stop**; **Repos** table; Confluence link **or** search from Jira text; ask paste only if that fails | Write code; plan in Turn 1; invent a remote; crawl a space |
+| `/cross-repo-ticket` | Jira + 2+ open folders | Turn 1 reading **stop**; then per repo: Scope + **Files to change** + merge order | One PR for two remotes; plan in Turn 1; edit any folder here |
 | `/refine-analysis` | v1 + corrections | User corrections win | Put one-ticket scope in `AGENTS.md` |
 | `/update-context` | Lasting convention | `AGENTS.md` first | Encode a Jira id |
 | `/generate-code` | Ready: Yes | Propose files, **stop**, then IN SCOPE after yes | Edit before approval; LIMITED leftovers |

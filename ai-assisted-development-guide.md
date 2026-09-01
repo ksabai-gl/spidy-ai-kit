@@ -232,7 +232,7 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 |------|--------|
 | 1 | Open repo in **Cursor** (or VS Code with Copilot) — workspace root = the repo |
 | 2 | Optional: fill **developer prerequisite notes** (known files, assumptions, Figma links) |
-| 3 | Run **`/analyze-ticket`** and paste the Jira key (or issue). Turn 1 restates Jira + linked Confluence — **stop**. |
+| 3 | Run **`/analyze-ticket`** and paste the Jira key. Turn 1 restates Jira — Confluence only if linked or Jira not enough — **stop**. |
 | 4 | Accept or correct the reading. Then Turn 2: FRs, **Scope contract**, edge cases, **`[INFERRED — CONFIRM]`** |
 | 5 | **Plan wrong?** Run **`/refine-analysis`** with v1 + corrections (do not re-analyze from scratch) |
 | 6 | Answer **P0 questions** before coding |
@@ -289,11 +289,11 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 
 ### `/analyze-ticket`
 
-**Purpose:** Two-turn requirement analysis. **Turn 1:** Jira + linked Confluence reading only. **Turn 2 (after yes):** repo-grounded Scope + plan. **No code changes.** Do not add `/jira-analysis`.
+**Purpose:** Two-turn requirement analysis. **Turn 1:** Jira headline + description + this repo + type + **Repos** table (`this repo enough` or named remotes + evidence). Confirm. Confluence only if Jira not enough. **Turn 2 (after yes):** Scope + plan. **No code.**
 
-**Input:** Jira key (MCP fetch this issue only, or paste). Confluence: linked pages first; if none, search from summary/AC text. Ask for URL / paste / PDF only if search is empty or ambiguous. Do **not** crawl a space or invent PRD/SDR.
+**Input:** Jira key. Confluence: linked page, or search **only if Jira is not enough**. Do **not** crawl a space or invent PRD/SDR.
 
-**Turn 1 output:** problem, AC, Jira vs Confluence, questions. Then **stop**. If Confluence is missing, **Need from you** and stop.
+**Turn 1 output:** Type, Jira facts, repo paths, **Repos** table, gaps. **Confirm.** Stop.
 
 **Turn 2 output:**
 
