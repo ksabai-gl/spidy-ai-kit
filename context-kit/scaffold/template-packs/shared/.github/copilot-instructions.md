@@ -31,3 +31,4 @@ Agent prompts: [`.github/prompts/`](prompts/). Same set as Cursor / Claude: anal
 7. **Preview → stop → yes → then apply.** Print will-apply vs will-ignore, **stop**, wait for **yes / apply / go**. Reviewer comments can be wrong. User may change the list **now**.
 8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. `/push-code` analyzes files then pushes this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`). `/create-pr` opens the Bitbucket PR (does not merge).
 9. **Not enough info → ask and stop.** No redundant files. Re-read `AGENTS.md` every command. Ask permission before `/update-context`; after yes, follow the new context.
+10. **Crisp chat.** Tables and bullets only. Exact plan / preview / result. No extra paragraphs or recap of these rules.

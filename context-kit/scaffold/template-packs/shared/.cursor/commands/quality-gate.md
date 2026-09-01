@@ -2,6 +2,8 @@
 
 **Separate from `/code-review`.** This command only runs this repo’s quality scripts and reports pass/fail. Ticket-file review is `/code-review`.
 
+**Chat:** One pass/fail table + failures list (if any). No extra commentary.
+
 Follow [validation-gate.md](../../docs/testing/validation-gate.md).
 
 ## Scripts — always live `package.json`

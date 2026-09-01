@@ -46,6 +46,7 @@ Full: [docs/command-rules.md](docs/command-rules.md)
 7. **Human approval before create / edit.** Slash command ≠ permission to change files. Propose in chat, **stop**, wait for **yes / apply / go**. `/quality-gate` and `/address-review`: report first — they can be wrong to auto-fix.
 8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. **`/push-code`** analyzes files then pushes this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`). **`/create-pr`** opens the Bitbucket PR (does not merge).
 9. **Not enough info → ask and stop.** No redundant files. Re-read `AGENTS.md` every command. Ask permission before `/update-context`; after yes, follow the new context.
+10. **Crisp chat.** Tables and bullets only. Exact plan / preview / result. No extra paragraphs or recap of these rules.
 
 ## Skills (optional — not required for context)
 

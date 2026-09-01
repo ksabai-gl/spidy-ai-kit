@@ -50,6 +50,8 @@ Same commands in **Cursor**, **Claude**, and **Copilot**. Always-on context: roo
 
 **Every command:** read **this** repo first (`package.json`, folders, `AGENTS.md`). Do not invent files. Do not say N/A without a cited path. If info is missing, **ask and stop**. Smallest IN SCOPE change. Ask permission before `/update-context`; then follow the new context. Full rules: `docs/command-rules.md`.
 
+**Chat (strict):** Tables and short bullets. Exact plan / preview / result. No extra paragraphs. User will not read a wall of text.
+
 **Preview then yes (every apply):** Before create / edit / push / PR, the agent prints **Will apply** vs **Will ignore**, then **stops**. You can drop or add items **now**. After **yes / apply / go**, it does only the “Will apply” rows. Do not wait until after completion to change scope.
 
 ---

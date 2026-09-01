@@ -2,6 +2,8 @@
 
 Open **one** Bitbucket pull request: **feature branch → `{{PR_BASE}}`**.
 
+**Chat:** Title, 5-line body, files in vs out. Then stop. No long PR essay.
+
 **Do not merge.** Not `origin/{{PR_BASE}}` into the feature branch. Not the PR into `{{PR_BASE}}`. Creating the PR is not completing it.
 
 Bitbucket: **{{BITBUCKET_PROJECT}}** / **{{BITBUCKET_REPO}}** · Host: `https://bb.icimslabs.net`

@@ -2,6 +2,8 @@
 
 No file edits unless the user asks to save the report. Do not `git commit` or `git push`.
 
+**Chat:** Fill the template below only. No extra sections. Summary = **one** short paragraph.
+
 **Not a postmortem** (those are for incidents). This is the shareable delivery record before `/create-pr`.
 
 ## When to use

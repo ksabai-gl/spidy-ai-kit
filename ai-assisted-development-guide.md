@@ -285,6 +285,7 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 11. **Smallest acceptable change.** No redundant code. IN SCOPE in this repo only.
 12. **Context.** Re-read `AGENTS.md` every command. Ask permission before `/update-context`; after yes, follow the new context.
 13. **Cross-repo / Confluence.** This ticket’s pages only. Plans per repo; code only in the owning repo.
+14. **Crisp chat.** Tables and bullets. Exact plan / result only. No extra paragraphs.
 
 ### `/analyze-ticket`
 

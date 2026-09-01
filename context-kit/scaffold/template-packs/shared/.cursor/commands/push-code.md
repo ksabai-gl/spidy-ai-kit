@@ -2,6 +2,8 @@
 
 Push the **current feature branch** to `origin`. Do **not** merge `origin/{{PR_BASE}}`. Do **not** open or merge a PR. After a successful push, the next command is `/create-pr`.
 
+**Chat:** In the reply, only the Preview tables + branch + `git push` line. Do not paste git help or these rules.
+
 ## 1. Analyze file changes first (required)
 
 Before the HARD GATE, list **what would go to origin**. Do not push yet.

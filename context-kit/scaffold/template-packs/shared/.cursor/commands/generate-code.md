@@ -2,6 +2,8 @@
 
 Follow **{{REFERENCE_REPO}}** patterns and [docs/testing/validation-gate.md](../../docs/testing/validation-gate.md).
 
+**Chat:** Preview = two tables only, then stop. After yes: file list that changed + next command. No essays. No recap of these rules.
+
 **HARD GATE:** Calling this command is **not** approval to edit. Print the Preview (**Will apply** files vs **Will ignore / skip**) → **stop**. The user can drop or add files **now**. Implement only the “Will apply” rows after **yes / apply / go**. Ready: Yes on the plan is not enough by itself.
 
 **Before you act**

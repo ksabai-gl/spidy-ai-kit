@@ -306,7 +306,7 @@ Without a script, every repo would be hand-copied. The script **detects the stac
 
 ## 7. Ticket path (daily work)
 
-Context files apply in every phase. You **invoke** the commands. **Hard gate:** Preview (**will apply** vs **will ignore**) → **stop** until the human says **yes / apply / go**. They can change the list **now**.
+Context files apply in every phase. You **invoke** the commands. **Hard gate:** Preview (**will apply** vs **will ignore**) → **stop** until the human says **yes / apply / go**. They can change the list **now**. **Chat:** tables and short bullets only — no extra paragraphs.
 
 1. `/analyze-ticket` — Turn 1: Jira + linked Confluence reading (**stop**). Turn 2 after yes: spec + **Scope contract** + plan (**no code**)  
 2. Other remotes leftover? `/cross-repo-ticket` — all involved folders open; same two turns; N PRs  

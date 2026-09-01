@@ -39,6 +39,8 @@ Then **stop**. No guessed spec. No Turn 2 until they provide it (or they explici
 
 ## Turn 1 — output (required), then stop
 
+**Length (strict):** each item below = **at most 3 short bullets**. No paragraphs. Do not explain MCP, these rules, or other commands.
+
 1. **Sources** — Jira key; Confluence pages used (linked and/or search hits). If none: **Need from you:** URL / paste / PDF (search terms + empty/ambiguous).
 2. **Problem** — what the ticket is asking, in this repo's terms.
 3. **Acceptance criteria** — as understood.
@@ -47,21 +49,23 @@ Then **stop**. No guessed spec. No Turn 2 until they provide it (or they explici
 6. **Open questions** — blockers for understanding (not a file list).
 7. **Other Git remotes mentioned** — name them as **LIMITED** candidates. Do not invent repos. Do not write per-repo plans yet.
 
-Then **stop**. Ask: accept this reading, or send corrections? Do not continue to Turn 2 in the same response.
+Then **stop.** Ask: accept this reading, or send corrections? Do not continue to Turn 2 in the same response.
 
 If the user replies with corrections only: update Turn 1, **stop again**.
 
 ## Turn 2 — after acceptance (required)
 
-Apply accepted corrections. Then:
+Apply accepted corrections. Then **only**:
 
-- Work phase A/B/C
-- **Scope contract** (IN / OUT / LIMITED / IRRELEVANT) — reject a plan with no OUT OF SCOPE
-- **Test scope** checkboxes (or N/A + evidence)
-- File map — cite paths that **exist** in **this** repo only. No extra files “just in case.”
-- Implementation plan (this repo only) — smallest steps; reuse existing modules
-- Ready for `/generate-code`: **Yes** only if P0 questions are answered and Confluence (or explicit Jira-only) is enough. If not: **Ready: No**, list **Need from you**, **stop**
-- If you found a **lasting** repo convention (not this Jira): **ask** whether to run `/update-context`. Do not edit `AGENTS.md` here.
+- Work phase A/B/C (one line)
+- **Scope contract** — four short lists (IN / OUT / LIMITED / IRRELEVANT)
+- **Test scope** — checkboxes or N/A + one evidence path
+- File map — existing paths in **this** repo only
+- Plan — numbered steps, **≤ 8**, smallest change
+- Ready: **Yes** or **No** + **Need from you** (if No, stop)
+- Lasting convention? One question: run `/update-context`? Do not edit `AGENTS.md` here.
+
+No preamble. No restating Turn 1.
 
 If leftover is another Git repo: **LIMITED**. Do not invent that repo. If **all** involved folders are in the workspace, run **`/cross-repo-ticket`**. If any are missing, tell the user to add them. N remotes that change → N PRs, same Jira.
 

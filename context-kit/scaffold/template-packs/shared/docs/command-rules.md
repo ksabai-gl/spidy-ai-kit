@@ -2,6 +2,8 @@
 
 Applies to **Cursor**, **Claude**, and **Copilot** for **every** slash command.
 
+**Chat (strict):** Short. Tables and bullets. Exact plan / preview / result only. No extra paragraphs, no recap of these rules, no kit tutorial. The user will not read a wall of text. If they need more, they will ask.
+
 1. **Analyze this repo first** — read `package.json` (scripts + deps), existing folders, and `AGENTS.md`. Do not assume another repo's stack.
 2. **Do not invent** files, tools, tests, configs, runners, or commands that are not in this repo.
 3. **Do not answer N/A** (or skip a layer) until you searched and can cite evidence (file path or `package.json`).
@@ -32,6 +34,7 @@ Change this list now. After **yes**, I do only the “Will apply” rows.
 12. **Smallest acceptable change.** Plan, code, and tests cover **IN SCOPE in this repo only**. No redundant files, duplicate helpers, unused exports, extra folders, or “while we’re here” refactors. Reuse existing paths. If a file already does the job, extend it — do not add a parallel copy.
 13. **Context is the source of truth.** Re-read root `AGENTS.md` (and folder `AGENTS.md`) at the **start of every command**. Do **not** edit context unless the user ran `/update-context` or you **ask permission** first (lasting rule only — never a Jira id). After they say **yes** and context is updated, later commands **must** follow the new `AGENTS.md`, not the old chat.
 14. **Cross-repo and Confluence.** Fetch only pages that match **this** ticket. If Jira and Confluence **contradict**, stop and ask — do not pick a side. `/cross-repo-ticket` is plans only; `/generate-code` runs **in the owning repo** after Ready: Yes **for that repo**. Do not copy SPA files into a DC PR (or the reverse). Do not implement another remote from this checkout.
+15. **Crisp output.** Chat is the plan the user must approve. Give **only** the required template (Preview tables, Scope bullets, gate table, findings `file:line`). No redundant background, no “as a reminder”, no unused next-command lists. One next step at the end. After **yes**: what changed (paths) + that next step. Stop.
 
 **Analysis-only (chat is the output — still no product code):** `/analyze-ticket`, `/cross-repo-ticket`, `/refine-analysis`, `/code-review`, `/final-report` (write `docs/reports/` only if the user asks to save). `/quality-gate` Turn 1 runs scripts and reports — still **no file edits**.
 
@@ -41,6 +44,7 @@ Change this list now. After **yes**, I do only the “Will apply” rows.
 
 **Reports:** only actual results from this run. Omit unmeasured metrics (including token usage if the tool did not show a count). No sample charts or placeholder tables. If the user asks to save, write markdown under `docs/reports/`. `/quality-gate` before `/code-review` (separate commands). `/final-report` runs **after** `/code-review` and includes that review’s findings — do not paste the code-review checklist; omit the review section if `/code-review` was not run.
 
+**Wrong:** long essays, recap of command-rules, or extra “context” the user did not ask for.  
 **Wrong:** invent Playwright because "every app needs e2e".  
 **Wrong:** `/quality-gate` → fail and start editing **or** continue to `/code-review` in the same turn.  
 **Wrong:** treat “yes” or running `/code-review` as a waive of a failed gate.  
@@ -64,6 +68,7 @@ Change this list now. After **yes**, I do only the “Will apply” rows.
 **Wrong:** `/create-pr` or `/push-code` while checked out on `{{PR_BASE}}`.  
 **Wrong:** `/push-code` of unasked `.md`, kit/context, reports, coverage, or mixed kit+ticket.  
 **Wrong:** scaffold `--force` without `--confirm-overwrite`, or `--overwrite-agents` on a rich `AGENTS.md`.  
+**Right:** Preview two tables + “Reply yes or change the list.” Stop.  
 **Right:** "Checked `package.json` — no playwright/cypress. No `test/` or `e2e/`. Stop and ask."  
 **Right:** `/quality-gate` — re-read `package.json`; table of pass/fail; **stop** if fail; **fix** after yes, or **continue despite fail** only if they say so explicitly. Sonar = CI, not an invented CLI.  
 **Right:** `/code-review` is findings only after the gate passed **or** an explicit waive.  

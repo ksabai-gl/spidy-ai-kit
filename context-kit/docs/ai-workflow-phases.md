@@ -200,6 +200,7 @@ Source of truth in each repo: `docs/command-rules.md`. Summary:
 10. **Smallest acceptable change.** IN SCOPE in this repo only. No redundant files, duplicate helpers, or drive-by refactors.  
 11. **Context is the source of truth.** Re-read `AGENTS.md` at the start of every command. Ask permission before `/update-context`. After yes, later work **must** follow the new `AGENTS.md`.  
 12. **Cross-repo and Confluence.** This ticket’s pages only. If Jira and Confluence contradict, stop and ask. `/cross-repo-ticket` is plans only; `/generate-code` runs in the **owning** repo.
+13. **Crisp chat.** Tables and bullets. Exact plan / result only. No extra paragraphs.
 
 **Reports:** actual results only. Omit tokens if the tool did not show a count. Save `docs/reports/<TICKET>-<command>-YYYY-MM-DD.md`.
 
