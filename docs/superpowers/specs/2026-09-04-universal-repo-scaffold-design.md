@@ -44,6 +44,11 @@ honest: a guessed command must never render as though it were read from a manife
   primary stack wins, the others are recorded in `stacksPresent` with a `confirm` note.
 - Adding a runtime dependency. The kit stays dependency-free (`node:fs`, `node:path`,
   `node:child_process` only).
+- A component-role table. "SPA / BFF / Microservice" is one org's three-tier topology and
+  "Jest / JUnit / MSW / Nock / Testcontainers" are stack-specific tools. Encoding either in the
+  generator would recreate the `isJvmProfile` problem in the testing layer: a fourth topology,
+  or a Go service, and the generator needs editing again. Section 6 encodes layers and
+  boundaries instead, which are stack-independent.
 
 ## Current mechanism (baseline)
 
@@ -129,6 +134,7 @@ languageLabel                                                      (new; moved o
 ecosystem                                                          (new; the winning detector id)
 stack: { ... }                       ecosystem-specific, e.g. { react, java, springBoot }
 testing: { unit, integration, e2e, unitRunners[], integrationTools[], e2eTools[] }
+testLayers[]                         (new; isolated | boundary | system — see section 6)
 commands: { unit, integration, e2e, build, lint, format, coverage, install }
                                                                    (shape change: tagged objects)
 scripts[]                            Node package.json script names; [] elsewhere
@@ -295,6 +301,81 @@ a cross-repo plan with evidence and a proposed change, but refuses code generati
 human confirms its test command. Today that repo throws an error and is invisible to the
 workflow, which is strictly worse.
 
+### 6. Test strategy as layers and policy
+
+The org test strategy generalises along two axes that exist in every ecosystem, and one that
+does not. What generalises: a **layer** (how isolated the test is) and a **boundary** (what is
+real versus faked at that layer). What does not: the role names and the tool names. So the
+detector — which already knows its ecosystem — supplies the boundary and the tool, while the
+generator only renders layers, and the invariants live in one policy file.
+
+**Three fixed layer ids.** `isolated`, `boundary`, `system`. Nothing else, ever. Each detector
+emits a `testLayers[]` entry per layer that repo actually has:
+
+```js
+testLayers: [
+  {
+    id: 'isolated',
+    label: 'Unit',                    // the repo's own vocabulary
+    tool: 'junit5',                   // detected; null = proven absent, 'unverified' = guessed
+    real:  ['the class under test'],
+    faked: ['all collaborators'],
+    commandKey: 'unit',               // which profile.commands entry runs it
+  },
+  {
+    id: 'boundary',
+    label: 'Integration',
+    tool: 'testcontainers',
+    real:  ['repository ↔ real database engine'],
+    faked: ['downstream services'],
+    commandKey: 'integration',
+  },
+]
+```
+
+`real[]` and `faked[]` are the actual content of the strategy. "BFF is mocked," "use a real
+database engine, do not mock the repository," and "no real backend calls" are all the same
+statement in different vocabularies, and this is the stack-independent form of it. A layer whose
+`tool` cannot be proven renders `[CONFIRM]` rather than inventing Testcontainers or MSW.
+
+**Invariants in one file.** `context-kit/policy.json`, optionally overridden per repo by
+`.scaffold-ai-context/policy.json`:
+
+```json
+{
+  "coverageFloor": 80,
+  "passRate": 100,
+  "layers": {
+    "isolated": { "required": true,  "coverageFloor": 80 },
+    "boundary": { "required": true,  "passRate": 100 },
+    "system":   { "required": false }
+  },
+  "rules": [
+    "Do not exercise a dependency beyond this component's boundary.",
+    "Do not duplicate tests owned by a neighbouring component.",
+    "Do not replace the boundary dependency with a mock in boundary tests."
+  ]
+}
+```
+
+This is the point of the change: raising the floor from 80% to 85% becomes one edit, instead of
+touching every generated file in every adopted repo.
+
+**Rendering.** `TESTING_LAYERS_TABLE` is generated from `testLayers[]` rather than from the
+`isJvm` branch it uses today, and gains `real` / `faked` columns. New vars `COVERAGE_FLOOR`,
+`PASS_RATE`, and `TEST_RULES` come from the policy file. `/quality-gate` can then assert the
+floor and pass rate instead of only listing commands.
+
+A consequence worth noting: the `generate-*-tests` command files become layer-driven rather than
+stack-driven, so a pack only needs an override where its guidance genuinely differs. Existing
+pack overrides keep working — the shared templates just stop assuming a Node topology.
+
+**Correction to the source strategy.** Its BFF row lists "JUnit / Jest" as the framework, but
+JUnit does not run on Node.js, and the repos in question use Vitest and MSW rather than Jest and
+Nock. The scaffold renders the **detected** tool, never the standard's nominated tool, so the
+generated instructions match the repo. Where they disagree, the detected value wins and a
+`confirm[]` note records the divergence.
+
 ## Testing
 
 - **Golden snapshots first.** `--json` profiles and rendered `AGENTS.md` for `question-service`
@@ -322,6 +403,8 @@ Stopping after step 3 loses nothing.
 5. Add `generic.mjs` with the language census, CI mining, and `evidence.md`. The never-fail
    guarantee lands here.
 6. Add `readiness` to the profile, the report, and the rendered `AGENTS.md`.
+7. Add `testLayers[]` and `policy.json`; render the layer table and thresholds from them, and
+   drop the last `isJvm` branch out of the layer table.
 
 ## Risks
 
@@ -332,3 +415,5 @@ Stopping after step 3 loses nothing.
 | Generic detector over-claims a language | Census reports the dominant extension with counts as evidence; `repoType` stays `unknown` |
 | Declarative table grows into a bad programming language | Anything needing traversal or conditionals stays a code detector; the table has exactly two mechanisms (`requires`, candidate lists) |
 | Template packs multiply per ecosystem | `pack.json` `extends`, plus fallback to the `generic` pack when a named pack is absent |
+| Test strategy drifts back into role names | Only three layer ids exist (`isolated`, `boundary`, `system`); roles are labels supplied by the detector, never branch conditions |
+| Generated test guidance names a tool the repo does not have | The layer renders the detected tool only; unproven tools render `[CONFIRM]`, and detected-vs-standard divergence is recorded in `confirm[]` |
