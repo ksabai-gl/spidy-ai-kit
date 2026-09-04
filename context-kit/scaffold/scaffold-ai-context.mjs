@@ -46,8 +46,12 @@ function printHelp() {
   console.log(`
 ai-context-kit scaffold
 
-  Detect stack (Vitest/Mocha/Jest, Playwright/Cypress/Selenium, DC vs SPA)
-  and generate AI context files for dev + QA validation.
+  Detect the build system and stack, then generate AI context files for dev
+  + QA validation.
+
+  Node   (package.json)  — Vitest/Jest/Mocha, Playwright/Cypress/Selenium, DC vs SPA
+  Maven  (pom.xml)       — JUnit, Testcontainers, multi-module reactor
+  Gradle (build.gradle)  — JUnit, Testcontainers, module scripts
 
 Options:
   --repo, -r <path>      Target repo root (required)

@@ -14,6 +14,21 @@ function walkDir(dir, baseDir, result) {
   }
 }
 
+/**
+ * Relative paths a pack drops from `shared`, one per line in `pack-exclude.txt`.
+ * Lets a JVM pack skip Node-only docs instead of shipping a Vitest guide to a Maven repo.
+ */
+function readPackExcludes(scaffoldRoot, packId) {
+  const file = path.join(scaffoldRoot, 'template-packs', packId, 'pack-exclude.txt');
+  if (!fs.existsSync(file)) return new Set();
+  return new Set(
+    fs.readFileSync(file, 'utf8')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith('#')),
+  );
+}
+
 /** Merge shared + pack templates; pack overrides shared on same relative path */
 export function listPackFiles(scaffoldRoot, packId) {
   const result = new Map();
@@ -21,6 +36,9 @@ export function listPackFiles(scaffoldRoot, packId) {
   const pack = path.join(scaffoldRoot, 'template-packs', packId);
   walkDir(shared, shared, result);
   walkDir(pack, pack, result);
+
+  for (const excluded of readPackExcludes(scaffoldRoot, packId)) result.delete(excluded);
+  result.delete('pack-exclude.txt');
   return result;
 }
 
@@ -35,11 +53,22 @@ export function renderTemplate(content, vars) {
 function runPrefix(packageManager) {
   if (packageManager === 'yarn') return 'yarn';
   if (packageManager === 'pnpm') return 'pnpm';
+  if (packageManager === 'maven' || packageManager === 'gradle') return '';
   return 'npm run';
 }
 
-/** Checkboxes from this repo's package.json — do not invent tools. */
+export function isJvmProfile(profile) {
+  return profile.buildSystem === 'maven' || profile.buildSystem === 'gradle';
+}
+
+/** Checkboxes from this repo's build manifest — do not invent tools. */
 export function buildQualityGateChecklist(profile) {
+  return isJvmProfile(profile)
+    ? buildJvmQualityGateChecklist(profile)
+    : buildNodeQualityGateChecklist(profile);
+}
+
+function buildNodeQualityGateChecklist(profile) {
   const scripts = profile.scripts || [];
   const run = runPrefix(profile.packageManager);
   const lines = [
@@ -74,7 +103,47 @@ export function buildQualityGateChecklist(profile) {
   return lines.join('\n');
 }
 
-export function buildTemplateVars(profile) {
+function buildJvmQualityGateChecklist(profile) {
+  const c = profile.commands || {};
+  const manifest = profile.manifestFile || 'pom.xml';
+  const isMaven = profile.buildSystem === 'maven';
+  const lines = [
+    `Goals/tasks from this repo’s \`${manifest}\` (re-read each run — they can change). Do **not** invent a tool that is not here.`,
+  ];
+
+  if (c.lint) {
+    lines.push(`- [ ] \`${c.lint}\` (${profile.qualityGate?.lintTool})`);
+  } else {
+    lines.push('- [ ] Static analysis — **N/A** (no Spotless/Checkstyle/PMD in this build; cite evidence)');
+  }
+  if (c.unit) lines.push(`- [ ] \`${c.unit}\` (unit — must pass)`);
+  if (c.integration) {
+    lines.push(
+      `- [ ] \`${c.integration}\` (integration${
+        profile.testing.integration !== 'none' ? ` — ${profile.testing.integration}` : ''
+      }). Needs Docker if Testcontainers is used — no Docker = **skipped**, not fail`,
+    );
+  }
+  if (c.build) lines.push(`- [ ] \`${c.build}\``);
+
+  const auditCmd = isMaven
+    ? '`mvn org.owasp:dependency-check-maven:check` **only if** the plugin is declared in `pom.xml`'
+    : '`./gradlew dependencyCheckAnalyze` **only if** the plugin is applied';
+  lines.push(
+    `- [ ] **Dependency advisories** (high/critical) — ${auditCmd}. **60s max.** Not declared = **N/A**, do not add the plugin. Do not invent Veracode.`,
+  );
+
+  if (profile.qualityGate?.hasSonar) {
+    lines.push(
+      `- [ ] **CI quality gate (SonarQube)** — after push, paste the pipeline result. Do **not** run \`sonar-scanner\` locally unless the plugin is declared in \`${manifest}\`.`,
+    );
+  } else {
+    lines.push('- [ ] SonarQube — **N/A** (no sonar config/plugin in this repo; cite evidence)');
+  }
+  return lines.join('\n');
+}
+
+function nodeTestCommands(profile) {
   const testImport = profile.testing.unit === 'vitest' ? "'test-utils'" : '[CONFIRM test helper path]';
   const unitCmd = profile.scripts.includes('test') ? 'yarn test' : '[CONFIRM]';
   let e2eCmd = 'N/A';
@@ -85,22 +154,55 @@ export function buildTemplateVars(profile) {
   } else if (profile.testing.e2e === 'selenium') {
     e2eCmd = '[CONFIRM selenium/wdio command]';
   }
+  return { testImport, unitCmd, e2eCmd, integrationCmd: unitCmd, buildCmd: profile.scripts.includes('build') ? 'yarn build' : '[CONFIRM]' };
+}
+
+function jvmTestCommands(profile) {
+  const c = profile.commands || {};
+  return {
+    testImport: profile.testing.unit === 'junit5' ? 'JUnit 5 (`org.junit.jupiter`)' : `[CONFIRM ${profile.testing.unit}]`,
+    unitCmd: c.unit || '[CONFIRM]',
+    integrationCmd: c.integration || '[CONFIRM]',
+    e2eCmd: 'N/A',
+    buildCmd: c.build || '[CONFIRM]',
+  };
+}
+
+export function buildTemplateVars(profile) {
+  const jvm = isJvmProfile(profile);
+  const { testImport, unitCmd, e2eCmd, integrationCmd, buildCmd } = jvm
+    ? jvmTestCommands(profile)
+    : nodeTestCommands(profile);
 
   const skillsInstall = profile.suggestedSkills.length
     ? `# Optional skills — replace with your org's skills registry\n# Example: npx skills add <skills-git-url> ${profile.suggestedSkills.map((s) => `-s ${s}`).join(' ')} --agent cursor\n# Omit -y so install waits for confirmation. iCIMS: see ai-context-kit/examples/icims/README.md`
     : '# Optional: add verify-ui or org-specific skills — see examples/ in ai-context-kit';
 
-  const structureRows = (profile.srcTopLevel.length ? profile.srcTopLevel : ['src'])
-    .map((d) => `| \`${d}/\` | [CONFIRM role] |`)
+  const structureSource = profile.srcTopLevel.length
+    ? profile.srcTopLevel
+    : jvm ? (profile.modules.length ? profile.modules : ['src/main/java']) : ['src'];
+  const structureRows = structureSource
+    .map((d) => `| \`${d.replace(/\/$/, '')}/\` | [CONFIRM role] |`)
     .join('\n');
 
   const testingLayers = [];
   if (profile.testing.unit !== 'none') {
-    testingLayers.push(`| **Unit/component** | ${profile.testing.unit} | \`src/**\` | \`${unitCmd}\` |`);
+    testingLayers.push(
+      `| **Unit** | ${profile.testing.unit} | ${jvm ? '`src/test/java/**`' : '`src/**`'} | \`${unitCmd}\` |`,
+    );
   }
-  if (profile.testing.e2e !== 'none') {
+  if (jvm && profile.testing.integration !== 'none') {
+    testingLayers.push(
+      `| **Integration** | ${profile.testing.integration} | \`src/test/java/**\` | \`${integrationCmd}\` |`,
+    );
+  }
+  if (!jvm && profile.testing.e2e !== 'none') {
     testingLayers.push(`| **E2e/subsystem** | ${profile.testing.e2e} | e2e folder | \`${e2eCmd}\` |`);
   }
+
+  const languageLabel = jvm
+    ? `Java ${profile.stack.java || '[CONFIRM]'}${profile.stack.springBoot ? ' + Spring Boot' : ''}`
+    : `React ${profile.stack.react || '[CONFIRM]'}, TypeScript`;
 
   return {
     REPO_NAME: profile.repoName,
@@ -110,11 +212,21 @@ export function buildTemplateVars(profile) {
     BITBUCKET_PROJECT: profile.git.bitbucketProject,
     BITBUCKET_REPO: profile.git.bitbucketRepo,
     PACKAGE_MANAGER: profile.packageManager,
+    BUILD_SYSTEM: profile.buildSystem,
+    MANIFEST_FILE: profile.manifestFile,
+    LANGUAGE: profile.language,
+    LANGUAGE_LABEL: languageLabel,
+    JAVA_VERSION: profile.stack.java || '[CONFIRM]',
     REACT_VERSION: profile.stack.react || '[CONFIRM]',
+    MODULE_COUNT: profile.modules.length,
     UNIT_TEST_RUNNER: profile.testing.unit,
+    INTEGRATION_TEST_RUNNER: profile.testing.integration || 'none',
     E2E_TEST_RUNNER: profile.testing.e2e,
     UNIT_TEST_CMD: unitCmd,
+    INTEGRATION_TEST_CMD: integrationCmd,
     E2E_TEST_CMD: e2eCmd,
+    BUILD_CMD: buildCmd,
+    LINT_CMD: profile.commands?.lint || (profile.scripts?.includes('lint') ? `${runPrefix(profile.packageManager)} lint`.trim() : 'N/A'),
     TEST_IMPORT: testImport,
     SKILLS_SUGGESTED: profile.suggestedSkills.join(', ') || 'none (optional)',
     SKILLS_INSTALL_CMD: skillsInstall,
@@ -135,22 +247,32 @@ export function planGeneration(scaffoldRoot, profile) {
 }
 
 export function formatProfileYaml(profile) {
+  const jvm = isJvmProfile(profile);
   return [
     `# Repo profile — ${profile.repoName}`,
     `repoType: ${profile.repoType}`,
     `templatePack: ${profile.templatePack}`,
     `referenceRepo: ${profile.referenceRepo}`,
     `language: ${profile.language}`,
+    `buildSystem: ${profile.buildSystem}`,
+    `manifestFile: ${profile.manifestFile}`,
     `packageManager: ${profile.packageManager}`,
+    ...(jvm ? [`java: ${profile.stack.java || '[CONFIRM]'}`, `springBoot: ${profile.stack.springBoot ? 'yes' : 'no'}`] : []),
     `unitTest: ${profile.testing.unit}`,
+    ...(jvm ? [`integrationTest: ${profile.testing.integration}`] : []),
     `e2eTest: ${profile.testing.e2e}`,
-    `formatScript: ${profile.qualityGate?.formatScript || 'none'}`,
+    ...(jvm
+      ? [`lintTool: ${profile.qualityGate?.lintTool || 'none'}`]
+      : [`formatScript: ${profile.qualityGate?.formatScript || 'none'}`]),
     `hasSonar: ${profile.qualityGate?.hasSonar ? 'yes' : 'no'}`,
     `prBase: ${profile.prBase}`,
     `bitbucket: ${profile.git.bitbucketProject}/${profile.git.bitbucketRepo}`,
     `suggestedSkills: [${profile.suggestedSkills.join(', ')}]`,
     `existingContext:`,
     `  AGENTS.md: ${profile.existingContext.agentsMd}`,
+    ...(jvm && profile.modules.length
+      ? [`modules: (${profile.modules.length})`, ...profile.modules.map((m) => `  - ${m}`)]
+      : []),
     `confirm:`,
     ...(profile.confirm || []).map((c) => `  - ${c}`),
     `srcTopLevel:`,

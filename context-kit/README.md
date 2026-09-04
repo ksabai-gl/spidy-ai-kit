@@ -11,10 +11,12 @@ Reusable prompts, templates, and a **scaffold script** for creating or updating 
 
 | Artifact | Path | When |
 |----------|------|------|
+| **Process guidance (start here)** | [docs/process-guidance.md](./docs/process-guidance.md) | Steps 0–6: setup, model, plugins, connections, first PR |
 | **Usage guide** | [ai-assisted-development-guide.md](../ai-assisted-development-guide.md) | Daily workflow |
 | **Slash commands playbook** | [docs/slash-commands-playbook.md](./docs/slash-commands-playbook.md) | Each command: input, steps, do / don’t |
 | **Workflow / setup** | [docs/ai-workflow-phases.md](./docs/ai-workflow-phases.md) | Scaffold + ticket path |
 | **Classroom plan** | [docs/classroom-training-plan.md](./docs/classroom-training-plan.md) | Training + execution plan |
+| **Why this / full Q&A** | [docs/team-demo-briefing.md](./docs/team-demo-briefing.md) | One ticket both ways, benefits, limits, every question answered |
 | **Scaffold script** | [scaffold/README.md](./scaffold/README.md) | Auto-generate context for a repo |
 | **Bootstrap (library)** | [prompts/bootstrap-new-dc-repo.md](./prompts/bootstrap-new-dc-repo.md) | Component library |
 | **Bootstrap (SPA)** | [prompts/bootstrap-new-spa-repo.md](./prompts/bootstrap-new-spa-repo.md) | SPA |

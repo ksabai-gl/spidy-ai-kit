@@ -1,4 +1,4 @@
-# Push code — {{REPO_NAME}}
+# Push code â€” {{REPO_NAME}}
 
 Push the **current feature branch** to `origin`. Do **not** merge `origin/{{PR_BASE}}`. Do **not** open or merge a PR. After a successful push, the next command is `/create-pr`.
 
@@ -23,13 +23,13 @@ For **each** path, classify: **ticket** | **context/kit** | **report/md extra** 
 ### Ticket files (OK to push)
 
 - `src/` (and tests next to the change) that this Jira actually touched
-- `package.json` / lockfile only if the ticket needed a dependency
+- `{{MANIFEST_FILE}}` / lockfile only if the ticket needed a dependency
 
 ### Do not push unless the user **explicitly** asked for a context/docs PR
 
 - `AGENTS.md`, `CLAUDE.md`, `.cursor/`, `.claude/`, `.github/prompts/`, `.github/copilot-instructions.md`
 - `docs/command-rules.md`, `docs/commands.md`, kit playbooks, classroom PDFs
-- `.scaffold-ai-context/` (local receipt — often has a machine path)
+- `.scaffold-ai-context/` (local receipt â€” often has a machine path)
 
 ### Never push
 
@@ -39,7 +39,7 @@ For **each** path, classify: **ticket** | **context/kit** | **report/md extra** 
 - Random / leftover `.md` that is not part of this ticket (notes, drafts, copied kit docs)
 - Unrelated files from another ticket or `ai-adoption` mixed WIP
 
-If **any** never-push or unasked kit/md file is **already in the commits** to push: **stop**. Do not `git push`. List the paths. Propose a new `feat/<TICKET>-…` with **ticket-only** files. Do not create that branch until **yes**.
+If **any** never-push or unasked kit/md file is **already in the commits** to push: **stop**. Do not `git push`. List the paths. Propose a new `feat/<TICKET>-â€¦` with **ticket-only** files. Do not create that branch until **yes**.
 
 If extras are only **uncommitted**: do not `git add` them. Push only if the **commits** are already ticket-clean. Say the extras were left local.
 
@@ -50,7 +50,7 @@ If you cannot tell whether a `.md` belongs: **ask**, **stop**. Do not guess.
 Show this Preview, then **stop**. Do not `git push` yet.
 
 ```
-## Preview — stopping until you say yes
+## Preview â€” stopping until you say yes
 
 **Will push**
 | Path | Class | Why |
@@ -58,15 +58,15 @@ Show this Preview, then **stop**. Do not `git push` yet.
 **Will ignore / leave local / refuse**
 | Path | Class | Why |
 
-**Commits:** …
+**Commits:** â€¦
 **Command:** git push -u origin HEAD
 ```
 
-The user can drop a path from “Will push”, keep something local, or abort. Push **only** the “Will push” rows after **yes / apply / go**. If they change the list, do not push ignored files.
+The user can drop a path from â€œWill pushâ€, keep something local, or abort. Push **only** the â€œWill pushâ€ rows after **yes / apply / go**. If they change the list, do not push ignored files.
 
 ## Do not run if
 
-- Current branch is **`{{PR_BASE}}`**. Stop. Ask for a `feat/<TICKET>-…` branch.
+- Current branch is **`{{PR_BASE}}`**. Stop. Ask for a `feat/<TICKET>-â€¦` branch.
 - File analysis found kit/md/junk/secrets in the commits. Stop (see above).
 - `git pull --ff-only` fails. Stop. Do not rebase or `--force`.
 
@@ -77,6 +77,6 @@ The user can drop a path from “Will push”, keep something local, or abort. P
 3. `git push -u origin HEAD` (no `--force`)
 4. Print the remote URL of the branch. Tell them to run **`/create-pr`** next.
 
-SSH timeout / permission error → stop. Do not invent GitHub (`gh`). This org is Bitbucket.
+SSH timeout / permission error â†’ stop. Do not invent GitHub (`gh`). This org is Bitbucket.
 
 **Before you act:** [docs/command-rules.md](../../docs/command-rules.md)

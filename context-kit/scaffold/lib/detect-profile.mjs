@@ -14,11 +14,38 @@ const E2E_TOOLS = {
   selenium: ['selenium-webdriver', 'webdriverio', '@wdio/cli'],
 };
 
+/** JVM test artifacts, most specific first. */
+const JVM_TEST_RUNNERS = {
+  junit5: ['junit-jupiter', 'junit-jupiter-api', 'junit-jupiter-engine', 'spring-boot-starter-test'],
+  junit4: ['junit', 'junit-vintage-engine'],
+  testng: ['testng'],
+};
+
+const JVM_INTEGRATION_TOOLS = {
+  testcontainers: ['testcontainers', 'junit-jupiter-testcontainers', 'postgresql', 'mysql', 'mssqlserver'],
+  'spring-boot-test': ['spring-boot-starter-test', 'spring-boot-test'],
+  dbunit: ['dbunit'],
+};
+
+const JVM_LINT_PLUGINS = {
+  spotless: ['spotless-maven-plugin', 'com.diffplug.spotless'],
+  checkstyle: ['maven-checkstyle-plugin', 'checkstyle'],
+  pmd: ['maven-pmd-plugin', 'pmd'],
+};
+
 function readJson(filePath) {
   try {
     return JSON.parse(fs.readFileSync(filePath, 'utf8'));
   } catch {
     return null;
+  }
+}
+
+function readText(filePath) {
+  try {
+    return fs.readFileSync(filePath, 'utf8');
+  } catch {
+    return '';
   }
 }
 
@@ -45,11 +72,6 @@ function fileContains(root, rel, needle) {
   }
 }
 
-function globExists(root, pattern) {
-  // simple: check common paths for pattern intent
-  return false;
-}
-
 function detectPackageManager(root) {
   if (fileExists(root, 'yarn.lock')) return 'yarn';
   if (fileExists(root, 'pnpm-lock.yaml')) return 'pnpm';
@@ -72,6 +94,13 @@ function detectAllFromDeps(deps, map) {
     .map(([name]) => name);
 }
 
+/** Same shape as detectAllFromDeps but for a flat Set of artifact ids. */
+function detectAllFromSet(set, map) {
+  return Object.entries(map)
+    .filter(([, keys]) => keys.some((k) => set.has(k)))
+    .map(([name]) => name);
+}
+
 function getMajor(version) {
   if (!version || typeof version !== 'string') return null;
   const m = version.match(/(\d+)/);
@@ -85,6 +114,22 @@ function listTopLevelDirs(root, sub = 'src') {
     .filter((d) => d.isDirectory())
     .map((d) => `${sub}/${d.name}`)
     .sort();
+}
+
+/** Immediate child directories, excluding dot/build/vendor noise. Used for JVM module maps. */
+function listRepoDirs(root) {
+  const skip = new Set([
+    'node_modules', 'target', 'build', 'out', 'dist', 'bin', 'gradle', 'coverage',
+    '.git', '.gradle', '.mvn', '.settings', '.idea', '.vscode', '.github', '.tx',
+  ]);
+  try {
+    return fs.readdirSync(root, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && !d.name.startsWith('.') && !skip.has(d.name))
+      .map((d) => d.name)
+      .sort();
+  } catch {
+    return [];
+  }
 }
 
 function tryGit(root, args) {
@@ -104,18 +149,342 @@ function parseBitbucketRemote(remote) {
   return { host: null, project: '[CONFIRM]', repo: '[CONFIRM]' };
 }
 
+/* ------------------------------------------------------------------ *
+ * Build-system detection
+ * ------------------------------------------------------------------ */
+
+const GRADLE_ROOT_FILES = ['build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts'];
+
+function hasGradleAtRoot(root) {
+  if (GRADLE_ROOT_FILES.some((f) => fileExists(root, f))) return true;
+  // Monorepo-style Gradle build with no root script (e.g. wrapper + per-module scripts).
+  if (fileExists(root, 'gradlew') || fileExists(root, 'gradlew.bat')) return true;
+  if (dirExists(root, 'gradle') && fileExists(root, 'gradle/wrapper/gradle-wrapper.properties')) return true;
+  return false;
+}
+
+/**
+ * Which build system owns this repo, plus any secondary ones present.
+ * A root `package.json` wins only when no JVM build sits alongside it,
+ * so a Java repo that ships a small npm helper is still detected as JVM.
+ */
+export function detectBuildSystem(root) {
+  const node = fileExists(root, 'package.json');
+  const maven = fileExists(root, 'pom.xml');
+  const gradle = hasGradleAtRoot(root);
+
+  const present = [];
+  if (maven) present.push('maven');
+  if (gradle) present.push('gradle');
+  if (node) present.push('node');
+
+  if (!present.length) return { primary: null, present };
+  if (maven) return { primary: 'maven', present };
+  if (gradle) return { primary: 'gradle', present };
+  return { primary: 'node', present };
+}
+
+/* ------------------------------------------------------------------ *
+ * Maven / Gradle parsing (regex-based — no XML or Groovy dependency)
+ * ------------------------------------------------------------------ */
+
+function stripXmlComments(xml) {
+  return xml.replace(/<!--[\s\S]*?-->/g, '');
+}
+
+function firstTag(xml, tag) {
+  const m = xml.match(new RegExp(`<${tag}>\\s*([^<]+?)\\s*</${tag}>`));
+  return m ? m[1].trim() : null;
+}
+
+function allTags(xml, tag) {
+  const out = [];
+  const re = new RegExp(`<${tag}>\\s*([^<]+?)\\s*</${tag}>`, 'g');
+  let m;
+  while ((m = re.exec(xml)) !== null) out.push(m[1].trim());
+  return out;
+}
+
+function blocks(xml, tag) {
+  const out = [];
+  const re = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g');
+  let m;
+  while ((m = re.exec(xml)) !== null) out.push(m[1]);
+  return out;
+}
+
+export function parsePom(root, relPath = 'pom.xml') {
+  const raw = stripXmlComments(readText(path.join(root, relPath)));
+  if (!raw) return null;
+
+  const parentBlock = blocks(raw, 'parent')[0] || '';
+  const parentArtifact = firstTag(parentBlock, 'artifactId');
+
+  // artifactId of the project itself: first one outside <parent>.
+  const withoutParent = raw.replace(/<parent>[\s\S]*?<\/parent>/g, '');
+  const artifactId = firstTag(withoutParent, 'artifactId');
+  const version = firstTag(withoutParent, 'version') || firstTag(parentBlock, 'version');
+  const packaging = firstTag(withoutParent, 'packaging') || 'jar';
+  const name = firstTag(withoutParent, 'name');
+
+  const modules = blocks(raw, 'modules').flatMap((b) => allTags(b, 'module'));
+
+  const artifacts = new Set();
+  for (const b of blocks(raw, 'dependencies')) {
+    for (const a of allTags(b, 'artifactId')) artifacts.add(a);
+  }
+  const plugins = new Set();
+  for (const b of blocks(raw, 'plugins')) {
+    for (const a of allTags(b, 'artifactId')) plugins.add(a);
+  }
+
+  const javaVersion =
+    firstTag(raw, 'java\\.version') ||
+    firstTag(raw, 'maven\\.compiler\\.release') ||
+    firstTag(raw, 'maven\\.compiler\\.source') ||
+    firstTag(raw, 'release') ||
+    null;
+
+  const springBoot =
+    (parentArtifact || '').includes('spring-boot') ||
+    [...artifacts].some((a) => a.startsWith('spring-boot')) ||
+    [...plugins].some((p) => p.startsWith('spring-boot'));
+
+  return {
+    artifactId, name, version, packaging, modules,
+    artifacts, plugins, javaVersion, parentArtifact, springBoot,
+  };
+}
+
+export function parseGradle(root) {
+  const rootScripts = ['build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts']
+    .filter((f) => fileExists(root, f));
+
+  // Shared dependency scripts (dependencies.gradle, versions.gradle, gradle/*.gradle)
+  const auxScripts = [];
+  try {
+    for (const f of fs.readdirSync(root)) {
+      if (f.endsWith('.gradle') && !rootScripts.includes(f)) auxScripts.push(f);
+    }
+  } catch { /* unreadable root */ }
+  if (dirExists(root, 'gradle')) {
+    try {
+      for (const f of fs.readdirSync(path.join(root, 'gradle'))) {
+        if (f.endsWith('.gradle') || f.endsWith('.gradle.kts')) auxScripts.push(`gradle/${f}`);
+      }
+    } catch { /* ignore */ }
+  }
+
+  // Module scripts one level down. Always scanned — a monolith may declare its
+  // test dependencies only in module scripts, with no root script at all.
+  const moduleScripts = [];
+  for (const d of listRepoDirs(root)) {
+    for (const f of ['build.gradle', 'build.gradle.kts']) {
+      if (fileExists(root, path.join(d, f))) moduleScripts.push(`${d}/${f}`);
+    }
+  }
+
+  const scripts = [...rootScripts, ...auxScripts, ...moduleScripts];
+  let raw = scripts.map((f) => readText(path.join(root, f))).join('\n');
+  raw = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+  const artifacts = new Set();
+  // 'group:artifact:version' or "group:artifact" in any configuration
+  const coordRe = /['"]([\w.\-]+):([\w.\-]+)(?::[^'"]*)?['"]/g;
+  let m;
+  while ((m = coordRe.exec(raw)) !== null) artifacts.add(m[2]);
+  // plugin ids: id 'com.diffplug.spotless'
+  const pluginRe = /id\s*[('"]+([\w.\-]+)['")]+/g;
+  while ((m = pluginRe.exec(raw)) !== null) artifacts.add(m[1]);
+
+  const includes = new Set();
+  const includeRe = /include\s*[(]?\s*['"]:?([\w.\-:]+)['"]/g;
+  while ((m = includeRe.exec(raw)) !== null) includes.add(m[1].replace(/^:/, ''));
+
+  const javaVersion =
+    (raw.match(/sourceCompatibility\s*=?\s*['"]?(?:JavaVersion\.VERSION_)?([\d._]+)/) || [])[1] ||
+    (raw.match(/languageVersion\s*=\s*JavaLanguageVersion\.of\((\d+)\)/) || [])[1] ||
+    null;
+
+  const springBoot = [...artifacts].some((a) => a.startsWith('spring-boot') || a === 'org.springframework.boot');
+
+  const fromScripts = moduleScripts.map((f) => path.dirname(f).replace(/\\/g, '/'));
+  const modules = [...new Set([...includes, ...fromScripts])].sort();
+
+  return {
+    artifacts, plugins: artifacts, modules, javaVersion, springBoot,
+    scripts, rootScripts, moduleScripts,
+  };
+}
+
+/* ------------------------------------------------------------------ *
+ * JVM profile
+ * ------------------------------------------------------------------ */
+
+function jvmCommands(root, buildSystem, hasLint, lintTool) {
+  if (buildSystem === 'maven') {
+    const mvn = fileExists(root, 'mvnw') || fileExists(root, 'mvnw.cmd') ? './mvnw' : 'mvn';
+    return {
+      unit: `${mvn} test`,
+      integration: `${mvn} verify`,
+      build: `${mvn} -DskipTests package`,
+      lint: hasLint ? `${mvn} ${lintTool === 'spotless' ? 'spotless:check' : `${lintTool}:check`}` : null,
+      coverage: `${mvn} verify` ,
+      install: `${mvn} -DskipTests install`,
+    };
+  }
+  const g = fileExists(root, 'gradlew') || fileExists(root, 'gradlew.bat') ? './gradlew' : 'gradle';
+  return {
+    unit: `${g} test`,
+    integration: `${g} integrationTest [CONFIRM task name]`,
+    build: `${g} build -x test`,
+    lint: hasLint ? `${g} ${lintTool === 'spotless' ? 'spotlessCheck' : `${lintTool}Main`}` : null,
+    coverage: `${g} jacocoTestReport`,
+    install: `${g} publishToMavenLocal`,
+  };
+}
+
+/**
+ * Multi-module Maven keeps test dependencies in the module POMs while the root
+ * only carries <dependencyManagement>. Union the whole reactor so detection does
+ * not report "no test runner" for a repo that clearly has one.
+ */
+function parseMavenReactor(root) {
+  const rootPom = parsePom(root);
+  if (!rootPom) return null;
+
+  const seen = new Set(['.']);
+  const queue = rootPom.modules.map((m) => ({ dir: m, depth: 1 }));
+  const allModules = [...rootPom.modules];
+
+  while (queue.length) {
+    const { dir, depth } = queue.shift();
+    if (seen.has(dir) || depth > 3) continue;
+    seen.add(dir);
+
+    const rel = path.join(dir, 'pom.xml');
+    if (!fileExists(root, rel)) continue;
+    const child = parsePom(root, rel);
+    if (!child) continue;
+
+    for (const a of child.artifacts) rootPom.artifacts.add(a);
+    for (const p of child.plugins) rootPom.plugins.add(p);
+    if (child.springBoot) rootPom.springBoot = true;
+    if (!rootPom.javaVersion && child.javaVersion) rootPom.javaVersion = child.javaVersion;
+
+    for (const nested of child.modules) {
+      const nestedDir = path.posix.join(dir.replace(/\\/g, '/'), nested);
+      if (!seen.has(nestedDir)) {
+        queue.push({ dir: nestedDir, depth: depth + 1 });
+        allModules.push(nestedDir);
+      }
+    }
+  }
+
+  rootPom.modules = allModules;
+  return rootPom;
+}
+
+function detectJvmProfile(root, buildSystem) {
+  const parsed = buildSystem === 'maven' ? parseMavenReactor(root) : parseGradle(root);
+  if (!parsed) throw new Error(`Could not parse the ${buildSystem} build files at ${root}`);
+
+  const artifacts = parsed.artifacts || new Set();
+  const plugins = parsed.plugins || new Set();
+
+  const unitRunners = detectAllFromSet(artifacts, JVM_TEST_RUNNERS);
+  const integrationTools = detectAllFromSet(artifacts, JVM_INTEGRATION_TOOLS);
+  const lintTools = detectAllFromSet(new Set([...artifacts, ...plugins]), JVM_LINT_PLUGINS);
+
+  const unitTest = unitRunners[0] || 'none';
+  const integrationTest = integrationTools[0] || 'none';
+  const lintTool = lintTools[0] || null;
+
+  const modules = parsed.modules || [];
+  const repoDirs = listRepoDirs(root);
+  const hasWebModule = repoDirs.some((d) => /^(web|webapp)$/i.test(d));
+
+  let repoType = 'jvm-service';
+  if (parsed.springBoot) repoType = 'spring-service';
+  if (hasWebModule && (modules.length > 3 || repoDirs.length > 5)) repoType = 'jvm-monolith';
+  if (!parsed.springBoot && !modules.length && !hasWebModule) repoType = 'jvm-library';
+
+  const commands = jvmCommands(root, buildSystem, Boolean(lintTool), lintTool);
+
+  const hasSonar =
+    fileExists(root, 'sonar-project.properties') ||
+    [...plugins].some((p) => p.toLowerCase().includes('sonar')) ||
+    fileContains(root, buildSystem === 'maven' ? 'pom.xml' : 'build.gradle', 'sonar') ||
+    fileContains(root, 'Jenkinsfile', 'sonar') ||
+    fileContains(root, 'bitbucket-pipelines.yml', 'sonar') ||
+    dirExists(root, 'jenkinsfiles');
+
+  const srcTopLevel = modules.length
+    ? modules.map((m) => `${m}/`)
+    : listTopLevelDirs(root, 'src');
+
+  return {
+    parsed, repoType, unitTest, unitRunners, integrationTest, integrationTools,
+    lintTool, commands, hasSonar, modules, srcTopLevel,
+    javaVersion: parsed.javaVersion,
+    springBoot: parsed.springBoot,
+  };
+}
+
+/* ------------------------------------------------------------------ *
+ * Public API
+ * ------------------------------------------------------------------ */
+
 /**
  * @param {string} repoPath absolute or relative path to repo root
  */
 export function detectProfile(repoPath) {
   const root = path.resolve(repoPath);
-  const pkgPath = path.join(root, 'package.json');
+  const build = detectBuildSystem(root);
 
-  if (!fileExists(root, 'package.json')) {
-    throw new Error(`No package.json at ${root}`);
+  if (!build.primary) {
+    throw new Error(
+      `No supported build manifest at ${root}. Looked for package.json (Node), pom.xml (Maven), ` +
+      `build.gradle / settings.gradle / gradlew (Gradle).`,
+    );
   }
 
-  const pkg = readJson(pkgPath);
+  const remote = tryGit(root, 'remote get-url origin');
+  const bb = parseBitbucketRemote(remote);
+  const defaultBranch = tryGit(root, 'symbolic-ref refs/remotes/origin/HEAD')?.replace('refs/remotes/origin/', '')
+    || tryGit(root, 'branch --show-current')
+    || 'develop';
+
+  const existingContext = {
+    agentsMd: fileExists(root, 'AGENTS.md'),
+    cursorCommands: dirExists(root, '.cursor/commands'),
+    copilotInstructions: fileExists(root, '.github/copilot-instructions.md'),
+    testingDocs: fileExists(root, 'docs/testing.md'),
+  };
+
+  const git = {
+    remote,
+    bitbucketProject: bb.project,
+    bitbucketRepo: bb.repo,
+    defaultBranch,
+  };
+
+  const common = {
+    repoPath: root,
+    buildSystem: build.primary,
+    buildSystemsPresent: build.present,
+    git,
+    existingContext,
+    confirm: [],
+  };
+
+  return build.primary === 'node'
+    ? detectNodeProfile(root, common)
+    : buildJvmProfileObject(root, common);
+}
+
+function detectNodeProfile(root, common) {
+  const pkg = readJson(path.join(root, 'package.json'));
   const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
 
   const unitRunners = detectAllFromDeps(deps, TEST_RUNNERS);
@@ -166,28 +535,15 @@ export function detectProfile(repoPath) {
     suggestedSkills.push('[CONFIRM — your-org i18n skill if any]');
   }
 
-  const remote = tryGit(root, 'remote get-url origin');
-  const bb = parseBitbucketRemote(remote);
-  const defaultBranch = tryGit(root, 'symbolic-ref refs/remotes/origin/HEAD')?.replace('refs/remotes/origin/', '')
-    || tryGit(root, 'branch --show-current')
-    || 'develop';
-
-  const existingContext = {
-    agentsMd: fileExists(root, 'AGENTS.md'),
-    cursorCommands: dirExists(root, '.cursor/commands'),
-    copilotInstructions: fileExists(root, '.github/copilot-instructions.md'),
-    testingDocs: fileExists(root, 'docs/testing.md'),
-  };
-
   const scripts = pkg.scripts || {};
-  const srcDirs = listTopLevelDirs(root, 'src');
 
   return {
-    repoPath: root,
+    ...common,
     repoName: pkg.name || path.basename(root),
     repoType,
     referenceRepo,
     language: hasTypeScript ? 'typescript' : 'javascript',
+    manifestFile: 'package.json',
     packageManager: detectPackageManager(root),
     stack: {
       react: getMajor(deps.react),
@@ -200,14 +556,18 @@ export function detectProfile(repoPath) {
     testing: {
       unit: unitTest,
       unitRunners,
+      integration: 'none',
+      integrationTools: [],
       e2e: e2eTest,
       e2eTools,
       vitestConfig: fileExists(root, 'vitest.config.ts') || fileExists(root, 'vite.config.ts'),
       playwrightConfig: fileExists(root, 'playwright.config.js') || fileExists(root, 'playwright.config.ts'),
     },
     folders,
-    srcTopLevel: srcDirs,
+    srcTopLevel: listTopLevelDirs(root, 'src'),
+    modules: [],
     scripts: Object.keys(scripts),
+    commands: {},
     qualityGate: {
       formatScript: detectFormatScript(Object.keys(scripts)),
       hasSonar:
@@ -216,20 +576,105 @@ export function detectProfile(repoPath) {
         fileContains(root, 'bitbucket-pipelines.yml', 'sonar') ||
         fileContains(root, 'Jenkinsfile', 'sonar'),
     },
-    git: {
-      remote,
-      bitbucketProject: bb.project,
-      bitbucketRepo: bb.repo,
-      defaultBranch,
-    },
     suggestedSkills,
-    existingContext,
-    confirm: [],
   };
 }
 
+function buildJvmProfileObject(root, common) {
+  const jvm = detectJvmProfile(root, common.buildSystem);
+  // Be explicit when a Gradle build has no root script — otherwise AGENTS.md would
+  // point agents at a build.gradle that does not exist.
+  const manifestFile = common.buildSystem === 'maven'
+    ? 'pom.xml'
+    : jvm.parsed.rootScripts?.length
+      ? jvm.parsed.rootScripts[0]
+      : 'build.gradle [CONFIRM — no root build script; see module scripts]';
+
+  const repoName = jvm.parsed.artifactId || jvm.parsed.name || path.basename(root);
+
+  const referenceRepo = jvm.repoType === 'spring-service'
+    ? '[CONFIRM — similar Spring service in your org]'
+    : jvm.repoType === 'jvm-monolith'
+      ? '[CONFIRM — no peer monolith; map modules by hand]'
+      : '[CONFIRM — similar JVM repo in your org]';
+
+  const profile = {
+    ...common,
+    repoName,
+    repoType: jvm.repoType,
+    referenceRepo,
+    language: 'java',
+    manifestFile,
+    packageManager: common.buildSystem,
+    stack: {
+      java: jvm.javaVersion || null,
+      springBoot: jvm.springBoot,
+      packaging: jvm.parsed.packaging || null,
+      moduleCount: jvm.modules.length,
+      // frontend flags stay false so shared templates render predictably
+      react: null,
+      mui: false,
+      tanstackRouter: false,
+      tanstackQuery: false,
+      storybook: false,
+    },
+    testing: {
+      unit: jvm.unitTest,
+      unitRunners: jvm.unitRunners,
+      integration: jvm.integrationTest,
+      integrationTools: jvm.integrationTools,
+      e2e: 'none',
+      e2eTools: [],
+      vitestConfig: false,
+      playwrightConfig: false,
+    },
+    folders: {
+      src: dirExists(root, 'src'),
+      routes: false,
+      stories: false,
+      components: false,
+      api: dirExists(root, 'api'),
+      testUtils: false,
+      playwrightFolder: false,
+      cypressFolder: false,
+    },
+    srcTopLevel: jvm.srcTopLevel,
+    modules: jvm.modules,
+    scripts: [],
+    commands: jvm.commands,
+    qualityGate: {
+      formatScript: null,
+      lintTool: jvm.lintTool,
+      hasSonar: jvm.hasSonar,
+    },
+    suggestedSkills: [],
+  };
+
+  if (!jvm.lintTool) {
+    profile.confirm.push('No Spotless/Checkstyle/PMD detected — confirm the static-analysis step or mark N/A');
+  }
+  if (jvm.integrationTest === 'none') {
+    profile.confirm.push('No Testcontainers/spring-boot-test detected — confirm how integration tests run');
+  }
+  if (common.buildSystem === 'gradle') {
+    profile.confirm.push('Gradle integration-test task name is a guess — confirm the real task');
+  }
+  if (jvm.repoType === 'jvm-monolith') {
+    profile.confirm.push(`Monolith with ${jvm.modules.length} module(s) — map modules by hand in AGENTS.md`);
+  }
+  if (common.buildSystemsPresent.length > 1) {
+    profile.confirm.push(`Polyglot repo (${common.buildSystemsPresent.join(' + ')}) — JVM treated as primary`);
+  }
+
+  return profile;
+}
+
 export function resolveTemplatePack(profile) {
-  const { repoType, testing } = profile;
+  const { repoType, testing, buildSystem } = profile;
+
+  // One JVM pack for both build tools: every Maven/Gradle difference is
+  // carried by template vars (MANIFEST_FILE, UNIT_TEST_CMD, BUILD_CMD, ...).
+  if (buildSystem === 'maven' || buildSystem === 'gradle') return 'java-junit';
 
   if (repoType === 'dc-library') {
     return testing.unit === 'vitest' ? 'dc-vitest' : 'generic-frontend';
@@ -246,12 +691,15 @@ export function resolveTemplatePack(profile) {
 
 export function enrichProfileWithPack(profile) {
   const templatePack = resolveTemplatePack(profile);
-  const prBase =
-    profile.repoType === 'spa'
+  const isJvm = profile.buildSystem === 'maven' || profile.buildSystem === 'gradle';
+
+  const prBase = isJvm
+    ? profile.git.defaultBranch || 'master'
+    : profile.repoType === 'spa'
       ? (profile.git.defaultBranch === 'master' ? 'develop' : profile.git.defaultBranch) || 'develop'
       : 'master';
 
-  if (profile.testing.unit === 'none' && profile.testing.e2e === 'none') {
+  if (profile.testing.unit === 'none' && profile.testing.e2e === 'none' && profile.testing.integration === 'none') {
     profile.confirm.push('No test runner detected — add testing section manually');
   }
   if (profile.repoType === 'unknown') {

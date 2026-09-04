@@ -1,0 +1,3 @@
+# Shared files that do not apply to a JVM repo.
+# One relative path per line. Removed after shared+pack merge.
+docs/testing/vitest.md
