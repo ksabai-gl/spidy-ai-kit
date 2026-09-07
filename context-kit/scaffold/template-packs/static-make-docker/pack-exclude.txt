@@ -1,0 +1,2 @@
+# Shared files that do not apply to a Makefile + Docker static admin repo.
+docs/testing/vitest.md

@@ -61,17 +61,54 @@ export function isJvmProfile(profile) {
   return profile.buildSystem === 'maven' || profile.buildSystem === 'gradle';
 }
 
+export function isStaticProfile(profile) {
+  return profile.buildSystem === 'make-docker';
+}
+
 /** Checkboxes from this repo's build manifest — do not invent tools. */
 export function buildQualityGateChecklist(profile) {
+  if (isStaticProfile(profile)) return buildStaticQualityGateChecklist(profile);
   return isJvmProfile(profile)
     ? buildJvmQualityGateChecklist(profile)
     : buildNodeQualityGateChecklist(profile);
 }
 
+function buildStaticQualityGateChecklist(profile) {
+  const c = profile.commands || {};
+  const manifest = profile.manifestFile || 'Makefile';
+  const prBase = profile.prBase || profile.git?.defaultBranch || 'master';
+  const lines = [
+    `**Diff scope:** run only checks affected by files in \`git diff --name-only ${prBase}...HEAD\` (and \`@{u}..HEAD\` if upstream). Skip checks with no changed inputs. Do not fail or fix outside the diff.`,
+    `Commands from this repo's \`${manifest}\`, \`Dockerfile\`, and \`docker-compose.yml\` (re-read each run). ` +
+    'Do **not** invent `npm`, `yarn`, Vitest, Jest, or Maven/Gradle tasks.',
+  ];
+  if (c.bundle && c.bundle !== '[CONFIRM bundle command]') {
+    lines.push(`- [ ] \`${c.bundle}\` (JS bundle — **only if** diff touches \`scripts/common/\`, Makefile, or \`lib/compiler.jar\`)`);
+  } else {
+    lines.push('- [ ] JS bundle — **N/A** or [CONFIRM] (no Makefile target detected; cite evidence)');
+  }
+  if (c.dockerBuild && !c.dockerBuild.startsWith('[CONFIRM')) {
+    lines.push(`- [ ] \`${c.dockerBuild}\` (Docker image — **only if** diff touches runtime assets: JS bundle, scripts, styles, html, conf, images, Dockerfile, compose)`);
+  }
+  lines.push('- [ ] Unit tests — **N/A** (no test runner in this repo; cite evidence)');
+  lines.push('- [ ] Integration tests — **N/A** (no test runner in this repo; cite evidence)');
+  lines.push('- [ ] E2e — **N/A** or manual browser verify only (no Playwright/Cypress here)');
+  lines.push('- [ ] Lint / static analysis — **N/A** unless declared in Makefile or CI config');
+  lines.push('- [ ] Dependency advisories — **N/A** (no npm/Maven/Gradle manifest; cite evidence)');
+  if (profile.qualityGate?.hasSonar) {
+    lines.push('- [ ] **CI quality gate (SonarQube)** — after push, paste the pipeline result');
+  } else {
+    lines.push('- [ ] SonarQube — **N/A** (no sonar config in this repo; cite evidence)');
+  }
+  return lines.join('\n');
+}
+
 function buildNodeQualityGateChecklist(profile) {
   const scripts = profile.scripts || [];
   const run = runPrefix(profile.packageManager);
+  const prBase = profile.prBase || profile.git?.defaultBranch || 'develop';
   const lines = [
+    `**Diff scope:** run only checks affected by files in \`git diff --name-only ${prBase}...HEAD\` (and \`@{u}..HEAD\` if upstream). Skip checks with no changed inputs. Do not fail or fix outside the diff.`,
     'Scripts from this repo’s `package.json` (re-read each run — they can change). Do **not** invent a tool that is not here.',
   ];
   if (scripts.includes('lint')) lines.push(`- [ ] \`${run} lint\``);
@@ -107,7 +144,9 @@ function buildJvmQualityGateChecklist(profile) {
   const c = profile.commands || {};
   const manifest = profile.manifestFile || 'pom.xml';
   const isMaven = profile.buildSystem === 'maven';
+  const prBase = profile.prBase || profile.git?.defaultBranch || 'master';
   const lines = [
+    `**Diff scope:** run only checks affected by files in \`git diff --name-only ${prBase}...HEAD\` (and \`@{u}..HEAD\` if upstream). Skip checks with no changed inputs. Do not fail or fix outside the diff.`,
     `Goals/tasks from this repo’s \`${manifest}\` (re-read each run — they can change). Do **not** invent a tool that is not here.`,
   ];
 
@@ -168,10 +207,27 @@ function jvmTestCommands(profile) {
   };
 }
 
+function staticTestCommands(profile) {
+  const c = profile.commands || {};
+  return {
+    testImport: 'N/A — no automated test runner',
+    unitCmd: 'N/A',
+    integrationCmd: 'N/A',
+    e2eCmd: 'N/A — manual browser verify only',
+    buildCmd: c.build || c.dockerBuild || '[CONFIRM]',
+    bundleCmd: c.bundle || '[CONFIRM]',
+    bundleAltCmd: c.bundleAlt || '[CONFIRM]',
+    dockerUpCmd: c.dockerUp || '[CONFIRM]',
+    dockerDownCmd: c.dockerDown || 'N/A',
+  };
+}
+
 export function buildTemplateVars(profile) {
   const jvm = isJvmProfile(profile);
-  const { testImport, unitCmd, e2eCmd, integrationCmd, buildCmd } = jvm
-    ? jvmTestCommands(profile)
+  const staticProfile = isStaticProfile(profile);
+  const { testImport, unitCmd, e2eCmd, integrationCmd, buildCmd, bundleCmd, bundleAltCmd, dockerUpCmd, dockerDownCmd } =
+    staticProfile ? staticTestCommands(profile)
+    : jvm ? jvmTestCommands(profile)
     : nodeTestCommands(profile);
 
   const skillsInstall = profile.suggestedSkills.length
@@ -200,9 +256,11 @@ export function buildTemplateVars(profile) {
     testingLayers.push(`| **E2e/subsystem** | ${profile.testing.e2e} | e2e folder | \`${e2eCmd}\` |`);
   }
 
-  const languageLabel = jvm
-    ? `Java ${profile.stack.java || '[CONFIRM]'}${profile.stack.springBoot ? ' + Spring Boot' : ''}`
-    : `React ${profile.stack.react || '[CONFIRM]'}, TypeScript`;
+  const languageLabel = staticProfile
+    ? 'JavaScript (static HTML/JS admin tool)'
+    : jvm
+      ? `Java ${profile.stack.java || '[CONFIRM]'}${profile.stack.springBoot ? ' + Spring Boot' : ''}`
+      : `React ${profile.stack.react || '[CONFIRM]'}, TypeScript`;
 
   return {
     REPO_NAME: profile.repoName,
@@ -211,8 +269,8 @@ export function buildTemplateVars(profile) {
     PR_BASE: profile.prBase,
     BITBUCKET_PROJECT: profile.git.bitbucketProject,
     BITBUCKET_REPO: profile.git.bitbucketRepo,
-    PACKAGE_MANAGER: profile.packageManager,
-    BUILD_SYSTEM: profile.buildSystem,
+    PACKAGE_MANAGER: staticProfile ? 'none (no npm/yarn)' : profile.packageManager,
+    BUILD_SYSTEM: staticProfile ? 'Makefile + Docker' : profile.buildSystem,
     MANIFEST_FILE: profile.manifestFile,
     LANGUAGE: profile.language,
     LANGUAGE_LABEL: languageLabel,
@@ -226,14 +284,20 @@ export function buildTemplateVars(profile) {
     INTEGRATION_TEST_CMD: integrationCmd,
     E2E_TEST_CMD: e2eCmd,
     BUILD_CMD: buildCmd,
+    BUNDLE_CMD: bundleCmd,
+    BUNDLE_CMD_ALT: bundleAltCmd,
+    DOCKER_UP_CMD: dockerUpCmd,
+    DOCKER_DOWN_CMD: dockerDownCmd,
     LINT_CMD: profile.commands?.lint || (profile.scripts?.includes('lint') ? `${runPrefix(profile.packageManager)} lint`.trim() : 'N/A'),
     TEST_IMPORT: testImport,
     SKILLS_SUGGESTED: profile.suggestedSkills.join(', ') || 'none (optional)',
     SKILLS_INSTALL_CMD: skillsInstall,
     STRUCTURE_TABLE_ROWS: structureRows,
     TESTING_LAYERS_TABLE: testingLayers.join('\n') || '| None detected | — | — | [CONFIRM] |',
-    GENERATE_E2E_COMMAND: profile.testing.e2e !== 'none' ? '/generate-e2e-tests' : '(skip — no e2e runner)',
-    ROUTER_NOTE: profile.stack.tanstackRouter ? 'Run `yarn generate-routes` after route changes.' : '',
+    GENERATE_E2E_COMMAND: (profile.testing.e2e !== 'none' && !staticProfile) ? '/generate-e2e-tests' : '(skip — no e2e runner)',
+    ROUTER_NOTE: staticProfile
+      ? 'After JS changes under `scripts/common/`, rebuild the bundle before Docker.'
+      : profile.stack.tanstackRouter ? 'Run `yarn generate-routes` after route changes.' : '',
     I18N_NAMESPACE: profile.repoName,
     QUALITY_GATE_CHECKLIST: buildQualityGateChecklist(profile),
   };
@@ -248,6 +312,7 @@ export function planGeneration(scaffoldRoot, profile) {
 
 export function formatProfileYaml(profile) {
   const jvm = isJvmProfile(profile);
+  const staticProfile = isStaticProfile(profile);
   return [
     `# Repo profile — ${profile.repoName}`,
     `repoType: ${profile.repoType}`,
@@ -257,6 +322,7 @@ export function formatProfileYaml(profile) {
     `buildSystem: ${profile.buildSystem}`,
     `manifestFile: ${profile.manifestFile}`,
     `packageManager: ${profile.packageManager}`,
+    ...(staticProfile ? [`bundleTool: ${profile.stack.bundleTool || 'none'}`, `webServer: ${profile.stack.webServer || 'none'}`] : []),
     ...(jvm ? [`java: ${profile.stack.java || '[CONFIRM]'}`, `springBoot: ${profile.stack.springBoot ? 'yes' : 'no'}`] : []),
     `unitTest: ${profile.testing.unit}`,
     ...(jvm ? [`integrationTest: ${profile.testing.integration}`] : []),

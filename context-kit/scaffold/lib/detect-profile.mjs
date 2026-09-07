@@ -163,6 +163,79 @@ function hasGradleAtRoot(root) {
   return false;
 }
 
+function hasMakefile(root) {
+  return fileExists(root, 'Makefile') || fileExists(root, 'makefile');
+}
+
+function hasDocker(root) {
+  return fileExists(root, 'Dockerfile')
+    || fileExists(root, 'docker-compose.yml')
+    || fileExists(root, 'docker-compose.yaml');
+}
+
+/**
+ * Legacy static admin / internal HTML+JS tools: Makefile bundles sources, Docker serves them.
+ * Ignored when a Node or JVM manifest is present (polyglot repos keep their primary stack).
+ */
+function hasStaticBuildSignals(root) {
+  if (fileExists(root, 'package.json') || fileExists(root, 'pom.xml') || hasGradleAtRoot(root)) {
+    return false;
+  }
+  const makefile = hasMakefile(root);
+  const docker = hasDocker(root);
+  const staticWeb = fileExists(root, 'index.html') || dirExists(root, 'scripts');
+  if (makefile && docker) return true;
+  if (docker && staticWeb && (makefile || dirExists(root, 'scripts'))) return true;
+  return false;
+}
+
+function parseMakefile(root) {
+  const rel = fileExists(root, 'Makefile') ? 'Makefile' : fileExists(root, 'makefile') ? 'makefile' : null;
+  if (!rel) return null;
+  const content = readText(path.join(root, rel));
+  if (!content) return null;
+
+  const javaMatch = content.match(/^\t(java -jar[^\n]+)/m);
+  const javaCmd = javaMatch ? javaMatch[1].trim() : null;
+
+  // Prefer the target whose recipe runs java -jar (bundle/minify), not `clean`.
+  const targetRe = /^([^\s#][^:\n]*):(?:[^\n]*(?:\\[\s\S]*?)?)\n((?:\t[^\n]*\n?)*)/gm;
+  let bundleTarget = null;
+  let m;
+  while ((m = targetRe.exec(content)) !== null) {
+    const name = m[1].trim();
+    const recipe = m[2];
+    if (/^(clean|\.PHONY|help)$/i.test(name)) continue;
+    if (javaCmd && recipe.includes('java -jar')) {
+      bundleTarget = name;
+      break;
+    }
+  }
+
+  const firstTarget = content.match(/^([^\s#][^:\n]*):/m)?.[1]?.trim();
+  const defaultTarget = bundleTarget || (firstTarget && !/^(clean|\.PHONY)$/i.test(firstTarget) ? firstTarget : null);
+
+  return {
+    file: rel,
+    defaultTarget,
+    bundleCmd: defaultTarget ? `make ${defaultTarget}` : 'make',
+    javaCmd,
+  };
+}
+
+function parseDockerCompose(root) {
+  for (const file of ['docker-compose.yml', 'docker-compose.yaml']) {
+    if (!fileExists(root, file)) continue;
+    const content = readText(path.join(root, file));
+    const image = content.match(/^\s*image:\s*(\S+)/m)?.[1];
+    return {
+      file,
+      image: image ? image.replace(/['"]/g, '') : null,
+    };
+  }
+  return null;
+}
+
 /**
  * Which build system owns this repo, plus any secondary ones present.
  * A root `package.json` wins only when no JVM build sits alongside it,
@@ -172,16 +245,19 @@ export function detectBuildSystem(root) {
   const node = fileExists(root, 'package.json');
   const maven = fileExists(root, 'pom.xml');
   const gradle = hasGradleAtRoot(root);
+  const makeDocker = hasStaticBuildSignals(root);
 
   const present = [];
   if (maven) present.push('maven');
   if (gradle) present.push('gradle');
   if (node) present.push('node');
+  if (makeDocker) present.push('make-docker');
 
   if (!present.length) return { primary: null, present };
   if (maven) return { primary: 'maven', present };
   if (gradle) return { primary: 'gradle', present };
-  return { primary: 'node', present };
+  if (node) return { primary: 'node', present };
+  return { primary: 'make-docker', present };
 }
 
 /* ------------------------------------------------------------------ *
@@ -437,15 +513,18 @@ function detectJvmProfile(root, buildSystem) {
 
 /**
  * @param {string} repoPath absolute or relative path to repo root
+ * @param {{ profile?: string }} [options]
  */
-export function detectProfile(repoPath) {
+export function detectProfile(repoPath, options = {}) {
   const root = path.resolve(repoPath);
   const build = detectBuildSystem(root);
+  const forcedStatic = options.profile === 'static-make-docker';
 
-  if (!build.primary) {
+  if (!build.primary && !forcedStatic) {
     throw new Error(
       `No supported build manifest at ${root}. Looked for package.json (Node), pom.xml (Maven), ` +
-      `build.gradle / settings.gradle / gradlew (Gradle).`,
+      `build.gradle / settings.gradle / gradlew (Gradle), or Makefile + Docker (static admin). ` +
+      `Force static: --profile static-make-docker`,
     );
   }
 
@@ -469,18 +548,113 @@ export function detectProfile(repoPath) {
     defaultBranch,
   };
 
+  const primary = build.primary || (forcedStatic ? 'make-docker' : null);
   const common = {
     repoPath: root,
-    buildSystem: build.primary,
-    buildSystemsPresent: build.present,
+    buildSystem: primary,
+    buildSystemsPresent: build.present.length ? build.present : (forcedStatic ? ['make-docker'] : []),
     git,
     existingContext,
     confirm: [],
   };
 
-  return build.primary === 'node'
-    ? detectNodeProfile(root, common)
-    : buildJvmProfileObject(root, common);
+  if (primary === 'make-docker') {
+    return detectStaticProfile(root, common, { forced: forcedStatic && !build.primary });
+  }
+  if (primary === 'node') return detectNodeProfile(root, common);
+  return buildJvmProfileObject(root, common);
+}
+
+function detectStaticProfile(root, common, { forced = false } = {}) {
+  const makefile = parseMakefile(root);
+  const compose = parseDockerCompose(root);
+  const hasDockerfile = fileExists(root, 'Dockerfile');
+  const dockerfile = hasDockerfile ? readText(path.join(root, 'Dockerfile')) : '';
+  const repoName = path.basename(root);
+
+  const dockerImage = compose?.image || repoName;
+  const dockerBuildCmd = hasDockerfile ? `docker build -t ${dockerImage} .` : '[CONFIRM docker build]';
+  const dockerUpCmd = compose ? 'docker-compose up -d' : hasDockerfile ? `docker run -p 80:80 ${dockerImage}` : '[CONFIRM]';
+  const dockerDownCmd = compose ? 'docker-compose down' : 'N/A';
+
+  const profile = {
+    ...common,
+    repoName,
+    repoType: 'static-admin',
+    referenceRepo: '[CONFIRM — similar static admin or internal tool in your org]',
+    language: 'javascript',
+    manifestFile: makefile?.file || (hasDockerfile ? 'Dockerfile' : '[CONFIRM manifest]'),
+    packageManager: 'none',
+    stack: {
+      bundleTool: makefile?.javaCmd?.includes('compiler.jar') ? 'closure-compiler' : makefile ? 'make' : null,
+      webServer: /nginx/i.test(dockerfile) ? 'nginx' : null,
+      hasDockerCompose: Boolean(compose),
+      hasDockerfile,
+      react: null,
+      mui: false,
+      tanstackRouter: false,
+      tanstackQuery: false,
+      storybook: false,
+    },
+    testing: {
+      unit: 'none',
+      unitRunners: [],
+      integration: 'none',
+      integrationTools: [],
+      e2e: 'none',
+      e2eTools: [],
+      vitestConfig: false,
+      playwrightConfig: false,
+    },
+    folders: {
+      src: dirExists(root, 'src'),
+      routes: false,
+      stories: false,
+      components: false,
+      api: dirExists(root, 'api'),
+      testUtils: false,
+      playwrightFolder: false,
+      cypressFolder: false,
+      scripts: dirExists(root, 'scripts'),
+      styles: dirExists(root, 'styles'),
+      conf: dirExists(root, 'conf'),
+    },
+    srcTopLevel: listRepoDirs(root),
+    modules: [],
+    scripts: [],
+    commands: {
+      bundle: makefile ? makefile.bundleCmd : '[CONFIRM bundle command]',
+      bundleAlt: makefile?.javaCmd || '[CONFIRM — Makefile java line when make is unavailable]',
+      dockerBuild: dockerBuildCmd,
+      dockerUp: dockerUpCmd,
+      dockerDown: dockerDownCmd,
+      build: dockerBuildCmd,
+    },
+    qualityGate: {
+      formatScript: null,
+      lintTool: null,
+      hasSonar:
+        fileContains(root, 'Jenkinsfile', 'sonar') ||
+        fileContains(root, 'bitbucket-pipelines.yml', 'sonar'),
+    },
+    suggestedSkills: [],
+  };
+
+  if (forced) {
+    profile.confirm.push('Forced static-make-docker profile — verify Makefile/Docker detection manually');
+  }
+  if (!makefile) {
+    profile.confirm.push('No Makefile found — confirm the JS bundle / build command in AGENTS.md');
+  }
+  if (!hasDockerfile && !compose) {
+    profile.confirm.push('No Dockerfile or docker-compose — confirm how this app is run locally');
+  }
+  if (makefile) {
+    profile.confirm.push('Windows: `make` may be unavailable — use BUNDLE_CMD_ALT or install make (Git Bash / Chocolatey)');
+  }
+  profile.confirm.push('No automated test runner — quality gate is bundle + Docker build; browser verify is manual');
+
+  return profile;
 }
 
 function detectNodeProfile(root, common) {
@@ -672,6 +846,8 @@ function buildJvmProfileObject(root, common) {
 export function resolveTemplatePack(profile) {
   const { repoType, testing, buildSystem } = profile;
 
+  if (buildSystem === 'make-docker') return 'static-make-docker';
+
   // One JVM pack for both build tools: every Maven/Gradle difference is
   // carried by template vars (MANIFEST_FILE, UNIT_TEST_CMD, BUILD_CMD, ...).
   if (buildSystem === 'maven' || buildSystem === 'gradle') return 'java-junit';
@@ -693,7 +869,8 @@ export function enrichProfileWithPack(profile) {
   const templatePack = resolveTemplatePack(profile);
   const isJvm = profile.buildSystem === 'maven' || profile.buildSystem === 'gradle';
 
-  const prBase = isJvm
+  const isStatic = profile.buildSystem === 'make-docker';
+  const prBase = isJvm || isStatic
     ? profile.git.defaultBranch || 'master'
     : profile.repoType === 'spa'
       ? (profile.git.defaultBranch === 'master' ? 'develop' : profile.git.defaultBranch) || 'develop'

@@ -7,9 +7,7 @@ description: 'Run this JVM repo declared build checks and report pass/fail. Sepa
 
 Follow [`.cursor/commands/quality-gate.md`](../../.cursor/commands/quality-gate.md).
 
-**Analyze first:** open live `{{MANIFEST_FILE}}`. Run only declared plugins, goals, and tasks — do not invent
-Spotless, Checkstyle, JaCoCo, `sonar-scanner`, or Veracode. There is no `package.json`, so never suggest
-`yarn` or `npm`.
+**Analyze first:** list `git diff --name-only {{PR_BASE}}...HEAD` — run only in-scope declared plugins/goals/tasks. Do not invent Spotless, Checkstyle, JaCoCo, `sonar-scanner`, or Veracode. No `package.json` — never suggest `yarn` or `npm`.
 
 Report **unit** (`{{UNIT_TEST_CMD}}`) and **integration** (`{{INTEGRATION_TEST_CMD}}`) as separate rows.
 Testcontainers needs Docker — without it, integration is **skipped**, never **pass**.

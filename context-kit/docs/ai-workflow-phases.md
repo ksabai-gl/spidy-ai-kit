@@ -126,7 +126,7 @@ Windows wrapper (same thing):
 | Bitbucket project/repo | `git remote` |
 | Default branch | `origin/HEAD` |
 
-Packs: `dc-vitest`, `spa-vitest-playwright`, `spa-vitest-cypress`, `spa-vitest-selenium`, `spa-vitest-only`, `generic-frontend`.
+Packs: `dc-vitest`, `spa-vitest-playwright`, `spa-vitest-cypress`, `spa-vitest-selenium`, `spa-vitest-only`, `static-make-docker`, `generic-frontend`.
 
 ### 3.4 After apply (required)
 

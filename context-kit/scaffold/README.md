@@ -39,6 +39,7 @@ Or:
 |--------|--------|
 | DC vs SPA vs frontend | Storybook, TanStack Router, folders |
 | Unit test runner | vitest, jest, mocha in package.json |
+| Static admin | Makefile + Dockerfile / docker-compose (no package.json) |
 | E2e tool | playwright, cypress, selenium |
 | React/Vite versions | package.json |
 | Bitbucket project/repo | `git remote` |
@@ -56,6 +57,7 @@ Or:
 | `spa-vitest-cypress` | SPA + Cypress |
 | `spa-vitest-selenium` | SPA + Selenium (minimal) |
 | `spa-vitest-only` | SPA, no e2e detected |
+| `static-make-docker` | Legacy HTML/JS admin — Makefile + Docker (no package.json) |
 | `generic-frontend` | Fallback |
 
 ---

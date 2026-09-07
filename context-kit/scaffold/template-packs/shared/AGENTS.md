@@ -69,7 +69,7 @@ Suggested: {{SKILLS_SUGGESTED}}
 | `/generate-unit-tests` | Unit (hooks / utils) |
 | `/generate-integration-tests` | Integration (component + MSW) |
 | {{GENERATE_E2E_COMMAND}} | E2e / browser automation |
-| `/quality-gate` | Live `package.json` scripts + fast dependency advisories (60s max); report; **stop** if fail; fix after yes **or** explicit continue-despite-fail |
+| `/quality-gate` | In-scope lint / test / build for **diff only**; report; **stop** if fail |
 | `/code-review` | Review ticket files vs base (not lint/test) |
 | `/final-report` | Final ticket report after `/code-review` (includes review findings) |
 | `/push-code` | Analyze files, then push this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`) |

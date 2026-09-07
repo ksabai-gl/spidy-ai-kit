@@ -4,6 +4,8 @@
 
 ## Quality gate â€” `/quality-gate`
 
+**Diff scope:** checks apply to **added/modified files only** (`git diff --name-only {{PR_BASE}}...HEAD`). Skip layers with no changed inputs. Do not fail or fix issues outside the diff.
+
 {{QUALITY_GATE_CHECKLIST}}
 
 Re-read `{{MANIFEST_FILE}}` each run (scripts can change). If any **local** checkbox fails: report â†’ **stop**. **Fix** only after **yes**. **Continue despite fail** only if the user says so **explicitly** (not implied by `/code-review` or `/create-pr`). Do not treat `/code-review` as a substitute. Do not open a PR unless passed **or** explicitly waived.
