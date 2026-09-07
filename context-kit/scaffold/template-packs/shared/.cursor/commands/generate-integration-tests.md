@@ -15,6 +15,8 @@ Same runner as unit tests. Different **scope**: render a real component/provider
 
 **Before you act:** [docs/command-rules.md](../../docs/command-rules.md). Re-read `AGENTS.md`. If there is no wired UI/provider change, say what you checked and **stop**. Do not invent components. Do not add extra specs for untouched flows. If a new test fails against existing production code, keep the failure in the report — do not patch `src/` to go green.
 
+**Changed-files-only (rule 0.A / 0.C):** Test scope = `git diff --name-only {{PR_BASE}}...HEAD` filtered to components/providers. Run the runner scoped to those specs, not the full suite. Report coverage of **changed files only** in the Benchmark (rule 0.B).
+
 End with [docs/testing/quality-report.md](../../docs/testing/quality-report.md).
 
 ## Scope

@@ -15,6 +15,8 @@ Import: **{{TEST_IMPORT}}**. Run: `{{UNIT_TEST_CMD}}`
 
 Propose **only** the units this ticket changed. No extra test files “for completeness.”
 
+**Changed-files-only (rule 0.A / 0.C):** Test scope = `git diff --name-only {{PR_BASE}}...HEAD` filtered to unit-testable files (hooks, utils, pure functions). Run the runner scoped to those test files, not the full suite. Report coverage of **changed files only** in the Benchmark (rule 0.B).
+
 End with [docs/testing/quality-report.md](../../docs/testing/quality-report.md).
 
 ## Scope
