@@ -4,6 +4,60 @@ Applies to **Cursor**, **Claude**, and **Copilot** for **every** slash command.
 
 **Chat (strict):** Short. Tables and bullets. Exact plan / preview / result only. No extra paragraphs, no recap of these rules, no kit tutorial. The user will not read a wall of text. If they need more, they will ask.
 
+---
+
+## Efficiency & scope rules (read first)
+
+Rules 0.A–0.H apply to **every** command. They exist to save tokens, cut hallucination, and keep changes tight.
+
+| # | Rule | What it means in practice |
+|---|---|---|
+| **0.A** | **Changed files only — tests** | `/generate-unit-tests` and `/generate-integration-tests` write tests **only for files in `git diff --name-only {{PR_BASE}}...HEAD`**. No tests for untouched code. |
+| **0.B** | **Changed files only — coverage** | Coverage check in `/code-review` and `/quality-gate` reports coverage of **changed files only**, not the whole repo. Threshold from `sdlc.config.json` (`coverage_min_pct`, default 80). |
+| **0.C** | **Changed files only — run tests** | Run the runner scoped to changed test files (e.g. `vitest run <files>`, `jest <files>`), not the full suite, unless the user explicitly says "run all". |
+| **0.D** | **User input is authoritative** | If the user provides a fact, path, correction, or answer in chat, **start from that** — do not re-search to "verify". Cite it back once, then continue. |
+| **0.E** | **No duplicate searches (anti-loop)** | Do not repeat a search you already ran in this session. Cache mentally: `manifest read`, `folders listed`, `AGENTS.md read`, `jira read`. If a lookup was inconclusive once, **ask** — do not retry the same query. |
+| **0.F** | **Answer questions directly** | If the user asks a plain question mid-command, answer it in 1–3 lines **first**, then resume the command. Do not force them through the command template to get a straight answer. |
+| **0.G** | **Anti-hallucination default** | Prefer "I don't have that — is it X or Y?" over inventing. Never fabricate Jira AC, file paths, APIs, coverage numbers, or lint output. Every number in a report must come from a real command run. |
+| **0.H** | **Every command declares a benchmark** | Every command reports a small **Benchmark** block so the user sees cost & effort. See "Benchmark block" below. |
+
+### Benchmark block (required — end of each command)
+
+Print at the very end of every command output. Keep it to these fields only. Skip a field when the tool truly cannot measure it (do **not** invent numbers — rule 0.G).
+
+```
+## Benchmark
+| Metric              | Value                          |
+|---------------------|--------------------------------|
+| Command             | /<command-name>                |
+| Files read          | <count>                        |
+| Files changed       | <count> (or 0 for chat-only)   |
+| Searches run        | <count>                        |
+| Tests generated     | <count> (test commands only)   |
+| Coverage of changes | <pct> (code-review/gate only)  |
+| Duration            | <seconds> (if tool exposes it) |
+```
+
+**Per-command minimums:**
+
+| Command | Must include in Benchmark |
+|---|---|
+| `/analyze-ticket` | Files read · Searches run · Jira/Confluence fetched (yes/no) |
+| `/refine-analysis` | Files read · Changes vs v1 (count) |
+| `/generate-code` | Files changed · Files read |
+| `/generate-unit-tests` | Tests generated · Files under test (from diff) |
+| `/generate-integration-tests` | Tests generated · Files under test (from diff) |
+| `/generate-e2e-tests` | Tests generated · Specs added |
+| `/quality-gate` | Scripts run · Pass/fail count |
+| `/code-review` | Findings count · Coverage of changed files |
+| `/final-report` | Sections included · Review findings carried over |
+| `/push-code` | Commits pushed · Files pushed |
+| `/create-pr` | PR URL · Base branch |
+| `/update-context` | Files edited · Rule added (one line) |
+
+---
+
+
 1. **Analyze this repo first** â€” read `{{MANIFEST_FILE}}` (scripts + deps), existing folders, and `AGENTS.md`. Do not assume another repo's stack.
 2. **Do not invent** files, tools, tests, configs, runners, or commands that are not in this repo.
 3. **Do not answer N/A** (or skip a layer) until you searched and can cite evidence (file path or `{{MANIFEST_FILE}}`).

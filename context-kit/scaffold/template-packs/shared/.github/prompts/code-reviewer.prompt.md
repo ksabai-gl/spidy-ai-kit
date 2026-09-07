@@ -11,4 +11,11 @@ Follow [`.cursor/commands/code-review.md`](../../.cursor/commands/code-review.md
 
 Check tests use **{{TEST_IMPORT}}**. Confirm Test scope from analyze-ticket is covered. Findings only — do not patch files in this turn.
 
+## DoD validation (Definition of Done)
+
+Also run the DoD checklist defined in [`.cursor/commands/code-review.md`](../../.cursor/commands/code-review.md#dod-validation-definition-of-done):
+Convention · Tests · i18n · Accessibility · Security · Performance · Dependencies · Scope.
+
+Read `sdlc.config.json` thresholds if present (else defaults: coverage 80, Lighthouse 90). Output DoD as a table: `# | Category | Status | Evidence`. Any ❌ → verdict = request changes.
+
 **Before you act:** [docs/command-rules.md](../../docs/command-rules.md) — do not invent missing tests/tools; do not mark N/A without evidence; do not recommend extra commands unless they apply.
