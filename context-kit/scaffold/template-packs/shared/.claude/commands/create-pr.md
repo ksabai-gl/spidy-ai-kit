@@ -2,4 +2,4 @@
 
 **Follow** [`.cursor/commands/create-pr.md`](../../.cursor/commands/create-pr.md).
 
-Feature branch → **{{PR_BASE}}**. Do **not** merge. Bitbucket REST (not `gh`).
+Feature branch → **base picked in Turn 1** (`{{PR_BASE}}` normal, `master` hotfix, or custom). Do **not** merge. Bitbucket REST (not `gh`). Hotfix → user back-merges to `{{PR_BASE}}` manually.

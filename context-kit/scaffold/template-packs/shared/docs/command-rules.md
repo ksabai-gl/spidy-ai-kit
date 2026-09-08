@@ -131,6 +131,9 @@ Change this list now. After **yes**, I do only the â€œWill applyâ€ rows
 | `/create-pr` | `/address-review` when reviewers comment | â€” |
 | `/address-review` fixes applied | `/push-code` | â€” |
 | `/update-context` | the command they were running | â€” |
+| `/generate-code` result over-scoped / wrong | `/rollback-last` | â€” |
+| Kit templates out of date (this repo) | `/sync-context` | â€” |
+| Kit templates out of date (fleet) | `/sync-context-all` | â€” |
 
 **Analysis-only (chat is the output â€” still no product code):** `/analyze-ticket`, `/cross-repo-ticket`, `/refine-analysis`, `/code-review`, `/final-report` (write `docs/reports/` only if the user asks to save). `/quality-gate` Turn 1 runs scripts and reports â€” still **no file edits**.
 

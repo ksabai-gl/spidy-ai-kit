@@ -111,7 +111,28 @@ $targets | ForEach-Object { Write-Host "  - $_" }
 Write-Host ""
 
 $fail = @()
+$skipped = @()
+$manifests = @('package.json','pom.xml','build.gradle','settings.gradle','pyproject.toml','Cargo.toml','go.mod')
+
 foreach ($repo in $targets) {
+  # Skip the kit itself
+  if ((Resolve-Path $repo).Path -eq (Resolve-Path $kit).Path) {
+    Write-Host "=== $repo ===" -ForegroundColor DarkGray
+    Write-Host "Skipped (this is the kit repo itself)" -ForegroundColor DarkGray
+    $skipped += [pscustomobject]@{ Repo = $repo; Reason = 'kit repo itself' }
+    Write-Host ""
+    continue
+  }
+  # Skip non-code repos (no build manifest)
+  $hasManifest = $false
+  foreach ($m in $manifests) { if (Test-Path (Join-Path $repo $m)) { $hasManifest = $true; break } }
+  if (-not $hasManifest) {
+    Write-Host "=== $repo ===" -ForegroundColor DarkGray
+    Write-Host "Skipped (no build manifest — not a code repo)" -ForegroundColor DarkGray
+    $skipped += [pscustomobject]@{ Repo = $repo; Reason = 'no build manifest' }
+    Write-Host ""
+    continue
+  }
   Write-Host "=== $repo ===" -ForegroundColor Cyan
   $args = @($scaffold, '--repo', $repo)
   if ($Apply) { $args += '--apply' }
@@ -126,7 +147,13 @@ foreach ($repo in $targets) {
   Write-Host ""
 }
 
-Write-Host "Done. Success: $($targets.Count - $fail.Count) / $($targets.Count)"
+$processed = $targets.Count - $skipped.Count
+$succeeded = $processed - $fail.Count
+Write-Host "Done. Success: $succeeded / $processed processed  (Skipped: $($skipped.Count), Failed: $($fail.Count))"
+if ($skipped.Count -gt 0) {
+  Write-Host "Skipped (expected — not code repos):" -ForegroundColor DarkGray
+  $skipped | ForEach-Object { Write-Host "  - $($_.Repo)  [$($_.Reason)]" -ForegroundColor DarkGray }
+}
 if ($fail.Count -gt 0) {
   Write-Host "Failed:" -ForegroundColor Yellow
   $fail | ForEach-Object { Write-Host "  - $_" }
