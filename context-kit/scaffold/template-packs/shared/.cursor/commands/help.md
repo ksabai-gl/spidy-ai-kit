@@ -1,0 +1,72 @@
+# Help — {{REPO_NAME}}
+
+Read-only. Lists available slash commands or explains one. No gate, no state change, no follow-up command.
+
+Follow [`docs/command-rules.md`](../../docs/command-rules.md) → **Output style** (tables only).
+
+## Input
+
+| Input | Output |
+|---|---|
+| `/help` | Grouped table of all commands (≤ 20 lines) |
+| `/help <command>` | Purpose · when to use · when NOT to use · 1 example · link to full `.md` |
+| `/help flow` | Next-step chain from `command-rules.md` |
+
+## Turn 1 — Output (only one turn, no stop)
+
+### `/help` (no arg) — print exactly this
+
+```
+Ticket flow (mandatory):
+  /analyze-ticket   Read Jira, plan changes (no code)
+  /generate-code    Apply previewed changes
+  /quality-gate     Lint / test / build
+  /code-review      DoD check vs diff
+  /push-code        Push feature branch (no merge)
+  /create-pr        Open Bitbucket PR (no merge)
+
+Kit management:
+  /setup-context    First-time install
+  /sync-context     Refresh this repo
+  /sync-context-all Refresh all repos under root
+
+Fixes / undo:
+  /refine-analysis    Correct wrong plan
+  /rollback-last      Undo last /generate-code
+  /address-review     Handle PR reviewer comments
+  /update-context     Add lasting repo rule
+
+Cross-repo & reports:
+  /cross-repo-ticket  One ticket, 2+ repos
+  /final-report       Shareable ticket summary
+
+Tests (only if this repo has the runner):
+  /generate-unit-tests
+  /generate-integration-tests
+  /generate-e2e-tests
+
+Type /help <command> for details · /help flow for the chain.
+```
+
+### `/help <command>` — print exactly this shape
+
+| Field | Value |
+|---|---|
+| Purpose | one line |
+| Use when | one line |
+| Do NOT use when | one line |
+| Example | `/<command> <args>` |
+| Full doc | `.cursor/commands/<command>.md` |
+
+Read the target file from `.cursor/commands/<command>.md` to pull the real purpose — do not invent.
+
+### `/help flow` — print the Next-step chain
+
+Copy the table from `docs/command-rules.md` → **Next-step chain (suggest one)**. No changes.
+
+## Do not
+
+- Run any other command afterward.
+- Suggest a "Next:" line — this is a read-only lookup.
+- Print more than 25 lines total.
+- Invent commands that are not in `.cursor/commands/`.

@@ -11,7 +11,7 @@ Follow [docs/command-rules.md](../../docs/command-rules.md) → **Slash command 
 
 ## Input
 
-- `<repo-path>` (optional). If omitted, use the workspace root or the folder the user is currently in. Never guess.
+- `<repo-path>` **required** in multi-root workspaces (2+ folders). Full path, e.g. `C:\ICIMS\person-spa` or `D:\work\my-repo`. If workspace has exactly one folder, that folder is used. Never guess.
 
 ## Step 1 — Resolve the kit location (never hardcode)
 

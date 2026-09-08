@@ -7,7 +7,7 @@ description: 'Install or update the AI context kit in a repo. Resolves kit path 
 
 Follow [`.cursor/commands/setup-context.md`](../../.cursor/commands/setup-context.md) and [`docs/command-rules.md`](../../docs/command-rules.md) → **Slash command discipline**.
 
-- **Input:** `/setup-context [<repo-path>]`. No path → use workspace root or current folder. Do not guess.
+- **Input:** `/setup-context <repo-path>`. Full path required if the workspace has more than one folder. If exactly one folder → use it. Never guess.
 - **Kit path resolution (in order, never hardcoded):**
   1. `$env:AI_CONTEXT_KIT_PATH`
   2. `.ai-context-kit.json` in target repo (walk up), key `kitPath`

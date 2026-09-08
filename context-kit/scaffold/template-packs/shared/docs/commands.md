@@ -37,4 +37,9 @@ Lasting repo rule (leads): `/update-context`.
 | `/push-code` | Current feature branch | File table + draft push, **stop**, then fetch + `pull --ff-only` + `git push` after yes | Merge `{{PR_BASE}}`; `--force`; push from `{{PR_BASE}}`; unasked `.md` / kit / reports |
 | `/create-pr` | Feature branch already on origin | Draft PR, **stop**, gate passed **or** explicit waive, then create Bitbucket PR after yes | Merge `{{PR_BASE}}` or the PR; invent CI jobs; mix kit files; `gh`; create while on `{{PR_BASE}}` |
 | `/address-review` | PR URL + pasted comments | Classify valid/invalid; **stop**; fix after yes | Implement every comment; apply a bad suggestion; auto-push |
+| `/help` | none / `<command>` / `flow` | List commands, or one command's Purpose/Use-when/Example | Run other commands; print more than 25 lines |
+| `/setup-context` | `<repo-path>` | First-time install of kit files | Overwrite `AGENTS.md` without opt-in |
+| `/sync-context` | `<repo-path>` | Refresh kit files in this repo | Skip preview |
+| `/sync-context-all` | `<repos-root>` (optional) | Refresh kit in every code repo under root | Include non-code folders |
+| `/rollback-last` | none | Undo files from last `/generate-code` apply | `reset --hard`; force-push; touch `.git/` |
 
