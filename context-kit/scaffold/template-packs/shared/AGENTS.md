@@ -43,11 +43,6 @@ Full: [docs/command-rules.md](docs/command-rules.md)
 4. Do **not** suggest extra slash commands unless they apply to this repo **and** this ticket.
 5. If nothing relevant: say what you checked + ask — do not hallucinate or create placeholders.
 6. **Test commands do not change production code.** Keep failing tests in the report; developers own the product fix.
-7. **Human approval before create / edit.** Slash command ≠ permission to change files. Propose in chat, **stop**, wait for **yes / apply / go**. `/quality-gate` and `/address-review`: report first — they can be wrong to auto-fix.
-8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. **`/push-code`** analyzes files then pushes this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`). **`/create-pr`** opens the Bitbucket PR (does not merge).
-9. **Answer it yourself first; ask only when you really must.** Search this repo, Jira (incl. comments), then the linked page. Matches an existing pattern → decide it and say *“Assuming X, because `path`”*. Ask (**stop**) only when a wrong choice would hit behaviour / API / data / permissions / security — then **one or two plain questions** with your suggested answer, no internal labels. No redundant files. Re-read `AGENTS.md` every command. Ask permission before `/update-context`; after yes, follow the new context.
-10. **Crisp chat.** Tables and bullets only. Exact plan / preview / result. No extra paragraphs or recap of these rules.
-11. **One next step.** A command that **finished** ends with `Next: /<command>` + why (chain in [docs/command-rules.md](docs/command-rules.md)). Do not run it. If it stopped for approval, failed a gate, or is Ready: No, say **what you need** instead.
 
 ## Skills (optional — not required for context)
 
@@ -61,24 +56,19 @@ Suggested: {{SKILLS_SUGGESTED}}
 
 | Command | Purpose |
 |---------|---------|
-| `/analyze-ticket` | Two turns: Jira + this repo + **Repos** table (this repo enough?); confirm; then Scope + plan after yes |
-| `/cross-repo-ticket` | Same two turns; 2+ repos: one plan per repo, N PRs (producers first) |
+| `/analyze-ticket` | Spec + Scope contract + Test scope |
 | `/refine-analysis` | Correct v1 analysis |
 | `/update-context` | Lasting repo rules |
 | `/generate-code` | Implement |
 | `/generate-unit-tests` | Unit (hooks / utils) |
 | `/generate-integration-tests` | Integration (component + MSW) |
 | {{GENERATE_E2E_COMMAND}} | E2e / browser automation |
-| `/quality-gate` | Live `package.json` scripts + fast dependency advisories (60s max); report; **stop** if fail; fix after yes **or** explicit continue-despite-fail |
-| `/code-review` | Review ticket files vs base (not lint/test) |
+| `/code-review` | Review ticket files vs base |
 | `/final-report` | Final ticket report after `/code-review` (includes review findings) |
-| `/push-code` | Analyze files, then push this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`) |
-| `/create-pr` | Open Bitbucket PR: feature branch → **{{PR_BASE}}** (does **not** merge) |
-| `/address-review` | Reviewer comments → **analyze first, stop**; fix only after approval. Re-run to re-verify |
+| `/create-pr` | PR → **{{PR_BASE}}** |
 
 Same commands in **Cursor** (`.cursor/commands/`), **Claude** (`.claude/commands/`), **Copilot** (`.github/prompts/`).
 
 - **AI guide:** [docs/ai-assisted-development.md](docs/ai-assisted-development.md)
-- **Commands (do / don’t):** [docs/commands.md](docs/commands.md)
 - **Testing / QA:** [docs/testing.md](docs/testing.md)
 - **Validation gate:** [docs/testing/validation-gate.md](docs/testing/validation-gate.md)

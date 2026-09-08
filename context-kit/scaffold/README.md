@@ -31,6 +31,35 @@ Or:
 .\scaffold-ai-context.ps1 -RepoPath C:\ICIMS\my-repo -Apply -Force -ConfirmOverwrite
 ```
 
+### Bulk re-run across every repo
+
+Use `rescaffold-all.ps1` when the kit ships new command files or the hard-gate rules change — it walks every sibling repo and re-applies. **No hardcoded paths**: kit + repos root come from args, env vars, or the script location.
+
+```powershell
+# Dry-run every repo under a root
+.\rescaffold-all.ps1 -ReposRoot C:\ICIMS
+
+# Apply to every repo
+.\rescaffold-all.ps1 -ReposRoot C:\ICIMS -Apply
+
+# Just a few named repos
+.\rescaffold-all.ps1 -ReposRoot C:\ICIMS -Repos person-spa,job-spa -Apply
+
+# Force refresh command files (still leaves AGENTS.md alone)
+.\rescaffold-all.ps1 -ReposRoot C:\ICIMS -Apply -Force
+```
+
+Env-var alternatives (set once):
+
+```powershell
+setx AI_CONTEXT_KIT_PATH   "D:\tools\ai-context-kit"
+setx AI_CONTEXT_REPOS_ROOT "C:\work"
+```
+
+### `/setup-context` slash command
+
+Every repo also gets a `/setup-context` command (`.github/prompts/setup-context.prompt.md`, `.cursor/commands/setup-context.md`). When any other `/command` finds its prompt file missing, the assistant — per `docs/command-rules.md` → **Slash command discipline** — must stop and tell the user to run `/setup-context` first. **Never freehand.**
+
 ---
 
 ## What it detects

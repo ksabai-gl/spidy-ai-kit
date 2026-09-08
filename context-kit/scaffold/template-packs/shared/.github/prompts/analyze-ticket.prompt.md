@@ -1,17 +1,14 @@
 ---
 mode: 'agent'
-description: 'Two-turn ticket analysis: reading first, Scope + plan only after yes. No code.'
+description: 'Two-turn ticket analysis. Reading then plan. Tables only. No code.'
 ---
 
 # Analyze ticket — {{REPO_NAME}}
 
-Follow [`.cursor/commands/analyze-ticket.md`](../../.cursor/commands/analyze-ticket.md) and root [`AGENTS.md`](../../AGENTS.md).
+Follow [`.cursor/commands/analyze-ticket.md`](../../.cursor/commands/analyze-ticket.md) and [`docs/command-rules.md`](../../docs/command-rules.md).
 
-- **Turn 1:** Jira headline + description + this repo (real paths) + Type + **Repos** table (`this repo enough` or named remotes + evidence). Confluence only if Jira not enough. If still blocked: **ask**. **Stop and confirm.** No false AC.
-- **Turn 2:** after **yes** — Scope lists + **Files to change** table (Repo | File | Change | Why) + plan (≤ 8 steps). **No code.** This repo = paths that exist; named remotes = **suggested only**, LIMITED until `/cross-repo-ticket`.
-- **Aim for Ready: Yes.** Resolve open points from this repo's code/conventions, Jira (incl. comments), then the linked page. Fits an existing pattern → decide it: *“Assuming X, because `path`.”* Ask only when a wrong choice would hit behaviour / API / data / permissions / security.
-- **Ask simply:** plain English, one or two questions, `A or B?` + your recommendation and a reason, then stop. No internal labels in the question.
-- Plan steps must be codeable: **file + what changes**, not “handle the API”.
-- Mark guesses `[INFERRED — CONFIRM]`. Do not invent a remote with no Jira/AGENTS name.
-- [docs/command-rules.md](../../docs/command-rules.md): analyze this repo first; no invented files; no N/A without evidence; no extra commands unless they apply.
-- Other-repo leftover → **LIMITED** + **Local status**: open → offer `/cross-repo-ticket` (the **user** runs it); on disk → ask to add the folder; **not cloned** → ask to clone first, then add. Never auto-start cross-repo. Offer *"Wrong repo? Reply with the correct name."*
+- **Turn 1:** six-section reading (Ticket / This repo / Repos / Sources / Assumptions+Question / Confirm). Tables only. Stop.
+- **Turn 2:** five-section plan (Scope / Files / Plan / Assumptions / Ready+Next). Tables only. No code. No tests.
+- Ask **one** question at a time, only if a wrong choice hits behaviour / API / data / permissions / security.
+- Never plan work in a repo that isn't open. Never invent files or repos.
+- Do not plan tests — that's `/generate-unit-tests`.

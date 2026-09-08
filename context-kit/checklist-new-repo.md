@@ -21,32 +21,24 @@ Use after bootstrap prompt (human + AI) or manual setup.
 - [ ] Root `AGENTS.md` (include slash-command table)
 - [ ] `CLAUDE.md` → `@AGENTS.md`
 - [ ] `.cursor/commands/analyze-ticket.md`
-- [ ] `.cursor/commands/cross-repo-ticket.md`
 - [ ] `.cursor/commands/refine-analysis.md`
 - [ ] `.cursor/commands/update-context.md`
 - [ ] `.cursor/commands/generate-code.md`
 - [ ] `.cursor/commands/generate-unit-tests.md`
 - [ ] `.cursor/commands/generate-integration-tests.md`
 - [ ] `.cursor/commands/final-report.md`
-- [ ] `.cursor/commands/push-code.md`
 - [ ] `.cursor/commands/create-pr.md`
-- [ ] `.cursor/commands/address-review.md`
-- [ ] `.cursor/commands/quality-gate.md`
 - [ ] `.cursor/commands/code-review.md`
 - [ ] `.claude/commands/` mirrors of the same commands
 - [ ] `.github/copilot-instructions.md`
 - [ ] `.github/prompts/analyze-ticket.prompt.md`
-- [ ] `.github/prompts/cross-repo-ticket.prompt.md`
 - [ ] `.github/prompts/refine-analysis.prompt.md`
-- [ ] `.github/prompts/quality-gate.prompt.md`
 - [ ] `.github/prompts/code-reviewer.prompt.md`
 - [ ] `.github/prompts/code-generator.prompt.md`
 - [ ] `.github/prompts/unit-test-generator.prompt.md`
 - [ ] `.github/prompts/integration-test-generator.prompt.md`
 - [ ] `.github/prompts/final-report.prompt.md`
-- [ ] `.github/prompts/push-code.prompt.md`
 - [ ] `.github/prompts/create-pr.prompt.md`
-- [ ] `.github/prompts/address-review.prompt.md`
 - [ ] `docs/commands.md`
 - [ ] `docs/command-rules.md` (analyze first; no invented files; no N/A without evidence)
 - [ ] `docs/testing/quality-report.md` (actual results only; share via `docs/reports/`)
@@ -81,7 +73,9 @@ Use after bootstrap prompt (human + AI) or manual setup.
 - [ ] `/refine-analysis` with v1 + corrections → updated Scope contract, no AGENTS.md edit
 - [ ] `/analyze-ticket` + sample Jira → real file paths, P0 questions
 - [ ] Ask AI for a test snippet → uses `'test-utils'` (or repo convention)
-- [ ] `/quality-gate` (live `package.json` lint / format if present / test / build + dependency advisories 60s max — skip a script that does not exist; **stop** if fail; fix after yes **or** explicit continue-despite-fail)
+- [ ] `yarn lint` passes
+- [ ] `yarn test` passes
+- [ ] `yarn build` passes
 - [ ] No stale `.sync-domain-component-agent-config.json`
 
 ---

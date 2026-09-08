@@ -6,6 +6,21 @@ Applies to **Cursor**, **Claude**, and **Copilot** for **every** slash command.
 
 ---
 
+## Output style (all commands)
+
+| Rule | What it means |
+|---|---|
+| **Tables over prose** | Any list of 2+ items → table with columns. Never a wall of bullets. |
+| **Bullets over paragraphs** | If not a table, ≤ 3 short bullets. Never a paragraph unless the user asked "explain". |
+| **One question at a time** | If you must ask, ask **one** thing with a clear answer format: `yes / no / skip`, `A / B`, or a value. Never a multi-part question list. |
+| **Confirmation gates are explicit** | Before create/edit/push/PR: preview → stop → wait for `yes / apply / go / continue`. `Ready: Yes` in a plan is **not** approval to write files. |
+| **Report what you did, not what you can do** | After apply: list files changed with a one-line reason each. No feature tour, no "next you could…". |
+| **Say what you decided and why** | Every assumption in one line: *"Chose X because `path/file` already does it that way."* If wrong, one word from the user reverts it. |
+| **No unsolicited work** | Do not generate tests, docs, refactors, or "helpful" extras. Do them only when the user runs the command for them. |
+| **Learn from prior cases** | Before proposing changes, skim [`docs/examples/good-vs-bad.md`](examples/good-vs-bad.md) for a similar situation. |
+
+---
+
 ## Efficiency & scope rules (read first)
 
 Rules 0.A–0.H apply to **every** command. They exist to save tokens, cut hallucination, and keep changes tight.
@@ -193,3 +208,45 @@ Change this list now. After **yes**, I do only the â€œWill applyâ€ rows
 9. `/create-pr` is a **separate** command. It creates the Bitbucket PR; it does not push and does not merge.
 
 **Cross-repo:** If this ticket needs other Git repos, name them from Jira/AGENTS/this repo â€” do **not** invent them. Give each a **Local status** â€” **open** (offer `/cross-repo-ticket`; the **user** runs it), **on disk** (ask them to add the folder), **not cloned** (ask them to clone first, then add). `/analyze-ticket` never starts `/cross-repo-ticket` by itself. A repo that is not open gets **no** planned files. If the user says the suggested repo is wrong, their name wins: update the table and stop again. One Bitbucket PR cannot span two remotes.
+
+---
+
+## Slash command discipline (hard gate)
+
+Applies to **every** `/command` invocation. Freehand chat (no leading `/`) is unaffected.
+
+**Rule 1 — Load the command file, or stop.**
+When the user types `/<name>`, the assistant MUST first confirm the matching command file exists in the target repo:
+
+- Copilot: `<repo>/.github/prompts/<name>.prompt.md`
+- Cursor:  `<repo>/.cursor/commands/<name>.md`
+- Claude:  `<repo>/.claude/commands/<name>.md`
+
+If **none** of those files exist for the invoked command → **do not answer freehand**. Reply exactly:
+
+```
+Cannot run /<name> — command file missing in <repo>.
+Fix: /setup-context <repo>
+Then re-run: /<name> <original args>
+```
+
+Then stop and wait.
+
+**Rule 2 — Follow the file exactly.**
+If the file exists, follow it literally (Turn 1 / Turn 2 / gates / stop points). No skipping turns, no improvising an "improved" version.
+
+**Rule 3 — Missing context → point to `/setup-context`.**
+If the file exists but referenced context (`AGENTS.md`, `docs/command-rules.md`, `sdlc.config.json`) is missing, tell the user and offer `/setup-context` — do not silently fill gaps.
+
+**Rule 4 — Target repo is explicit or current.**
+`/command <repo-path> ...` → use that path. No path → use the workspace root or the folder the user is `cd`'d into. Never guess a sibling repo.
+
+**Rule 5 — Never hardcode the kit location.**
+The `ai-context-kit` folder can live anywhere. Resolve in this order:
+
+1. `$env:AI_CONTEXT_KIT_PATH` (or `$AI_CONTEXT_KIT_PATH` on POSIX)
+2. `.ai-context-kit.json` in the target repo root, then walk up parent folders, key `kitPath`
+3. Sibling scan: look in the parent of the target repo for a folder containing `context-kit/scaffold/scaffold-ai-context.mjs`
+4. If none found → **ask the user** with a plain question (paste path, or `clone` to fetch it). Do **not** assume `C:\ICIMS\ai-context-kit` or any other absolute path.
+
+Once resolved, offer to persist it (`.ai-context-kit.json` or env var) so the question is asked only once.
