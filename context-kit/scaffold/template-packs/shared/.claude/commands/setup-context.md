@@ -11,12 +11,12 @@ Follow [`.cursor/commands/setup-context.md`](../../.cursor/commands/setup-contex
 
 ## Step 1 — Resolve the kit location (never hardcode)
 
-1. `$env:AI_CONTEXT_KIT_PATH`
-2. `.ai-context-kit.json` in target repo (walk up parents), key `kitPath`
+1. `$env:AI_KIT_PATH`
+2. `.ai-kit.json` in target repo (walk up parents), key `kitPath`
 3. Sibling scan: parent of target repo → any folder containing `context-kit/scaffold/scaffold-ai-context.mjs`
 4. **Ask** the user (paste path / clone / set env var). Stop. Never assume an absolute path.
 
-Offer to persist the resolved path (`.ai-context-kit.json` or `setx AI_CONTEXT_KIT_PATH`) — ask first.
+Offer to persist the resolved path (`.ai-kit.json` or `setx AI_KIT_PATH`) — ask first.
 
 ## Step 2 — Detect state
 

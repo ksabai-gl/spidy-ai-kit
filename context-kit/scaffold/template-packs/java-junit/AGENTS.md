@@ -1,6 +1,6 @@
 # AGENTS.md — {{REPO_NAME}}
 
-> Scaffolded by **ai-context-kit**. Fill [CONFIRM] items. Reference: **{{REFERENCE_REPO}}** (similar repo in your org — not hardcoded).
+> Scaffolded by **ai-kit**. Fill [CONFIRM] items. Reference: **{{REFERENCE_REPO}}** (similar repo in your org — not hardcoded).
 
 ## Project overview
 

@@ -4,7 +4,7 @@ Update **AI context files** when a **lasting repo convention** changes — not f
 
 For ticket corrections use **`/refine-analysis`** instead.
 
-**Follow** [`ai-context-kit/context-kit/prompts/update-existing-context.md`](../../../ai-context-kit/context-kit/prompts/update-existing-context.md).
+**Follow** [`ai-kit/context-kit/prompts/update-existing-context.md`](../../../ai-kit/context-kit/prompts/update-existing-context.md).
 
 ## Rules
 

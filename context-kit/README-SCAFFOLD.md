@@ -1,10 +1,10 @@
 # AI Context Kit — scaffold
 
-Central repo: **`ai-context-kit`**. Clone once; run against any project.
+Central repo: **`ai-kit`**. Clone once; run against any project.
 
 ```powershell
-git clone <your-org>/ai-context-kit.git
-cd ai-context-kit\context-kit\scaffold
+git clone <your-org>/ai-kit.git
+cd ai-kit\context-kit\scaffold
 
 # First time
 node scaffold-ai-context.mjs --repo C:\path\to\any-repo --apply

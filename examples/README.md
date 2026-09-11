@@ -1,6 +1,6 @@
 # Examples (org-specific)
 
-The **ai-context-kit** core is generic. Put organization-specific reference material here.
+The **ai-kit** core is generic. Put organization-specific reference material here.
 
 | Folder | When |
 |--------|------|

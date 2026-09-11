@@ -36,4 +36,4 @@ Do **not** commit nested `icims-agent-skills/` inside project repos.
 
 ## Full generator (avoid as default)
 
-Do not use full `sync-domain-component-agent-config` / bulk icims-agent-skills sync — use **ai-context-kit** thin scaffold instead.
+Do not use full `sync-domain-component-agent-config` / bulk icims-agent-skills sync — use **ai-kit** thin scaffold instead.

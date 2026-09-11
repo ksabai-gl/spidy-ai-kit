@@ -175,8 +175,8 @@ export function buildTemplateVars(profile) {
     : nodeTestCommands(profile);
 
   const skillsInstall = profile.suggestedSkills.length
-    ? `# Optional skills — replace with your org's skills registry\n# Example: npx skills add <skills-git-url> ${profile.suggestedSkills.map((s) => `-s ${s}`).join(' ')} --agent cursor\n# Omit -y so install waits for confirmation. iCIMS: see ai-context-kit/examples/icims/README.md`
-    : '# Optional: add verify-ui or org-specific skills — see examples/ in ai-context-kit';
+    ? `# Optional skills — replace with your org's skills registry\n# Example: npx skills add <skills-git-url> ${profile.suggestedSkills.map((s) => `-s ${s}`).join(' ')} --agent cursor\n# Omit -y so install waits for confirmation. iCIMS: see ai-kit/examples/icims/README.md`
+    : '# Optional: add verify-ui or org-specific skills — see examples/ in ai-kit';
 
   const structureSource = profile.srcTopLevel.length
     ? profile.srcTopLevel

@@ -6,7 +6,7 @@ Install or update AI context files (`AGENTS.md`, `.github/prompts/`, `.cursor/co
 
 ## Rules
 
-- **Never hardcode** the ai-context-kit location. Resolve via env var → `.ai-context-kit.json` → sibling scan → ask.
+- **Never hardcode** the ai-kit location. Resolve via env var → `.ai-kit.json` → sibling scan → ask.
 - **Preview first.** Print **Will apply** + **Will skip** tables and the exact scaffold command. Stop for `yes`.
 - **Never overwrite** `AGENTS.md` / `CLAUDE.md` / `copilot-instructions.md` without explicit user opt-in (`--overwrite-agents`).
 - After apply, **offer** to re-run the original `/command` that triggered this — do not auto-run.

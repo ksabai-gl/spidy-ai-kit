@@ -1,6 +1,6 @@
 # AI-Assisted Development — {{REPO_NAME}}
 
-Reference: **{{REFERENCE_REPO}}** · Full guide: `ai-context-kit/ai-assisted-development-guide.md`
+Reference: **{{REFERENCE_REPO}}** · Full guide: `ai-kit/ai-assisted-development-guide.md`
 
 Every slash command: [command-rules.md](./command-rules.md) — analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply.
 

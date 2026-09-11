@@ -212,7 +212,7 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 
 ### 6.4 Install skills
 
-- [ ] Run `npx skills add …` if using org skills (see `examples/` in ai-context-kit)
+- [ ] Run `npx skills add …` if using org skills (see `examples/` in ai-kit)
 - [ ] Verify **`skills-lock.json`** matches `.agents/skills/`
 - [ ] Remove any stale skills: `npx skills remove <name>`
 
@@ -487,7 +487,7 @@ If leftover is another Git repo: **LIMITED** — do not invent it. Add that fold
 
 **When:** After `/push-code`, ready to open the PR.
 
-**Reference implementation:** a similar repo in your org with the full command set (see `examples/` in ai-context-kit).
+**Reference implementation:** a similar repo in your org with the full command set (see `examples/` in ai-kit).
 
 ---
 
@@ -515,7 +515,7 @@ Provide (in chat or prerequisite notes):
 | Repro steps | Bug tickets |
 | Which profile/surface (Job, Candidate, App) | Cross-repo scope |
 
-**Developer prerequisite template:** see `developer-prerequisite-notes-template.md` in the shared `ai-context-kit`.
+**Developer prerequisite template:** see `developer-prerequisite-notes-template.md` in the shared `ai-kit`.
 
 ---
 
@@ -610,7 +610,7 @@ A: `/analyze-ticket` should flag that as LIMITED. Add **every involved** repo to
 A: One canonical **`AGENTS.md`**. Copilot files are mirrors; Cursor uses AGENTS + commands directly.
 
 **Q: Where do personal notes live?**  
-A: Outside the repo (e.g. shared `ai-context-kit/`) or team wiki — not required for AI runtime.
+A: Outside the repo (e.g. shared `ai-kit/`) or team wiki — not required for AI runtime.
 
 ---
 
@@ -624,14 +624,14 @@ To **bootstrap a new repo** or **update** existing AI context, use the shared ki
 
 | Resource | Location |
 |----------|----------|
-| Kit index | `ai-context-kit/context-kit/README.md` |
-| Bootstrap prompt (library) | `ai-context-kit/context-kit/prompts/bootstrap-new-dc-repo.md` |
-| Bootstrap prompt (SPA) | `ai-context-kit/context-kit/prompts/bootstrap-new-spa-repo.md` |
-| Update prompt | `ai-context-kit/context-kit/prompts/update-existing-context.md` |
-| Templates | `ai-context-kit/context-kit/templates/` |
-| New repo checklist | `ai-context-kit/context-kit/checklist-new-repo.md` |
+| Kit index | `ai-kit/context-kit/README.md` |
+| Bootstrap prompt (library) | `ai-kit/context-kit/prompts/bootstrap-new-dc-repo.md` |
+| Bootstrap prompt (SPA) | `ai-kit/context-kit/prompts/bootstrap-new-spa-repo.md` |
+| Update prompt | `ai-kit/context-kit/prompts/update-existing-context.md` |
+| Templates | `ai-kit/context-kit/templates/` |
+| New repo checklist | `ai-kit/context-kit/checklist-new-repo.md` |
 
-**Full command set:** copy from a **similar reference repo in your org** (see `ai-context-kit/examples/`).
+**Full command set:** copy from a **similar reference repo in your org** (see `ai-kit/examples/`).
 
 ### Repo identity
 

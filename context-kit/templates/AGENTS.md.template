@@ -82,4 +82,4 @@ Update **`AGENTS.md` first**, then reconcile Copilot mirrors.
 | `/create-pr` | Bitbucket PR (draft, then wait) |
 | `/address-review` | Classify comments first; fix only after approval |
 
-See [ai-context-kit/context-kit/docs/ai-workflow-phases.md](../docs/ai-workflow-phases.md) for phase matrix (sustenance / enhancement / PRD).
+See [ai-kit/context-kit/docs/ai-workflow-phases.md](../docs/ai-workflow-phases.md) for phase matrix (sustenance / enhancement / PRD).

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Re-run the ai-context-kit scaffold across every sibling repo.
+  Re-run the ai-kit scaffold across every sibling repo.
 
 .DESCRIPTION
   Discovers repos next to (or under) a chosen root, and applies the scaffold
@@ -11,9 +11,9 @@
   env vars, or the script location.
 
 .PARAMETER KitPath
-  Path to the ai-context-kit root (folder containing `context-kit/`). If
+  Path to the ai-kit root (folder containing `context-kit/`). If
   omitted:
-    1) uses $env:AI_CONTEXT_KIT_PATH
+    1) uses $env:AI_KIT_PATH
     2) walks up from this script to find `context-kit/scaffold/`
     3) fails with a message
 
@@ -51,6 +51,7 @@ $ErrorActionPreference = 'Stop'
 function Resolve-KitPath {
   param([string]$Explicit)
   if ($Explicit) { return (Resolve-Path $Explicit).Path }
+  if ($env:AI_KIT_PATH) { return (Resolve-Path $env:AI_KIT_PATH).Path }
   if ($env:AI_CONTEXT_KIT_PATH) { return (Resolve-Path $env:AI_CONTEXT_KIT_PATH).Path }
   # Walk up from this script
   $dir = Split-Path -Parent $PSCommandPath
@@ -61,14 +62,14 @@ function Resolve-KitPath {
     if (-not $parent -or $parent -eq $dir) { break }
     $dir = $parent
   }
-  throw "Cannot resolve ai-context-kit path. Pass -KitPath, or set `$env:AI_CONTEXT_KIT_PATH."
+  throw "Cannot resolve ai-kit path. Pass -KitPath, or set `$env:AI_KIT_PATH."
 }
 
 function Resolve-ReposRoot {
   param([string]$Explicit, [string]$KitPath)
   if ($Explicit) { return (Resolve-Path $Explicit).Path }
   if ($env:AI_CONTEXT_REPOS_ROOT) { return (Resolve-Path $env:AI_CONTEXT_REPOS_ROOT).Path }
-  # Default: parent of the kit path (typical layout: <root>/ai-context-kit, <root>/other-repo)
+  # Default: parent of the kit path (typical layout: <root>/ai-kit, <root>/other-repo)
   $parent = Split-Path -Parent $KitPath
   if ($parent -and (Test-Path $parent)) { return $parent }
   throw "Cannot resolve repos root. Pass -ReposRoot, or set `$env:AI_CONTEXT_REPOS_ROOT."
@@ -83,7 +84,7 @@ if (-not (Test-Path $scaffold)) {
 }
 
 Write-Host ""
-Write-Host "ai-context-kit : $kit"
+Write-Host "ai-kit : $kit"
 Write-Host "Repos root     : $root"
 Write-Host "Mode           : $(if ($Apply) { 'APPLY' } else { 'dry-run' })"
 Write-Host ""

@@ -20,8 +20,8 @@ Follow [`docs/command-rules.md`](../../docs/command-rules.md) → **Slash comman
 
 Same order as `/setup-context`:
 
-1. `$env:AI_CONTEXT_KIT_PATH`
-2. `.ai-context-kit.json` (walk up), key `kitPath`
+1. `$env:AI_KIT_PATH`
+2. `.ai-kit.json` (walk up), key `kitPath`
 3. Sibling scan for `context-kit/scaffold/scaffold-ai-context.mjs`
 4. **Ask** the user. Stop.
 

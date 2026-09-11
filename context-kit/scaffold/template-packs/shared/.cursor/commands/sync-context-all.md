@@ -15,8 +15,8 @@ Follow [`docs/command-rules.md`](../../docs/command-rules.md) → **Slash comman
 
 **Kit path** (same as `/setup-context`):
 
-1. `$env:AI_CONTEXT_KIT_PATH`
-2. `.ai-context-kit.json` (walk up)
+1. `$env:AI_KIT_PATH`
+2. `.ai-kit.json` (walk up)
 3. Sibling scan
 4. Ask user
 
@@ -37,6 +37,7 @@ Print:
 |------|----------|-------------|--------|
 | person-spa | yes | v1.3 | update to v1.4 |
 | person-dc | no | — | skip (no kit — user runs `/setup-context` there) |
+| ai-kit | — | — | skip (kit itself) |
 | ai-context-kit | — | — | skip (kit itself) |
 | non-code-folder | no build manifest | — | skip |
 

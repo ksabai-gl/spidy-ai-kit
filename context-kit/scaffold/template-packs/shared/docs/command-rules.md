@@ -246,11 +246,11 @@ If the file exists but referenced context (`AGENTS.md`, `docs/command-rules.md`,
 `/command <repo-path> ...` → use that path. No path → use the workspace root or the folder the user is `cd`'d into. Never guess a sibling repo.
 
 **Rule 5 — Never hardcode the kit location.**
-The `ai-context-kit` folder can live anywhere. Resolve in this order:
+The `ai-kit` folder can live anywhere. Resolve in this order:
 
-1. `$env:AI_CONTEXT_KIT_PATH` (or `$AI_CONTEXT_KIT_PATH` on POSIX)
-2. `.ai-context-kit.json` in the target repo root, then walk up parent folders, key `kitPath`
+1. `$env:AI_KIT_PATH` (or `$AI_KIT_PATH` on POSIX)
+2. `.ai-kit.json` in the target repo root, then walk up parent folders, key `kitPath`
 3. Sibling scan: look in the parent of the target repo for a folder containing `context-kit/scaffold/scaffold-ai-context.mjs`
-4. If none found → **ask the user** with a plain question (paste path, or `clone` to fetch it). Do **not** assume `C:\ICIMS\ai-context-kit` or any other absolute path.
+4. If none found → **ask the user** with a plain question (paste path, or `clone` to fetch it). Do **not** assume `C:\ICIMS\ai-kit` or any other absolute path.
 
-Once resolved, offer to persist it (`.ai-context-kit.json` or env var) so the question is asked only once.
+Once resolved, offer to persist it (`.ai-kit.json` or env var) so the question is asked only once.

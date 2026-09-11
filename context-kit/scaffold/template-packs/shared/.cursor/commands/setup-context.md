@@ -17,21 +17,21 @@ Follow [docs/command-rules.md](../../docs/command-rules.md) → **Slash command 
 
 Try in order, stop at first hit:
 
-1. `$env:AI_CONTEXT_KIT_PATH` (or `$AI_CONTEXT_KIT_PATH`).
-2. `.ai-context-kit.json` in the target repo, walking up parents, key `kitPath`.
+1. `$env:AI_KIT_PATH` (or `$AI_KIT_PATH`).
+2. `.ai-kit.json` in the target repo, walking up parents, key `kitPath`.
 3. Sibling scan: parent of the target repo → any folder containing `context-kit/scaffold/scaffold-ai-context.mjs`.
 4. **Ask** the user (plain English):
 
    ```
-   Cannot find ai-context-kit. Where is it?
+   Cannot find ai-kit. Where is it?
      A) paste a local path
      B) clone it (I'll run: git clone <url> <path>)
-     C) set env var AI_CONTEXT_KIT_PATH
+     C) set env var AI_KIT_PATH
    ```
 
-   Then stop. Do **not** assume `C:\ICIMS\ai-context-kit` or any other absolute path.
+   Then stop. Do **not** assume `C:\ICIMS\ai-kit` or any other absolute path.
 
-Once found, offer to persist it (`.ai-context-kit.json` in the repo, or `setx AI_CONTEXT_KIT_PATH`). Ask before writing.
+Once found, offer to persist it (`.ai-kit.json` in the repo, or `setx AI_KIT_PATH`). Ask before writing.
 
 ## Step 2 — Detect what the repo already has
 
@@ -84,7 +84,7 @@ Only after **yes**. Run the scaffold command exactly as previewed. Print the res
 
 ## Do not
 
-- Hardcode `C:\ICIMS\ai-context-kit` or any absolute path.
+- Hardcode `C:\ICIMS\ai-kit` or any absolute path.
 - Overwrite `AGENTS.md`, `CLAUDE.md`, or `copilot-instructions.md` without explicit `--overwrite-agents` flag from the user.
 - Freehand-answer the original `/command` after setup — always ask before re-running it.
 - Apply without the preview + yes.
