@@ -28,7 +28,7 @@ See [`.github/instructions/`](instructions/) for scoped guidance:
 
 ## Skills
 
-On-demand only: org-specific skills (query patterns, i18n, verify-ui) — see ai-context-kit/examples/.
+On-demand only: org-specific skills (query patterns, i18n, verify-ui) — see ai-kit/examples/.
 
 ## Canonical source
 

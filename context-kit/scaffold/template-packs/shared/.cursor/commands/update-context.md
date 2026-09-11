@@ -1,6 +1,6 @@
 # Update context — {{REPO_NAME}}
 
-Lasting repo rules only. Follow `ai-context-kit/context-kit/prompts/update-existing-context.md` (path relative to where you cloned the kit).
+Lasting repo rules only. Follow `ai-kit/context-kit/prompts/update-existing-context.md` (path relative to where you cloned the kit).
 
 **HARD GATE:** Print the Preview (context files **Will apply** vs **Will ignore**) → **stop**. Edit only the “Will apply” rows after **yes / apply / go**. Calling this command is **not** permission.
 

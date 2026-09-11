@@ -1,4 +1,4 @@
-# AI Context Kit
+<!-- # AI Context Kit -->
 
 Reusable prompts, templates, and a **scaffold script** for creating or updating AI context files in any frontend repo (component libraries, SPAs, etc.).
 
@@ -11,12 +11,7 @@ Reusable prompts, templates, and a **scaffold script** for creating or updating 
 
 | Artifact | Path | When |
 |----------|------|------|
-| **Process guidance (start here)** | [docs/process-guidance.md](./docs/process-guidance.md) | Steps 0–6: setup, model, plugins, connections, first PR |
 | **Usage guide** | [ai-assisted-development-guide.md](../ai-assisted-development-guide.md) | Daily workflow |
-| **Slash commands playbook** | [docs/slash-commands-playbook.md](./docs/slash-commands-playbook.md) | Each command: input, steps, do / don’t |
-| **Workflow / setup** | [docs/ai-workflow-phases.md](./docs/ai-workflow-phases.md) | Scaffold + ticket path |
-| **Classroom plan** | [docs/classroom-training-plan.md](./docs/classroom-training-plan.md) | Training + execution plan |
-| **Why this / full Q&A** | [docs/team-demo-briefing.md](./docs/team-demo-briefing.md) | One ticket both ways, benefits, limits, every question answered |
 | **Scaffold script** | [scaffold/README.md](./scaffold/README.md) | Auto-generate context for a repo |
 | **Bootstrap (library)** | [prompts/bootstrap-new-dc-repo.md](./prompts/bootstrap-new-dc-repo.md) | Component library |
 | **Bootstrap (SPA)** | [prompts/bootstrap-new-spa-repo.md](./prompts/bootstrap-new-spa-repo.md) | SPA |
@@ -27,22 +22,18 @@ Reusable prompts, templates, and a **scaffold script** for creating or updating 
 
 | Command | Purpose |
 |---------|---------|
-| `/analyze-ticket` | Two turns: Jira headline + description + this repo + type + **Repos** table (this repo enough?); confirm; then Scope + plan after yes |
-| `/cross-repo-ticket` | Same two turns; 2+ repos → one PR per remote (producers first) |
+| `/analyze-ticket` | Spec + Scope contract + Test scope |
 | `/refine-analysis` | Correct v1 analysis |
 | `/update-context` | Lasting repo rules |
 | `/generate-code` | Implement |
 | `/generate-unit-tests` | Unit (hooks / utils) |
 | `/generate-integration-tests` | Integration (component + MSW) |
 | `/generate-e2e-tests` | E2e / automation (if repo has e2e runner) |
-| `/quality-gate` | Live `package.json` scripts; report; **stop** if fail; fix after yes **or** explicit continue-despite-fail |
-| `/code-review` | Review ticket files vs base (not lint/test) |
+| `/code-review` | Review ticket files vs base |
 | `/final-report` | Final ticket report after `/code-review` (includes review findings) |
-| `/push-code` | Push this feature branch (no merge of PR base) |
-| `/create-pr` | Open Bitbucket PR from feature branch (does **not** merge) |
-| `/address-review` | Reviewer comments → analyze first, stop; fix after approval. Re-run after push to re-verify |
+| `/create-pr` | Open PR |
 
-**Every command:** [docs/command-rules.md](./scaffold/template-packs/shared/docs/command-rules.md) — analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply; **human approval before create / edit**.
+**Every command:** [docs/command-rules.md](./scaffold/template-packs/shared/docs/command-rules.md) — analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply.
 
 ---
 
@@ -51,17 +42,10 @@ Reusable prompts, templates, and a **scaffold script** for creating or updating 
 ### A — Scaffold (fastest for many repos)
 
 ```powershell
-cd C:\ICIMS\ai-context-kit\context-kit\scaffold
-
-# First time (missing files only)
-node scaffold-ai-context.mjs --repo <path> --apply
-
-# Refresh commands after a kit change (keeps AGENTS.md)
-node scaffold-ai-context.mjs --repo C:\ICIMS\job-dc --apply --force --confirm-overwrite
-node scaffold-ai-context.mjs --repo C:\ICIMS\application-spa --apply --force --confirm-overwrite
+node scaffold/scaffold-ai-context.mjs --repo <path> --apply
 ```
 
-Never `--overwrite-agents` on a rich `AGENTS.md`. Fill `[CONFIRM]` → bootstrap prompt with **your** reference repo → checklist.
+Fill `[CONFIRM]` → bootstrap prompt with **your** reference repo → checklist.
 
 ### B — Bootstrap (full quality)
 

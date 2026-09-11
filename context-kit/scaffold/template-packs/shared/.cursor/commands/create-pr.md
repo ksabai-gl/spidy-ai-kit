@@ -1,10 +1,27 @@
 # Create PR — {{REPO_NAME}}
 
-Open **one** Bitbucket pull request: **feature branch → `{{PR_BASE}}`**.
+Open **one** Bitbucket pull request: **feature branch → chosen base**.
 
 **Chat:** Title, 5-line body, files in vs out. Then stop. No long PR essay.
 
-**Do not merge.** Not `origin/{{PR_BASE}}` into the feature branch. Not the PR into `{{PR_BASE}}`. Creating the PR is not completing it.
+**Do not merge.** Not `origin/<base>` into the feature branch. Not the PR into `<base>`. Creating the PR is not completing it.
+
+## Turn 1 — Pick base (one question)
+
+If the branch name starts with `hotfix/` → default base = **`master`** (or `main`).
+Else → default base = **`{{PR_BASE}}`**.
+
+Ask **one** question, then stop:
+
+> Base branch for this PR? `A) {{PR_BASE}} (normal)` / `B) master (hotfix)` / `value` (custom)
+
+After the answer, use that as `$base` in the Preview and REST call below. Never assume — if the user did not answer, stop.
+
+### Hotfix rules (base = `master` / `main`)
+
+- Branch must start with `hotfix/` (or ask user to rename).
+- After merge, the developer **manually** back-merges `master` → `{{PR_BASE}}`. Do **not** open that second PR.
+- Same HARD GATE, same "no merge" rule.
 
 Bitbucket: **{{BITBUCKET_PROJECT}}** / **{{BITBUCKET_REPO}}** · Host: `https://bb.icimslabs.net`
 
@@ -12,26 +29,26 @@ Include **AI validation** from [validation-gate.md](../../docs/testing/validatio
 
 **Quality gate:** `/quality-gate` this session must have **passed** or the user **explicitly** waived. Failed gate + `/create-pr` is not a waive. List waived failures in the PR body. Do not invent `sonar-scanner`. `/code-review` is separate.
 
-If the current branch mixes ticket files + kit/docs commits: **propose** a new `feat/<TICKET>-…` from `{{PR_BASE}}` with ticket-only files. Do **not** create it until they say yes.
+If the current branch mixes ticket files + kit/docs commits: **propose** a new `feat/<TICKET>-…` (or `hotfix/<TICKET>-…`) from the chosen base with ticket-only files. Do **not** create it until they say yes.
 
 ## HARD GATE
 
-Print the Preview (title, target `{{PR_BASE}}`, **files in this PR** vs **files left out**) → **stop**.
+Print the Preview (title, **target base** from Turn 1, **files in this PR** vs **files left out**) → **stop**.
 
-Create the Bitbucket PR only after **yes / apply / go**. The user can change title/body/scope **now**.
+Create the Bitbucket PR only after **yes / apply / go**. The user can change title/body/scope/base **now**.
 
 ## After yes — create the PR (no merge)
 
-1. Confirm branch is **not** `{{PR_BASE}}`.
+1. Confirm branch is **not** the chosen base (`{{PR_BASE}}` / `master` / custom).
 2. Confirm the branch is on `origin` (`git status -sb` shows `origin/…`). If not: **stop** and tell them to run **`/push-code`** first.
-3. **Do not** `git merge origin/{{PR_BASE}}`. **Do not** merge/decline the PR.
+3. **Do not** `git merge origin/<base>`. **Do not** merge/decline the PR.
 4. Create the PR with Bitbucket Server REST (not `gh pr create`):
 
 ```powershell
 # Requires BITBUCKET_TOKEN in the Cursor terminal env (see MCP setup PDF).
 $project = "{{BITBUCKET_PROJECT}}"
 $repo = "{{BITBUCKET_REPO}}"
-$base = "{{PR_BASE}}"
+$base = "<from Turn 1 answer: {{PR_BASE}} | master | custom>"
 $branch = (git branch --show-current).Trim()
 if ($branch -eq $base) { throw "Refuse: on $base. Use a feature branch." }
 if (-not $env:BITBUCKET_TOKEN) { throw "BITBUCKET_TOKEN not set. Do not put it in the Jira MCP." }

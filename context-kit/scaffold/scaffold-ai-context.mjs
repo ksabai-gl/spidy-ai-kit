@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * ai-context-kit scaffold — detect repo stack and generate AI context (dev + QA).
+ * ai-kit scaffold — detect repo stack and generate AI context (dev + QA).
  *
  * Usage:
  *   node scaffold-ai-context.mjs --repo C:\ICIMS\my-repo
@@ -46,7 +46,7 @@ function parseArgs(argv) {
 
 function printHelp() {
   console.log(`
-ai-context-kit scaffold
+ai-kit scaffold
 
   Detect the build system and stack, then generate AI context files for dev
   + QA validation.
@@ -73,7 +73,7 @@ Examples:
   node scaffold-ai-context.mjs --repo C:\\ICIMS\\apply-admin --apply
   node scaffold-ai-context.mjs --repo C:\\ICIMS\\my-spa --apply --force --confirm-overwrite
 
-Kit location: ai-context-kit/context-kit/scaffold/
+Kit location: ai-kit/context-kit/scaffold/
 After apply: review AGENTS.md [CONFIRM] items + run checklist-new-repo.md
 `);
 }
