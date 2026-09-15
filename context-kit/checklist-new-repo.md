@@ -21,6 +21,7 @@ Use after bootstrap prompt (human + AI) or manual setup.
 - [ ] Root `AGENTS.md` (include slash-command table)
 - [ ] `CLAUDE.md` → `@AGENTS.md`
 - [ ] `.cursor/commands/analyze-ticket.md`
+- [ ] `.cursor/commands/create-sdr.md`
 - [ ] `.cursor/commands/refine-analysis.md`
 - [ ] `.cursor/commands/update-context.md`
 - [ ] `.cursor/commands/generate-code.md`
@@ -32,7 +33,9 @@ Use after bootstrap prompt (human + AI) or manual setup.
 - [ ] `.claude/commands/` mirrors of the same commands
 - [ ] `.github/copilot-instructions.md`
 - [ ] `.github/prompts/analyze-ticket.prompt.md`
+- [ ] `.github/prompts/create-sdr.prompt.md`
 - [ ] `.github/prompts/refine-analysis.prompt.md`
+- [ ] `docs/architecture/sdr.template.md`
 - [ ] `.github/prompts/code-reviewer.prompt.md`
 - [ ] `.github/prompts/code-generator.prompt.md`
 - [ ] `.github/prompts/unit-test-generator.prompt.md`

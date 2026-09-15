@@ -6,6 +6,19 @@
 
 Follow [validation-gate.md](../../docs/testing/validation-gate.md).
 
+## Diff scope — added/modified files only
+
+**Limit every check to this branch's changes.** List paths with `git diff --name-only {{PR_BASE}}...HEAD` (and `@{u}..HEAD` if upstream). Skip checks with no matching changed files. Do **not** fail or fix issues outside the diff.
+
+### JVM — when to run each layer
+
+| Check | Run when diff includes | Skip when |
+|-------|------------------------|-----------|
+| **Static analysis** | Changed `src/main/java/**` or build config | No Java sources or lint config in diff |
+| **Unit tests** | Changed production or unit test code | No unit-relevant paths — use targeted test class/method if the build supports it |
+| **Integration tests** | Changed repository/entity/integration test code | No integration-relevant paths in diff |
+| **Build** | Changed sources, resources, or build files | Doc-only / context-only changes |
+
 ## Goals / tasks — always live `{{MANIFEST_FILE}}`
 
 Do **not** hardcode a tool list. Open **this** repo’s `{{MANIFEST_FILE}}` **now**. Plugins and tasks get added
@@ -42,15 +55,16 @@ This row must not stall the gate. Lint / test / build still run even if advisori
 
 ## Turn 1 — run and report (no edits)
 
-Run each check that exists, then output:
+Run each **in-scope** check, then output:
 
 ```markdown
 # Quality gate — <TICKET or branch>
 
+| Scope | `<N> changed files` | (summary or list paths) |
 | Check | Command | Result | Evidence |
-| static analysis | … | pass / fail / skipped (not declared) | … |
-| unit tests | … | pass / fail / skipped | count + coverage the run printed |
-| integration tests | … | pass / fail / skipped (no Docker) | say which engine |
+| static analysis | … | pass / fail / skipped (out of scope) | … |
+| unit tests | … | pass / fail / skipped (out of scope) | diff-related only |
+| integration tests | … | pass / fail / skipped (out of scope / no Docker) | … |
 | build | … | pass / fail / skipped | … |
 | dependency advisories | … | pass / fail / N/A (plugin not declared) | high/critical only; 60s max |
 | Sonar | CI / N/A + evidence | … | … |

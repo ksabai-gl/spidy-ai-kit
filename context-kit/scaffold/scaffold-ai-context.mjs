@@ -23,6 +23,7 @@ const SCAFFOLD_ROOT = __dirname;
 function parseArgs(argv) {
   const opts = {
     repo: null,
+    profile: null,
     apply: false,
     force: false,
     confirmOverwrite: false,
@@ -37,6 +38,7 @@ function parseArgs(argv) {
     else if (a === '--overwrite-agents') opts.overwriteAgents = true;
     else if (a === '--json') opts.json = true;
     else if (a === '--repo' || a === '-r') opts.repo = argv[++i];
+    else if (a === '--profile' || a === '-p') opts.profile = argv[++i];
     else if (a === '--help' || a === '-h') opts.help = true;
   }
   return opts;
@@ -52,9 +54,11 @@ ai-kit scaffold
   Node   (package.json)  — Vitest/Jest/Mocha, Playwright/Cypress/Selenium, DC vs SPA
   Maven  (pom.xml)       — JUnit, Testcontainers, multi-module reactor
   Gradle (build.gradle)  — JUnit, Testcontainers, module scripts
+  Static (Makefile+Docker) — legacy HTML/JS admin tools (Closure Compiler, nginx)
 
 Options:
   --repo, -r <path>      Target repo root (required)
+  --profile, -p <id>     Force template pack (e.g. static-make-docker)
   --apply                Write missing files only (default: dry-run plan)
   --force                Allow replacing existing scaffold files (not AGENTS.md)
   --confirm-overwrite    Required with --force (second human yes)
@@ -65,8 +69,8 @@ Options:
   --help, -h
 
 Examples:
-  node scaffold-ai-context.mjs --repo C:\\ICIMS\\my-dc
-  node scaffold-ai-context.mjs --repo C:\\ICIMS\\my-spa --apply
+  node scaffold-ai-context.mjs --repo C:\\ICIMS\\apply-admin
+  node scaffold-ai-context.mjs --repo C:\\ICIMS\\apply-admin --apply
   node scaffold-ai-context.mjs --repo C:\\ICIMS\\my-spa --apply --force --confirm-overwrite
 
 Kit location: ai-kit/context-kit/scaffold/
@@ -82,7 +86,7 @@ if (opts.help || !opts.repo) {
 
 let profile;
 try {
-  profile = enrichProfileWithPack(detectProfile(opts.repo));
+  profile = enrichProfileWithPack(detectProfile(opts.repo, { profile: opts.profile }));
 } catch (err) {
   console.error(`Error: ${err.message}`);
   process.exit(1);

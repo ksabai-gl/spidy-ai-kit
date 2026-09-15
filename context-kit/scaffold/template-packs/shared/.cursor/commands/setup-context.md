@@ -47,7 +47,7 @@ Print a short status table:
 | `skills-lock.json` | version X (kit is Y) |
 | Detected stack | Node / Maven / Gradle, framework hints |
 
-Standard commands to check for: `analyze-ticket`, `generate-code`, `code-review`, `refine-analysis`, `cross-repo-ticket`, `update-context`, `setup-context`, `create-pr`, `push-code`, `quality-gate`.
+Standard commands to check for: `analyze-ticket`, `create-sdr`, `generate-code`, `code-review`, `refine-analysis`, `cross-repo-ticket`, `update-context`, `setup-context`, `create-pr`, `push-code`, `quality-gate`.
 
 ## Step 3 — Plan (preview, do not apply yet)
 

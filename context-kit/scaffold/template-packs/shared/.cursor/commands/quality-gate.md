@@ -6,6 +6,32 @@
 
 Follow [validation-gate.md](../../docs/testing/validation-gate.md).
 
+## Diff scope — added/modified files only
+
+**Limit every check to this branch's changes.** Do **not** run whole-repo lint/test/build by default, and do **not** fail or fix issues in files outside the diff.
+
+### 1. List changed files (required first step)
+
+```bash
+git diff --name-only {{PR_BASE}}...HEAD
+```
+
+If the branch tracks an upstream: also `git diff --name-only @{u}..HEAD`. Use the **union**. If both are empty, report **nothing to gate** and **stop**.
+
+### 2. Run a check only when changed paths require it
+
+| Check | Run when | Skip (report as **skipped — out of scope**) |
+|-------|----------|-----------------------------------------------|
+| **lint** | At least one changed lintable source file | No lintable files in diff |
+| **format** | Same as lint | No lintable files in diff |
+| **test** | Changed production/test code covered by tests | No test-relevant files in diff |
+| **build** | Changed files affect build output (sources, config, manifests) | No build inputs in diff |
+| **dependency advisories** | `package.json` or a lockfile changed | Lockfiles unchanged |
+
+Prefer **file-scoped** commands when this repo supports them (e.g. ESLint on listed paths, Vitest/Jest on related tests). If a tool is whole-repo only, run it **only when** the diff touches that layer, and **do not** treat failures in unchanged files as blocking — note pre-existing failures separately.
+
+**Do not** edit files outside the diff to make the gate green unless the user explicitly approves.
+
 ## Scripts — always live `package.json`
 
 Do **not** hardcode a tool list. Open **this** repo’s `package.json` **now**. If someone added or renamed a script (format, prettier, lint:fix), use the current names. Scaffold checklist below is a hint only — **live scripts win**.
@@ -34,17 +60,18 @@ This row must not stall the gate. Lint / test / build still run even if audit is
 
 ## Turn 1 — run and report (no edits)
 
-Run each **local** script that exists (lint / format-if-present / test / build) **and** the dependency-advisories check above. Then output:
+Run each **in-scope** local script (lint / format-if-present / test / build) **and** dependency advisories when lockfiles changed. Then output:
 
 ```markdown
 # Quality gate — <TICKET or branch>
 
+| Scope | `<N> changed files` | (summary or list paths) |
 | Check | Command | Result | Evidence |
-| lint | … | pass / fail / skipped (no script) | … |
-| format | … | pass / fail / skipped | … |
-| test | … | pass / fail / skipped | … |
-| build | … | pass / fail / skipped | … |
-| dependency advisories | … | pass / fail / skipped (timeout or no script) | high/critical only; 60s max |
+| lint | … | pass / fail / skipped (out of scope) | changed paths only |
+| format | … | pass / fail / skipped (out of scope) | … |
+| test | … | pass / fail / skipped (out of scope) | related to diff only |
+| build | … | pass / fail / skipped (out of scope) | … |
+| dependency advisories | … | pass / fail / skipped (lockfile unchanged) | high/critical only; 60s max |
 | Sonar | CI / N/A + evidence | … | … |
 
 ## Failures
