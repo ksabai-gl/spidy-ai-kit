@@ -37,6 +37,7 @@ Fixes / undo:
   /update-context     Add lasting repo rule
 
 Cross-repo & reports:
+  /create-sdr         Solution Design Record (linked codebases)
   /cross-repo-ticket  One ticket, 2+ repos
   /final-report       Shareable ticket summary
 

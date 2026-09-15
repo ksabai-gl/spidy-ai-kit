@@ -22,7 +22,7 @@ Offer to persist the resolved path (`.ai-kit.json` or `setx AI_KIT_PATH`) — as
 
 Print a status table: `AGENTS.md`, `.github/prompts/`, `.cursor/commands/`, `.claude/commands/`, `docs/command-rules.md`, `skills-lock.json` (version), detected stack, list of missing standard commands.
 
-Standard commands: `analyze-ticket`, `generate-code`, `code-review`, `refine-analysis`, `cross-repo-ticket`, `update-context`, `setup-context`, `create-pr`, `push-code`, `quality-gate`.
+Standard commands: `analyze-ticket`, `create-sdr`, `generate-code`, `code-review`, `refine-analysis`, `cross-repo-ticket`, `update-context`, `setup-context`, `create-pr`, `push-code`, `quality-gate`.
 
 ## Step 3 — Preview (Will apply / Will skip)
 

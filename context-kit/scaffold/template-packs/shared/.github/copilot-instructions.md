@@ -11,7 +11,7 @@ Mirror of root [`AGENTS.md`](../AGENTS.md). Update **AGENTS.md first**, then thi
 | Unit tests | `{{UNIT_TEST_CMD}}` |
 | E2e | `{{E2E_TEST_CMD}}` |
 
-Agent prompts: [`.github/prompts/`](prompts/). Same set as Cursor / Claude: analyze-ticket, cross-repo-ticket, refine-analysis, update-context, generate-code, generate-unit-tests, generate-integration-tests, quality-gate, final-report, code-review, push-code, create-pr, address-review.
+Agent prompts: [`.github/prompts/`](prompts/). Same set as Cursor / Claude: analyze-ticket, create-sdr, cross-repo-ticket, refine-analysis, update-context, generate-code, generate-unit-tests, generate-integration-tests, quality-gate, final-report, code-review, push-code, create-pr, address-review.
 
 ## Non-negotiables
 

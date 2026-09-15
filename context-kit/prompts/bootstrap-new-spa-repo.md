@@ -37,7 +37,7 @@ Output **Plan** table; stop for approval.
 Create/update:
 
 - Root `AGENTS.md`, `CLAUDE.md`, scoped `src/**/AGENTS.md`
-- `.cursor/commands/` + `.claude/commands/` + `.github/prompts/` (always all three): analyze-ticket, cross-repo-ticket, refine-analysis, update-context, quality-gate, code-review, generate-code, generate-unit-tests, generate-integration-tests, final-report, push-code, create-pr
+- `.cursor/commands/` + `.claude/commands/` + `.github/prompts/` (always all three): analyze-ticket, create-sdr, cross-repo-ticket, refine-analysis, update-context, quality-gate, code-review, generate-code, generate-unit-tests, generate-integration-tests, final-report, push-code, create-pr
 - `/generate-e2e-tests` **only if** repo has Playwright/Cypress/Selenium
 - `docs/testing.md`, unit-test doc, e2e doc (if applicable), `docs/testing/validation-gate.md`
 - Copilot mirrors + prompts

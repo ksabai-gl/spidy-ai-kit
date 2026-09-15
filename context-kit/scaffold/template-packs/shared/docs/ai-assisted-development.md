@@ -7,12 +7,13 @@ Every slash command: [command-rules.md](./command-rules.md) — analyze this rep
 ## Quick start
 
 1. `/analyze-ticket` + Jira
-2. `/refine-analysis` if scope wrong
-3. `/generate-code`
-4. [Validation gate](./testing/validation-gate.md)
-5. `/generate-unit-tests` then `/generate-integration-tests` · {{GENERATE_E2E_COMMAND}}
-6. `/code-review` (ticket files vs base)
-7. `/final-report` (includes review findings) → `/create-pr` → **{{PR_BASE}}**
+2. `/create-sdr` when architecture / new capability needs a Solution Design Record ([template](./architecture/sdr.template.md))
+3. `/refine-analysis` if scope wrong
+4. `/generate-code`
+5. [Validation gate](./testing/validation-gate.md)
+6. `/generate-unit-tests` then `/generate-integration-tests` · {{GENERATE_E2E_COMMAND}}
+7. `/code-review` (ticket files vs base)
+8. `/final-report` (includes review findings) → `/create-pr` → **{{PR_BASE}}**
 
 ## Testing
 

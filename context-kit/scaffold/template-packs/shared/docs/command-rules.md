@@ -116,8 +116,10 @@ Change this list now. After **yes**, I do only the â€œWill applyâ€ rows
 | After | Next | Skip when |
 |-------|------|-----------|
 | `/analyze-ticket` Turn 1 | (none â€” wait for **yes**) | â€” |
-| `/analyze-ticket` Turn 2, **Ready: Yes** | `/generate-code` | Other repos needed â†’ `/cross-repo-ticket` first |
+| `/analyze-ticket` Turn 2, **Ready: Yes** | `/generate-code` | Other repos needed â†’ `/cross-repo-ticket` first; architecture needed â†’ `/create-sdr` first |
 | `/analyze-ticket` Turn 2, plan wrong | `/refine-analysis` | â€” |
+| `/create-sdr` Turn 1 | (none â€” wait for **yes**) | â€” |
+| `/create-sdr` Turn 2 | `/analyze-ticket` or `/generate-code` | Architecture not ready â†’ say what is needed |
 | `/cross-repo-ticket` Turn 2 | `/generate-code` **in the owning repo** | â€” |
 | `/refine-analysis` | `/generate-code` | Still Ready: No â†’ say what is needed |
 | `/generate-code` | `/generate-unit-tests` | No hooks/utils changed â†’ `/generate-integration-tests` |
@@ -136,13 +138,13 @@ Change this list now. After **yes**, I do only the â€œWill applyâ€ rows
 | Kit templates out of date (fleet) | `/sync-context-all` | â€” |
 | Lost / need overview | `/help` (read-only, no gate, no follow-up) | â€” |
 
-**Analysis-only (chat is the output â€” still no product code):** `/analyze-ticket`, `/cross-repo-ticket`, `/refine-analysis`, `/code-review`, `/final-report` (write `docs/reports/` only if the user asks to save). `/quality-gate` Turn 1 runs scripts and reports â€” still **no file edits**.
+**Analysis-only (chat is the output â€” still no product code):** `/analyze-ticket`, `/create-sdr`, `/cross-repo-ticket`, `/refine-analysis`, `/code-review`, `/final-report` (write `docs/reports/` or `docs/architecture/` only if the user asks to save). `/quality-gate` Turn 1 runs scripts and reports â€” still **no file edits**.
 
 **Two-turn reading (still no product code):** `/analyze-ticket` Turn 1 = Jira **headline + description** + **this repo** (real paths) + **type** + **Repos** table (`this repo enough` or **named** remotes + evidence from Jira/AGENTS). Confluence only if Jira is not enough. If still blocked: **ask**, **stop**. **Confirm** before Turn 2. No false AC, no invented files or remotes. **Turn 2** = Scope + **Files to change** table (Repo | File | Change | Why) + plan after **yes**. `/refine-analysis` if the plan is wrong.
 
 **Files to change (Turn 2 of `/analyze-ticket` and `/cross-repo-ticket`):** every proposed file is listed with **which repo owns it**, the change (edit / new / test), and why. **This** repo: paths that exist. **Dependent** repos: **suggested only** â€” no edit, and `folder not open â€” confirm path` if it is not in the workspace. Both commands are **chat only**: nothing is created or edited until `/generate-code` runs **in the owning repo** after that repo is **Ready: Yes** and the user says yes there.
 
-**Must stop for approval:** Print the **Preview** (will apply vs will ignore), then wait. `/analyze-ticket` Turn 1, `/cross-repo-ticket` Turn 1, `/generate-code`, `/generate-unit-tests`, `/generate-integration-tests`, `/generate-e2e-tests`, `/quality-gate` (if any check failed â€” propose fixes, wait; continue despite fail **only** on explicit waive), `/update-context`, `/push-code`, `/create-pr`, `/address-review`. Also stop before: new git branch, commit, push, Bitbucket PR, scaffold `--force`, `npx skills -y`. The user may change the Preview list **before** yes. Reviewer comments and suggested patches can be **wrong** â€” classify first, then wait.
+**Must stop for approval:** Print the **Preview** (will apply vs will ignore), then wait. `/analyze-ticket` Turn 1, `/create-sdr` Turn 1, `/cross-repo-ticket` Turn 1, `/generate-code`, `/generate-unit-tests`, `/generate-integration-tests`, `/generate-e2e-tests`, `/quality-gate` (if any check failed â€” propose fixes, wait; continue despite fail **only** on explicit waive), `/update-context`, `/push-code`, `/create-pr`, `/address-review`. Also stop before: new git branch, commit, push, Bitbucket PR, scaffold `--force`, `npx skills -y`. The user may change the Preview list **before** yes. Reviewer comments and suggested patches can be **wrong** â€” classify first, then wait.
 
 **Reports:** only actual results from this run. Omit unmeasured metrics (including token usage if the tool did not show a count). No sample charts or placeholder tables. If the user asks to save, write markdown under `docs/reports/`. `/quality-gate` before `/code-review` (separate commands). `/final-report` runs **after** `/code-review` and includes that reviewâ€™s findings â€” do not paste the code-review checklist; omit the review section if `/code-review` was not run.
 
