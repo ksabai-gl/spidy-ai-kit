@@ -129,7 +129,7 @@ foreach ($repo in $targets) {
   foreach ($m in $manifests) { if (Test-Path (Join-Path $repo $m)) { $hasManifest = $true; break } }
   if (-not $hasManifest) {
     Write-Host "=== $repo ===" -ForegroundColor DarkGray
-    Write-Host "Skipped (no build manifest — not a code repo)" -ForegroundColor DarkGray
+    Write-Host "Skipped (no build manifest - not a code repo)" -ForegroundColor DarkGray
     $skipped += [pscustomobject]@{ Repo = $repo; Reason = 'no build manifest' }
     Write-Host ""
     continue
@@ -152,7 +152,7 @@ $processed = $targets.Count - $skipped.Count
 $succeeded = $processed - $fail.Count
 Write-Host "Done. Success: $succeeded / $processed processed  (Skipped: $($skipped.Count), Failed: $($fail.Count))"
 if ($skipped.Count -gt 0) {
-  Write-Host "Skipped (expected — not code repos):" -ForegroundColor DarkGray
+  Write-Host "Skipped (expected - not code repos):" -ForegroundColor DarkGray
   $skipped | ForEach-Object { Write-Host "  - $($_.Repo)  [$($_.Reason)]" -ForegroundColor DarkGray }
 }
 if ($fail.Count -gt 0) {

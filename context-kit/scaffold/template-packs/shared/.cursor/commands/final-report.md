@@ -35,7 +35,39 @@ One paragraph: problem → change → result.
 | Manual QA | steps or N/A | |
 
 ## Metrics
-Follow [docs/testing/quality-report.md](../../docs/testing/quality-report.md) — **actual** tables/charts only. Omit tokens unless the tool showed a count. Save `docs/reports/` so others can share it. No dummy numbers. No PDF library.
+Follow [docs/testing/quality-report.md](../../docs/testing/quality-report.md) — **actual** tables/charts only. Omit tokens unless the user pasted a count from Cursor Usage. Save `docs/reports/` so others can share it. No dummy numbers. No PDF library.
+
+## Usage this chat (per chat — not per command)
+This Agent thread only. One ticket should stay in **one chat**. Do **not** invent tokens or durations.
+
+**Duration this chat** = sum of each command Benchmark **Duration** in this chat (only rows with Started + Ended). List each command; if a command has `not measured`, exclude it from the sum and say so. Do not use a guessed wall-clock instead of the sum.
+
+```
+## Benchmark — this chat
+| Metric              | Value |
+|---------------------|-------|
+| Model / mode        | Auto / Claude / Grok / … (if switched: `Auto → Claude`) |
+| Commands this chat  | e.g. analyze-ticket T1, generate-code, quality-gate |
+| MCP used            | Jira / Confluence / Figma / none (only what this chat called) |
+| Files changed       | unique paths written this chat |
+| Approval stops      | how many preview → yes waits |
+| First started       | earliest Started in this chat |
+| Last ended          | this /final-report Ended |
+| Duration this chat  | sum of measured command Durations (Xm Ys) |
+| Tokens this chat    | _paste from Cursor Usage Summary for this chat_ |
+| Usage               | https://cursor.com/dashboard/usage |
+
+### Per command (from this chat’s Benchmarks)
+| Command | Model / mode | Duration | Tokens |
+|---------|--------------|----------|--------|
+| /analyze-ticket T1 | Auto | 1m 20s | _paste_ |
+| /generate-code | Auto | 4m 02s | _paste_ |
+| **Total** | | **5m 22s** | _paste chat total_ |
+```
+
+**Model / mode:** Only if this session showed it; else `not shown — check model picker or https://cursor.com/dashboard/usage`. Never guess Auto vs Claude vs Grok.
+
+Settings: **Cursor Settings → Agents → Usage Summary → Always**. Paste the **chat total** into Tokens.
 
 ## Code review
 Required **if** `/code-review` ran this session (it should have). Include:

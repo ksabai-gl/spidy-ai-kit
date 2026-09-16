@@ -47,7 +47,7 @@ Include **only** rows with a real value from this run. Delete any row you did no
 | Quality | | Sonar or static notes from this review |
 | Production patched by this command? | | git diff |
 
-Do **not** add token usage unless the tool displayed a count.
+Do **not** invent token usage. Always include the link [Cursor Usage](https://cursor.com/dashboard/usage). `/final-report` rolls up **this chat** (paste the Usage Summary total). Per-command Benchmarks stay on each slash command.
 
 ## Charts
 

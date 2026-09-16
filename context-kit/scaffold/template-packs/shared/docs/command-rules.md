@@ -38,20 +38,36 @@ Rules 0.A–0.H apply to **every** command. They exist to save tokens, cut hallu
 
 ### Benchmark block (required — end of each command)
 
-Print at the very end of every command output. Keep it to these fields only. Skip a field when the tool truly cannot measure it (do **not** invent numbers — rule 0.G).
+Print at the very end of every command output. Keep it to these fields only. Do **not** invent token counts or durations (rule 0.G). Cursor does not give billed tokens to the command — always include the usage **link**; leave Tokens blank unless the user already pasted a number.
+
+Every slash command (including `/analyze-ticket` Turn 1 / Turn 2) uses this **per-command** block. `/final-report` **also** prints a **per-chat** rollup (whole Agent thread). See that command.
+
+**Duration — calculate, do not guess.** First action of every command/turn, **before** Jira/files/search:
+
+1. Stamp **Started** with the machine clock (seconds). PowerShell: `Get-Date -Format 'yyyy-MM-dd HH:mm:ss'`. POSIX: `date '+%Y-%m-%d %H:%M:%S'`.
+2. At Benchmark, stamp **Ended** the same way.
+3. **Duration** = Ended − Started. Format `Xm Ys` (e.g. `1m 20s`). Show Started and Ended so it can be checked.
+4. Waiting for the user (preview / yes) is **not** included: if you stopped for approval, Duration is only the work **this turn** (stamp Started when that turn begins).
+5. Never write `~2 min` or a round guess. If Started was missed, Duration = `not measured` — do not invent.
 
 ```
-## Benchmark
-| Metric              | Value                          |
-|---------------------|--------------------------------|
-| Command             | /<command-name>                |
-| Files read          | <count>                        |
-| Files changed       | <count> (or 0 for chat-only)   |
-| Searches run        | <count>                        |
-| Tests generated     | <count> (test commands only)   |
-| Coverage of changes | <pct> (code-review/gate only)  |
-| Duration            | <seconds> (if tool exposes it) |
+## Benchmark — /<command-name> [Turn N if multi-turn]
+| Metric           | Value |
+|------------------|-------|
+| Files read       | <count> |
+| Files changed    | <count> (0 if chat-only) |
+| Searches run     | <count> |
+| Started          | yyyy-MM-dd HH:mm:ss |
+| Ended            | yyyy-MM-dd HH:mm:ss |
+| Duration         | Xm Ys  (Ended − Started) |
+| Model / mode     | Auto / Claude / Grok / … — only if this session showed it |
+| Tokens (billed)  | _paste from Cursor Usage_ |
+| Usage            | https://cursor.com/dashboard/usage |
 ```
+
+**Model / mode:** Print the name this turn actually ran as (Cursor model picker: Auto, Composer, Claude, Grok, GPT, …). If it is not shown in this session, write `not shown — check model picker or dashboard`. Never guess. If the user switched models mid-chat, say the one **this command** used.
+
+Also tell the user: **Cursor Settings → Agents → Usage Summary → Always** (this chat). Copy the latest request after this command into **Tokens** if they need a per-turn number.
 
 **Per-command minimums:**
 
@@ -65,7 +81,7 @@ Print at the very end of every command output. Keep it to these fields only. Ski
 | `/generate-e2e-tests` | Tests generated · Specs added |
 | `/quality-gate` | Scripts run · Pass/fail count |
 | `/code-review` | Findings count · Coverage of changed files |
-| `/final-report` | Sections included · Review findings carried over |
+| `/final-report` | Per-chat model/mode · tokens · duration · MCP used · files changed · commands this chat |
 | `/push-code` | Commits pushed · Files pushed |
 | `/create-pr` | PR URL · Base branch |
 | `/update-context` | Files edited · Rule added (one line) |
