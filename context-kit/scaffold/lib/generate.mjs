@@ -42,6 +42,47 @@ export function listPackFiles(scaffoldRoot, packId) {
   return result;
 }
 
+/**
+ * Skills this kit can generate directly into a repo (`context-kit/scaffold/skills/<id>/`).
+ * Each id maps to up to 3 source files, one per tool. A profile's `suggestedSkills` entry that is
+ * not in this set (e.g. an org-specific `[CONFIRM ...]` placeholder) is simply not generated.
+ */
+export const KNOWN_SKILLS = ['verify-ui', 'tanstack-query-best-practices', 'i18n-extraction'];
+
+const SKILL_TARGETS = {
+  'claude.SKILL.md': (id) => `.claude/skills/${id}/SKILL.md`,
+  'cursor.mdc': (id) => `.cursor/rules/${id}.mdc`,
+  'copilot.instructions.md': (id) => `.github/instructions/${id}.instructions.md`,
+};
+
+/** Skill files to generate for the ids this repo's profile actually suggested. */
+export function listSkillFiles(scaffoldRoot, skillIds) {
+  const result = new Map();
+  const skillsRoot = path.join(scaffoldRoot, 'skills');
+  for (const id of skillIds || []) {
+    if (!KNOWN_SKILLS.includes(id)) continue;
+    const dir = path.join(skillsRoot, id);
+    if (!fs.existsSync(dir)) continue;
+    for (const [srcName, toTarget] of Object.entries(SKILL_TARGETS)) {
+      const srcPath = path.join(dir, srcName);
+      if (fs.existsSync(srcPath)) result.set(toTarget(id), srcPath);
+    }
+  }
+  return result;
+}
+
+/** Markdown table of skills actually generated for this profile, or a fallback note. */
+export function buildSkillsTable(profile) {
+  const ids = (profile.suggestedSkills || []).filter((id) => KNOWN_SKILLS.includes(id));
+  if (!ids.length) {
+    return '_None detected for this stack._ To add one by hand, copy a folder from `context-kit/scaffold/skills/` in the kit repo.';
+  }
+  const rows = ids.map(
+    (id) => `| \`${id}\` | \`.claude/skills/${id}/SKILL.md\` | \`.cursor/rules/${id}.mdc\` | \`.github/instructions/${id}.instructions.md\` |`,
+  );
+  return ['| Skill | Claude | Cursor | Copilot |', '|---|---|---|---|', ...rows].join('\n');
+}
+
 export function renderTemplate(content, vars) {
   let out = content;
   for (const [key, value] of Object.entries(vars)) {
@@ -230,10 +271,6 @@ export function buildTemplateVars(profile) {
     : jvm ? jvmTestCommands(profile)
     : nodeTestCommands(profile);
 
-  const skillsInstall = profile.suggestedSkills.length
-    ? `# Optional skills — replace with your org's skills registry\n# Example: npx skills add <skills-git-url> ${profile.suggestedSkills.map((s) => `-s ${s}`).join(' ')} --agent cursor\n# Omit -y so install waits for confirmation. iCIMS: see ai-kit/examples/icims/README.md`
-    : '# Optional: add verify-ui or org-specific skills — see examples/ in ai-kit';
-
   const structureSource = profile.srcTopLevel.length
     ? profile.srcTopLevel
     : jvm ? (profile.modules.length ? profile.modules : ['src/main/java']) : ['src'];
@@ -291,7 +328,7 @@ export function buildTemplateVars(profile) {
     LINT_CMD: profile.commands?.lint || (profile.scripts?.includes('lint') ? `${runPrefix(profile.packageManager)} lint`.trim() : 'N/A'),
     TEST_IMPORT: testImport,
     SKILLS_SUGGESTED: profile.suggestedSkills.join(', ') || 'none (optional)',
-    SKILLS_INSTALL_CMD: skillsInstall,
+    SKILLS_TABLE: buildSkillsTable(profile),
     STRUCTURE_TABLE_ROWS: structureRows,
     TESTING_LAYERS_TABLE: testingLayers.join('\n') || '| None detected | — | — | [CONFIRM] |',
     GENERATE_E2E_COMMAND: (profile.testing.e2e !== 'none' && !staticProfile) ? '/generate-e2e-tests' : '(skip — no e2e runner)',
@@ -306,6 +343,9 @@ export function buildTemplateVars(profile) {
 export function planGeneration(scaffoldRoot, profile) {
   const packId = profile.templatePack;
   const files = listPackFiles(scaffoldRoot, packId);
+  for (const [target, src] of listSkillFiles(scaffoldRoot, profile.suggestedSkills)) {
+    files.set(target, src);
+  }
   const plan = [...files.keys()].map((target) => ({ target, action: 'create' }));
   return { packId, plan, vars: buildTemplateVars(profile), files };
 }

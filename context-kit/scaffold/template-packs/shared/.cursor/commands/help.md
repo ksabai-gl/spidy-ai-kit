@@ -22,6 +22,7 @@ Ticket flow (mandatory):
   /generate-code    Apply previewed changes
   /quality-gate     Lint / test / build
   /code-review      DoD check vs diff
+  /commit           Draft + create a Conventional Commit
   /push-code        Push feature branch (no merge)
   /create-pr        Open Bitbucket PR (no merge)
 
@@ -45,6 +46,7 @@ Tests (only if this repo has the runner):
   /generate-unit-tests
   /generate-integration-tests
   /generate-e2e-tests
+  /verify-ui          Live browser check (bounded to 3 fix cycles)
 
 Type /help <command> for details · /help flow for the chain.
 ```

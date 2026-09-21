@@ -73,7 +73,7 @@ Every repo also gets a `/setup-context` command (`.github/prompts/setup-context.
 | React/Vite versions | package.json |
 | Bitbucket project/repo | `git remote` |
 | Default branch | `origin/HEAD` |
-| Suggested skills | Optional — verify-ui, tanstack-query, i18n |
+| Skills to generate | `@tanstack/react-query` → `tanstack-query-best-practices`; i18n dep → `i18n-extraction`; Vitest/Playwright → `verify-ui` |
 
 ---
 
@@ -110,7 +110,22 @@ Every repo also gets a `/setup-context` command (`.github/prompts/setup-context.
 
 Every command follows [docs/command-rules.md](template-packs/shared/docs/command-rules.md): analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply; **do not create or edit until the user approves**.
 
+**Skills** (`.claude/skills/<name>/SKILL.md`, `.cursor/rules/<name>.mdc`, `.github/instructions/<name>.instructions.md`) are generated the same way, for whichever ids this repo's profile detects (see `context-kit/scaffold/skills/` in this kit for the full list — currently `verify-ui`, `tanstack-query-best-practices`, `i18n-extraction`). Unlike commands, a skill is not user-invoked — the tool loads it automatically when its `description` (Claude/Cursor) or `applyTo` glob (Copilot) matches. Add a new one by copying an existing skill folder and registering its id in `detect-profile.mjs`'s `suggestedSkills` logic.
+
 **Output in target repo:** `.scaffold-ai-context/profile.json` + `report.md`
+
+---
+
+## Validate the kit itself
+
+Before opening a PR against this kit, confirm every template pack still renders cleanly (no unresolved
+`{{VAR}}` placeholders, valid JSON templates, commands mirrored across Cursor/Claude/Copilot):
+
+```powershell
+npm run validate
+```
+
+See [../../CONTRIBUTING.md](../../CONTRIBUTING.md) for the versioning policy and pack-authoring checklist.
 
 ---
 
@@ -119,8 +134,8 @@ Every command follows [docs/command-rules.md](template-packs/shared/docs/command
 - Full bulk agent-skills / generator sync (100+ files)
 - Auto-commit / auto-push
 - Perfect AGENTS.md without human review
-
-Skills are **suggested**, not installed by the script.
+- A skills marketplace or versioned skill packages (see `icims-agent-skills`-style tools for that) —
+  this kit writes skill files directly into the repo, same as it does for commands and docs.
 
 ---
 
@@ -134,6 +149,8 @@ context-kit/scaffold/
     detect-profile.mjs
     generate.mjs
     apply.mjs
+    validate-kit.mjs
+  skills/                      # verify-ui, tanstack-query-best-practices, i18n-extraction
   template-packs/
     shared/                    # All repos
     spa-vitest-playwright/     # E2e extras

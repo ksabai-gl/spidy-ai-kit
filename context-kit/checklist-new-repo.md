@@ -20,33 +20,19 @@ Use after bootstrap prompt (human + AI) or manual setup.
 
 - [ ] Root `AGENTS.md` (include slash-command table)
 - [ ] `CLAUDE.md` → `@AGENTS.md`
-- [ ] `.cursor/commands/analyze-ticket.md`
-- [ ] `.cursor/commands/create-sdr.md`
-- [ ] `.cursor/commands/refine-analysis.md`
-- [ ] `.cursor/commands/update-context.md`
-- [ ] `.cursor/commands/generate-code.md`
-- [ ] `.cursor/commands/generate-unit-tests.md`
-- [ ] `.cursor/commands/generate-integration-tests.md`
-- [ ] `.cursor/commands/final-report.md`
-- [ ] `.cursor/commands/create-pr.md`
-- [ ] `.cursor/commands/code-review.md`
-- [ ] `.claude/commands/` mirrors of the same commands
+- [ ] `.cursor/commands/` — `analyze-ticket.md`, `refine-analysis.md`, `create-sdr.md`, `cross-repo-ticket.md`, `update-context.md`, `generate-code.md`, `generate-unit-tests.md`, `generate-integration-tests.md`, `generate-e2e-tests.md` (if this repo has a runner), `verify-ui.md` (if this repo has a UI), `commit.md`, `quality-gate.md`, `code-review.md`, `final-report.md`, `push-code.md`, `create-pr.md`, `address-review.md`, `setup-context.md`, `sync-context.md`, `sync-context-all.md`, `rollback-last.md`, `help.md`
+- [ ] `.claude/commands/` — same set, mirrored
+- [ ] `.github/prompts/` — same set, mirrored (`*.prompt.md`, with YAML frontmatter)
 - [ ] `.github/copilot-instructions.md`
-- [ ] `.github/prompts/analyze-ticket.prompt.md`
-- [ ] `.github/prompts/create-sdr.prompt.md`
-- [ ] `.github/prompts/refine-analysis.prompt.md`
 - [ ] `docs/architecture/sdr.template.md`
-- [ ] `.github/prompts/code-reviewer.prompt.md`
-- [ ] `.github/prompts/code-generator.prompt.md`
-- [ ] `.github/prompts/unit-test-generator.prompt.md`
-- [ ] `.github/prompts/integration-test-generator.prompt.md`
-- [ ] `.github/prompts/final-report.prompt.md`
-- [ ] `.github/prompts/create-pr.prompt.md`
 - [ ] `docs/commands.md`
 - [ ] `docs/command-rules.md` (analyze first; no invented files; no N/A without evidence)
-- [ ] `docs/testing/quality-report.md` (actual results only; share via `docs/reports/`)
+- [ ] `docs/context-authoring-standards.md` (size limits / progressive disclosure for `AGENTS.md`)
+- [ ] `docs/mcp-tools.md` (optional MCP tool integration + CLI fallback)
+- [ ] `docs/testing.md` + `docs/testing/validation-gate.md` + `docs/testing/quality-report.md` (actual results only; share via `docs/reports/`)
 - [ ] `docs/common-tasks.md`
 - [ ] `docs/ai-assisted-development.md` (from team guide + §14 filled)
+- [ ] `sdlc.config.json` (coverage thresholds — from `sdlc.config.json.template`)
 
 ### Scoped (match repo layout)
 
@@ -65,14 +51,17 @@ Use after bootstrap prompt (human + AI) or manual setup.
 
 ## Skills
 
-- [ ] Optional skills installed (0–3) — see org `examples/` or agent recommendation
-- [ ] `skills-lock.json` matches `.agents/skills/`
-- [ ] No nested org skills clone committed in repo (if using external skills registry)
+- [ ] Detected skills generated: check `AGENTS.md` → **Skills** table for which of `verify-ui` /
+      `tanstack-query-best-practices` / `i18n-extraction` apply to this repo
+- [ ] For each: `.claude/skills/<name>/SKILL.md`, `.cursor/rules/<name>.mdc`, and
+      `.github/instructions/<name>.instructions.md` all exist (three-way mirror)
+- [ ] No unrelated org skill packages committed in this repo (keep skills scoped to what this kit generated)
 
 ---
 
 ## Verification
 
+- [ ] `npm run validate` (from `context-kit/scaffold/`) passes — no unresolved `{{VAR}}`, commands mirrored across Cursor/Claude/Copilot
 - [ ] `/refine-analysis` with v1 + corrections → updated Scope contract, no AGENTS.md edit
 - [ ] `/analyze-ticket` + sample Jira → real file paths, P0 questions
 - [ ] Ask AI for a test snippet → uses `'test-utils'` (or repo convention)

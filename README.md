@@ -27,6 +27,8 @@ Then: fill `[CONFIRM]` in `AGENTS.md`, run bootstrap prompt, [checklist-new-repo
 | [context-kit/templates/](./context-kit/templates/) | File templates |
 | [ai-assisted-development-guide.md](./ai-assisted-development-guide.md) | Team usage guide |
 | [examples/](./examples/) | Org-specific reference (optional) |
+| [CONTRIBUTING.md](./CONTRIBUTING.md) | Versioning policy + how to add/change a template pack |
+| [CHANGELOG.md](./CHANGELOG.md) | Kit version history |
 
 ---
 
