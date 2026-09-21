@@ -23,7 +23,7 @@ there is no e2e module. Do not answer N/A without checking.
 This repo typically uses:
 
 - `/generate-unit-tests` - services / validators / mappers (`{{UNIT_TEST_CMD}}`)
-- `/generate-integration-tests` - repository ↔ real database (`{{INTEGRATION_TEST_CMD}}`)
+- `/generate-integration-tests` - repository Γåö real database (`{{INTEGRATION_TEST_CMD}}`)
 
 The closest thing to end-to-end here is an **API-level test** against a running application context. That
 is still `/generate-integration-tests` - say so plainly rather than inventing an e2e layer.

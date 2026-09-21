@@ -80,12 +80,8 @@ ${protectedBlock}
 ## Confirm manually
 ${(profile.confirm || []).length ? profile.confirm.map((c) => `- ${c}`).join('\n') : '- review AGENTS.md [CONFIRM] placeholders'}
 
-## Optional skills
-${vars.SKILLS_SUGGESTED}
-
-\`\`\`powershell
-${vars.SKILLS_INSTALL_CMD}
-\`\`\`
+## Skills generated (detected for this stack: ${vars.SKILLS_SUGGESTED})
+${vars.SKILLS_TABLE}
 
 ## Next steps
 

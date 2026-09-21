@@ -5,7 +5,7 @@ description: 'JVM integration tests: repository against a real database. Do not 
 
 # Generate integration tests - {{REPO_NAME}}
 
-**Integration tests only** - repository ↔ **real database**: CRUD, queries, transactions, entity mapping,
+**Integration tests only** - repository Γåö **real database**: CRUD, queries, transactions, entity mapping,
 constraints. **Not** unit. **Not** e2e.
 
 | This command | Not this command |

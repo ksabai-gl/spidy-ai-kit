@@ -49,13 +49,15 @@ Full: [docs/command-rules.md](docs/command-rules.md)
 10. **Crisp chat.** Tables and bullets only. Exact plan / preview / result. No extra paragraphs or recap of these rules.
 11. **One next step.** A command that **finished** ends with `Next: /<command>` + why (chain in [docs/command-rules.md](docs/command-rules.md)). Do not run it. If it stopped for approval, failed a gate, or is Ready: No, say **what you need** instead.
 
-## Skills (optional — not required for context)
+## Skills (auto-loaded capabilities, generated alongside this context)
 
-Suggested: {{SKILLS_SUGGESTED}}
+Detected for this stack: {{SKILLS_SUGGESTED}}
 
-```powershell
-{{SKILLS_INSTALL_CMD}}
-```
+{{SKILLS_TABLE}}
+
+Claude's `SKILL.md` is the source of truth for each skill; the Cursor `.mdc` and Copilot `.instructions.md`
+files point to it. Edit the Claude version first if a skill needs a repo-specific tweak, then update the
+other two to match.
 
 ## Slash commands
 
@@ -70,9 +72,11 @@ Suggested: {{SKILLS_SUGGESTED}}
 | `/generate-unit-tests` | Unit (hooks / utils) |
 | `/generate-integration-tests` | Integration (component + MSW) |
 | {{GENERATE_E2E_COMMAND}} | E2e / browser automation |
+| `/verify-ui` | Live browser check that a UI change renders (bounded to 3 fix cycles) |
 | `/quality-gate` | Offer terminal script first; run only after `run it`; paste output; **stop** if fail |
 | `/code-review` | Review ticket files vs base (not lint/test) |
 | `/final-report` | Final ticket report after `/code-review` (includes review findings) |
+| `/commit` | Draft + create a Conventional Commit (ticket key from branch name) |
 | `/push-code` | Analyze files, then push this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`) |
 | `/create-pr` | Open Bitbucket PR: feature branch → **{{PR_BASE}}** (does **not** merge) |
 | `/address-review` | Reviewer comments → **analyze first, stop**; fix only after approval. Re-run to re-verify |
@@ -84,3 +88,5 @@ Same commands in **Cursor** (`.cursor/commands/`), **Claude** (`.claude/commands
 - **Testing / QA:** [docs/testing.md](docs/testing.md)
 - **Token usage:** [docs/testing/token-usage.md](docs/testing/token-usage.md)
 - **Validation gate:** [docs/testing/validation-gate.md](docs/testing/validation-gate.md)
+- **Context authoring standards:** [docs/context-authoring-standards.md](docs/context-authoring-standards.md)
+- **Optional MCP tools:** [docs/mcp-tools.md](docs/mcp-tools.md)

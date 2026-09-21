@@ -703,11 +703,7 @@ function detectNodeProfile(root, common) {
     suggestedSkills.push('verify-ui');
   }
   if (hasTanstackQuery) suggestedSkills.push('tanstack-query-best-practices');
-  if (hasI18n && deps['@icims-design-system/i18next']) {
-    suggestedSkills.push('icims-i18n-translations'); // iCIMS-only skill name — see examples/icims
-  } else if (hasI18n) {
-    suggestedSkills.push('[CONFIRM — your-org i18n skill if any]');
-  }
+  if (hasI18n) suggestedSkills.push('i18n-extraction');
 
   const scripts = pkg.scripts || {};
 

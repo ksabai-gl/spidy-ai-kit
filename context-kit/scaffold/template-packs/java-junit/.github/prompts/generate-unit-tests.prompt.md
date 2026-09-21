@@ -10,7 +10,7 @@ description: 'JVM unit tests: one class/method, collaborators mocked. Read the b
 
 | This command | Not this command |
 |--------------|------------------|
-| `/generate-unit-tests` | `/generate-integration-tests` (repository ↔ real database) |
+| `/generate-unit-tests` | `/generate-integration-tests` (repository Γåö real database) |
 | **{{UNIT_TEST_RUNNER}}**, collaborators mocked | `/generate-e2e-tests` (**N/A here** - belongs to the SPA) |
 
 Run: `{{UNIT_TEST_CMD}}`. Tests live under `src/test/java/**`.
@@ -26,7 +26,7 @@ AssertJ, or Hamcrest is available.
 - Mock collaborators; **no** database, no HTTP, no Spring context in a unit test.
 - Do not start an application context just to test a mapper or validator.
 - One behaviour per test. Name the expected outcome, not the method.
-- Coverage: report the number the run prints (≥80% team target). Do not invent a number.
+- Coverage: report the number the run prints (ΓëÑ80% team target). Do not invent a number.
 - If a new test fails against existing production code, **keep the failure** in the report - do not patch
   `src/main/java` to go green, weaken the assertion, or `@Disabled` the test.
 
