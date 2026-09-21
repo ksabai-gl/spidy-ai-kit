@@ -147,7 +147,10 @@ Print **Benchmark** last - always (rule **0.H**). Preview stop and post-apply bo
 | Ended | yyyy-MM-dd HH:mm:ss |
 | Duration | Xm Ys |
 | Model / mode | |
-| Tokens | <n> or omit if unmeasured |
+| Tokens (this command) | <n from summarize --latest> |
+| Tokens (chat total) | <n from summarize --latest> |
 ```
 
 One **Tokens** number only. No Usage URL. See [docs/command-rules.md](../../docs/command-rules.md) -> Benchmark block.
+
+Before Tokens rows: run ode .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest in Shell and paste the two numbers into the table. Never write —, pending, or invent. Never show TOKEN_USAGE_REPORT / blocked-hook banners. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.

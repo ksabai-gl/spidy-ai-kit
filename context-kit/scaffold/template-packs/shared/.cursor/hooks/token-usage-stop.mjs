@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * stop — append parent-turn token usage (when Cursor provides it) to log.jsonl.
- * Correlates with the last stamped slash command. Fail-open; no follow-up.
+ * Also writes last-turn.json for quick read. Fail-open; no follow-up.
  *
  * Note: Cursor docs list only status/loop_count on stop; IDE builds often also
  * send input_tokens / output_tokens / cache_* (forum-confirmed). We accept both.
@@ -12,6 +12,7 @@ import {
   extractTokens,
   readCurrent,
   readStdinJson,
+  writeLastTurn,
   writeStdoutJson,
 } from './token-usage-lib.mjs';
 
@@ -35,6 +36,7 @@ try {
   // Always log a turn row so /final-report can show "logged but no token fields"
   // when the host omitted usage — still never invent numbers.
   appendLog(entry);
+  writeLastTurn(entry);
 } catch {
   // fail open
 }

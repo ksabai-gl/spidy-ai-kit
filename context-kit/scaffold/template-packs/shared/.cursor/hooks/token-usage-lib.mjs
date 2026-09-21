@@ -8,6 +8,7 @@ import path from 'node:path';
 export const USAGE_DIR = '.cursor/token-usage';
 export const CURRENT_FILE = path.join(USAGE_DIR, 'current.json');
 export const LOG_FILE = path.join(USAGE_DIR, 'log.jsonl');
+export const LAST_TURN_FILE = path.join(USAGE_DIR, 'last-turn.json');
 
 /** Known kit slash commands — used to stamp the active command from the prompt. */
 export const KNOWN_COMMANDS = [
@@ -23,9 +24,11 @@ export const KNOWN_COMMANDS = [
   'generate-unit-tests',
   'generate-integration-tests',
   'generate-e2e-tests',
+  'verify-ui',
   'quality-gate',
   'code-review',
   'final-report',
+  'commit',
   'push-code',
   'create-pr',
   'address-review',
@@ -83,6 +86,25 @@ export function writeCurrent(data, cwd = process.cwd()) {
 export function appendLog(entry, cwd = process.cwd()) {
   ensureUsageDir(cwd);
   fs.appendFileSync(path.join(cwd, LOG_FILE), `${JSON.stringify(entry)}\n`, 'utf8');
+}
+
+export function writeLastTurn(entry, cwd = process.cwd()) {
+  ensureUsageDir(cwd);
+  fs.writeFileSync(
+    path.join(cwd, LAST_TURN_FILE),
+    `${JSON.stringify(entry, null, 2)}\n`,
+    'utf8',
+  );
+}
+
+export function readLastTurn(cwd = process.cwd()) {
+  const file = path.join(cwd, LAST_TURN_FILE);
+  if (!fs.existsSync(file)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
 }
 
 /** Pick token fields from whatever Cursor put on the hook payload. */

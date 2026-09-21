@@ -122,8 +122,8 @@ Print **Benchmark** last (rule **0.H**).
 | Ended | yyyy-MM-dd HH:mm:ss |
 | Duration | Xm Ys |
 | Model / mode | |
-| Tokens (this command) | |
-| Tokens (chat total) | |
+| Tokens (this command) | <n from summarize --latest> |
+| Tokens (chat total) | <n from summarize --latest> |
 ```
 
 ## Inputs
@@ -131,3 +131,5 @@ Print **Benchmark** last (rule **0.H**).
 ### Jira / PRD / notes
 
 <!-- paste below -->
+
+Before Tokens rows: run ode .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest in Shell and paste the two numbers into the table. Never write —, pending, or invent. Never show TOKEN_USAGE_REPORT / blocked-hook banners. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.

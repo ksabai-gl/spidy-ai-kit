@@ -87,8 +87,8 @@ Print **Benchmark** last - always (rule **0.H**). Even on preview/stop turns.
 | Ended | yyyy-MM-dd HH:mm:ss |
 | Duration | Xm Ys |
 | Model / mode | |
-| Tokens (this command) | <n from log for this command - omit if no row yet> |
-| Tokens (chat total) | <sum of all measured turns in log> |
+| Tokens (this command) | <n from summarize --latest> |
+| Tokens (chat total) | <n from summarize --latest> |
 ```
 
-Two token rows only (this command + chat total). Source: `token-usage-summarize --latest`. Never paste Usage Summary chat total as this command. See [docs/command-rules.md](../../docs/command-rules.md) -> Benchmark block.
+Before Tokens rows: run ode .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest in Shell and paste the two numbers into the table. Never write —, pending, or invent. Never show TOKEN_USAGE_REPORT / blocked-hook banners. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.

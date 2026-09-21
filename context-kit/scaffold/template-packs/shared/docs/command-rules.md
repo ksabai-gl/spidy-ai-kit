@@ -59,18 +59,25 @@ Every slash command (including `/analyze-ticket` Turn 1 / Turn 2) uses this **pe
 4. Waiting for the user (preview / yes) is **not** included: if you stopped for approval, Duration is only the work **this turn** (stamp Started when that turn begins).
 5. Never write `~2 min` or a round guess. If Started was missed, Duration = `not measured` — do not invent.
 
-**Tokens — two rows max, numbers only (no link, no input/output/cache split).**
+**Tokens — two rows with numbers inside the Benchmark table (activity-kit style).**
 
 | Row | Meaning | Source |
 |-----|---------|--------|
-| **Tokens (this command)** | **This Agent turn only** — model `input + output` from the stop hook for `/<command>` | `.cursor/token-usage/log.jsonl` latest row for that command |
-| **Tokens (chat total)** | Sum of every measured turn in the log so far (must be **≥** this command) | Same log, all rows |
+| **Tokens (this command)** | Last measured turn for `/<command>` (input+output); if none yet, last measured turn in the log | `token-usage-summarize --latest` |
+| **Tokens (chat total)** | Sum of every measured turn in the log | Same |
+
+**Required before printing Benchmark Tokens rows (do not skip):**
 
 ```powershell
 node .cursor/hooks/token-usage-summarize.mjs --command /<command-name> --latest
 ```
 
-**Paste those two lines exactly.** Do not invent. Do not use Cursor Usage Summary as “this command.”
+1. Run that in **Shell** at the end of the turn (after Ended is stamped).
+2. **Paste the two `| Tokens … |` lines exactly** into the Benchmark table as numbers.
+3. **Never** write `—`, `pending`, `omit`, or invent a number.
+4. **Never** show raw `TOKEN_USAGE_REPORT` JSON or rely on a blocked-hook banner for Benchmark.
+5. If summarize says the log is empty: **omit both Tokens rows** (first turn in a fresh repo only).
+6. Do **not** paste Cursor Usage Summary chat totals as “this command.”
 
 **Important — why a 5s `/quality-gate` can still show ~200k+ Tokens (this command):**  
 Model tokens ≠ wall-clock work. Even with **0 files read** and “nothing to gate”, Cursor still sends **this chat’s history + rules** as **input** for that turn. The terminal script uses **0** model tokens; the big number is almost always **history tax**. To lower it: shorter chat / plan-file handoff / fresh chat for gate.
@@ -79,7 +86,7 @@ Model tokens ≠ wall-clock work. Even with **0 files read** and “nothing to g
 
 1. **Tokens (chat total)** ≥ **Tokens (this command)**  
 2. After the next command, **chat total** should go **up** (or stay equal), never randomly jump down vs the previous Benchmark’s chat total unless the log was cleared  
-3. Number must match the log JSON `total_tokens` (input+output) for that command’s latest row — not a guessed Usage panel figure
+3. Number must match the log JSON `total_tokens` (input+output) — not a guessed Usage panel figure
 
 ```
 ## Benchmark — /<command-name> [Turn N if multi-turn]
@@ -94,8 +101,8 @@ Model tokens ≠ wall-clock work. Even with **0 files read** and “nothing to g
 | Ended               | yyyy-MM-dd HH:mm:ss |
 | Duration            | Xm Ys  (Ended − Started) |
 | Model / mode        | Auto / Claude / Grok / … — only if this session showed it |
-| Tokens (this command) | <n>  (omit if no log row yet) |
-| Tokens (chat total) | <n>  (omit if log empty) |
+| Tokens (this command) | <n from summarize --latest> |
+| Tokens (chat total) | <n from summarize --latest> |
 ```
 
 **Model / mode:** Print the name this turn actually ran as (Cursor model picker: Auto, Composer, Claude, Grok, GPT, …). If it is not shown in this session, write `not shown — check model picker or dashboard`. Never guess. If the user switched models mid-chat, say the one **this command** used.

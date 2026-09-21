@@ -53,6 +53,8 @@ Script includes committed + staged + unstaged + untracked vs `{{PR_BASE}}`.
 | Ended | yyyy-MM-dd HH:mm:ss |
 | Duration | Xm Ys |
 | Model / mode | |
-| Tokens (this command) | summarize --latest |
-| Tokens (chat total) | summarize --latest |
+| Tokens (this command) | <n from summarize --latest> |
+| Tokens (chat total) | <n from summarize --latest> |
 ```
+
+Before Tokens rows: run ode .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest in Shell and paste the two numbers into the table. Never write —, pending, or invent. Never show TOKEN_USAGE_REPORT / blocked-hook banners. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.
