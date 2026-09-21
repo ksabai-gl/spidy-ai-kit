@@ -8,7 +8,7 @@ Every slash command: [command-rules.md](./command-rules.md) — analyze this rep
 
 ## Quick start
 
-1. `/analyze-ticket` + Jira
+1. `/analyze-ticket` + Jira · `/analyze-repo` if no ticket (stack / component / deps)
 2. `/create-sdr` when architecture / new capability needs a Solution Design Record ([template](./architecture/sdr.template.md))
 3. `/refine-analysis` if scope wrong
 4. `/generate-code`

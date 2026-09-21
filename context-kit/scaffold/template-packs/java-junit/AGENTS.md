@@ -94,6 +94,7 @@ Detected for this stack: {{SKILLS_SUGGESTED}}
 | Command | Purpose |
 |---------|---------|
 | `/analyze-ticket` | Two turns: Jira + this repo + **Repos** table; confirm; then Scope + plan after yes |
+| `/analyze-repo` | No Jira. Stack / find class / deps / compare **open** folders. Path-only → ask intent first |
 | `/cross-repo-ticket` | Same two turns; 2+ repos: one plan per repo, N PRs (producers first) |
 | `/refine-analysis` | Correct v1 analysis |
 | `/update-context` | Lasting repo rules |
