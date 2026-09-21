@@ -107,6 +107,21 @@ Print **exactly these five sections**:
 | Ready | Yes / No + one-line reason |
 | Next | `/generate-code` (after your `yes`) |
 
+### 6. Save plan handoff (when Ready: Yes)
+
+Write **`docs/reports/<TICKET>-plan.md`** using the Turn 2 tables only (template: [docs/testing/ticket-plan.md](../../docs/testing/ticket-plan.md)). One chat line: `Saved docs/reports/<TICKET>-plan.md`.
+
+Why: a **fresh chat** can run `/generate-code` from that file without replaying this whole thread (saves input tokens).
+
+If Ready: No — do **not** write the plan file.
+
+## Burn less on Turn 1
+
+- Jira description + AC + comments first. **Skip Confluence** unless Jira is not enough.
+- Search/read **only** paths needed for the matching-paths table — prefer `rg`/filename search over opening large files end-to-end.
+- Do **not** dump Jira/Confluence bodies back into chat (cite key + 2–3 fact bullets).
+- Cap exploration: if 5–8 solid matches exist, stop searching.
+
 ## Do not
 
 - Print prose. Tables and bullets only.
@@ -115,3 +130,25 @@ Print **exactly these five sections**:
 - Invent files, repos, AC, or Confluence pages.
 - Plan tests. Plan `AGENTS.md` edits. Plan work in unopened repos.
 - Recommend more than one next command.
+- Paste full Jira/Confluence pages into the reply.
+
+## End every turn (required)
+
+Print **Benchmark** last — always (rule **0.H**). Turn 1 stop and Turn 2 both end with it.
+
+```
+## Benchmark — /analyze-ticket [Turn N]
+| Metric | Value |
+|--------|-------|
+| Files read | |
+| Files changed | 0 |
+| Searches run | |
+| Started | yyyy-MM-dd HH:mm:ss |
+| Ended | yyyy-MM-dd HH:mm:ss |
+| Duration | Xm Ys |
+| Model / mode | |
+| Tokens (this command) | <n from log for this command — omit if no row yet> |
+| Tokens (chat total) | <sum of all measured turns in log> |
+```
+
+Two token rows only (this command + chat total). Source: `token-usage-summarize --latest`. Never paste Usage Summary chat total as this command. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.

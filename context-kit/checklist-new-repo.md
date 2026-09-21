@@ -31,20 +31,28 @@ Use after bootstrap prompt (human + AI) or manual setup.
 - [ ] `.cursor/commands/create-pr.md`
 - [ ] `.cursor/commands/code-review.md`
 - [ ] `.claude/commands/` mirrors of the same commands
-- [ ] `.github/copilot-instructions.md`
-- [ ] `.github/prompts/analyze-ticket.prompt.md`
+- [ ] `.github/copilot-instructions.md` (full AGENTS mirror for Copilot)
+- [ ] `.github/instructions/*.instructions.md` (path-scoped Copilot rules)
+- [ ] `.github/prompts/analyze-ticket.prompt.md` (**full body**, same as Cursor — not a stub)
 - [ ] `.github/prompts/create-sdr.prompt.md`
+- [ ] `.github/prompts/cross-repo-ticket.prompt.md`
 - [ ] `.github/prompts/refine-analysis.prompt.md`
-- [ ] `docs/architecture/sdr.template.md`
-- [ ] `.github/prompts/code-reviewer.prompt.md`
-- [ ] `.github/prompts/code-generator.prompt.md`
-- [ ] `.github/prompts/unit-test-generator.prompt.md`
-- [ ] `.github/prompts/integration-test-generator.prompt.md`
+- [ ] `.github/prompts/generate-code.prompt.md`
+- [ ] `.github/prompts/generate-unit-tests.prompt.md`
+- [ ] `.github/prompts/generate-integration-tests.prompt.md`
+- [ ] `.github/prompts/quality-gate.prompt.md`
+- [ ] `.github/prompts/code-review.prompt.md`
 - [ ] `.github/prompts/final-report.prompt.md`
+- [ ] `.github/prompts/push-code.prompt.md`
 - [ ] `.github/prompts/create-pr.prompt.md`
+- [ ] `.github/prompts/address-review.prompt.md`
+- [ ] `docs/architecture/sdr.template.md`
 - [ ] `docs/commands.md`
 - [ ] `docs/command-rules.md` (analyze first; no invented files; no N/A without evidence)
 - [ ] `docs/testing/quality-report.md` (actual results only; share via `docs/reports/`)
+- [ ] `docs/testing/token-usage.md` + `.cursor/hooks.json` (per-command token log; optional until Hooks enabled in Cursor)
+- [ ] `docs/testing/ticket-plan.md` (analyze → `docs/reports/<TICKET>-plan.md` handoff for fresh chats)
+- [ ] `.cursor/scripts/run-quality-gate.mjs` + `run-tests.mjs` (terminal-first gate/tests)
 - [ ] `docs/common-tasks.md`
 - [ ] `docs/ai-assisted-development.md` (from team guide + §14 filled)
 

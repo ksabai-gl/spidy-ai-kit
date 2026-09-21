@@ -1,14 +1,31 @@
 ---
 mode: 'agent'
-description: 'Revise v1 ticket analysis after corrections. No code. No AGENTS.md edits.'
+description: 'Revise analyze Turn 2 plan; overwrite plan file.'
 ---
 
-# Refine analysis — {{REPO_NAME}}
+# Refine analysis - {{REPO_NAME}}
 
-Follow [`.cursor/commands/refine-analysis.md`](../../.cursor/commands/refine-analysis.md) and root [`AGENTS.md`](../../AGENTS.md).
+Revise prior `/analyze-ticket` **Turn 2** (Scope + plan). No code. Chat only until the revised plan is accepted - then **overwrite** `docs/reports/<TICKET>-plan.md` ([docs/testing/ticket-plan.md](../../docs/testing/ticket-plan.md)).
 
-- User scope corrections are authoritative
-- Use after `/analyze-ticket` **Turn 2** (plan exists). Before a plan: stay on analyze Turn 1.
-- Output revision changelog v1 → v2
-- Do not edit `AGENTS.md` (use update-context for lasting rules)
-- [docs/command-rules.md](../../docs/command-rules.md): no invented files; no N/A without evidence; no extra commands unless they apply
+**Plan source:** this chat's Turn 2, else `docs/reports/<TICKET>-plan.md`. If neither exists -> tell user to run `/analyze-ticket` first.
+
+Corrections **before** a plan exists: stay on `/analyze-ticket` Turn 1 - do not start Turn 2 until the reading is accepted.
+
+User corrections win. Do not add new files or scope the user did not ask for. If a correction needs more Confluence / another repo: **ask**, **stop**. Do not invent.
+
+If the correction is a **lasting** repo rule: **ask** to run `/update-context` - do not put it in `AGENTS.md` from this command.
+
+**Before you act:** [docs/command-rules.md](../../docs/command-rules.md) - analyze this repo first; do not invent files; do not N/A without evidence; do not add extra commands unless they apply.
+
+## v1
+
+<!-- paste or load from docs/reports/<TICKET>-plan.md -->
+
+## Corrections
+
+<!-- paste -->
+
+## After accept
+
+Overwrite `docs/reports/<TICKET>-plan.md` with the revised Turn 2 tables. One line: `Updated docs/reports/<TICKET>-plan.md`.  
+`Next: /generate-code`

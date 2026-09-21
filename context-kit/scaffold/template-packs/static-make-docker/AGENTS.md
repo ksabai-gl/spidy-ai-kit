@@ -96,7 +96,7 @@ Suggested: {{SKILLS_SUGGESTED}}
 | `/create-pr` | Open Bitbucket PR: feature branch → **{{PR_BASE}}** (does **not** merge) |
 | `/address-review` | Reviewer comments → **analyze first, stop**; fix only after approval |
 
-Same commands in **Cursor** (`.cursor/commands/`), **Claude** (`.claude/commands/`), **Copilot** (`.github/prompts/`).
+Same commands in **Cursor** (`.cursor/commands/`), **Claude** (`.claude/commands/`), **Copilot** (`.github/prompts/<name>.prompt.md` — full bodies + [`.github/copilot-instructions.md`](.github/copilot-instructions.md)).
 
 - **AI guide:** [docs/ai-assisted-development.md](docs/ai-assisted-development.md)
 - **Commands (do / don’t):** [docs/commands.md](docs/commands.md)

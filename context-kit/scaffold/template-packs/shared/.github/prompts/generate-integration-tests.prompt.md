@@ -1,20 +1,92 @@
 ---
 mode: 'agent'
-description: 'Integration tests only — component + provider + MSW. Not unit. Not e2e.'
+description: 'Integration tests; offer run-tests script; confirm before agent run.'
 ---
 
-# Generate integration tests — {{REPO_NAME}}
+# Generate integration tests - {{REPO_NAME}}
 
-Follow [`.cursor/commands/generate-integration-tests.md`](../../.cursor/commands/generate-integration-tests.md).
+**Integration only** - component + provider + MSW. **Not** unit. **Not** e2e.
 
-**HARD GATE:** Print Preview (which tests **Will apply** vs **Will ignore**) → **stop** → write only “Will apply” after **yes / apply / go**.
+Import: **{{TEST_IMPORT}}**. Run: `{{UNIT_TEST_CMD}}`
 
-- **{{UNIT_TEST_RUNNER}}** + MSW in `src/`
-- Import from **{{TEST_IMPORT}}**
-- Run: `{{UNIT_TEST_CMD}}`
-- Render component/provider; assert public contract / user-visible behavior
-- **Do not** write hook-only tests here (that is `/generate-unit-tests` — only if this ticket changed a hook/util)
-- **Do not** write browser automation here. Mention `/generate-e2e-tests` **only if** this repo has an e2e runner (`package.json`)
-- If no wired UI/provider change: cite what you checked and stop — do not invent tests or skip with N/A without evidence
-- If a new test **fails against existing production code**: keep the failure, add it to the report. Do **not** change `src/` (except the new test files), weaken assertions, or `.skip` to go green.
-- End with [docs/testing/quality-report.md](../../docs/testing/quality-report.md) — do not invent time/token/coverage numbers.
+**HARD GATE:** Preview -> **stop** -> write only after `yes / apply / go`.
+
+## Token budget (hard - do not ignore)
+
+Same-chat history already costs ~100k+ input before you open a file. Keep reads tiny:
+
+| Rule | Limit |
+|------|------:|
+| Production files to **Read** | **≤ 4** (component/provider under test + 1 seam) |
+| Existing integration specs to Read (pattern) | **≤ 2** |
+| Do **not** re-read | Whole `command-rules.md` / Jira / Confluence - **except** always print **Benchmark** (footer below) |
+| Do **not** crawl | "similar components" across the app |
+| Pass/fail | **Terminal only** |
+
+**Allowed inputs (in order):**
+
+1. `docs/reports/<TICKET>-test-scope.md` - Integration rows
+2. Else `git diff --name-only {{PR_BASE}}...HEAD` -> components/providers only
+3. Plan file paths only
+4. Skim `AGENTS.md` only for MSW / test-utils import if unknown
+
+If **no** wired UI/provider in diff -> **stop** (no invented specs).
+
+## Turns
+
+### Turn 1 - Preview
+
+| Section | Content |
+|---------|---------|
+| Will apply | spec path · component path · MSW seam · ≤ 5 assertion bullets |
+| Will skip | path · why |
+| Reads this turn | exact file list (≤ 6) |
+
+**Stop.** Wait for `yes`.
+
+### Turn 2 - Apply
+
+Write only Will apply specs. Do not patch `src/` to go green.
+
+### Turn 3 - Run tests (offer first - do not auto-run)
+
+Print the command, then **stop**:
+
+```powershell
+node .cursor/scripts/run-tests.mjs --files <new-spec-paths...>
+```
+
+Reply **done** + paste output, or **run it** for the Agent to execute.
+
+After output: exit code = result.
+
+`Next: /quality-gate` (or `/generate-e2e-tests` only if this repo has e2e **and** plan said so).
+
+## Do not
+
+- Re-open the whole feature folder
+- Add specs for untouched flows "for completeness"
+- Re-run full suite when scoped `--files` works
+- Treat this command as a second `/analyze-ticket`
+
+## End every turn (required)
+
+Print **Benchmark** last - always (rule **0.H**). Even on preview/stop turns.
+
+```
+## Benchmark - /generate-integration-tests
+| Metric | Value |
+|--------|-------|
+| Files read | |
+| Files changed | |
+| Searches run | |
+| Tests generated | |
+| Started | yyyy-MM-dd HH:mm:ss |
+| Ended | yyyy-MM-dd HH:mm:ss |
+| Duration | Xm Ys |
+| Model / mode | |
+| Tokens (this command) | <n from log for this command - omit if no row yet> |
+| Tokens (chat total) | <sum of all measured turns in log> |
+```
+
+Two token rows only (this command + chat total). Source: `token-usage-summarize --latest`. Never paste Usage Summary chat total as this command. See [docs/command-rules.md](../../docs/command-rules.md) -> Benchmark block.

@@ -5,7 +5,9 @@
 {{TESTING_LAYERS_TABLE}}
 
 **Validation gate (before PR):** [testing/validation-gate.md](./testing/validation-gate.md)  
-**Quality report (after test commands / `/final-report`):** [testing/quality-report.md](./testing/quality-report.md)
+**Quality report (after test commands / `/final-report`):** [testing/quality-report.md](./testing/quality-report.md)  
+**Token usage (per command):** [testing/token-usage.md](./testing/token-usage.md)  
+**Ticket plan handoff (fresh chat):** [testing/ticket-plan.md](./testing/ticket-plan.md)
 
 ## Docs
 

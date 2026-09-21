@@ -1,6 +1,6 @@
 # Sync context — {{REPO_NAME}}
 
-Update the AI context kit files (`.cursor/`, `.github/prompts/`, `.claude/`, `docs/command-rules.md`, `docs/examples/`, `skills-lock.json`) in **this repo only** from the latest kit templates. Never touches `AGENTS.md` / `CLAUDE.md` / `copilot-instructions.md` unless the user opts in.
+Update the AI context kit files (`.cursor/`, `.github/prompts/`, `.github/instructions/`, `.claude/`, `docs/command-rules.md`, `docs/examples/`, `skills-lock.json`) in **this repo only** from the latest kit templates. Never touches `AGENTS.md` / `CLAUDE.md` / `copilot-instructions.md` unless the user opts in.
 
 Different from `/setup-context`:
 
@@ -33,7 +33,8 @@ Print a table:
 |------|--------------|-------------|--------|
 | `skills-lock.json` | X | Y | ✅ / ⚠️ |
 | `.cursor/commands/*` | N files | M files | list missing / extra |
-| `.github/prompts/*` | N | M | ... |
+| `.github/prompts/*` | N | M | same basenames as Cursor; flag stubs / `*-generator` leftovers |
+| `.github/instructions/*` | N | M | path-scoped Copilot rules |
 | `.claude/commands/*` | N | M | ... |
 | `docs/command-rules.md` | hash | hash | ✅ / ⚠️ |
 | `docs/examples/good-vs-bad.md` | present / missing | present | ... |

@@ -1,53 +1,53 @@
-# Generate code — {{REPO_NAME}}# Generate code — {{REPO_NAME}}
+# Generate code — {{REPO_NAME}}
 
+Follow [`docs/command-rules.md`](../../docs/command-rules.md) → **Output style** and **Slash command discipline**. Same command in Claude and Copilot.
 
+Follow **{{REFERENCE_REPO}}** patterns and [docs/testing/validation-gate.md](../../docs/testing/validation-gate.md).
 
-Follow [`docs/command-rules.md`](../../docs/command-rules.md) → **Output style** and **Slash command discipline**. Same command in Claude and Copilot.Follow **{{REFERENCE_REPO}}** patterns and [docs/testing/validation-gate.md](../../docs/testing/validation-gate.md).
+**Chat:** Preview tables only, then stop. After yes: file list that changed + next command. No essays. No recap of these rules.
 
+**HARD GATE:** Calling this command is **not** approval to edit. Print the Preview (**Will apply** vs **Will skip**) → **stop**. Implement only the “Will apply” rows after **yes / apply / go**. Ready: Yes on the plan is not enough by itself.
 
+## Plan source (required — cheap handoff)
 
-## Hard rules**Chat:** Preview = two tables only, then stop. After yes: file list that changed + next command. No essays. No recap of these rules.
+Resolve the ticket plan in this order (stop at first hit):
 
+1. **This chat** — approved `/analyze-ticket` Turn 2 (or `/refine-analysis`) already present.
+2. **Plan file** — `docs/reports/<TICKET>-plan.md` (written at end of analyze Turn 2). Prefer this when the user starts a **fresh chat**.
+3. **Missing** — tell them to run `/analyze-ticket` (or point at the plan path). Do **not** re-fetch all of Jira/Confluence and re-explore the repo from scratch unless they ask.
 
+Read **only** the plan tables + the files listed under **Files to change**. Do not re-read the whole ticket thread.
 
-| # | Rule |**HARD GATE:** Calling this command is **not** approval to edit. Print the Preview (**Will apply** files vs **Will ignore / skip**) → **stop**. The user can drop or add files **now**. Implement only the “Will apply” rows after **yes / apply / go**. Ready: Yes on the plan is not enough by itself.
+See [docs/testing/ticket-plan.md](../../docs/testing/ticket-plan.md).
 
+## Hard rules
+
+| # | Rule |
 |---|---|
+| 1 | **Preview first, always.** Print `Will apply` + `Will skip` + `Assumptions` → **stop**. Wait for `yes / apply / go`. |
+| 2 | **Match repo convention.** Grep one existing pattern. If the repo doesn't do X, you don't. Cite the file. |
+| 3 | **No unsolicited tests.** Tests = `/generate-unit-tests` later. |
+| 4 | **No drive-by edits.** No refactors or helpers unless the plan named them. |
+| 5 | **One question at a time** (`A / B / skip`) if truly blocked. |
+| 6 | **Post-apply summary required.** `Applied` + `Verification` + `Next` only. |
+| 7 | **Report failures.** Never weaken code to hide a fail. |
 
-| 1 | **Preview first, always.** Print `Will apply` + `Will skip` tables + `Assumptions` table → **stop**. Do nothing until user says `yes / apply / go`. |**Before you act**
+## Before you act
 
-| 2 | **Match repo convention over "best practice".** Grep for one existing case of the pattern. If the repo doesn't do X, you don't do X. Cite the file. |
+1. Re-read **this** repo’s `AGENTS.md` (and folder `AGENTS.md` for files you will touch).
+2. Load the **plan source** above — do not invent scope.
+3. Real unanswered question → ask, **stop**. Assumption already in the plan → build it; repeat in Preview.
+4. Propose **only** IN SCOPE paths from the plan (or one new file the plan named).
 
-| 3 | **No unsolicited tests.** `/generate-code` does **not** write tests. Tests happen via `/generate-unit-tests` after user explicitly asks. |1. Re-read **this** repo’s `AGENTS.md` (and folder `AGENTS.md` for the files you will touch). If `/update-context` just ran, use that version — not an earlier chat.
+## Turn 1 — Preview (chat only)
 
-| 4 | **No drive-by edits.** No refactors, no "while I'm here" fixes, no new helpers unless the plan named them. |2. [docs/command-rules.md](../../docs/command-rules.md) — do not invent files; do not N/A without evidence.
+Print **exactly** these sections:
 
-| 5 | **One question at a time.** If unclear, ask **one** question with answer format `A / B / skip` — do not batch. |3. **Question vs assumption.** A real unanswered question → ask it plainly (with your suggested answer), **stop**, do not code. An assumption the plan already stated → **build it that way** and repeat it in the Preview (*“Assuming X — say so if that's wrong”*) so one line can correct it. Do not re-ask what the plan already decided, and do not block on Confluence if Turn 1 skipped it because Jira was enough.
+### 1. Will apply
 
-| 6 | **Post-apply summary is required.** After writing files, print the `Applied` table + `Verification` table + `Next` (one command). Nothing else. |4. Propose **only** IN SCOPE files that already exist (or one new file if the plan named it). No redundant helpers, unused exports, or drive-by refactors.
-
-| 7 | **Report failures, don't hide them.** If lint/test fails after apply, list the failure. Never weaken code to make it pass. |
-
-## After yes
-
-## Turn 1 — Preview (chat only, no file writes)
-
-- Smallest change that meets the AC in **this** repo.
-
-Print **exactly these four sections**, nothing else:- Follow existing patterns in the cited files. Do not add a parallel utility if one exists.
-
-- LIMITED leftovers stay leftover — do not implement another Git remote here.
-
-### 1. Will apply- Show the diff. Do not commit or push unless they asked.
-
-
-
-| File | Change | Reason (≤ 10 words) | Repo pattern cited |## Request
-
+| File | Change | Reason (≤ 10 words) | Repo pattern cited |
 |------|--------|---------------------|--------------------|
-
-| path/from/plan.ts | edit / new | ... | `src/existing/example.ts` |<!-- ticket / AC -->
-
+| path/from/plan.ts | edit / new | ... | `src/existing/example.ts` |
 
 ### 2. Will skip
 
@@ -55,62 +55,95 @@ Print **exactly these four sections**, nothing else:- Follow existing patterns i
 |------|-------------|
 | ... | ... |
 
-### 3. Assumptions (one line each)
+### 3. Assumptions
 
 | # | Assumption | Evidence in repo |
 |---|-----------|------------------|
 | 1 | ... | `path/to/pattern.ts` |
 
-### 4. Question (only if truly needed — else omit)
+### 4. Question (omit if none)
 
-> One plain question. Answer format: `yes / no` or `A / B` or a value.
+> One plain question. Format: `yes / no` or `A / B` or a value.
 
-Then print: **"Reply `yes` to apply as-is, or edit the tables above."** Stop.
+Then: **Reply `yes` to apply as-is, or edit the tables above.** **Stop.**
 
 ## Turn 2 — Apply (after `yes`)
 
-- Edit **only** files in `Will apply`.
-- Follow cited repo pattern; do not introduce a parallel utility.
-- Do **not** write tests. Do **not** touch unrelated files.
-- If a file needs a change you did not preview, **stop and ask** — do not silently expand scope.
+- Edit **only** `Will apply` files.
+- Follow cited patterns; no parallel utilities.
+- No tests. No unrelated files.
+- Need a file not previewed → **stop and ask**.
 
-## Turn 3 — Post-apply summary (required)
-
-Print **exactly these three sections**, nothing else:
+## Turn 3 — Post-apply summary
 
 ### Applied
 
 | File | Change | What it does now |
 |------|--------|------------------|
-| ... | edit / new | one-line result |
+| ... | edit / new | one-line |
 
 ### Verification
 
 | Check | Result |
 |-------|--------|
-| Lint (changed files) | ✅ / ❌ / skipped — why |
-| Build / typecheck | ✅ / ❌ / skipped — why |
-| Existing tests hitting changed files | ✅ / ❌ / skipped — why |
+| Lint (changed files) | pass / fail / skipped — why |
+| Build / typecheck | pass / fail / skipped — why |
+| Tests hitting changed files | pass / fail / skipped — why |
 
 ### Next
 
-- Recommended: `/generate-unit-tests` (adds coverage for the changed files above) — or `skip`.
-- Then: `/code-review` → `/push-code` → `/create-pr`.
+`Next: /generate-unit-tests` — changed files need coverage (or skip with evidence → `/quality-gate`).
+
+### Save test-scope handoff (required when files were applied)
+
+Write **`docs/reports/<TICKET>-test-scope.md`** (thin — paths only):
+
+```markdown
+# Test scope — <TICKET>
+
+## Unit (hooks / utils / pure)
+| Production file | Suggested test file | Notes |
+|-----------------|---------------------|-------|
+| `src/...` | `src/...test.ts` | |
+
+## Integration (component + provider + MSW)
+| Production file | Suggested spec | Notes |
+|-----------------|----------------|-------|
+| `src/...` | `src/...` | |
+
+## Skip
+| Path | Why |
+|------|-----|
+| | no unit surface / covered elsewhere |
+```
+
+One chat line: `Saved docs/reports/<TICKET>-test-scope.md`.  
+Later `/generate-*-tests` must prefer this file over re-exploring the repo.
 
 ## Do not
 
-- Write tests, docs, or config unless the user explicitly asked.
-- Edit files not in the previewed list.
-- Print explanations, feature tours, or "you can also…" suggestions.
-- Reapply after failure without asking.
-- Add belt-and-braces defenses (client-side gates when server already does it, extra null checks the repo doesn't use, etc.) unless the plan explicitly said so.
+- Re-run full `/analyze-ticket` exploration when a plan file or approved plan exists.
+- Write tests/docs/config unless asked.
+- Edit files not in the preview.
+- Print essays or “you can also…”.
 
-## Anti-hallucination
+## End every turn (required)
 
-Before proposing any new function / selector / component:
+Print **Benchmark** last — always (rule **0.H**). Preview stop and post-apply both end with it.
 
-1. Grep the repo for the concern (feature flag, tab list, error handling, etc.).
-2. If a similar utility exists → extend it, don't create a parallel one.
-3. If the repo delegates the concern elsewhere (BFF, backend, host app) → **do not add a client-side duplicate**.
-4. Cite the evidence in the `Assumptions` table.
-5. Skim [`docs/examples/good-vs-bad.md`](../../docs/examples/good-vs-bad.md) for a similar case before writing.
+```
+## Benchmark — /generate-code
+| Metric | Value |
+|--------|-------|
+| Files read | |
+| Files changed | |
+| Searches run | |
+| Started | yyyy-MM-dd HH:mm:ss |
+| Ended | yyyy-MM-dd HH:mm:ss |
+| Duration | Xm Ys |
+| Model / mode | |
+| Tokens (this command) | <n from log for this command — omit if no row yet> |
+| Tokens (chat total) | <sum of all measured turns in log> |
+```
+
+Two token rows only (this command + chat total). Source: `token-usage-summarize --latest`. Never paste Usage Summary chat total as this command. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.

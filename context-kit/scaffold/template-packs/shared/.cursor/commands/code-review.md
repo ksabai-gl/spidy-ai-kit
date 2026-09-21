@@ -29,3 +29,26 @@ Output DoD as a compact table: `# | Category | Status (✅ / ⚠️ / ❌ / N/A)
 If any row is ❌ → overall verdict = **request changes**.
 
 **Before you act:** [docs/command-rules.md](../../docs/command-rules.md) — do not invent missing tests/tools; do not mark N/A without evidence; do not recommend extra commands unless they apply.
+
+## End every turn (required)
+
+Print **Benchmark** last — always (rule **0.H**).
+
+```
+## Benchmark — /code-review
+| Metric | Value |
+|--------|-------|
+| Files read | |
+| Files changed | 0 |
+| Searches run | |
+| Findings count | |
+| Coverage of changes | |
+| Started | yyyy-MM-dd HH:mm:ss |
+| Ended | yyyy-MM-dd HH:mm:ss |
+| Duration | Xm Ys |
+| Model / mode | |
+| Tokens (this command) | <n from log for this command — omit if no row yet> |
+| Tokens (chat total) | <sum of all measured turns in log> |
+```
+
+Two token rows only (this command + chat total). Source: `token-usage-summarize --latest`. Never paste Usage Summary chat total as this command.

@@ -1,14 +1,63 @@
 ---
 mode: 'agent'
-description: 'Run this repo’s lint/format/test/build plus a fast dependency-advisory check. Report; fix or continue-despite-fail only after explicit yes.'
+description: 'Bare /quality-gate blocked by hook; run terminal script. Agent only on run it / done + paste.'
 ---
 
-# Quality gate — {{REPO_NAME}}
+# Quality gate - {{REPO_NAME}}
 
-Follow [`.cursor/commands/quality-gate.md`](../../.cursor/commands/quality-gate.md) and [docs/testing/validation-gate.md](../../docs/testing/validation-gate.md).
+**Separate from `/code-review`.** Real terminal scripts decide pass/fail. Ticket review is `/code-review`.
 
-**Separate from `/code-review`.** **Diff scope first:** `git diff --name-only {{PR_BASE}}...HEAD` — run only checks touched by changed paths; skip the rest (**out of scope**). Open `package.json` for script names. Run in-scope lint / format / test / build + dependency advisories when lockfiles changed (high/critical, **60s max**; timeout = skipped). Output a pass/fail table with a **Scope** row.
+Follow [validation-gate.md](../../docs/testing/validation-gate.md).
 
-If anything fails: print Preview of proposed fixes (**Will apply** vs skip) → **stop**. Edit only after **yes / apply / go**. Continue to `/code-review` with failures **only** if the user says so **explicitly** (“continue anyway” / “proceed with failures”). `yes` alone means fix, not waive. Do not invent Prettier, `sonar-scanner`, or Veracode. Do not patch `src/` to make tests pass unless the user approved that product fix.
+## Token-saving (automatic)
 
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md)
+**Bare `/quality-gate`** is blocked by `.cursor/hooks/token-usage-before-prompt.mjs` **before the model runs** (no history tax). The hook tells you to run:
+
+```powershell
+node .cursor/scripts/run-quality-gate.mjs --base {{PR_BASE}}
+```
+
+| You type | What happens |
+|----------|----------------|
+| `/quality-gate` | Hook blocks Agent; shows terminal command (~0 model tokens) |
+| `/quality-gate run it` | Agent may run (still pays chat history) |
+| `/quality-gate done` + paste output | Agent summarizes paste only (still pays history) |
+
+Prefer the IDE terminal. Use Agent only if you need interpretation.
+
+## When Agent is allowed
+
+**Exit codes win.** No essays. Do not invent pass/fail.
+
+1. If output was pasted -> report PASS/FAIL table from paste -> Benchmark -> stop  
+2. If user said `run it` -> run the script once -> report -> Benchmark -> stop  
+3. **PASS** -> `Next: /code-review`  
+4. **FAIL** -> Proposed fixes Preview -> stop (fix only after `yes`; waive only on explicit "continue anyway")
+
+After fixes: tell user to re-run the terminal script (or `/quality-gate run it`).
+
+## Diff scope
+
+Script includes committed + staged + unstaged + untracked vs `{{PR_BASE}}`.
+
+## Scripts - live `package.json`
+
+{{QUALITY_GATE_CHECKLIST}}
+
+## End every turn (required)
+
+```
+## Benchmark - /quality-gate
+| Metric | Value |
+|--------|-------|
+| Files read | |
+| Files changed | |
+| Searches run | |
+| Scripts run / pass-fail | hook-blocked / user-terminal / agent-ran + exit |
+| Started | yyyy-MM-dd HH:mm:ss |
+| Ended | yyyy-MM-dd HH:mm:ss |
+| Duration | Xm Ys |
+| Model / mode | |
+| Tokens (this command) | summarize --latest |
+| Tokens (chat total) | summarize --latest |
+```

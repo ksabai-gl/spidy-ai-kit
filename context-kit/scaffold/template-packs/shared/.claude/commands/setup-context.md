@@ -24,6 +24,8 @@ Print a status table: `AGENTS.md`, `.github/prompts/`, `.cursor/commands/`, `.cl
 
 Standard commands: `analyze-ticket`, `create-sdr`, `generate-code`, `code-review`, `refine-analysis`, `cross-repo-ticket`, `update-context`, `setup-context`, `create-pr`, `push-code`, `quality-gate`.
 
+**Copilot:** each Cursor command needs `.github/prompts/<name>.prompt.md` with the **full procedure** (not a "Follow `.cursor/commands`" stub). Also check `.github/copilot-instructions.md` + `.github/instructions/`.
+
 ## Step 3 — Preview (Will apply / Will skip)
 
 Print two tables and the exact scaffold command:

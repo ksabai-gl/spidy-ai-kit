@@ -70,16 +70,17 @@ Suggested: {{SKILLS_SUGGESTED}}
 | `/generate-unit-tests` | Unit (hooks / utils) |
 | `/generate-integration-tests` | Integration (component + MSW) |
 | {{GENERATE_E2E_COMMAND}} | E2e / browser automation |
-| `/quality-gate` | In-scope lint / test / build for **diff only**; report; **stop** if fail |
+| `/quality-gate` | Offer terminal script first; run only after `run it`; paste output; **stop** if fail |
 | `/code-review` | Review ticket files vs base (not lint/test) |
 | `/final-report` | Final ticket report after `/code-review` (includes review findings) |
 | `/push-code` | Analyze files, then push this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`) |
 | `/create-pr` | Open Bitbucket PR: feature branch → **{{PR_BASE}}** (does **not** merge) |
 | `/address-review` | Reviewer comments → **analyze first, stop**; fix only after approval. Re-run to re-verify |
 
-Same commands in **Cursor** (`.cursor/commands/`), **Claude** (`.claude/commands/`), **Copilot** (`.github/prompts/`).
+Same commands in **Cursor** (`.cursor/commands/`), **Claude** (`.claude/commands/`), **Copilot** (`.github/prompts/<name>.prompt.md` — **full procedure bodies**, same names as Cursor; plus [`.github/copilot-instructions.md`](.github/copilot-instructions.md) and [`.github/instructions/`](.github/instructions/)).
 
 - **AI guide:** [docs/ai-assisted-development.md](docs/ai-assisted-development.md)
 - **Commands (do / don’t):** [docs/commands.md](docs/commands.md)
 - **Testing / QA:** [docs/testing.md](docs/testing.md)
+- **Token usage:** [docs/testing/token-usage.md](docs/testing/token-usage.md)
 - **Validation gate:** [docs/testing/validation-gate.md](docs/testing/validation-gate.md)
