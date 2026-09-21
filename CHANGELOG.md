@@ -9,6 +9,7 @@ All notable changes to this kit are recorded here. Versions track the scaffold t
 
 - **Self-validation:** `context-kit/scaffold/lib/validate-kit.mjs` (`npm run validate` in `context-kit/scaffold/`) — checks that every template pack renders with no unresolved `{{VAR}}` placeholders, that JSON templates parse, and that `.cursor/commands`, `.claude/commands`, and `.github/prompts` stay in sync per pack.
 - **`/analyze-repo`** — no Jira. Understand a repo (stack, find a tab/component, deps, compare another **open** folder). Path-only asks intent first (`A/B/C`). Ticket keys still go to `/analyze-ticket`.
+- **Scaffold apply:** if an old skill *file* blocks a new skill *folder* (Windows `EEXIST` on mkdir), skip that file with a reason instead of crashing the whole run. `--force --confirm-overwrite` renames the file to `*.legacy` then writes `SKILL.md`.
 - **`/verify-ui`** — live UI verification loop: detects the repo's dev server / Storybook / served UI, checks the change actually renders, bounded to 3 fix cycles. N/A override for backend (`java-junit`) repos.
 - **`/commit`** — drafts and creates a Conventional Commit, with ticket-key detection from the branch name and git-hook timeout handling.
 - **`docs/context-authoring-standards.md`** — size limits and progressive-disclosure rules for `AGENTS.md` and kit docs, so generated context stays thin as a repo grows.
