@@ -12,7 +12,10 @@ export const LOG_FILE = path.join(USAGE_DIR, 'log.jsonl');
 /** Known kit slash commands — used to stamp the active command from the prompt. */
 export const KNOWN_COMMANDS = [
   'analyze-ticket',
+  'analyze-repo',
   'cross-repo-ticket',
+  'verify-ui',
+  'commit',
   'create-sdr',
   'refine-analysis',
   'update-context',

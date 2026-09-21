@@ -55,7 +55,7 @@ Print a short status table:
 | `skills-lock.json` | version X (kit is Y) |
 | Detected stack | Node / Maven / Gradle, framework hints |
 
-Standard commands to check for: `analyze-ticket`, `create-sdr`, `generate-code`, `code-review`, `refine-analysis`, `cross-repo-ticket`, `update-context`, `setup-context`, `create-pr`, `push-code`, `quality-gate`.
+Standard commands to check for: `analyze-ticket`, `analyze-repo`, `create-sdr`, `generate-code`, `code-review`, `refine-analysis`, `cross-repo-ticket`, `update-context`, `setup-context`, `create-pr`, `push-code`, `quality-gate`.
 
 **Copilot parity:** every `.cursor/commands/<name>.md` must have `.github/prompts/<name>.prompt.md` with the **same procedure body** (YAML frontmatter + full text). Reject `*-generator.prompt.md` leftovers (`e2e-test-generator`, `unit-test-generator`, `integration-test-generator`) - use Cursor-aligned names only.
 ## Step 3 - Plan (preview, do not apply yet)

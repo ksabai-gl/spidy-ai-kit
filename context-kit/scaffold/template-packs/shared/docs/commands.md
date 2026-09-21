@@ -25,6 +25,7 @@ Lasting repo rule (leads): `/update-context`.
 | Command | Input | Do | Donâ€™t |
 |---------|-------|----|--------|
 | `/analyze-ticket` | Jira key | Turn 1 **stop**; **Repos** table; Confluence link **or** search from Jira text; ask paste only if that fails | Write code; plan in Turn 1; invent a remote; crawl a space |
+| `/analyze-repo` | Repo path + optional question | Path-only → ask intent; then stack / matching paths / deps; compare only if other folder is **open** | Jira; write code; invent remotes; browse Bitbucket |
 | `/create-sdr` | Jira / PRD + open repos | Turn 1 evidence **stop**; Turn 2 full SDR from template after **yes** | Invent services/tables; write product code; skip codebase search |
 | `/cross-repo-ticket` | Jira + 2+ open folders | Turn 1 reading **stop**; then per repo: Scope + **Files to change** + merge order | One PR for two remotes; plan in Turn 1; edit any folder here |
 | `/refine-analysis` | v1 + corrections | User corrections win | Put one-ticket scope in `AGENTS.md` |

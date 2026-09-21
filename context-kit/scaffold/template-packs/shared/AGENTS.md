@@ -64,6 +64,7 @@ other two to match.
 | Command | Purpose |
 |---------|---------|
 | `/analyze-ticket` | Two turns: Jira + this repo + **Repos** table (this repo enough?); confirm; then Scope + plan after yes |
+| `/analyze-repo` | No Jira. Stack / find component / deps / compare **open** folders. Path-only → ask intent first |
 | `/create-sdr` | Two turns: analyze linked codebases; then Solution Design Record (TOC, C4, tables) |
 | `/cross-repo-ticket` | Same two turns; 2+ repos: one plan per repo, N PRs (producers first) |
 | `/refine-analysis` | Correct v1 analysis |

@@ -19,6 +19,7 @@ Follow [`docs/command-rules.md`](../../docs/command-rules.md) → **Output style
 ```
 Ticket flow (mandatory):
   /analyze-ticket   Read Jira, plan changes (no code)
+  /analyze-repo     No Jira. Stack, tabs, deps, compare open folders
   /generate-code    Apply previewed changes
   /quality-gate     Lint / test / build
   /code-review      DoD check vs diff
