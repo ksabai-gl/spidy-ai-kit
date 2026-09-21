@@ -83,13 +83,11 @@ This is a **backend** repo, so it is usually the **producer** in a multi-repo ti
 any BFF or SPA that calls it. One Bitbucket PR per repo, same Jira key on each. See
 [`/cross-repo-ticket`](.cursor/commands/cross-repo-ticket.md).
 
-## Skills (optional — not required for context)
+## Skills (auto-loaded capabilities, generated alongside this context)
 
-Suggested: {{SKILLS_SUGGESTED}}
+Detected for this stack: {{SKILLS_SUGGESTED}}
 
-```powershell
-{{SKILLS_INSTALL_CMD}}
-```
+{{SKILLS_TABLE}}
 
 ## Slash commands
 
@@ -103,9 +101,11 @@ Suggested: {{SKILLS_SUGGESTED}}
 | `/generate-unit-tests` | Unit — services / validators / mappers |
 | `/generate-integration-tests` | Integration — repository ↔ real database |
 | `/generate-e2e-tests` | **N/A here** — redirects to the SPA / host app |
+| `/verify-ui` | **N/A here** — no UI layer in this backend repo |
 | `/quality-gate` | Live `{{MANIFEST_FILE}}` goals/tasks; report; **stop** if fail |
 | `/code-review` | Review ticket files vs base (not lint/test) |
 | `/final-report` | Final ticket report after `/code-review` |
+| `/commit` | Draft + create a Conventional Commit (ticket key from branch name) |
 | `/push-code` | Analyze files, then push this feature branch |
 | `/create-pr` | Open Bitbucket PR: feature branch → **{{PR_BASE}}** (does **not** merge) |
 | `/address-review` | Reviewer comments → **analyze first, stop**; fix only after approval |
@@ -117,3 +117,4 @@ Same commands in **Cursor** (`.cursor/commands/`), **Claude** (`.claude/commands
 - **Testing / QA:** [docs/testing.md](docs/testing.md)
 - **JUnit notes:** [docs/testing/junit.md](docs/testing/junit.md)
 - **Validation gate:** [docs/testing/validation-gate.md](docs/testing/validation-gate.md)
+- **Context authoring standards:** [docs/context-authoring-standards.md](docs/context-authoring-standards.md)

@@ -68,13 +68,11 @@ Full: [docs/command-rules.md](docs/command-rules.md)
 10. **Crisp chat.** Tables and bullets only. Exact plan / preview / result.
 11. **One next step.** A command that **finished** ends with `Next: /<command>` + why.
 
-## Skills (optional — not required for context)
+## Skills (auto-loaded capabilities, generated alongside this context)
 
-Suggested: {{SKILLS_SUGGESTED}}
+Detected for this stack: {{SKILLS_SUGGESTED}}
 
-```powershell
-{{SKILLS_INSTALL_CMD}}
-```
+{{SKILLS_TABLE}}
 
 ## Slash commands
 
@@ -89,9 +87,11 @@ Suggested: {{SKILLS_SUGGESTED}}
 | `/generate-unit-tests` | **N/A here** — no test runner |
 | `/generate-integration-tests` | **N/A here** — no test runner |
 | `/generate-e2e-tests` | **N/A here** — manual browser verify only |
+| `/verify-ui` | Manual/MCP browser check that a UI change renders (bounded to 3 fix cycles) |
 | `/quality-gate` | Bundle + Docker for **diff only**; report; **stop** if fail |
 | `/code-review` | Review ticket files vs base (not lint/test) |
 | `/final-report` | Final ticket report after `/code-review` |
+| `/commit` | Draft + create a Conventional Commit (ticket key from branch name) |
 | `/push-code` | Analyze files, then push this feature branch |
 | `/create-pr` | Open Bitbucket PR: feature branch → **{{PR_BASE}}** (does **not** merge) |
 | `/address-review` | Reviewer comments → **analyze first, stop**; fix only after approval |
@@ -103,3 +103,4 @@ Same commands in **Cursor** (`.cursor/commands/`), **Claude** (`.claude/commands
 - **Testing / QA:** [docs/testing.md](docs/testing.md)
 - **Static admin notes:** [docs/testing/static-admin.md](docs/testing/static-admin.md)
 - **Validation gate:** [docs/testing/validation-gate.md](docs/testing/validation-gate.md)
+- **Context authoring standards:** [docs/context-authoring-standards.md](docs/context-authoring-standards.md)

@@ -79,9 +79,11 @@ Also tell the user: **Cursor Settings → Agents → Usage Summary → Always** 
 | `/generate-unit-tests` | Tests generated · Files under test (from diff) |
 | `/generate-integration-tests` | Tests generated · Files under test (from diff) |
 | `/generate-e2e-tests` | Tests generated · Specs added |
+| `/verify-ui` | URLs/stories checked · Cycles run (max 3) |
 | `/quality-gate` | Scripts run · Pass/fail count |
 | `/code-review` | Findings count · Coverage of changed files |
 | `/final-report` | Per-chat model/mode · tokens · duration · MCP used · files changed · commands this chat |
+| `/commit` | Files committed |
 | `/push-code` | Commits pushed · Files pushed |
 | `/create-pr` | PR URL · Base branch |
 | `/update-context` | Files edited · Rule added (one line) |
@@ -112,7 +114,7 @@ Change this list now. After **yes**, I do only the â€œWill applyâ€ rows
 ```
 
 `/analyze-ticket` Turn 1, `/cross-repo-ticket` Turn 1, `/code-review`, `/final-report`, and `/quality-gate` Turn 1 are chat-only â€” they still **stop** after the output (no edits). If the next turn would edit or push, that turn needs this Preview first.
-8. **Git.** Do not `git commit`, `git push`, create a branch, or open a PR until the user asked for that step in this chat. Propose the branch/PR first. **`/push-code`** analyzes files then pushes the feature branch (no unasked `.md`/kit). **`/create-pr`** opens the Bitbucket PR. Neither command **merges** `origin/{{PR_BASE}}` or merges the PR.
+8. **Git.** Do not `git commit`, `git push`, create a branch, or open a PR until the user asked for that step in this chat. Propose the branch/PR first. **`/commit`** drafts the message and stages/commits only after approval. **`/push-code`** analyzes files then pushes the feature branch (no unasked `.md`/kit). **`/create-pr`** opens the Bitbucket PR. None of these commands **merges** `origin/{{PR_BASE}}` or merges the PR.
 9. **Push vs PR.** `/push-code`: **analyze files first** (`git diff --name-only {{PR_BASE}}...HEAD`); refuse unasked `.md`, kit/context, reports, coverage, secrets; then fetch + `pull --ff-only` (this branch only) + `git push` (no `--force`). `/create-pr`: branch must already be on origin; create PR **feature branch â†’ {{PR_BASE}}**. Do not `git merge origin/{{PR_BASE}}` in either command. Stop on conflicts / ff-only failure. Do not force-push.
 10. **Scaffold / skills.** Do not run `--force` or `--overwrite-agents`. Do not add `-y` to `npx skills` unless the user asked. `--apply --force --confirm-overwrite` refreshes commands and **keeps** `AGENTS.md`.
 11. **Answer it yourself first; ask only when you really must.** Do not invent AC, Confluence, APIs, files, or tests â€” but do not stop at the first unknown either. Search **this repo** (similar feature, conventions, tests), **Jira** (description, AC, comments, links), then the **linked** Confluence page. Then: **answered** â†’ use it, cite the path; **assumable** (one option matches this repo's pattern and is cheap to change) â†’ **decide it**, say *â€œAssuming X, because `path` does it that wayâ€*, keep going; **must ask** (not derivable **and** a wrong choice changes behaviour, an API, data, permissions, or security) â†’ ask, then stop. **Ready: No needs a real question** â€” â€œnot fully clearâ€ is not one. Assumptions alone still mean **Ready: Yes**, listed so the user can correct one line.
@@ -141,10 +143,12 @@ Change this list now. After **yes**, I do only the â€œWill applyâ€ rows
 | `/generate-code` | `/generate-unit-tests` | No hooks/utils changed â†’ `/generate-integration-tests` |
 | `/generate-unit-tests` | `/generate-integration-tests` | No component/provider changed â†’ `/quality-gate` |
 | `/generate-integration-tests` | `/generate-e2e-tests` | No e2e runner in `{{MANIFEST_FILE}}` â†’ `/quality-gate` |
-| `/generate-e2e-tests` | `/quality-gate` | â€” |
+| `/generate-e2e-tests` | `/verify-ui` | No UI in this repo â†’ `/quality-gate` |
+| `/verify-ui` | `/quality-gate` | â€” |
 | `/quality-gate` **pass** (or waived) | `/code-review` | â€” |
 | `/code-review` | `/final-report` | â€” |
-| `/final-report` | `/push-code` | â€” |
+| `/final-report` | `/commit` | Already committed â†’ `/push-code` |
+| `/commit` | `/push-code` | â€” |
 | `/push-code` | `/create-pr` | â€” |
 | `/create-pr` | `/address-review` when reviewers comment | â€” |
 | `/address-review` fixes applied | `/push-code` | â€” |
