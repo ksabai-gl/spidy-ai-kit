@@ -72,7 +72,7 @@ If nothing matches: `none found` — one line why.
 
 ## Turn 2 — Full SDR (after `yes`)
 
-1. Emit the **full SDR markdown** following [docs/architecture/sdr.template.md](../../docs/architecture/sdr.template.md) section order.
+1. Emit the **full SDR markdown** in chat following [docs/architecture/sdr.template.md](../../docs/architecture/sdr.template.md) section order.
 2. Mermaid for C4/overview + sequence diagrams grounded in evidence from Turn 1.
 3. Fill governance checklists from evidence, or Unknown + question.
 4. End with:
@@ -83,7 +83,21 @@ If nothing matches: `none found` — one line why.
 | Ready for architecture review | Yes / No + one-line reason |
 | Next | `/analyze-ticket` or `/cross-repo-ticket` or `/generate-code` (one only) |
 
-5. Save under `docs/architecture/<ticket>-sdr.md` **only if the user asks**.
+5. **Always save both files** under `docs/architecture/` (create the folder if missing):
+
+| File | Path |
+|------|------|
+| Markdown | `docs/architecture/<TICKET>-sdr.md` |
+| PDF | `docs/architecture/<TICKET>-sdr.pdf` |
+
+Steps:
+1. Write the **same** SDR body to `docs/architecture/<TICKET>-sdr.md` (no chat-only copy left unsaved).
+2. Generate PDF:
+   ```powershell
+   node .cursor/scripts/md-to-pdf.mjs docs/architecture/<TICKET>-sdr.md
+   ```
+   (uses `npx md-to-pdf` on demand). If PDF generation fails: keep the `.md`, report the error, and tell the user they can print the `.md` to PDF — do not invent a PDF.
+3. Chat one-liner: `Saved docs/architecture/<TICKET>-sdr.md` (+ `.pdf` if written).
 
 ## Do not
 
@@ -91,6 +105,26 @@ If nothing matches: `none found` — one line why.
 - Invent files, repos, tables, or APIs.
 - Write product code or plan tests here.
 - Crawl Confluence spaces — use linked page or Jira text only (same as `/analyze-ticket`).
+- Skip saving the `.md` after Turn 2.
+
+## End every turn (required)
+
+Print **Benchmark** last (rule **0.H**).
+
+```
+## Benchmark — /create-sdr [Turn N]
+| Metric | Value |
+|--------|-------|
+| Files read | |
+| Files changed | |
+| Searches run | |
+| Started | yyyy-MM-dd HH:mm:ss |
+| Ended | yyyy-MM-dd HH:mm:ss |
+| Duration | Xm Ys |
+| Model / mode | |
+| Tokens (this command) | |
+| Tokens (chat total) | |
+```
 
 ## Inputs
 
