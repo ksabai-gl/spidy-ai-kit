@@ -1,10 +1,14 @@
 ---
 mode: 'agent'
-description: 'N/A for static Makefile+Docker repos — manual browser verify unless Playwright/Cypress exists.'
+description: 'N/A for static Makefile+Docker repos - manual browser verify unless Playwright/Cypress exists.'
 ---
 
-# Generate e2e tests — {{REPO_NAME}}
+# Generate e2e tests - {{REPO_NAME}}
 
-Follow [`.cursor/commands/generate-e2e-tests.md`](../../.cursor/commands/generate-e2e-tests.md).
+**N/A here** - no Playwright, Cypress, or Selenium in this repo.
 
-**N/A here** unless an e2e runner exists — stop with evidence.
+**Before you act:** Search for `playwright.config.*`, `cypress.config.*`, or e2e folders.
+If none exist, **stop** with evidence. Do **not** invent a browser runner.
+
+For admin UI changes, use **manual browser verify** after `{{BUNDLE_CMD}}` and `{{DOCKER_UP_CMD}}`.
+Full journey e2e belongs in the **host SPA** if one exists.

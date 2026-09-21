@@ -33,9 +33,9 @@ Lasting repo rule (leads): `/update-context`.
 | `/generate-unit-tests` | Changed hooks/utils | Propose tests, **stop**, then write after yes | Patch `src/` to go green |
 | `/generate-integration-tests` | Changed UI/provider | Propose tests, **stop**, then write after yes | Mix with unit command |
 | `/generate-e2e-tests` | Flow + existing runner | Propose specs, **stop**, then write after yes | Invent Playwright |
-| `/quality-gate` | This repoâ€™s `{{MANIFEST_FILE}}` | Re-read scripts; run lint/test/build + dependency advisories (60s max); table; **stop** if fail; fix after yes **or** explicit continue-despite-fail | Invent Prettier/`sonar-scanner`/Veracode; mix with `/code-review`; stall on audit; fix or continue in Turn 1 |
+| `/quality-gate` | This repo’s `{{MANIFEST_FILE}}` + `.cursor/scripts/run-quality-gate.mjs` | Run in **terminal**; paste output; **stop** if fail; fix after yes **or** explicit waive | Invent tools; judge pass/fail without running; mix with `/code-review`; stall on audit |
 | `/code-review` | Diff vs base | Findings `file:line` vs `AGENTS.md`; gate passed **or** explicit waive | Run lint/test here; treat this command as a waive; patch files in the same turn |
-| `/final-report` | Measured test output | Named leftovers | Invent tokens / % |
+| `/final-report` | Measured test output + `token-usage-summarize.mjs` when log has counts | Named leftovers | Invent tokens / % |
 | `/push-code` | Current feature branch | File table + draft push, **stop**, then fetch + `pull --ff-only` + `git push` after yes | Merge `{{PR_BASE}}`; `--force`; push from `{{PR_BASE}}`; unasked `.md` / kit / reports |
 | `/create-pr` | Feature branch already on origin | Draft PR, **stop**, gate passed **or** explicit waive, then create Bitbucket PR after yes | Merge `{{PR_BASE}}` or the PR; invent CI jobs; mix kit files; `gh`; create while on `{{PR_BASE}}` |
 | `/address-review` | PR URL + pasted comments | Classify valid/invalid; **stop**; fix after yes | Implement every comment; apply a bad suggestion; auto-push |

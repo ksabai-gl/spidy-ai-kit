@@ -1,16 +1,97 @@
 ---
 mode: 'agent'
-description: 'Final ticket report â€” summary, coverage, leftovers, PR ready. No code.'
+description: 'Final ticket report - summary, coverage, leftovers, PR ready. No code.'
 ---
 
-# Final report â€” {{REPO_NAME}}
+# Final report - {{REPO_NAME}}
 
-Follow [`.cursor/commands/final-report.md`](../../.cursor/commands/final-report.md) and [`AGENTS.md`](../../AGENTS.md).
+No file edits unless the user asks to save the report. Do not `git commit` or `git push`.
 
-Produce a **final ticket report**. No code. Not a postmortem.
+**Not a postmortem** (those are for incidents). This is the shareable delivery record before `/create-pr`.
 
-After tests, `/quality-gate`, **and** `/code-review`. Then `/push-code` then `/create-pr`.
+## When to use
 
-Required sections: Summary, Scope delivered, Changes, Tests / validation, Metrics (actual numbers only — [docs/testing/quality-report.md](../../docs/testing/quality-report.md)), **Usage this chat** (per-chat Benchmark + https://cursor.com/dashboard/usage — do not invent tokens), **Code review** (from the review that already ran — omit if skipped; do not paste the checklist), Risks / follow-ups, Ready for PR. Save `docs/reports/` for sharing.
+After `/generate-code` + tests (and e2e if this repo has them) **and** `/code-review`.
 
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md) â€” only mark a test layer N/A if you checked this repo (cite path or `{{MANIFEST_FILE}}`). Do not list leftover commands that do not apply.
+Order: tests -> `/code-review` -> **`/final-report`** -> `/create-pr`.
+
+## Output (required)
+
+```markdown
+# Final report - <TICKET>
+
+## Summary
+One paragraph: problem -> change -> result.
+
+## Scope delivered
+- IN SCOPE done: …
+- LIMITED leftover: … (e.g. host SPA)
+- OUT OF SCOPE (untouched): …
+
+## Changes
+| File | What |
+
+## Tests / validation
+| Layer | Evidence | Result |
+| Unit | path + coverage % | pass/fail |
+| Component | path | pass/fail |
+| E2e | path or N/A | |
+| Lint / build | commands | pass/fail |
+| Manual QA | steps or N/A | |
+
+## Metrics
+Follow [docs/testing/quality-report.md](../../docs/testing/quality-report.md) - **actual** tables/charts only. Save `docs/reports/` so others can share it. No dummy numbers. No PDF library.
+
+**Token usage by command (preferred):** run `node .cursor/hooks/token-usage-summarize.mjs` and paste the table (see [docs/testing/token-usage.md](../../docs/testing/token-usage.md)). If the log has no measured token fields, **omit** that table - do not invent.
+
+## Usage this chat (per chat - not per command)
+This Agent thread only. Do **not** invent tokens or durations.
+
+**Duration this chat** = sum of each command Benchmark **Duration** in this chat (only rows with Started + Ended). List each command; if a command has `not measured`, exclude it from the sum and say so.
+
+```
+## Benchmark - this chat
+| Metric              | Value |
+|---------------------|-------|
+| Model / mode        | Auto / Claude / Grok / … (if switched: `Auto -> Claude`) |
+| Commands this chat  | e.g. analyze-ticket T1, generate-code, quality-gate |
+| MCP used            | Jira / Confluence / Figma / none (only what this chat called) |
+| Files changed       | unique paths written this chat |
+| Approval stops      | how many preview -> yes waits |
+| First started       | earliest Started in this chat |
+| Last ended          | this /final-report Ended |
+| Duration this chat  | sum of measured command Durations (Xm Ys) |
+| Tokens              | <sum for this chat - omit if unmeasured> |
+
+### Per command (from this chat's Benchmarks + hook log)
+| Command | Model / mode | Duration | Tokens |
+|---------|--------------|----------|-------:|
+| /analyze-ticket T1 | Auto | 1m 20s | 12800 |
+| /generate-code | Auto | 4m 02s | 47000 |
+| **Total** | | **5m 22s** | **59800** |
+```
+
+**Model / mode:** Only if this session showed it; else `not shown`. Never guess.
+
+**Tokens:** one number per row (`total_tokens` from `token-usage-summarize` or Usage Summary). No input/output/cache breakdown. No Usage URL in the table.
+
+## Code review
+Required **if** `/code-review` ran this session (it should have). Include:
+- Date + scope (`git diff` paths vs base - ticket files only)
+- Verdict (Approve / Request changes)
+- Findings with `file:line` (only real items)
+- High-signal repo checks you actually ran (`'test-utils'`, MSW, public vs internal, …)
+
+Do **not** paste `final-code-review-checklist.md` (that file is the review prompt, not the report).
+If `/code-review` was skipped, **omit this section** - do not write N/A or invent findings.
+
+## Risks / follow-ups
+- …
+
+## Ready for PR
+Yes | No - blockers: … (use the code-review verdict)
+```
+
+Ground in git diff + test output + the review that already ran. Mark guesses `[INFERRED - CONFIRM]`.
+
+**Before you act:** [docs/command-rules.md](../../docs/command-rules.md) - only mark a test layer N/A if you checked this repo and this ticket (cite path or "no e2e in package.json"). Do not list leftover commands that do not apply.

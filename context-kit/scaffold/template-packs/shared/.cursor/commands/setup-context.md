@@ -40,8 +40,11 @@ Print a short status table:
 | Item | State |
 |------|-------|
 | `AGENTS.md` | present / missing / customised |
-| `.github/prompts/` | N files present, list missing standard commands |
+| `.github/prompts/` | N files present, list missing standard commands; **flag stubs** that only say "Follow `.cursor/commands/`" without the full procedure |
+| `.github/copilot-instructions.md` | present / missing / customised |
+| `.github/instructions/` | present (path-scoped) / missing |
 | `.cursor/commands/` | N files present, list missing |
+| `.cursor/hooks.json` | present (token-usage hooks) / missing |
 | `.claude/commands/` | N files present, list missing |
 | `docs/command-rules.md` | present / missing |
 | `skills-lock.json` | version X (kit is Y) |
@@ -49,6 +52,7 @@ Print a short status table:
 
 Standard commands to check for: `analyze-ticket`, `create-sdr`, `generate-code`, `code-review`, `refine-analysis`, `cross-repo-ticket`, `update-context`, `setup-context`, `create-pr`, `push-code`, `quality-gate`.
 
+**Copilot parity:** every `.cursor/commands/<name>.md` must have `.github/prompts/<name>.prompt.md` with the **same procedure body** (YAML frontmatter + full text). Reject `*-generator.prompt.md` leftovers (`e2e-test-generator`, `unit-test-generator`, `integration-test-generator`) — use Cursor-aligned names only.
 ## Step 3 — Plan (preview, do not apply yet)
 
 Print a **Will apply** table + a **Will skip** table:

@@ -3,7 +3,8 @@
 Detect repo stack and generate **AI context files** (dev + QA validation) for **any** frontend project.
 
 > **Kit repo:** `ai-kit` — clone once, run against any repo.  
-> **Org examples:** [../../examples/](../../examples/) (optional)
+> **Org examples:** [../../examples/](../../examples/) (optional)  
+> **Copilot parity:** `.github/prompts/<name>.prompt.md` must contain the **full** Cursor command body (not a stub). After editing `.cursor/commands/`, run `.\sync-copilot-prompts-from-cursor.ps1` in this folder (or re-scaffold packs).
 
 ---
 

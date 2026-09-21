@@ -3,11 +3,18 @@ mode: 'agent'
 description: 'Update lasting repo AI context (AGENTS.md + Copilot mirrors). Leads only.'
 ---
 
-# Update context — {{REPO_NAME}}
+# Update context - {{REPO_NAME}}
 
-Follow [`.cursor/commands/update-context.md`](../../.cursor/commands/update-context.md).
+Lasting repo rules only. Follow `ai-kit/context-kit/prompts/update-existing-context.md` (path relative to where you cloned the kit).
 
-- Update **`AGENTS.md` first**, then Copilot mirrors
-- Minimal diff
-- Not for one-ticket scope (use refine-analysis)
-- [docs/command-rules.md](../../docs/command-rules.md): do not invent files or tools that are not in this repo. **HARD GATE:** Preview files (**Will apply** vs **Will ignore**) → **stop** → edit only “Will apply” after **yes / apply / go**.
+**HARD GATE:** Print the Preview (context files **Will apply** vs **Will ignore**) -> **stop**. Edit only the "Will apply" rows after **yes / apply / go**. Calling this command is **not** permission.
+
+If you are in another command and notice a lasting convention: **ask** "May I run `/update-context`?" Do not edit `AGENTS.md` from `/generate-code` or a ticket plan.
+
+**After yes:** update `AGENTS.md` first, then Copilot mirrors. Then say: later `/generate-code` / tests / review **must re-read** this `AGENTS.md`.
+
+**Before you act:** [docs/command-rules.md](../../docs/command-rules.md) - lasting rule only; no Jira id; do not invent files.
+
+## What changed
+
+<!-- describe -->

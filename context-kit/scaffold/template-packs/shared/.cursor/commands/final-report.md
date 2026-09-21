@@ -35,12 +35,14 @@ One paragraph: problem → change → result.
 | Manual QA | steps or N/A | |
 
 ## Metrics
-Follow [docs/testing/quality-report.md](../../docs/testing/quality-report.md) — **actual** tables/charts only. Omit tokens unless the user pasted a count from Cursor Usage. Save `docs/reports/` so others can share it. No dummy numbers. No PDF library.
+Follow [docs/testing/quality-report.md](../../docs/testing/quality-report.md) — **actual** tables/charts only. Save `docs/reports/` so others can share it. No dummy numbers. No PDF library.
+
+**Token usage by command (preferred):** run `node .cursor/hooks/token-usage-summarize.mjs` and paste the table (see [docs/testing/token-usage.md](../../docs/testing/token-usage.md)). If the log has no measured token fields, **omit** that table — do not invent.
 
 ## Usage this chat (per chat — not per command)
-This Agent thread only. One ticket should stay in **one chat**. Do **not** invent tokens or durations.
+This Agent thread only. Do **not** invent tokens or durations.
 
-**Duration this chat** = sum of each command Benchmark **Duration** in this chat (only rows with Started + Ended). List each command; if a command has `not measured`, exclude it from the sum and say so. Do not use a guessed wall-clock instead of the sum.
+**Duration this chat** = sum of each command Benchmark **Duration** in this chat (only rows with Started + Ended). List each command; if a command has `not measured`, exclude it from the sum and say so.
 
 ```
 ## Benchmark — this chat
@@ -54,20 +56,19 @@ This Agent thread only. One ticket should stay in **one chat**. Do **not** inven
 | First started       | earliest Started in this chat |
 | Last ended          | this /final-report Ended |
 | Duration this chat  | sum of measured command Durations (Xm Ys) |
-| Tokens this chat    | _paste from Cursor Usage Summary for this chat_ |
-| Usage               | https://cursor.com/dashboard/usage |
+| Tokens              | <sum for this chat — omit if unmeasured> |
 
-### Per command (from this chat’s Benchmarks)
+### Per command (from this chat’s Benchmarks + hook log)
 | Command | Model / mode | Duration | Tokens |
-|---------|--------------|----------|--------|
-| /analyze-ticket T1 | Auto | 1m 20s | _paste_ |
-| /generate-code | Auto | 4m 02s | _paste_ |
-| **Total** | | **5m 22s** | _paste chat total_ |
+|---------|--------------|----------|-------:|
+| /analyze-ticket T1 | Auto | 1m 20s | 12800 |
+| /generate-code | Auto | 4m 02s | 47000 |
+| **Total** | | **5m 22s** | **59800** |
 ```
 
-**Model / mode:** Only if this session showed it; else `not shown — check model picker or https://cursor.com/dashboard/usage`. Never guess Auto vs Claude vs Grok.
+**Model / mode:** Only if this session showed it; else `not shown`. Never guess.
 
-Settings: **Cursor Settings → Agents → Usage Summary → Always**. Paste the **chat total** into Tokens.
+**Tokens:** one number per command from the log (`Tokens (this command)`); table **Total** = **Tokens (chat total)**. No Usage URL. Run `node .cursor/hooks/token-usage-summarize.mjs`.
 
 ## Code review
 Required **if** `/code-review` ran this session (it should have). Include:

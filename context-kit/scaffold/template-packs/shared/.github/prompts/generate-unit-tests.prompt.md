@@ -1,19 +1,94 @@
 ---
 mode: 'agent'
-description: 'Unit tests only — hooks/utils. Not integration. Not e2e.'
+description: 'Unit tests; offer run-tests script; confirm before agent run.'
 ---
 
-# Generate unit tests — {{REPO_NAME}}
+# Generate unit tests - {{REPO_NAME}}
 
-Follow [`.cursor/commands/generate-unit-tests.md`](../../.cursor/commands/generate-unit-tests.md).
+**Unit tests only** - hooks, utils, pure functions. **Not** UI trees. **Not** e2e.
 
-**HARD GATE:** Print Preview (which tests **Will apply** vs **Will ignore**) → **stop** → write only “Will apply” after **yes / apply / go**.
+Import: **{{TEST_IMPORT}}**. Run: `{{UNIT_TEST_CMD}}`
 
-- **{{UNIT_TEST_RUNNER}}** in `src/`
-- Import from **{{TEST_IMPORT}}**
-- Run: `{{UNIT_TEST_CMD}}`
-- **Do not** write full-component/provider tests here (that is `/generate-integration-tests` — only if this ticket changed wired UI)
-- **Do not** write browser tests here. Mention `/generate-e2e-tests` **only if** this repo has an e2e runner (`package.json`)
-- If no new/changed unit: cite what you checked and stop — do not invent tests or skip with N/A without evidence
-- If a new test **fails against existing production code**: keep the failure, add it to the report. Do **not** change `src/` (except the new test files), weaken assertions, or `.skip` to go green.
-- End with [docs/testing/quality-report.md](../../docs/testing/quality-report.md) — do not invent time/token/coverage numbers.
+**HARD GATE:** Preview -> **stop** -> write only after `yes / apply / go`.
+
+## Token budget (hard - do not ignore)
+
+Your last turns showed ~150k-370k **input** mostly from **chat history + over-reading**. Follow this every run:
+
+| Rule | Limit |
+|------|------:|
+| Production files to **Read** | **≤ 5** (only from diff/test-scope) |
+| Sibling test files to Read (for pattern) | **≤ 2** |
+| Do **not** re-read | Whole `command-rules.md` / Jira / Confluence / whole `src/` - **except** always print **Benchmark** at the end (footer below) |
+| Do **not** re-explore | Broad codebase search "for ideas" |
+| Pass/fail | **Terminal only** - never invent |
+
+**Allowed inputs (in order):**
+
+1. `docs/reports/<TICKET>-test-scope.md` if present (preferred)
+2. Else `git diff --name-only {{PR_BASE}}...HEAD` -> filter hooks/utils/pure functions only
+3. `docs/reports/<TICKET>-plan.md` **Files to change** row (paths only)
+4. Root `AGENTS.md` - only if needed for test import / runner name (skim)
+
+If **no** unit-testable paths -> say what you checked -> **stop**. Do not invent tests.
+
+## Turns
+
+### Turn 1 - Preview (chat only)
+
+Print only:
+
+| Section | Content |
+|---------|---------|
+| Will apply | test file path · target unit path · assertions (≤ 5 bullets total) |
+| Will skip | path · why |
+| Reads this turn | exact file list (must be ≤ 7) |
+
+**Stop.** Wait for `yes`.
+
+### Turn 2 - Apply
+
+Write **only** Will apply test files. No `src/` patches to go green.
+
+### Turn 3 - Run tests (offer first - do not auto-run)
+
+Print the command, then **stop** (same token-saving pattern as `/quality-gate`):
+
+```powershell
+node .cursor/scripts/run-tests.mjs --files <new-test-paths...>
+```
+
+Reply **done** + paste output, or **run it** for the Agent to execute.
+
+After output: exit code = result. Fill [quality-report.md](../../docs/testing/quality-report.md) from that paste only.
+
+`Next: /generate-integration-tests` (if components changed) else `/quality-gate`.
+
+## Do not
+
+- Open files outside the Reads list from Turn 1
+- Duplicate assertions already next to the same unit
+- Paste or re-summarize the whole ticket
+- Mix integration/e2e into this command
+
+## End every turn (required)
+
+Print **Benchmark** last - always (rule **0.H**). Even on preview/stop turns.
+
+```
+## Benchmark - /generate-unit-tests
+| Metric | Value |
+|--------|-------|
+| Files read | |
+| Files changed | |
+| Searches run | |
+| Tests generated | |
+| Started | yyyy-MM-dd HH:mm:ss |
+| Ended | yyyy-MM-dd HH:mm:ss |
+| Duration | Xm Ys |
+| Model / mode | |
+| Tokens (this command) | <n from log for this command - omit if no row yet> |
+| Tokens (chat total) | <sum of all measured turns in log> |
+```
+
+Two token rows only (this command + chat total). Source: `token-usage-summarize --latest`. Never paste Usage Summary chat total as this command. See [docs/command-rules.md](../../docs/command-rules.md) -> Benchmark block.

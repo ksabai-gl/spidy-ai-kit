@@ -27,18 +27,27 @@ Rules 0.A–0.H apply to **every** command. They exist to save tokens, cut hallu
 
 | # | Rule | What it means in practice |
 |---|---|---|
-| **0.A** | **Changed files only — tests** | `/generate-unit-tests` and `/generate-integration-tests` write tests **only for files in `git diff --name-only {{PR_BASE}}...HEAD`**. No tests for untouched code. |
+| **0.A** | **Changed files only — tests** | `/generate-unit-tests` and `/generate-integration-tests` write tests **only for files in `git diff --name-only {{PR_BASE}}...HEAD`** (or `docs/reports/<TICKET>-test-scope.md`). No tests for untouched code. **Read caps:** unit ≤ 5 prod files; integration ≤ 4. Prefer test-scope file over re-exploring. |
 | **0.B** | **Changed files only — coverage** | Coverage check in `/code-review` and `/quality-gate` reports coverage of **changed files only**, not the whole repo. Threshold from `sdlc.config.json` (`coverage_min_pct`, default 80). |
 | **0.C** | **Changed files only — run tests** | Run the runner scoped to changed test files (e.g. `vitest run <files>`, `jest <files>`), not the full suite, unless the user explicitly says "run all". |
 | **0.D** | **User input is authoritative** | If the user provides a fact, path, correction, or answer in chat, **start from that** — do not re-search to "verify". Cite it back once, then continue. |
 | **0.E** | **No duplicate searches (anti-loop)** | Do not repeat a search you already ran in this session. Cache mentally: `manifest read`, `folders listed`, `AGENTS.md read`, `jira read`. If a lookup was inconclusive once, **ask** — do not retry the same query. |
 | **0.F** | **Answer questions directly** | If the user asks a plain question mid-command, answer it in 1–3 lines **first**, then resume the command. Do not force them through the command template to get a straight answer. |
 | **0.G** | **Anti-hallucination default** | Prefer "I don't have that — is it X or Y?" over inventing. Never fabricate Jira AC, file paths, APIs, coverage numbers, or lint output. Every number in a report must come from a real command run. |
-| **0.H** | **Every command declares a benchmark** | Every command reports a small **Benchmark** block so the user sees cost & effort. See "Benchmark block" below. |
+| **0.H** | **Every command declares a benchmark** | Print the **Benchmark** table at the **end of every turn** (including preview/stop). Required even if the command says not to re-read all of `command-rules.md`. Commands that omit Benchmark are incomplete. |
+
+### Terminal scripts — offer first (token-saving)
+
+Applies to `/quality-gate`, `/generate-unit-tests` Turn 3, `/generate-integration-tests` Turn 3 (and any command that only needs a Node/git script).
+
+1. **Kit hook (automatic):** bare `/quality-gate` is **blocked** in `beforeSubmitPrompt` so the model is **not** called (no history tax). The hook shows the terminal command. See `.cursor/hooks/token-usage-before-prompt.mjs`.
+2. **If the Agent does run** (user said `run it` or pasted output): print the exact script → prefer user terminal; only Agent-run after **`run it`**.
+3. If they paste output (**`done`**): use that — do not re-run.
+4. Why: Agent turns re-send chat history (100k–300k+ tokens) even for a 4s script; IDE terminal + hook block = **~0** model tokens for bare gate.
 
 ### Benchmark block (required — end of each command)
 
-Print at the very end of every command output. Keep it to these fields only. Do **not** invent token counts or durations (rule 0.G). Cursor does not give billed tokens to the command — always include the usage **link**; leave Tokens blank unless the user already pasted a number.
+Print at the very end of every command output. Keep it to these fields only. Do **not** invent token counts or durations (rule 0.G).
 
 Every slash command (including `/analyze-ticket` Turn 1 / Turn 2) uses this **per-command** block. `/final-report` **also** prints a **per-chat** rollup (whole Agent thread). See that command.
 
@@ -50,24 +59,46 @@ Every slash command (including `/analyze-ticket` Turn 1 / Turn 2) uses this **pe
 4. Waiting for the user (preview / yes) is **not** included: if you stopped for approval, Duration is only the work **this turn** (stamp Started when that turn begins).
 5. Never write `~2 min` or a round guess. If Started was missed, Duration = `not measured` — do not invent.
 
+**Tokens — two rows max, numbers only (no link, no input/output/cache split).**
+
+| Row | Meaning | Source |
+|-----|---------|--------|
+| **Tokens (this command)** | **This Agent turn only** — model `input + output` from the stop hook for `/<command>` | `.cursor/token-usage/log.jsonl` latest row for that command |
+| **Tokens (chat total)** | Sum of every measured turn in the log so far (must be **≥** this command) | Same log, all rows |
+
+```powershell
+node .cursor/hooks/token-usage-summarize.mjs --command /<command-name> --latest
+```
+
+**Paste those two lines exactly.** Do not invent. Do not use Cursor Usage Summary as “this command.”
+
+**Important — why a 5s `/quality-gate` can still show ~200k+ Tokens (this command):**  
+Model tokens ≠ wall-clock work. Even with **0 files read** and “nothing to gate”, Cursor still sends **this chat’s history + rules** as **input** for that turn. The terminal script uses **0** model tokens; the big number is almost always **history tax**. To lower it: shorter chat / plan-file handoff / fresh chat for gate.
+
+**Sanity checks (if either fails, re-run summarize — do not keep the number):**
+
+1. **Tokens (chat total)** ≥ **Tokens (this command)**  
+2. After the next command, **chat total** should go **up** (or stay equal), never randomly jump down vs the previous Benchmark’s chat total unless the log was cleared  
+3. Number must match the log JSON `total_tokens` (input+output) for that command’s latest row — not a guessed Usage panel figure
+
 ```
 ## Benchmark — /<command-name> [Turn N if multi-turn]
-| Metric           | Value |
-|------------------|-------|
-| Files read       | <count> |
-| Files changed    | <count> (0 if chat-only) |
-| Searches run     | <count> |
-| Started          | yyyy-MM-dd HH:mm:ss |
-| Ended            | yyyy-MM-dd HH:mm:ss |
-| Duration         | Xm Ys  (Ended − Started) |
-| Model / mode     | Auto / Claude / Grok / … — only if this session showed it |
-| Tokens (billed)  | _paste from Cursor Usage_ |
-| Usage            | https://cursor.com/dashboard/usage |
+| Metric              | Value |
+|---------------------|-------|
+| Files read          | <count> |
+| Files changed       | <count> (0 if chat-only) |
+| Searches run        | <count> |
+| Tests generated     | <count> (test commands only) |
+| Coverage of changes | <pct> (code-review/gate only) |
+| Started             | yyyy-MM-dd HH:mm:ss |
+| Ended               | yyyy-MM-dd HH:mm:ss |
+| Duration            | Xm Ys  (Ended − Started) |
+| Model / mode        | Auto / Claude / Grok / … — only if this session showed it |
+| Tokens (this command) | <n>  (omit if no log row yet) |
+| Tokens (chat total) | <n>  (omit if log empty) |
 ```
 
 **Model / mode:** Print the name this turn actually ran as (Cursor model picker: Auto, Composer, Claude, Grok, GPT, …). If it is not shown in this session, write `not shown — check model picker or dashboard`. Never guess. If the user switched models mid-chat, say the one **this command** used.
-
-Also tell the user: **Cursor Settings → Agents → Usage Summary → Always** (this chat). Copy the latest request after this command into **Tokens** if they need a per-turn number.
 
 **Per-command minimums:**
 
@@ -80,9 +111,9 @@ Also tell the user: **Cursor Settings → Agents → Usage Summary → Always** 
 | `/generate-integration-tests` | Tests generated · Files under test (from diff) |
 | `/generate-e2e-tests` | Tests generated · Specs added |
 | `/verify-ui` | URLs/stories checked · Cycles run (max 3) |
-| `/quality-gate` | Scripts run · Pass/fail count |
+| `/quality-gate` | Scripts run · Pass/fail count (**from terminal exit codes**; offer script first) |
 | `/code-review` | Findings count · Coverage of changed files |
-| `/final-report` | Per-chat model/mode · tokens · duration · MCP used · files changed · commands this chat |
+| `/final-report` | Per-chat model/mode · duration · MCP · files changed · commands · token roll-up (hook log and/or Usage paste) |
 | `/commit` | Files committed |
 | `/push-code` | Commits pushed · Files pushed |
 | `/create-pr` | PR URL · Base branch |
@@ -158,15 +189,17 @@ Change this list now. After **yes**, I do only the â€œWill applyâ€ rows
 | Kit templates out of date (fleet) | `/sync-context-all` | â€” |
 | Lost / need overview | `/help` (read-only, no gate, no follow-up) | â€” |
 
-**Analysis-only (chat is the output â€” still no product code):** `/analyze-ticket`, `/create-sdr`, `/cross-repo-ticket`, `/refine-analysis`, `/code-review`, `/final-report` (write `docs/reports/` or `docs/architecture/` only if the user asks to save). `/quality-gate` Turn 1 runs scripts and reports â€” still **no file edits**.
+**Analysis-only (chat is the output â€” still no product code):** `/analyze-ticket`, `/cross-repo-ticket`, `/refine-analysis`, `/code-review`, `/final-report` (write `docs/reports/` only if the user asks to save, except as noted). **Exceptions that must write docs:** `/analyze-ticket` Turn 2 **Ready: Yes** → `docs/reports/<TICKET>-plan.md`; `/create-sdr` Turn 2 → `docs/architecture/<TICKET>-sdr.md` **and** `.pdf` (via `md-to-pdf.mjs`). `/quality-gate` Turn 1 runs scripts and reports â€” still **no product file edits**.
 
-**Two-turn reading (still no product code):** `/analyze-ticket` Turn 1 = Jira **headline + description** + **this repo** (real paths) + **type** + **Repos** table (`this repo enough` or **named** remotes + evidence from Jira/AGENTS). Confluence only if Jira is not enough. If still blocked: **ask**, **stop**. **Confirm** before Turn 2. No false AC, no invented files or remotes. **Turn 2** = Scope + **Files to change** table (Repo | File | Change | Why) + plan after **yes**. `/refine-analysis` if the plan is wrong.
+**Two-turn reading (still no product code):** `/analyze-ticket` Turn 1 = Jira **headline + description** + **this repo** (real paths) + **type** + **Repos** table (`this repo enough` or **named** remotes + evidence from Jira/AGENTS). Confluence only if Jira is not enough. If still blocked: **ask**, **stop**. **Confirm** before Turn 2. No false AC, no invented files or remotes. **Turn 2** = Scope + **Files to change** table (Repo | File | Change | Why) + plan after **yes**, then save the plan file. `/refine-analysis` if the plan is wrong (overwrite the same plan file).
+
+**Fresh chat vs tokens:** Long threads re-send history every turn (large `input_tokens`). Prefer: finish analyze → plan file saved → **new chat** → `/generate-code` reads `docs/reports/<TICKET>-plan.md` only. Do **not** re-run full Jira/repo exploration when that file exists.
 
 **Files to change (Turn 2 of `/analyze-ticket` and `/cross-repo-ticket`):** every proposed file is listed with **which repo owns it**, the change (edit / new / test), and why. **This** repo: paths that exist. **Dependent** repos: **suggested only** â€” no edit, and `folder not open â€” confirm path` if it is not in the workspace. Both commands are **chat only**: nothing is created or edited until `/generate-code` runs **in the owning repo** after that repo is **Ready: Yes** and the user says yes there.
 
 **Must stop for approval:** Print the **Preview** (will apply vs will ignore), then wait. `/analyze-ticket` Turn 1, `/create-sdr` Turn 1, `/cross-repo-ticket` Turn 1, `/generate-code`, `/generate-unit-tests`, `/generate-integration-tests`, `/generate-e2e-tests`, `/quality-gate` (if any check failed â€” propose fixes, wait; continue despite fail **only** on explicit waive), `/update-context`, `/push-code`, `/create-pr`, `/address-review`. Also stop before: new git branch, commit, push, Bitbucket PR, scaffold `--force`, `npx skills -y`. The user may change the Preview list **before** yes. Reviewer comments and suggested patches can be **wrong** â€” classify first, then wait.
 
-**Reports:** only actual results from this run. Omit unmeasured metrics (including token usage if the tool did not show a count). No sample charts or placeholder tables. If the user asks to save, write markdown under `docs/reports/`. `/quality-gate` before `/code-review` (separate commands). `/final-report` runs **after** `/code-review` and includes that reviewâ€™s findings â€” do not paste the code-review checklist; omit the review section if `/code-review` was not run.
+**Reports:** only actual results from this run. Omit unmeasured metrics. For tokens: use `.cursor/token-usage/log.jsonl` via `token-usage-summarize.mjs`, or a count the host UI showed — never invent. See [testing/token-usage.md](testing/token-usage.md). No sample charts or placeholder tables. If the user asks to save, write markdown under `docs/reports/`. `/quality-gate` before `/code-review` (separate commands). `/final-report` runs **after** `/code-review` and includes that review’s findings — do not paste the code-review checklist; omit the review section if `/code-review` was not run.
 
 **Wrong:** long essays, recap of command-rules, or extra â€œcontextâ€ the user did not ask for.  
 **Wrong:** invent Playwright because "every app needs e2e".  

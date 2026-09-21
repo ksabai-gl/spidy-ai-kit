@@ -3,12 +3,36 @@ mode: 'agent'
 description: 'JVM integration tests: repository against a real database. Do not mock the repository layer or substitute an in-memory database.'
 ---
 
-# Generate integration tests — {{REPO_NAME}}
+# Generate integration tests - {{REPO_NAME}}
 
-Follow [`.cursor/commands/generate-integration-tests.md`](../../.cursor/commands/generate-integration-tests.md).
+**Integration tests only** - repository Γåö **real database**: CRUD, queries, transactions, entity mapping,
+constraints. **Not** unit. **Not** e2e.
 
-**Analyze first:** `{{MANIFEST_FILE}}` — detected integration support is **{{INTEGRATION_TEST_RUNNER}}**. If that
-is `none`, cite the manifest and **stop**; do not add Testcontainers yourself. Cover CRUD, queries,
-transactions, entity mapping, and constraints against the real engine. Run `{{INTEGRATION_TEST_CMD}}`.
-Testcontainers needs Docker — no Docker means **skipped**, never passing. Do not test UI or BFF behaviour.
-**HARD GATE:** propose → **stop** → write after **yes / apply / go**.
+| This command | Not this command |
+|--------------|------------------|
+| `/generate-integration-tests` | `/generate-unit-tests` (services / validators / mappers, mocked) |
+| Real database engine, **{{INTEGRATION_TEST_RUNNER}}** | `/generate-e2e-tests` (**N/A here** - belongs to the SPA) |
+
+Run: `{{INTEGRATION_TEST_CMD}}`
+
+**HARD GATE:** Print the Preview (which test files / assertions **Will apply** vs **Will ignore**) -> **stop**. Write only the "Will apply" rows after **yes / apply / go**.
+
+**Before you act:** [docs/command-rules.md](../../docs/command-rules.md). Re-read `AGENTS.md`. Read
+`{{MANIFEST_FILE}}` and confirm what is declared. Detected integration support: **{{INTEGRATION_TEST_RUNNER}}**.
+If that is `none`, say so, cite the manifest, and **stop** - do not add Testcontainers or an in-memory
+database on your own.
+
+## Rules
+
+- **Do not mock the repository layer.** Prefer **Testcontainers** with the same engine as production.
+- Do not swap in H2/HSQLDB to make a test pass unless the repo already does that deliberately.
+- **Docker is required** for Testcontainers. No Docker = report **skipped**, never "passing".
+- Cover the behaviour the ticket changed: constraints, cascades, transaction boundaries, mapping edges.
+- Do not duplicate what unit tests already assert, and do not test UI or BFF behaviour here.
+- If a test fails against existing production code, **keep the failure** in the report.
+
+End with [docs/testing/quality-report.md](../../docs/testing/quality-report.md).
+
+## Scope
+
+<!-- repository / entity / query / transaction -->

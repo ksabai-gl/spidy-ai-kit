@@ -4,6 +4,8 @@
 
 ## Quality gate — `/quality-gate`
 
+**Terminal-first:** print `node .cursor/scripts/run-quality-gate.mjs --base {{PR_BASE}}` → user runs it **or** says `run it` → paste output. Exit codes decide pass/fail — do not re-judge in chat. Do **not** auto-run on first reply (saves model tokens).
+
 **Diff scope:** checks apply to **added/modified files only** (`git diff --name-only {{PR_BASE}}...HEAD`). Skip layers with no changed inputs. Do not fail or fix issues outside the diff.
 
 {{QUALITY_GATE_CHECKLIST}}

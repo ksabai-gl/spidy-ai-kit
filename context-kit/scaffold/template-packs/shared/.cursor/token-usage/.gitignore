@@ -1,0 +1,4 @@
+# Local token-usage log (Cursor hooks). Keep the folder; do not commit measurements.
+*
+!.gitignore
+!README.md

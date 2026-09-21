@@ -4,6 +4,8 @@ Reference: **{{REFERENCE_REPO}}** · Full guide: `ai-kit/ai-assisted-development
 
 Every slash command: [command-rules.md](./command-rules.md) — analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply.
 
+**Copilot:** use [`.github/prompts/`](../.github/prompts/) — full prompt bodies matching Cursor command names. Repo rules: [`.github/copilot-instructions.md`](../.github/copilot-instructions.md) + [`.github/instructions/`](../.github/instructions/).
+
 ## Quick start
 
 1. `/analyze-ticket` + Jira

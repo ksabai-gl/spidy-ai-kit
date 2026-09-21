@@ -1,6 +1,8 @@
 # Refine analysis — {{REPO_NAME}}
 
-Revise prior `/analyze-ticket` **Turn 2** (Scope + plan). No code. No new files. Chat only. See **{{REFERENCE_REPO}}** `.cursor/commands/refine-analysis.md`.
+Revise prior `/analyze-ticket` **Turn 2** (Scope + plan). No code. Chat only until the revised plan is accepted — then **overwrite** `docs/reports/<TICKET>-plan.md` ([docs/testing/ticket-plan.md](../../docs/testing/ticket-plan.md)).
+
+**Plan source:** this chat’s Turn 2, else `docs/reports/<TICKET>-plan.md`. If neither exists → tell user to run `/analyze-ticket` first.
 
 Corrections **before** a plan exists: stay on `/analyze-ticket` Turn 1 — do not start Turn 2 until the reading is accepted.
 
@@ -12,8 +14,13 @@ If the correction is a **lasting** repo rule: **ask** to run `/update-context` �
 
 ## v1
 
-<!-- paste -->
+<!-- paste or load from docs/reports/<TICKET>-plan.md -->
 
 ## Corrections
 
 <!-- paste -->
+
+## After accept
+
+Overwrite `docs/reports/<TICKET>-plan.md` with the revised Turn 2 tables. One line: `Updated docs/reports/<TICKET>-plan.md`.  
+`Next: /generate-code`

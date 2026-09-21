@@ -7,8 +7,8 @@ This report is **shared with other people**. Only **this run’s actual results*
 ## Hard rules
 
 1. **No fake data** — no sample charts, no placeholder `%`, no invented pass counts, no guessed tokens, no dummy file names copied into the output.
-2. **Omit what you did not measure.** If the tool did not show token usage, **leave tokens out**. Same for wall-clock if you did not time it. Do not write “Not reported” as a fake metric.
-3. **Every number needs a source** — paste the command and quote the runner/coverage line.
+2. **Omit what you did not measure.** Tokens: only from `.cursor/token-usage/log.jsonl` (Cursor hooks) or a count the host UI showed — see [token-usage.md](./token-usage.md). Same for wall-clock if you did not time it. Do not write “Not reported” as a fake metric.
+3. **Every number needs a source** — paste the **terminal** command and quote the runner/coverage line (prefer `node .cursor/scripts/run-tests.mjs` / `run-quality-gate.mjs`).
 4. **Charts only from the tables below.** If you have no runner output, omit Charts entirely. Never copy an example pie/bar into the shared file.
 5. **Save a shareable file** — write the filled report to `docs/reports/<TICKET>-<command>-YYYY-MM-DD.md` so others can open it in git, Slack, or a PR. Markdown only. PDF = print that file if someone wants PDF.
 6. **Final report includes code review** — `/final-report` runs after `/code-review`. Copy the review verdict and `file:line` findings. Do not paste `final-code-review-checklist.md`. If review was not run, omit the Code review section.
@@ -46,8 +46,9 @@ Include **only** rows with a real value from this run. Delete any row you did no
 | Lint | | eslint command + exit |
 | Quality | | Sonar or static notes from this review |
 | Production patched by this command? | | git diff |
+| Tokens | | `token-usage-summarize --latest` total — omit row if unmeasured |
 
-Do **not** invent token usage. Always include the link [Cursor Usage](https://cursor.com/dashboard/usage). `/final-report` rolls up **this chat** (paste the Usage Summary total). Per-command Benchmarks stay on each slash command.
+Do **not** invent token usage. Prefer one **Tokens** number from `node .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest`. No input/output/cache breakdown. No Usage URL in the table.
 
 ## Charts
 
@@ -88,7 +89,7 @@ Paste the exact commands from this session.
 ## Verdict
 
 - [ ] Every number in this file came from this run
-- [ ] Unmeasured metrics omitted (including tokens if unused)
+- [ ] Unmeasured metrics omitted (including tokens if log/UI had no count)
 - [ ] No sample/dummy charts
 - [ ] Failures vs production listed (not patched away)
 - [ ] Saved under `docs/reports/` for sharing
