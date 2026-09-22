@@ -1,6 +1,6 @@
 ---
 mode: 'agent'
-description: 'Bare /quality-gate blocked by hook; run terminal script. Agent only on run it / done + paste.'
+description: 'Bare /quality-gate prints the terminal command. yes runs the script. Agent only on address.'
 ---
 
 # Quality gate - {{REPO_NAME}}
@@ -19,22 +19,22 @@ node .cursor/scripts/run-quality-gate.mjs --base {{PR_BASE}}
 
 | You type | What happens |
 |----------|----------------|
-| `/quality-gate` | Hook blocks Agent; shows terminal command (~0 model tokens) |
-| `/quality-gate run it` | Agent may run (still pays chat history) |
-| `/quality-gate done` + paste output | Agent summarizes paste only (still pays history) |
+| `/quality-gate` | Hook prints the terminal command. No model turn. Copy it, or reply `yes` |
+| `/quality-gate yes` | Hook runs `run-quality-gate.mjs`. No model turn |
+| `/quality-gate address` | Agent looks at a failure only. Preview fixes, then wait |
 
-Prefer the IDE terminal. Use Agent only if you need interpretation.
+Prefer the IDE terminal. The Agent starts only for `address`.
 
 ## When Agent is allowed
 
 **Exit codes win.** No essays. Do not invent pass/fail.
 
-1. If output was pasted -> report PASS/FAIL table from paste -> Benchmark -> stop  
-2. If user said `run it` -> run the script once -> report -> Benchmark -> stop  
-3. **PASS** -> `Next: /code-review`  
+1. If output was pasted -> the hook already kept the model off. Failures wait for `/quality-gate address`
+2. If user said `yes` -> the hook already ran the script. Report that output. Do not run it again
+3. **PASS** -> `Next: /code-review`
 4. **FAIL** -> Proposed fixes Preview -> stop (fix only after `yes`; waive only on explicit "continue anyway")
 
-After fixes: tell user to re-run the terminal script (or `/quality-gate run it`).
+After fixes: tell the user to reply `/quality-gate yes` again (the hook re-runs the script).
 
 ## Diff scope
 
@@ -43,6 +43,8 @@ Script includes committed + staged + unstaged + untracked vs `{{PR_BASE}}`.
 ## Scripts - live `package.json`
 
 {{QUALITY_GATE_CHECKLIST}}
+
+The script reads whatever manifest this repo has (`package.json`, `pom.xml`, Gradle, `go.mod`, `Cargo.toml`, `pyproject.toml`, a `.csproj`, `composer.json`, `Gemfile`, or `Makefile`) and runs that language's lint, format, and typecheck. A missing check prints a copy-paste install command for that language, or the user skips. The script does not install anything, and it does not assume TypeScript or Java. A check that exists and fails makes the gate fail. Test and build stay on this gate.
 
 ## End every turn (required)
 

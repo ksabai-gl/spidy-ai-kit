@@ -1,5 +1,7 @@
 # Create PR — {{REPO_NAME}}
 
+Bare `/create-pr` does not call the model. Copy `node .cursor/scripts/run-create-pr.mjs`, or reply `/create-pr yes` and the hook runs it with `--apply`. `/create-pr address` starts the agent only after that script fails. `--apply` needs `BITBUCKET_TOKEN`, `BITBUCKET_PROJECT`, and `BITBUCKET_REPO`. This command does not merge.
+
 Open **one** Bitbucket pull request: **feature branch → chosen base**.
 
 **Chat:** Title, 5-line body, files in vs out. Then stop. No long PR essay.

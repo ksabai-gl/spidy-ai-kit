@@ -5,6 +5,8 @@ description: 'Install or update the AI context kit in a repo. Verify Copilot pro
 
 # Setup context - {{REPO_NAME}}
 
+Bare `/setup-context` does not call the model. Copy `node .cursor/scripts/run-setup-context.mjs`, or reply `/setup-context yes`. The script does not overwrite `AGENTS.md`. A repo with no kit files yet has no slash command — run the scaffold from the kit folder once.
+
 Install or update the AI context kit (`AGENTS.md`, `.github/prompts/`, `.cursor/commands/`, `.claude/commands/`, `docs/command-rules.md`, `skills-lock.json`) in a repo so slash commands work.
 
 Follow [docs/command-rules.md](../../docs/command-rules.md) -> **Slash command discipline**. Same command in Claude and Copilot. Copilot: [`.github/prompts/setup-context.prompt.md`](../../.github/prompts/setup-context.prompt.md).

@@ -23,7 +23,6 @@ Reusable prompts, templates, and a **scaffold script** for creating or updating 
 | Command | Purpose |
 |---------|---------|
 | `/analyze-ticket` | Spec + Scope contract + Test scope |
-| `/refine-analysis` | Correct v1 analysis |
 | `/update-context` | Lasting repo rules |
 | `/generate-code` | Implement |
 | `/generate-unit-tests` | Unit (hooks / utils) |

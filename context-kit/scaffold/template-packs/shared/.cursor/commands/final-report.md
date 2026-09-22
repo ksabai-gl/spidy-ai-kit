@@ -1,5 +1,7 @@
 # Final report — {{REPO_NAME}}
 
+Bare `/final-report` does not call the model. Copy `node .cursor/scripts/run-final-report.mjs`, or reply `/final-report yes` and the hook runs that script. `/final-report address` starts the agent only when you want a written summary beyond the script output. The script prints changed files and token-log numbers. It does not invent a summary.
+
 No file edits unless the user asks to save the report. Do not `git commit` or `git push`.
 
 **Not a postmortem** (those are for incidents). This is the shareable delivery record before `/create-pr`.

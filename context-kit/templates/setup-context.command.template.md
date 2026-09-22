@@ -14,7 +14,7 @@ Install or update AI context files (`AGENTS.md`, `.github/prompts/`, `.cursor/co
 
 ## Focus for {{REPO_NAME}}
 
-- Standard command set: `analyze-ticket`, `analyze-repo`, `create-sdr`, `generate-code`, `code-review`, `refine-analysis`, `cross-repo-ticket`, `update-context`, `setup-context`, `create-pr`, `push-code`, `quality-gate`.
+- Standard command set: `analyze-ticket`, `analyze-repo`, `create-sdr`, `generate-code`, `code-review`, `cross-repo-ticket`, `update-context`, `setup-context`, `create-pr`, `push-code`, `quality-gate`.
 - **Copilot parity:** `.github/prompts/<name>.prompt.md` must be a **full** procedure (same as `.cursor/commands/<name>.md`), plus `.github/copilot-instructions.md` and `.github/instructions/`. No `*-generator.prompt.md` leftovers.
 - Shared rules live in `docs/command-rules.md` (kit-owned). Repo-local overrides go in `AGENTS.md`.
 

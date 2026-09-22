@@ -38,11 +38,11 @@ Rules 0.A–0.H apply to **every** command. They exist to save tokens, cut hallu
 
 ### Terminal scripts — offer first (token-saving)
 
-Applies to `/quality-gate`, `/generate-unit-tests` Turn 3, `/generate-integration-tests` Turn 3 (and any command that only needs a Node/git script).
+Applies to `/quality-gate`, `/commit`, `/push-code`, `/create-pr`, `/sync-context`, `/help`, `/final-report`, `/generate-unit-tests` Turn 3, `/generate-integration-tests` Turn 3, `/generate-e2e-tests` when the user is only running specs (and any command that only needs a Node/git script).
 
-1. **Kit hook (automatic):** bare `/quality-gate` is **blocked** in `beforeSubmitPrompt` so the model is **not** called (no history tax). The hook shows the terminal command. See `.cursor/hooks/token-usage-before-prompt.mjs`.
-2. **If the Agent does run** (user said `run it` or pasted output): print the exact script → prefer user terminal; only Agent-run after **`run it`**.
-3. If they paste output (**`done`**): use that — do not re-run.
+1. **Kit hook (automatic):** bare `/quality-gate` is **blocked** in `beforeSubmitPrompt` so the model is **not** called (no history tax). The same hook blocks a **run-only** test prompt: `/generate-unit-tests run`, `/generate-integration-tests run tests`, `/generate-e2e-tests execute`. A bare `/generate-unit-tests` (no `run`) still starts the Agent, because that turn writes tests. The hook shows the terminal command. See `.cursor/hooks/token-usage-before-prompt.mjs`.
+2. **`yes` runs the script in the hook** (still no model). A pass stops there. A failure prints the script output and stops. The Agent starts only when the user replies `address`, then previews fixes and waits before editing.
+3. If they paste output (**`done`**): the hook does not start the model. Reply `address` only when it failed and you want the agent to look.
 4. Why: Agent turns re-send chat history (100k–300k+ tokens) even for a 4s script; IDE terminal + hook block = **~0** model tokens for bare gate.
 
 ### Benchmark block (required — end of each command)
@@ -217,7 +217,7 @@ Change this list now. After **yes**, I do only the â€œWill applyâ€ rows
 
 **Analysis-only (chat is the output â€” still no product code):** `/analyze-ticket`, `/analyze-repo`, `/cross-repo-ticket`, `/refine-analysis`, `/code-review`, `/final-report` (write `docs/reports/` only if the user asks to save, except as noted). **Exceptions that must write docs:** `/analyze-ticket` Turn 2 **Ready: Yes** → `docs/reports/<TICKET>-plan.md`; `/create-sdr` Turn 2 → `docs/architecture/<TICKET>-sdr.md` **and** `.pdf` (via `md-to-pdf.mjs`). `/quality-gate` Turn 1 runs scripts and reports â€” still **no product file edits**.
 
-**Two-turn reading (still no product code):** `/analyze-ticket` Turn 1 = Jira **headline + description** + **this repo** (real paths) + **type** + **Repos** table (`this repo enough` or **named** remotes + evidence from Jira/AGENTS). Confluence only if Jira is not enough. If still blocked: **ask**, **stop**. **Confirm** before Turn 2. No false AC, no invented files or remotes. **Turn 2** = Scope + **Files to change** table (Repo | File | Change | Why) + plan after **yes**, then save the plan file. `/refine-analysis` if the plan is wrong (overwrite the same plan file).
+**Two-turn reading (still no product code):** `/analyze-ticket` Turn 1 = Jira **headline + description** + **this repo** (real paths) + **type** + **Repos** table (`this repo enough` or **named** remotes + evidence from Jira/AGENTS). Confluence only if Jira is not enough. A pasted headline and description is enough: do not fetch Jira again. If still blocked: **ask**, **stop**. **Confirm** before Turn 2. No false AC, no invented files or remotes. **Turn 2** = Scope + **Files to change** table (Repo | File | Change | Why) + plan after **yes**, then save the plan file. `/refine-analysis` if the plan is wrong (overwrite the same plan file).
 
 **Fresh chat vs tokens:** Long threads re-send history every turn (large `input_tokens`). Prefer: finish analyze → plan file saved → **new chat** → `/generate-code` reads `docs/reports/<TICKET>-plan.md` only. Do **not** re-run full Jira/repo exploration when that file exists.
 

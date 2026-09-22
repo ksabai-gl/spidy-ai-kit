@@ -10,7 +10,7 @@ Every slash command: [command-rules.md](./command-rules.md) — analyze this rep
 
 1. `/analyze-ticket` + Jira · `/analyze-repo` if no ticket (stack / component / deps)
 2. `/create-sdr` when architecture / new capability needs a Solution Design Record ([template](./architecture/sdr.template.md))
-3. `/refine-analysis` if scope wrong
+3. Scope wrong? Stay on `/analyze-ticket` and rewrite the plan
 4. `/generate-code`
 5. [Validation gate](./testing/validation-gate.md)
 6. `/generate-unit-tests` then `/generate-integration-tests` · {{GENERATE_E2E_COMMAND}}

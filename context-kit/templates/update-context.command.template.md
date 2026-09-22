@@ -2,7 +2,7 @@
 
 Update **AI context files** when a **lasting repo convention** changes — not for one-ticket scope fixes.
 
-For ticket corrections use **`/refine-analysis`** instead.
+For ticket corrections stay on **`/analyze-ticket`**.
 
 **Follow** [`ai-kit/context-kit/prompts/update-existing-context.md`](../../../ai-kit/context-kit/prompts/update-existing-context.md).
 

@@ -1,5 +1,7 @@
 # Help — {{REPO_NAME}}
 
+Bare `/help` does not call the model. Copy `node .cursor/scripts/run-help.mjs`, or reply `/help yes` and the hook runs that script. `/help address` is the only path that starts the agent.
+
 Read-only. Lists available slash commands or explains one. No gate, no state change, no follow-up command.
 
 Follow [`docs/command-rules.md`](../../docs/command-rules.md) → **Output style** (tables only).

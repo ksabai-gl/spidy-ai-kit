@@ -1,5 +1,7 @@
 # Setup context — {{REPO_NAME}}
 
+Bare `/setup-context` does not call the model. Copy `node .cursor/scripts/run-setup-context.mjs`, or reply `/setup-context yes`. The script does not overwrite `AGENTS.md`.
+
 Install or update the AI context kit (`AGENTS.md`, `.github/prompts/`, `.cursor/commands/`, `.claude/commands/`, `docs/command-rules.md`, `skills-lock.json`) in a repo so slash commands work.
 
 Follow [`.cursor/commands/setup-context.md`](../../.cursor/commands/setup-context.md) and [`docs/command-rules.md`](../../docs/command-rules.md) → **Slash command discipline**.

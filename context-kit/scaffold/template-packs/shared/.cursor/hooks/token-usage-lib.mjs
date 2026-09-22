@@ -18,7 +18,6 @@ export const KNOWN_COMMANDS = [
   'verify-ui',
   'commit',
   'create-sdr',
-  'refine-analysis',
   'update-context',
   'setup-context',
   'sync-context',

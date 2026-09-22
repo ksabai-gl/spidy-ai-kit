@@ -37,7 +37,6 @@ Kit management:
   /sync-context-all Refresh all repos under root
 
 Fixes / undo:
-  /refine-analysis    Correct wrong plan
   /rollback-last      Undo last /generate-code
   /address-review     Handle PR reviewer comments
   /update-context     Add lasting repo rule

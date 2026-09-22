@@ -45,15 +45,15 @@ Print **Benchmark** (footer) → **Stop.** Wait for `yes`.
 
 Write **only** Will apply test files. No `src/` patches to go green.
 
-### Turn 3 â€” Run tests (offer first â€” do not auto-run)
+### Turn 3 — Run tests (hook blocks the model)
 
-Print the command, then **stop** (same token-saving pattern as `/quality-gate`):
+Do **not** auto-run. A prompt that is only `/generate-unit-tests run` (or `run tests` / `execute`) is **blocked** by `.cursor/hooks/token-usage-before-prompt.mjs` before the model starts. The hook tells the user to run:
 
 ```powershell
 node .cursor/scripts/run-tests.mjs --files <new-test-paths...>
 ```
 
-Reply **done** + paste output, or **run it** for the Agent to execute.
+`/generate-unit-tests` with no `run` still starts this command (preview and write). `/generate-unit-tests run yes` runs `run-tests.mjs` in the hook. `/generate-unit-tests address` reaches the Agent only to look at a failure.
 
 After output: exit code = result. Fill [quality-report.md](../../docs/testing/quality-report.md) from that paste only.
 
