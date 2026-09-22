@@ -1,49 +1,49 @@
-# Generate integration tests — {{REPO_NAME}}
+# Generate integration tests â€” {{REPO_NAME}}
 
-**Integration only** — component + provider + MSW. **Not** unit. **Not** e2e.
+**Integration only** â€” component + provider + MSW. **Not** unit. **Not** e2e.
 
 Import: **{{TEST_IMPORT}}**. Run: `{{UNIT_TEST_CMD}}`
 
-**HARD GATE:** Preview → **stop** → write only after `yes / apply / go`.
+**HARD GATE:** Preview â†’ **stop** â†’ write only after `yes / apply / go`.
 
-## Token budget (hard — do not ignore)
+## Token budget (hard â€” do not ignore)
 
 Same-chat history already costs ~100k+ input before you open a file. Keep reads tiny:
 
 | Rule | Limit |
 |------|------:|
-| Production files to **Read** | **≤ 4** (component/provider under test + 1 seam) |
-| Existing integration specs to Read (pattern) | **≤ 2** |
-| Do **not** re-read | Whole `command-rules.md` / Jira / Confluence — **except** always print **Benchmark** (footer below) |
-| Do **not** crawl | “similar components” across the app |
+| Production files to **Read** | **â‰¤ 4** (component/provider under test + 1 seam) |
+| Existing integration specs to Read (pattern) | **â‰¤ 2** |
+| Do **not** re-read | Whole `command-rules.md` / Jira / Confluence â€” **except** always print **Benchmark** (footer below) |
+| Do **not** crawl | â€œsimilar componentsâ€ across the app |
 | Pass/fail | **Terminal only** |
 
 **Allowed inputs (in order):**
 
-1. `docs/reports/<TICKET>-test-scope.md` — Integration rows
-2. Else `git diff --name-only {{PR_BASE}}...HEAD` → components/providers only
+1. `docs/reports/<TICKET>-test-scope.md` â€” Integration rows
+2. Else `git diff --name-only {{PR_BASE}}...HEAD` â†’ components/providers only
 3. Plan file paths only
 4. Skim `AGENTS.md` only for MSW / test-utils import if unknown
 
-If **no** wired UI/provider in diff → **stop** (no invented specs).
+If **no** wired UI/provider in diff â†’ **stop** (no invented specs).
 
 ## Turns
 
-### Turn 1 — Preview
+### Turn 1 â€” Preview
 
 | Section | Content |
 |---------|---------|
-| Will apply | spec path · component path · MSW seam · ≤ 5 assertion bullets |
-| Will skip | path · why |
-| Reads this turn | exact file list (≤ 6) |
+| Will apply | spec path Â· component path Â· MSW seam Â· â‰¤ 5 assertion bullets |
+| Will skip | path Â· why |
+| Reads this turn | exact file list (â‰¤ 6) |
 
-**Stop.** Wait for `yes`.
+Print **Benchmark** (footer) → **Stop.** Wait for `yes`.
 
-### Turn 2 — Apply
+### Turn 2 â€” Apply
 
 Write only Will apply specs. Do not patch `src/` to go green.
 
-### Turn 3 — Run tests (offer first — do not auto-run)
+### Turn 3 â€” Run tests (offer first â€” do not auto-run)
 
 Print the command, then **stop**:
 
@@ -60,16 +60,16 @@ After output: exit code = result.
 ## Do not
 
 - Re-open the whole feature folder
-- Add specs for untouched flows “for completeness”
+- Add specs for untouched flows â€œfor completenessâ€
 - Re-run full suite when scoped `--files` works
 - Treat this command as a second `/analyze-ticket`
 
 ## End every turn (required)
 
-Print **Benchmark** last — always (rule **0.H**). Even on preview/stop turns.
+Print **Benchmark** last â€” always (rule **0.H**). Even on preview/stop turns.
 
 ```
-## Benchmark — /generate-integration-tests
+## Benchmark â€” /generate-integration-tests
 | Metric | Value |
 |--------|-------|
 | Files read | |
@@ -78,10 +78,11 @@ Print **Benchmark** last — always (rule **0.H**). Even on preview/stop turns.
 | Tests generated | |
 | Started | yyyy-MM-dd HH:mm:ss |
 | Ended | yyyy-MM-dd HH:mm:ss |
-| Duration | Xm Ys |
-| Model / mode | |
+| Duration | Xm Ys (e.g. 0m 12s â€” never <1m) |
+| Model / mode | <from summarize / picker â€” never Agent> |
+| Tokens (input) | <n from summarize --latest> |
+| Tokens (output) | <n from summarize --latest> |
 | Tokens (this command) | <n from summarize --latest> |
-| Tokens (chat total) | <n from summarize --latest> |
 ```
 
-Before Tokens rows: run `node .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest` in Shell and paste the two numbers into the table. Never write —, pending, or invent. Never show TOKEN_USAGE_REPORT / blocked-hook banners. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.
+Before Tokens rows: run `node .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest` in Shell. Paste Model (if printed) + Tokens (input/output/this command). Duration must be exact `Xm Ys` (never `<1m`). Model must be the real id/picker name (never `Agent`). No chat total in Benchmark. See [docs/command-rules.md](../../docs/command-rules.md) â†’ Benchmark block.

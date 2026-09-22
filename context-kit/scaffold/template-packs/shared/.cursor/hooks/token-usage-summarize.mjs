@@ -6,12 +6,12 @@
  *   node .cursor/hooks/token-usage-summarize.mjs
  *   node .cursor/hooks/token-usage-summarize.mjs --command /generate-code --latest
  *
- * --latest prints two Benchmark rows (always numbers when the log has any measured turn):
- *   Tokens (this command)  — last completed stop for that command (input+output)
- *   Tokens (chat total)    — sum of all measured turns in the log
+ * --latest prints Benchmark token rows (when the log has any measured turn):
+ *   Tokens (input)         — input_tokens for that turn
+ *   Tokens (output)        — output_tokens for that turn
+ *   Tokens (this command)  — total for that turn (input+output)
  *
- * If this command has no row yet but earlier turns do, falls back to the last
- * measured turn for "this command" so Benchmark still shows numbers (activity-kit style).
+ * Chat total is NOT in per-command Benchmark — use full summarize / /final-report.
  */
 import { readLogLines, summarizeLog } from './token-usage-lib.mjs';
 
@@ -39,29 +39,54 @@ function chatTotal(entries) {
     .reduce((sum, e) => sum + (e.total_tokens || 0), 0);
 }
 
-function printLatest(entries, command) {
-  const withTokens = entries.filter((e) => e.tokens_present);
-  const total = chatTotal(entries);
-  const needle = normalizeCommand(command);
+function chatInput(entries) {
+  return entries
+    .filter((e) => e.tokens_present)
+    .reduce((sum, e) => sum + (e.input_tokens || 0), 0);
+}
 
+function chatOutput(entries) {
+  return entries
+    .filter((e) => e.tokens_present)
+    .reduce((sum, e) => sum + (e.output_tokens || 0), 0);
+}
+
+function pickLatest(entries, command) {
+  const withTokens = entries.filter((e) => e.tokens_present);
+  const needle = normalizeCommand(command);
   let last = null;
   if (needle) {
     const forCmd = withTokens.filter((e) => e.command === needle);
     last = forCmd[forCmd.length - 1] || null;
   }
-  // Fallback: last measured turn in the log (so Benchmark is never blank when log has data)
   if (!last && withTokens.length) {
     last = withTokens[withTokens.length - 1];
   }
+  return last;
+}
+
+function printLatest(entries, command) {
+  const last = pickLatest(entries, command);
 
   if (!last) {
     console.log('No measured token rows in log yet.');
-    console.log('Omit both Tokens rows from Benchmark — do not invent; do not paste Usage Summary.');
+    console.log('Omit Tokens rows from Benchmark — do not invent; do not paste Usage Summary.');
     process.exit(0);
   }
 
-  console.log(`| Tokens (this command) | ${last.total_tokens ?? 0} |`);
-  console.log(`| Tokens (chat total) | ${total} |`);
+  const input = last.input_tokens ?? 0;
+  const output = last.output_tokens ?? 0;
+  const cmdTotal = last.total_tokens ?? input + output;
+  const model = last.model || last.model_id || null;
+
+  if (model && model !== 'default' && !/^agent$/i.test(String(model))) {
+    console.log(`| Model / mode | ${model} |`);
+  } else if (model === 'default') {
+    console.log('| Model / mode | not shown — check model picker (log said default) |');
+  }
+  console.log(`| Tokens (input) | ${input} |`);
+  console.log(`| Tokens (output) | ${output} |`);
+  console.log(`| Tokens (this command) | ${cmdTotal} |`);
 }
 
 const opts = parseArgs(process.argv);
@@ -69,7 +94,7 @@ if (opts.help) {
   console.log(`Summarize Cursor token-usage log (.cursor/token-usage/log.jsonl)
 
   --command, -c <name>   Prefer last row for this command (fallback: last measured turn)
-  --latest               Benchmark rows: this command + chat total
+  --latest               Benchmark rows: input, output, this command (no chat total)
   --since, -s <ISO>      Only entries at/after this time
   --json                 Machine-readable
 `);
@@ -81,18 +106,17 @@ const withTokens = entries.filter((e) => e.tokens_present);
 
 if (opts.latest) {
   if (opts.json) {
-    const needle = normalizeCommand(opts.command);
-    let last = null;
-    if (needle) {
-      const forCmd = withTokens.filter((e) => e.command === needle);
-      last = forCmd[forCmd.length - 1] || null;
-    }
-    if (!last && withTokens.length) last = withTokens[withTokens.length - 1];
+    const last = pickLatest(entries, opts.command);
     console.log(
       JSON.stringify(
         {
           this_command: last,
+          input_tokens: last?.input_tokens ?? 0,
+          output_tokens: last?.output_tokens ?? 0,
+          this_command_total: last?.total_tokens ?? 0,
           chat_total: chatTotal(entries),
+          chat_input: chatInput(entries),
+          chat_output: chatOutput(entries),
         },
         null,
         2,
@@ -116,6 +140,8 @@ if (opts.json) {
         log_entries: entries.length,
         entries_with_tokens: withTokens.length,
         chat_total: chatTotal(entries),
+        chat_input: chatInput(entries),
+        chat_output: chatOutput(entries),
         by_command: summary,
       },
       null,
@@ -131,13 +157,16 @@ if (summary.length === 0) {
   process.exit(0);
 }
 
-console.log('| Command | Turns | Tokens |');
-console.log('|---------|------:|-------:|');
+console.log('| Command | Turns | Input | Output | Total |');
+console.log('|---------|------:|------:|-------:|------:|');
 for (const row of summary) {
-  console.log(`| ${row.command} | ${row.turns} | ${row.total_tokens} |`);
+  console.log(
+    `| ${row.command} | ${row.turns} | ${row.input_tokens} | ${row.output_tokens} | ${row.total_tokens} |`,
+  );
 }
-const total = chatTotal(entries);
-console.log(`| **chat total** | ${withTokens.length} | **${total}** |`);
+console.log(
+  `| **chat total** | ${withTokens.length} | **${chatInput(entries)}** | **${chatOutput(entries)}** | **${chatTotal(entries)}** |`,
+);
 console.log('');
-console.log('Source: `.cursor/token-usage/log.jsonl` (input+output per turn; not Usage Summary).');
+console.log('Source: `.cursor/token-usage/log.jsonl` (not Usage Summary).');
 console.log('For Benchmark: --latest --command /<name>');

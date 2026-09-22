@@ -28,15 +28,16 @@ Config (scaffolded):
 ## Benchmark (end of every command)
 
 ```
+| Tokens (input)        | <n> |
+| Tokens (output)       | <n> |
 | Tokens (this command) | <n> |
-| Tokens (chat total)   | <n> |
 ```
 
 ```powershell
 node .cursor/hooks/token-usage-summarize.mjs --command /<name> --latest
 ```
 
-Run that in Shell, then paste the two lines **into** the Benchmark. Never write `—` or `pending`. If the log is empty, omit both Tokens rows.
+Run that in Shell, then paste the three lines **into** the Benchmark. **Do not** put chat total in Benchmark — that belongs in `/final-report` only (`node .cursor/hooks/token-usage-summarize.mjs`). Never write `—` or `pending`. If the log is empty, omit all Tokens rows.
 
 ## `/final-report` roll-up
 

@@ -61,19 +61,21 @@ This Agent thread only. Do **not** invent tokens or durations.
 | First started       | earliest Started in this chat |
 | Last ended          | this /final-report Ended |
 | Duration this chat  | sum of measured command Durations (Xm Ys) |
-| Tokens              | <sum for this chat - omit if unmeasured> |
+| Tokens (chat total) | <sum from token-usage-summarize - omit if unmeasured> |
 
 ### Per command (from this chat's Benchmarks + hook log)
-| Command | Model / mode | Duration | Tokens |
-|---------|--------------|----------|-------:|
-| /analyze-ticket T1 | Auto | 1m 20s | 12800 |
-| /generate-code | Auto | 4m 02s | 47000 |
-| **Total** | | **5m 22s** | **59800** |
+| Command | Model / mode | Duration | Input | Output | Total |
+|---------|--------------|----------|------:|-------:|------:|
+| /analyze-ticket T1 | Auto | 1m 20s | 12000 | 800 | 12800 |
+| /generate-code | Auto | 4m 02s | 45000 | 2000 | 47000 |
+| **chat total** | | **5m 22s** | | | **59800** |
 ```
 
-**Model / mode:** Only if this session showed it; else `not shown`. Never guess.
+**Model / mode:** Prefer stop-hook log / summarize (`composer-2.5-fast`, …). Else Cursor model picker. **Never** write `Agent`. If unknown: `not shown — check model picker`.
 
-**Tokens:** one number per row (`total_tokens` from `token-usage-summarize` or Usage Summary). No input/output/cache breakdown. No Usage URL in the table.
+**Duration:** sum of each command's exact `Xm Ys` only (never `<1m` rows).
+
+**Tokens:** run `node .cursor/hooks/token-usage-summarize.mjs` (Input / Output / Total per command + **chat total**). Per-command Benchmarks only have input / output / this command. No Usage URL.
 
 ## Code review
 Required **if** `/code-review` ran this session (it should have). Include:

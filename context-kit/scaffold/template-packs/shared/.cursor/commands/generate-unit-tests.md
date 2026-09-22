@@ -1,51 +1,51 @@
-# Generate unit tests — {{REPO_NAME}}
+# Generate unit tests â€” {{REPO_NAME}}
 
-**Unit tests only** — hooks, utils, pure functions. **Not** UI trees. **Not** e2e.
+**Unit tests only** â€” hooks, utils, pure functions. **Not** UI trees. **Not** e2e.
 
 Import: **{{TEST_IMPORT}}**. Run: `{{UNIT_TEST_CMD}}`
 
-**HARD GATE:** Preview → **stop** → write only after `yes / apply / go`.
+**HARD GATE:** Preview â†’ **stop** â†’ write only after `yes / apply / go`.
 
-## Token budget (hard — do not ignore)
+## Token budget (hard â€” do not ignore)
 
-Your last turns showed ~150k–370k **input** mostly from **chat history + over-reading**. Follow this every run:
+Your last turns showed ~150kâ€“370k **input** mostly from **chat history + over-reading**. Follow this every run:
 
 | Rule | Limit |
 |------|------:|
-| Production files to **Read** | **≤ 5** (only from diff/test-scope) |
-| Sibling test files to Read (for pattern) | **≤ 2** |
-| Do **not** re-read | Whole `command-rules.md` / Jira / Confluence / whole `src/` — **except** always print **Benchmark** at the end (footer below) |
-| Do **not** re-explore | Broad codebase search “for ideas” |
-| Pass/fail | **Terminal only** — never invent |
+| Production files to **Read** | **â‰¤ 5** (only from diff/test-scope) |
+| Sibling test files to Read (for pattern) | **â‰¤ 2** |
+| Do **not** re-read | Whole `command-rules.md` / Jira / Confluence / whole `src/` â€” **except** always print **Benchmark** at the end (footer below) |
+| Do **not** re-explore | Broad codebase search â€œfor ideasâ€ |
+| Pass/fail | **Terminal only** â€” never invent |
 
 **Allowed inputs (in order):**
 
 1. `docs/reports/<TICKET>-test-scope.md` if present (preferred)
-2. Else `git diff --name-only {{PR_BASE}}...HEAD` → filter hooks/utils/pure functions only
+2. Else `git diff --name-only {{PR_BASE}}...HEAD` â†’ filter hooks/utils/pure functions only
 3. `docs/reports/<TICKET>-plan.md` **Files to change** row (paths only)
-4. Root `AGENTS.md` — only if needed for test import / runner name (skim)
+4. Root `AGENTS.md` â€” only if needed for test import / runner name (skim)
 
-If **no** unit-testable paths → say what you checked → **stop**. Do not invent tests.
+If **no** unit-testable paths â†’ say what you checked â†’ **stop**. Do not invent tests.
 
 ## Turns
 
-### Turn 1 — Preview (chat only)
+### Turn 1 â€” Preview (chat only)
 
 Print only:
 
 | Section | Content |
 |---------|---------|
-| Will apply | test file path · target unit path · assertions (≤ 5 bullets total) |
-| Will skip | path · why |
-| Reads this turn | exact file list (must be ≤ 7) |
+| Will apply | test file path Â· target unit path Â· assertions (â‰¤ 5 bullets total) |
+| Will skip | path Â· why |
+| Reads this turn | exact file list (must be â‰¤ 7) |
 
-**Stop.** Wait for `yes`.
+Print **Benchmark** (footer) → **Stop.** Wait for `yes`.
 
-### Turn 2 — Apply
+### Turn 2 â€” Apply
 
 Write **only** Will apply test files. No `src/` patches to go green.
 
-### Turn 3 — Run tests (offer first — do not auto-run)
+### Turn 3 â€” Run tests (offer first â€” do not auto-run)
 
 Print the command, then **stop** (same token-saving pattern as `/quality-gate`):
 
@@ -68,10 +68,10 @@ After output: exit code = result. Fill [quality-report.md](../../docs/testing/qu
 
 ## End every turn (required)
 
-Print **Benchmark** last — always (rule **0.H**). Even on preview/stop turns.
+Print **Benchmark** last â€” always (rule **0.H**). Even on preview/stop turns.
 
 ```
-## Benchmark — /generate-unit-tests
+## Benchmark â€” /generate-unit-tests
 | Metric | Value |
 |--------|-------|
 | Files read | |
@@ -80,10 +80,11 @@ Print **Benchmark** last — always (rule **0.H**). Even on preview/stop turns.
 | Tests generated | |
 | Started | yyyy-MM-dd HH:mm:ss |
 | Ended | yyyy-MM-dd HH:mm:ss |
-| Duration | Xm Ys |
-| Model / mode | |
+| Duration | Xm Ys (e.g. 0m 12s â€” never <1m) |
+| Model / mode | <from summarize / picker â€” never Agent> |
+| Tokens (input) | <n from summarize --latest> |
+| Tokens (output) | <n from summarize --latest> |
 | Tokens (this command) | <n from summarize --latest> |
-| Tokens (chat total) | <n from summarize --latest> |
 ```
 
-Before Tokens rows: run `node .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest` in Shell and paste the two numbers into the table. Never write —, pending, or invent. Never show TOKEN_USAGE_REPORT / blocked-hook banners. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.
+Before Tokens rows: run `node .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest` in Shell. Paste Model (if printed) + Tokens (input/output/this command). Duration must be exact `Xm Ys` (never `<1m`). Model must be the real id/picker name (never `Agent`). No chat total in Benchmark. See [docs/command-rules.md](../../docs/command-rules.md) â†’ Benchmark block.

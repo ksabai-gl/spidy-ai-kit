@@ -67,7 +67,7 @@ If nothing to ask: `No blockers.`
 
 > Reply `yes` to proceed to Turn 2, or send corrections. If you don't correct the assumptions, I'll use them.
 
-**Stop.** Do not write Turn 2 in the same reply.
+Print **Benchmark** (footer) → **Stop.** Do not write Turn 2 in the same reply.
 
 ## Turn 2 - Plan (after `yes`, chat only)
 
@@ -150,12 +150,13 @@ Print **Benchmark** last - always (rule **0.H**). Turn 1 stop and Turn 2 both en
 | Searches run | |
 | Started | yyyy-MM-dd HH:mm:ss |
 | Ended | yyyy-MM-dd HH:mm:ss |
-| Duration | Xm Ys |
-| Model / mode | |
+| Duration | Xm Ys (e.g. 0m 12s — never <1m) |
+| Model / mode | <from summarize / picker — never Agent> |
+| Tokens (input) | <n from summarize --latest> |
+| Tokens (output) | <n from summarize --latest> |
 | Tokens (this command) | <n from summarize --latest> |
-| Tokens (chat total) | <n from summarize --latest> |
 ```
 
 One **Tokens** number only. No Usage URL. See [docs/command-rules.md](../../docs/command-rules.md) -> Benchmark block.
 
-Before Tokens rows: run ode .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest in Shell and paste the two numbers into the table. Never write —, pending, or invent. Never show TOKEN_USAGE_REPORT / blocked-hook banners. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.
+Before Tokens rows: run `node .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest` in Shell. Paste Model (if printed) + Tokens (input/output/this command). Duration must be exact `Xm Ys` (never `<1m`). Model must be the real id/picker name (never `Agent`). No chat total in Benchmark. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.
