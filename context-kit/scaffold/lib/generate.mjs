@@ -47,7 +47,13 @@ export function listPackFiles(scaffoldRoot, packId) {
  * Each id maps to up to 3 source files, one per tool. A profile's `suggestedSkills` entry that is
  * not in this set (e.g. an org-specific `[CONFIRM ...]` placeholder) is simply not generated.
  */
-export const KNOWN_SKILLS = ['verify-ui', 'tanstack-query-best-practices', 'i18n-extraction'];
+export const KNOWN_SKILLS = [
+  'verify-ui',
+  'tanstack-query-best-practices',
+  'tanstack-router-best-practices',
+  'tanstack-integration-best-practices',
+  'i18n-extraction',
+];
 
 const SKILL_TARGETS = {
   'claude.SKILL.md': (id) => `.claude/skills/${id}/SKILL.md`,

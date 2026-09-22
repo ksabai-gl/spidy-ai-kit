@@ -703,6 +703,8 @@ function detectNodeProfile(root, common) {
     suggestedSkills.push('verify-ui');
   }
   if (hasTanstackQuery) suggestedSkills.push('tanstack-query-best-practices');
+  if (hasTanstackRouter) suggestedSkills.push('tanstack-router-best-practices');
+  if (hasTanstackRouter && hasTanstackQuery) suggestedSkills.push('tanstack-integration-best-practices');
   if (hasI18n) suggestedSkills.push('i18n-extraction');
 
   const scripts = pkg.scripts || {};

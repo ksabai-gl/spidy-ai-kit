@@ -3,6 +3,14 @@
 All notable changes to this kit are recorded here. Versions track the scaffold tool and template packs
 (`context-kit/scaffold/package.json`), not any individual repo the kit has scaffolded.
 
+## [1.2.0]
+
+### Added
+
+- **`tanstack-router-best-practices`** — new generated skill, suggested when `@tanstack/react-router` is detected. Covers typed route/search params, loader-based data fetching, and navigation patterns.
+- **`tanstack-integration-best-practices`** — new generated skill, suggested when both `@tanstack/react-router` and `@tanstack/react-query` are detected. Covers loader/query cache coordination, prefetching, and SSR hydration.
+- Five skills ship today: `verify-ui`, `tanstack-query-best-practices`, `tanstack-router-best-practices`, `tanstack-integration-best-practices`, `i18n-extraction`.
+
 ## [1.1.0]
 
 ### Added
