@@ -1,0 +1,114 @@
+#!/usr/bin/env node
+/**
+ * Preview the scaffold refresh command, then run it only with --apply.
+ * Does not overwrite AGENTS.md (no --overwrite-agents).
+ *
+ *   node .cursor/scripts/run-sync-context.mjs
+ *   node .cursor/scripts/run-sync-context.mjs --apply
+ *   node .cursor/scripts/run-sync-context.mjs --kit D:\ai-kit
+ */
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+function parseArgs(argv) {
+  const opts = { apply: false, kit: null, help: false };
+  for (let i = 2; i < argv.length; i++) {
+    if (argv[i] === '--apply') opts.apply = true;
+    else if (argv[i] === '--kit') opts.kit = argv[++i] || null;
+    else if (argv[i] === '--help' || argv[i] === '-h') opts.help = true;
+  }
+  return opts;
+}
+
+function readKitPath(file) {
+  try {
+    const json = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return json.kitPath || json.kit || null;
+  } catch {
+    return null;
+  }
+}
+
+function walkKitConfig(start) {
+  let dir = path.resolve(start);
+  for (let i = 0; i < 8; i++) {
+    const file = path.join(dir, '.ai-kit.json');
+    if (fs.existsSync(file)) {
+      const found = readKitPath(file);
+      if (found) return found;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+}
+
+function siblingKit(start) {
+  const parent = path.dirname(path.resolve(start));
+  let names = [];
+  try {
+    names = fs.readdirSync(parent);
+  } catch {
+    return null;
+  }
+  for (const name of names) {
+    const candidate = path.join(parent, name, 'context-kit', 'scaffold', 'scaffold-ai-context.mjs');
+    if (fs.existsSync(candidate)) return path.join(parent, name);
+  }
+  return null;
+}
+
+function resolveKit(explicit) {
+  if (explicit) return path.resolve(explicit);
+  if (process.env.AI_KIT_PATH) return path.resolve(process.env.AI_KIT_PATH);
+  return walkKitConfig(process.cwd()) || siblingKit(process.cwd());
+}
+
+function main() {
+  const opts = parseArgs(process.argv);
+  if (opts.help) {
+    console.log('run-sync-context.mjs [--apply] [--kit <path>]');
+    process.exit(0);
+  }
+  const kit = resolveKit(opts.kit);
+  if (!kit) {
+    console.error('Cannot find ai-kit. Set AI_KIT_PATH, .ai-kit.json kitPath, or pass --kit.');
+    process.exit(1);
+  }
+  const scaffold = path.join(kit, 'context-kit', 'scaffold', 'scaffold-ai-context.mjs');
+  const command = [
+    'node',
+    scaffold,
+    '--repo',
+    process.cwd(),
+    '--apply',
+    '--force',
+    '--confirm-overwrite',
+  ];
+  console.log('# Sync context preview');
+  console.log('');
+  console.log(`Kit: ${kit}`);
+  console.log('');
+  console.log(command.join(' '));
+  console.log('');
+  console.log('AGENTS.md is left unchanged.');
+  if (!fs.existsSync(scaffold)) {
+    console.error('scaffold-ai-context.mjs was not found at that kit path.');
+    process.exit(1);
+  }
+  if (!opts.apply) {
+    console.log('Preview only. Re-run with --apply to refresh kit files.');
+    process.exit(0);
+  }
+  const result = spawnSync(process.execPath, command.slice(1), {
+    cwd: process.cwd(),
+    encoding: 'utf8',
+  });
+  const out = `${result.stdout || ''}${result.stderr || ''}`.trim();
+  if (out) console.log(out);
+  process.exit(result.status === 0 ? 0 : result.status || 1);
+}
+
+main();

@@ -1,5 +1,7 @@
 # Sync context — {{REPO_NAME}}
 
+Bare `/sync-context` does not call the model. Copy `node .cursor/scripts/run-sync-context.mjs`, or reply `/sync-context yes` and the hook runs it with `--apply`. `/sync-context address` starts the agent only after that script fails. The script does not overwrite `AGENTS.md`.
+
 Update the AI context kit files (`.cursor/`, `.github/prompts/`, `.github/instructions/`, `.claude/`, `docs/command-rules.md`, `docs/examples/`, `skills-lock.json`) in **this repo only** from the latest kit templates. Never touches `AGENTS.md` / `CLAUDE.md` / `copilot-instructions.md` unless the user opts in.
 
 Different from `/setup-context`:

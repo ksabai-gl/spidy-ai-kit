@@ -75,7 +75,6 @@ Update **`AGENTS.md` first**, then reconcile Copilot mirrors.
 | --- | --- |
 | `/analyze-ticket` | Jira → spec + **Scope contract** + plan (no code) |
 | `/create-sdr` | Two turns: analyze linked codebases → Solution Design Record |
-| `/refine-analysis` | Revise v1 analysis after corrections (no code) |
 | `/update-context` | Lasting repo convention → update AGENTS + mirrors |
 | `/code-review` | Pre-PR review |
 | `/generate-code` | Implement after scope signed off (propose, then wait) |

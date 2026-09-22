@@ -14,7 +14,7 @@ Follow **{{REFERENCE_REPO}}** patterns and [docs/testing/validation-gate.md](../
 
 Resolve the ticket plan in this order (stop at first hit):
 
-1. **This chat** — approved `/analyze-ticket` Turn 2 (or `/refine-analysis`) already present.
+1. **This chat** — approved `/analyze-ticket` Turn 2 already present.
 2. **Plan file** — `docs/reports/<TICKET>-plan.md` (written at end of analyze Turn 2). Prefer this when the user starts a **fresh chat**.
 3. **Missing** — tell them to run `/analyze-ticket` (or point at the plan path). Do **not** re-fetch all of Jira/Confluence and re-explore the repo from scratch unless they ask.
 

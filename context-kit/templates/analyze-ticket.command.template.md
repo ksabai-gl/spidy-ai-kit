@@ -8,7 +8,7 @@ Ground everything in [`AGENTS.md`](../../AGENTS.md) and relevant `src/**/AGENTS.
 
 ## Rules
 
-- **Turn 1:** Jira headline + description + this repo (real paths) + type + **Repos** table (`this repo enough` or named remotes + evidence). Confluence only if Jira not enough. If still blocked: **ask**. **Stop.**
+- **Turn 1:** Jira headline + description + this repo (real paths) + type + **Repos** table (`this repo enough` or named remotes + evidence). A pasted headline and description is enough: do not fetch Jira again. Confluence only if Jira not enough. If still blocked: **ask**. **Stop.**
 - **Turn 2:** after yes — spec + Scope contract + plan. No code, no file edits.
 - Mark guesses `[INFERRED — CONFIRM]`.
 - **Mandatory Scope contract in Turn 2** — IN / OUT / LIMITED / IRRELEVANT.

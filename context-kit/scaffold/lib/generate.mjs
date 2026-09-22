@@ -161,6 +161,8 @@ function buildNodeQualityGateChecklist(profile) {
   if (scripts.includes('lint')) lines.push(`- [ ] \`${run} lint\``);
   const formatScript = profile.qualityGate?.formatScript;
   if (formatScript) lines.push(`- [ ] \`${run} ${formatScript}\``);
+  const typecheckScript = ['typecheck', 'type-check', 'check-types'].find((name) => scripts.includes(name));
+  if (typecheckScript) lines.push(`- [ ] \`${run} ${typecheckScript}\``);
   if (scripts.includes('test')) lines.push(`- [ ] \`${run} test\` (must pass)`);
   if (scripts.includes('build')) lines.push(`- [ ] \`${run} build\``);
   const auditScript = ['audit', 'security', 'veracode'].find((k) => scripts.includes(k));

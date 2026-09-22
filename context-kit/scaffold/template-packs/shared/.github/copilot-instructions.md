@@ -56,7 +56,6 @@ Full: [docs/commands.md](../docs/commands.md) · Rules: [docs/command-rules.md](
 | `analyze-repo.prompt.md` | No Jira. Stack / component / deps / compare open folders |
 | `create-sdr.prompt.md` | Two turns: linked codebases then Solution Design Record |
 | `cross-repo-ticket.prompt.md` | 2+ repos: one plan per repo |
-| `refine-analysis.prompt.md` | Correct v1 analysis |
 | `update-context.prompt.md` | Lasting repo rules |
 | `generate-code.prompt.md` | Implement after Ready: Yes |
 | `generate-unit-tests.prompt.md` | Unit (hooks / utils) |

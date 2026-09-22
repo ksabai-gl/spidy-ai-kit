@@ -14,14 +14,14 @@ Example: `docs/reports/ATS-123-plan.md`
 
 - Tables only (same sections as analyze Turn 2).
 - No Jira dump, no Confluence paste, no file contents.
-- Update on `/refine-analysis` (overwrite the same path).
+- If the plan is wrong, stay on `/analyze-ticket` and overwrite the same path.
 
 ## When to write
 
 | Moment | Action |
 |--------|--------|
 | `/analyze-ticket` Turn 2, **Ready: Yes** | Write (or Preview → write after user `yes` to save — default: **write** once Ready: Yes is shown and user already said yes to proceed to Turn 2) |
-| `/refine-analysis` accepted | Overwrite the plan file |
+| Plan corrected on `/analyze-ticket` | Overwrite the plan file |
 | User says not to save | Skip; stay chat-only |
 
 Default: **write the plan file** at the end of Turn 2 when Ready: Yes (chat already approved the reading). One line in chat: `Saved docs/reports/<TICKET>-plan.md`.
@@ -77,7 +77,6 @@ Branch:
 | `/generate-code` | Prefer plan file; after apply write `docs/reports/<TICKET>-test-scope.md` |
 | `/generate-unit-tests` | Prefer **test-scope** file → else git diff paths only; **≤ 5** prod reads |
 | `/generate-integration-tests` | Prefer **test-scope** Integration rows; **≤ 4** prod reads |
-| `/refine-analysis` | Start from plan file if chat has no Turn 2 |
 | `/final-report` | Optional: cite plan path under Scope |
 | `/quality-gate` | Terminal script only — no plan required |
 

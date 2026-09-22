@@ -33,7 +33,7 @@ Use after bootstrap prompt (human + AI) or manual setup.
 - [ ] `docs/testing.md` + `docs/testing/validation-gate.md` + `docs/testing/quality-report.md` (actual results only; share via `docs/reports/`)
 - [ ] `docs/testing/token-usage.md` + `.cursor/hooks.json` (per-command token log; optional until Hooks enabled in Cursor)
 - [ ] `docs/testing/ticket-plan.md` (analyze → `docs/reports/<TICKET>-plan.md` handoff for fresh chats)
-- [ ] `.cursor/scripts/run-quality-gate.mjs` + `run-tests.mjs` (+ `md-to-pdf.mjs` for SDR)
+- [ ] `.cursor/scripts/run-quality-gate.mjs` + `run-tests.mjs` + `run-commit.mjs` + `run-push.mjs` + `run-create-pr.mjs` + `run-sync-context.mjs` + `run-help.mjs` + `run-final-report.mjs` (+ `md-to-pdf.mjs` for SDR)
 - [ ] `docs/common-tasks.md`
 - [ ] `docs/ai-assisted-development.md` (from team guide + §14 filled)
 - [ ] `sdlc.config.json` (coverage thresholds — from `sdlc.config.json.template`)

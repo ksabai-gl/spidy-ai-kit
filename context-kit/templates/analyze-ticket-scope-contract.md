@@ -1,6 +1,6 @@
-# Scope contract block (include in analyze-ticket **Turn 2** + refine-analysis prompts)
+# Scope contract block (include in analyze-ticket **Turn 2** prompts)
 
-Copy this section into Turn 2 of `/analyze-ticket` and into `refine-analysis.prompt.md`. **Do not** emit this block in Turn 1.
+Copy this section into Turn 2 of `/analyze-ticket`. **Do not** emit this block in Turn 1. If the plan is wrong, stay on `/analyze-ticket` and overwrite the plan file.
 
 ---
 

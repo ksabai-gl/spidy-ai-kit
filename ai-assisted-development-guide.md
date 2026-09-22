@@ -234,7 +234,7 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 | 2 | Optional: fill **developer prerequisite notes** (known files, assumptions, Figma links) |
 | 3 | Run **`/analyze-ticket`** and paste the Jira key. Turn 1 restates Jira — Confluence only if linked or Jira not enough — **stop**. |
 | 4 | Accept or correct the reading. Then Turn 2: FRs, **Scope contract**, edge cases, **`[INFERRED — CONFIRM]`** |
-| 5 | **Plan wrong?** Run **`/refine-analysis`** with v1 + corrections (do not re-analyze from scratch) |
+| 5 | **Plan wrong?** Stay on **`/analyze-ticket`**. Rewrite the plan tables and overwrite the plan file. |
 | 6 | Answer **P0 questions** before coding |
 | 7 | Reproduce in **Storybook** or local app if possible |
 | 8 | **`/generate-code`** (or implement manually following plan) |
@@ -327,33 +327,13 @@ If leftover is another Git repo: **LIMITED** — do not invent it. Add that fold
 
 ---
 
-### `/refine-analysis`
-
-**Purpose:** Revise a prior `/analyze-ticket` **Turn 2** after PM/dev/lead corrections. **No code changes.** Corrections before a plan exists stay on analyze Turn 1.
-
-**Input:** Prior analysis (v1) + bullet list of corrections.
-
-**Output:**
-
-- **Revision changelog** (v1 → v2 table)
-- Updated **Scope contract**
-- **Conflicts** if correction contradicts codebase
-- Updated plan (delta); steps removed if OUT OF SCOPE
-- Readiness for `/generate-code`
-
-**When:** User corrects scope, files, or assumptions from v1 — **not** for lasting repo rules.
-
-**Does not:** Edit `AGENTS.md` (use `/update-context` instead).
-
----
-
 ### `/update-context`
 
 **Purpose:** Update `AGENTS.md` and Copilot mirrors when a **lasting** convention changes.
 
 **When:** Leads / repo owners — export rules, test patterns, new folder conventions.
 
-**Does not:** Apply one-ticket scope fixes (use `/refine-analysis`).
+**Does not:** Apply one-ticket scope fixes (stay on `/analyze-ticket`).
 
 **Prompt:** `context-kit/prompts/update-existing-context.md`
 
@@ -701,7 +681,7 @@ NEW TICKET
   1. Open repo in Cursor
   2. /analyze-ticket + Jira key
      T1 reading → stop → accept/correct → T2 Scope + plan
-  3. Plan wrong? → /refine-analysis (v1 + corrections)
+  3. Plan wrong? → stay on /analyze-ticket (rewrite plan, overwrite plan file)
   4. Confirm Scope contract & P0
   5. /generate-code (only if Ready: Yes)
   6. /generate-unit-tests

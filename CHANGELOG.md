@@ -3,6 +3,15 @@
 All notable changes to this kit are recorded here. Versions track the scaffold tool and template packs
 (`context-kit/scaffold/package.json`), not any individual repo the kit has scaffolded.
 
+## [Unreleased]
+
+### Added
+
+- **`/commit` prechecks before the file list.** Calling `/commit` runs lint, `format:check` / `prettier:check`, and `typecheck` / `type-check` / `check-types` from `package.json`, then lists Will commit and Will leave out. Nothing is committed until `/commit yes`. A failed check does not commit. If lint, format, or typecheck is missing, the output prints a copy-paste install command (`npm install -D eslint prettier` or `npm install -D typescript`, or the yarn/pnpm form) and the user can run it or skip. The kit does not install them.
+- **`/setup-context` and `/sync-context-all` are scripts.** Bare command prints the copy-paste line. `yes` runs it. The model starts only on `address` after a failure. Setup lists missing kit files, then runs the scaffold. Sync-all updates child repos that already have kit files and skips the rest. Neither overwrites `AGENTS.md`.
+- **`/analyze-ticket` skips Jira when the paste is enough.** A message that already has a headline and a description is the ticket. Turn 1 does not call Jira or Confluence. A key alone, or a paste missing a fact the plan needs, is when it fetches.
+- **Language-agnostic checks.** `/commit` and `/quality-gate` read the repo manifest (`package.json`, Maven, Gradle, Go, Rust, Python, .NET, PHP, Ruby, or Makefile) and run that language's lint, format, and typecheck. A missing check prints an install command for that language, or the user skips. TypeScript is suggested only when the repo already has TypeScript.
+
 ## [1.2.0]
 
 ### Added
