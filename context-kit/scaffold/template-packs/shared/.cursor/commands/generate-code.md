@@ -4,9 +4,11 @@ Follow [`docs/command-rules.md`](../../docs/command-rules.md) → **Output style
 
 Follow **{{REFERENCE_REPO}}** patterns and [docs/testing/validation-gate.md](../../docs/testing/validation-gate.md).
 
-**Chat:** Preview tables only, then stop. After yes: file list that changed + next command. No essays. No recap of these rules.
+**Chat:** Preview tables only, then **Benchmark**, then stop. After yes: file list that changed + next command + **Benchmark**. No essays. No recap of these rules.
 
-**HARD GATE:** Calling this command is **not** approval to edit. Print the Preview (**Will apply** vs **Will skip**) → **stop**. Implement only the “Will apply” rows after **yes / apply / go**. Ready: Yes on the plan is not enough by itself.
+**HARD GATE:** Calling this command is **not** approval to edit. Print the Preview (**Will apply** vs **Will skip**) → print **Benchmark** (footer) → **stop**. Implement only the “Will apply” rows after **yes / apply / go**. Ready: Yes on the plan is not enough by itself.
+
+**Every turn ends with Benchmark** (rule **0.H**) — preview stop and post-apply. Omitting it is incomplete.
 
 ## Plan source (required — cheap handoff)
 
@@ -24,7 +26,7 @@ See [docs/testing/ticket-plan.md](../../docs/testing/ticket-plan.md).
 
 | # | Rule |
 |---|---|
-| 1 | **Preview first, always.** Print `Will apply` + `Will skip` + `Assumptions` → **stop**. Wait for `yes / apply / go`. |
+| 1 | **Preview first, always.** Print `Will apply` + `Will skip` + `Assumptions` → **Benchmark** → **stop**. Wait for `yes / apply / go`. |
 | 2 | **Match repo convention.** Grep one existing pattern. If the repo doesn't do X, you don't. Cite the file. |
 | 3 | **No unsolicited tests.** Tests = `/generate-unit-tests` later. |
 | 4 | **No drive-by edits.** No refactors or helpers unless the plan named them. |
@@ -65,7 +67,7 @@ Print **exactly** these sections:
 
 > One plain question. Format: `yes / no` or `A / B` or a value.
 
-Then: **Reply `yes` to apply as-is, or edit the tables above.** **Stop.**
+Then: **Reply `yes` to apply as-is, or edit the tables above.** Print **Benchmark** (section below) → **Stop.**
 
 ## Turn 2 — Apply (after `yes`)
 
@@ -140,10 +142,11 @@ Print **Benchmark** last — always (rule **0.H**). Preview stop and post-apply 
 | Searches run | |
 | Started | yyyy-MM-dd HH:mm:ss |
 | Ended | yyyy-MM-dd HH:mm:ss |
-| Duration | Xm Ys |
-| Model / mode | |
-| Tokens (this command) | <n from log for this command — omit if no row yet> |
-| Tokens (chat total) | <sum of all measured turns in log> |
+| Duration | Xm Ys (e.g. 0m 12s — never <1m) |
+| Model / mode | <from summarize / picker — never Agent> |
+| Tokens (input) | <n from summarize --latest> |
+| Tokens (output) | <n from summarize --latest> |
+| Tokens (this command) | <n from summarize --latest> |
 ```
 
-Two token rows only (this command + chat total). Source: `token-usage-summarize --latest`. Never paste Usage Summary chat total as this command. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.
+Before Tokens rows: run `node .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest` in Shell. Paste Model (if printed) + Tokens (input/output/this command). Duration must be exact `Xm Ys` (never `<1m`). Model must be the real id/picker name (never `Agent`). No chat total in Benchmark. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.

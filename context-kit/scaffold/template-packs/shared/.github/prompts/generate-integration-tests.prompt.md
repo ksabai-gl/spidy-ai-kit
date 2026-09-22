@@ -42,7 +42,7 @@ If **no** wired UI/provider in diff -> **stop** (no invented specs).
 | Will skip | path · why |
 | Reads this turn | exact file list (≤ 6) |
 
-**Stop.** Wait for `yes`.
+Print **Benchmark** (footer) → **Stop.** Wait for `yes`.
 
 ### Turn 2 - Apply
 
@@ -83,10 +83,11 @@ Print **Benchmark** last - always (rule **0.H**). Even on preview/stop turns.
 | Tests generated | |
 | Started | yyyy-MM-dd HH:mm:ss |
 | Ended | yyyy-MM-dd HH:mm:ss |
-| Duration | Xm Ys |
-| Model / mode | |
-| Tokens (this command) | <n from log for this command - omit if no row yet> |
-| Tokens (chat total) | <sum of all measured turns in log> |
+| Duration | Xm Ys (e.g. 0m 12s — never <1m) |
+| Model / mode | <from summarize / picker — never Agent> |
+| Tokens (input) | <n from summarize --latest> |
+| Tokens (output) | <n from summarize --latest> |
+| Tokens (this command) | <n from summarize --latest> |
 ```
 
-Two token rows only (this command + chat total). Source: `token-usage-summarize --latest`. Never paste Usage Summary chat total as this command. See [docs/command-rules.md](../../docs/command-rules.md) -> Benchmark block.
+Before Tokens rows: run `node .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest` in Shell. Paste Model (if printed) + Tokens (input/output/this command). Duration must be exact `Xm Ys` (never `<1m`). Model must be the real id/picker name (never `Agent`). No chat total in Benchmark. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.

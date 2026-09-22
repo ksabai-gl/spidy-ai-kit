@@ -64,6 +64,8 @@ After `yes`, run the exact command. Print scaffold output.
 ## Step 5 — Verify
 
 - Confirm updated files match kit versions.
+- Spot-check: `.cursor/commands/generate-code.md` (and peers) still contain `## End every turn` / `## Benchmark` — sync must not drop Benchmark footers.
+- Spot-check: `AGENTS.md` rule **12** (or equivalent) still says Benchmark every turn — if missing, re-sync from this kit (do not `--overwrite-agents` unless the user asked).
 - Print one-line **Next**: usually resume the command the user was running.
 
 ## Do not

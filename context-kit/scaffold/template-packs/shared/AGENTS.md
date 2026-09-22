@@ -48,6 +48,7 @@ Full: [docs/command-rules.md](docs/command-rules.md)
 9. **Answer it yourself first; ask only when you really must.** Search this repo, Jira (incl. comments), then the linked page. Matches an existing pattern → decide it and say *“Assuming X, because `path`”*. Ask (**stop**) only when a wrong choice would hit behaviour / API / data / permissions / security — then **one or two plain questions** with your suggested answer, no internal labels. No redundant files. Re-read `AGENTS.md` every command. Ask permission before `/update-context`; after yes, follow the new context.
 10. **Crisp chat.** Tables and bullets only. Exact plan / preview / result. No extra paragraphs or recap of these rules.
 11. **One next step.** A command that **finished** ends with `Next: /<command>` + why (chain in [docs/command-rules.md](docs/command-rules.md)). Do not run it. If it stopped for approval, failed a gate, or is Ready: No, say **what you need** instead.
+12. **Benchmark every turn.** End **every** slash-command reply (including preview / stop / Ready: No) with the **Benchmark** table from that command’s footer (rule **0.H** in [docs/command-rules.md](docs/command-rules.md)). Never skip it after sync or on a short stop.
 
 ## Skills (auto-loaded capabilities, generated alongside this context)
 

@@ -56,8 +56,11 @@ Script includes committed + staged + unstaged + untracked vs `{{PR_BASE}}`.
 | Scripts run / pass-fail | hook-blocked / user-terminal / agent-ran + exit |
 | Started | yyyy-MM-dd HH:mm:ss |
 | Ended | yyyy-MM-dd HH:mm:ss |
-| Duration | Xm Ys |
-| Model / mode | |
-| Tokens (this command) | summarize --latest |
-| Tokens (chat total) | summarize --latest |
+| Duration | Xm Ys (e.g. 0m 12s — never <1m) |
+| Model / mode | <from summarize / picker — never Agent> |
+| Tokens (input) | <n from summarize --latest> |
+| Tokens (output) | <n from summarize --latest> |
+| Tokens (this command) | <n from summarize --latest> |
 ```
+
+Before Tokens rows: run `node .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest` in Shell. Paste Model (if printed) + Tokens (input/output/this command). Duration must be exact `Xm Ys` (never `<1m`). Model must be the real id/picker name (never `Agent`). No chat total in Benchmark. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.

@@ -1,10 +1,10 @@
-# Analyze ticket — {{REPO_NAME}}
+# Analyze ticket â€” {{REPO_NAME}}
 
-Follow [`docs/command-rules.md`](../../docs/command-rules.md) → **Output style** and **Slash command discipline**.
+Follow [`docs/command-rules.md`](../../docs/command-rules.md) â†’ **Output style** and **Slash command discipline**.
 
 **Two turns.** Turn 1 = reading only. Turn 2 = plan only. Never both in one turn. Never write code.
 
-## Turn 1 — Reading (chat only, then stop)
+## Turn 1 â€” Reading (chat only, then stop)
 
 Print **exactly these six sections**, tables/bullets only:
 
@@ -15,16 +15,16 @@ Print **exactly these six sections**, tables/bullets only:
 | Key | e.g. `ATS-123` |
 | Type | Bug / Support / Story |
 | Headline | one line |
-| Description says | 2–3 bullets, facts only |
+| Description says | 2â€“3 bullets, facts only |
 | Feature flag / config | key + source, or `not stated` |
 
-### 2. This repo — matching paths
+### 2. This repo â€” matching paths
 
 | Concern | File | How it's done today |
 |---|------|---------------------|
 | ... | `src/...` | one line |
 
-If nothing matches: `none found` — one line why.
+If nothing matches: `none found` â€” one line why.
 
 ### 3. Repos
 
@@ -62,9 +62,9 @@ If nothing to ask: `No blockers.`
 
 > Reply `yes` to proceed to Turn 2, or send corrections. If you don't correct the assumptions, I'll use them.
 
-**Stop.** Do not write Turn 2 in the same reply.
+Print **Benchmark** (footer) → **Stop.** Do not write Turn 2 in the same reply.
 
-## Turn 2 — Plan (after `yes`, chat only)
+## Turn 2 â€” Plan (after `yes`, chat only)
 
 Print **exactly these five sections**:
 
@@ -79,16 +79,16 @@ Print **exactly these five sections**:
 
 ### 2. Files to change
 
-| Repo | File | Change | Why (≤ 8 words) |
+| Repo | File | Change | Why (â‰¤ 8 words) |
 |---|------|--------|----------------|
 | {{REPO_NAME}} | `src/...` | edit / new | ... |
-| *(named remote)* | path or `folder not open — confirm` | suggested only | ... |
+| *(named remote)* | path or `folder not open â€” confirm` | suggested only | ... |
 
 - Only cite paths that exist. New files must sit in an existing folder.
 - Never plan writes in a repo that isn't open.
-- **Do not include test files here** — tests are added later by `/generate-unit-tests`.
+- **Do not include test files here** â€” tests are added later by `/generate-unit-tests`.
 
-### 3. Plan (≤ 6 steps)
+### 3. Plan (â‰¤ 6 steps)
 
 | # | Step | File |
 |---|------|------|
@@ -113,14 +113,14 @@ Write **`docs/reports/<TICKET>-plan.md`** using the Turn 2 tables only (template
 
 Why: a **fresh chat** can run `/generate-code` from that file without replaying this whole thread (saves input tokens).
 
-If Ready: No — do **not** write the plan file.
+If Ready: No â€” do **not** write the plan file.
 
 ## Burn less on Turn 1
 
 - Jira description + AC + comments first. **Skip Confluence** unless Jira is not enough.
-- Search/read **only** paths needed for the matching-paths table — prefer `rg`/filename search over opening large files end-to-end.
-- Do **not** dump Jira/Confluence bodies back into chat (cite key + 2–3 fact bullets).
-- Cap exploration: if 5–8 solid matches exist, stop searching.
+- Search/read **only** paths needed for the matching-paths table â€” prefer `rg`/filename search over opening large files end-to-end.
+- Do **not** dump Jira/Confluence bodies back into chat (cite key + 2â€“3 fact bullets).
+- Cap exploration: if 5â€“8 solid matches exist, stop searching.
 
 ## Do not
 
@@ -134,10 +134,10 @@ If Ready: No — do **not** write the plan file.
 
 ## End every turn (required)
 
-Print **Benchmark** last — always (rule **0.H**). Turn 1 stop and Turn 2 both end with it.
+Print **Benchmark** last â€” always (rule **0.H**). Turn 1 stop and Turn 2 both end with it.
 
 ```
-## Benchmark — /analyze-ticket [Turn N]
+## Benchmark â€” /analyze-ticket [Turn N]
 | Metric | Value |
 |--------|-------|
 | Files read | |
@@ -145,10 +145,11 @@ Print **Benchmark** last — always (rule **0.H**). Turn 1 stop and Turn 2 both 
 | Searches run | |
 | Started | yyyy-MM-dd HH:mm:ss |
 | Ended | yyyy-MM-dd HH:mm:ss |
-| Duration | Xm Ys |
-| Model / mode | |
-| Tokens (this command) | <n from log for this command — omit if no row yet> |
-| Tokens (chat total) | <sum of all measured turns in log> |
+| Duration | Xm Ys (e.g. 0m 12s â€” never <1m) |
+| Model / mode | <from summarize / picker â€” never Agent> |
+| Tokens (input) | <n from summarize --latest> |
+| Tokens (output) | <n from summarize --latest> |
+| Tokens (this command) | <n from summarize --latest> |
 ```
 
-Two token rows only (this command + chat total). Source: `token-usage-summarize --latest`. Never paste Usage Summary chat total as this command. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.
+Before Tokens rows: run `node .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest` in Shell. Paste Model (if printed) + Tokens (input/output/this command). Duration must be exact `Xm Ys` (never `<1m`). Model must be the real id/picker name (never `Agent`). No chat total in Benchmark. See [docs/command-rules.md](../../docs/command-rules.md) â†’ Benchmark block.

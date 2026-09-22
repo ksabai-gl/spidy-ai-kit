@@ -1,7 +1,8 @@
 # Token usage log (local)
 
-Cursor hooks write `current.json` and `log.jsonl` here.
+Cursor hooks write `current.json`, `log.jsonl`, and `last-turn.json` here.
 
 - **Do not commit** measurements (this folder’s contents are gitignored except this README).
-- Summarize: `node .cursor/hooks/token-usage-summarize.mjs`
+- For Benchmark: `node .cursor/hooks/token-usage-summarize.mjs --command /<name> --latest` → paste **input / output / this command** (not chat total).
+- For `/final-report` chat total: `node .cursor/hooks/token-usage-summarize.mjs`
 - Rules: [docs/testing/token-usage.md](../../docs/testing/token-usage.md)

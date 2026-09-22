@@ -34,7 +34,7 @@ Rules 0.A–0.H apply to **every** command. They exist to save tokens, cut hallu
 | **0.E** | **No duplicate searches (anti-loop)** | Do not repeat a search you already ran in this session. Cache mentally: `manifest read`, `folders listed`, `AGENTS.md read`, `jira read`. If a lookup was inconclusive once, **ask** — do not retry the same query. |
 | **0.F** | **Answer questions directly** | If the user asks a plain question mid-command, answer it in 1–3 lines **first**, then resume the command. Do not force them through the command template to get a straight answer. |
 | **0.G** | **Anti-hallucination default** | Prefer "I don't have that — is it X or Y?" over inventing. Never fabricate Jira AC, file paths, APIs, coverage numbers, or lint output. Every number in a report must come from a real command run. |
-| **0.H** | **Every command declares a benchmark** | Print the **Benchmark** table at the **end of every turn** (including preview/stop). Required even if the command says not to re-read all of `command-rules.md`. Commands that omit Benchmark are incomplete. |
+| **0.H** | **Every command declares a benchmark** | Print the **Benchmark** table at the **end of every turn** (including preview/stop / Ready: No). Required even if the command says not to re-read all of `command-rules.md`. **“Stop” never means skip Benchmark** — print Benchmark, then stop. Commands that omit Benchmark are incomplete. |
 
 ### Terminal scripts — offer first (token-saving)
 
@@ -51,35 +51,57 @@ Print at the very end of every command output. Keep it to these fields only. Do 
 
 Every slash command (including `/analyze-ticket` Turn 1 / Turn 2) uses this **per-command** block. `/final-report` **also** prints a **per-chat** rollup (whole Agent thread). See that command.
 
-**Duration — calculate, do not guess.** First action of every command/turn, **before** Jira/files/search:
+**Duration — exact wall clock, never vague.** First action of every command/turn, **before** Jira/files/search:
 
-1. Stamp **Started** with the machine clock (seconds). PowerShell: `Get-Date -Format 'yyyy-MM-dd HH:mm:ss'`. POSIX: `date '+%Y-%m-%d %H:%M:%S'`.
-2. At Benchmark, stamp **Ended** the same way.
-3. **Duration** = Ended − Started. Format `Xm Ys` (e.g. `1m 20s`). Show Started and Ended so it can be checked.
+1. Stamp **Started** with the machine clock **including seconds**. PowerShell: `Get-Date -Format 'yyyy-MM-dd HH:mm:ss'`. POSIX: `date '+%Y-%m-%d %H:%M:%S'`.
+2. At Benchmark, stamp **Ended** the same way (seconds required).
+3. **Duration** = Ended − Started. Format **`Xm Ys`** with both parts always (examples: `0m 12s`, `1m 05s`, `4m 02s`).
 4. Waiting for the user (preview / yes) is **not** included: if you stopped for approval, Duration is only the work **this turn** (stamp Started when that turn begins).
-5. Never write `~2 min` or a round guess. If Started was missed, Duration = `not measured` — do not invent.
+5. **Forbidden Duration values:** `<1m`, `~1m`, `~2 min`, `less than a minute`, round guesses, or blank. If Started was missed → `not measured` (do not invent).
+6. If Started and Ended show the **same second**, Duration is `0m 0s` only when that is true — do not round clocks to the minute.
 
-**Tokens — two rows max, numbers only (no link, no input/output/cache split).**
+**Model / mode — real model id, never the chat mode word “Agent”.**
 
-| Row | Meaning | Source |
+1. Prefer the **`model`** field from the token log for this command (printed by `token-usage-summarize --latest`, e.g. `composer-2.5-fast`).
+2. Else the **Cursor model picker** label for this turn (e.g. `Composer`, `Claude Sonnet`, `GPT-5`, `Grok`, `Auto`).
+3. **Forbidden:** `Agent`, `Chat`, `Ask`, `Edit`, blank, or inventing a name.
+4. If neither log nor picker is available → `not shown — check model picker`. Never guess.
+5. If the user switched models mid-chat, print the one **this command** used.
+
+**Tokens — three rows in each command Benchmark (input / output / this command). Chat total only in `/final-report`.**
+
+| Row | Meaning | Where |
 |-----|---------|--------|
-| **Tokens (this command)** | **This Agent turn only** — model `input + output` from the stop hook for `/<command>` | `.cursor/token-usage/log.jsonl` latest row for that command |
-| **Tokens (chat total)** | Sum of every measured turn in the log so far (must be **≥** this command) | Same log, all rows |
+| **Tokens (input)** | Prompt / context tokens read for that turn | Per-command Benchmark |
+| **Tokens (output)** | Model reply tokens for that turn | Per-command Benchmark |
+| **Tokens (this command)** | That turn’s total (`input + output`) | Per-command Benchmark |
+| **Tokens (chat total)** | Sum of every measured turn total in the log | **`/final-report` only** (not each Benchmark) |
+
+**Required before printing Benchmark Tokens rows (do not skip):**
 
 ```powershell
 node .cursor/hooks/token-usage-summarize.mjs --command /<command-name> --latest
 ```
 
-**Paste those two lines exactly.** Do not invent. Do not use Cursor Usage Summary as “this command.”
+1. Run that in **Shell** at the end of the turn (after Ended is stamped).
+2. Paste **`| Model / mode |`** (if summarize printed it) and the three **`| Tokens … |`** lines into the Benchmark (**do not** add chat total here).
+3. **Never** write `—`, `pending`, `omit`, or invent a number.
+4. **Never** show raw `TOKEN_USAGE_REPORT` JSON or rely on a blocked-hook banner for Benchmark.
+5. If summarize says the log is empty: **omit all Tokens rows** (first turn in a fresh repo only). Model still follows the Model rules above.
+6. Do **not** paste Cursor Usage Summary chat totals as “this command.”
+7. **Never** put `Agent` in Model / mode or `<1m` in Duration.
 
-**Important — why a 5s `/quality-gate` can still show ~200k+ Tokens (this command):**  
-Model tokens ≠ wall-clock work. Even with **0 files read** and “nothing to gate”, Cursor still sends **this chat’s history + rules** as **input** for that turn. The terminal script uses **0** model tokens; the big number is almost always **history tax**. To lower it: shorter chat / plan-file handoff / fresh chat for gate.
+**Important — why a 5s `/quality-gate` can still show ~200k+ Tokens (input):**  
+Model tokens ≠ wall-clock work. Even with **0 files read** and “nothing to gate”, Cursor still sends **this chat’s history + rules** as **input** for that turn. The terminal script uses **0** model tokens; the big **input** number is almost always **history tax**. To lower it: shorter chat / plan-file handoff / fresh chat for gate.
 
 **Sanity checks (if either fails, re-run summarize — do not keep the number):**
 
-1. **Tokens (chat total)** ≥ **Tokens (this command)**  
-2. After the next command, **chat total** should go **up** (or stay equal), never randomly jump down vs the previous Benchmark’s chat total unless the log was cleared  
-3. Number must match the log JSON `total_tokens` (input+output) for that command’s latest row — not a guessed Usage panel figure
+1. **Tokens (this command)** = **Tokens (input)** + **Tokens (output)** (within rounding)  
+2. Numbers must match the log JSON — not a guessed Usage panel figure  
+3. For **chat total**, run full summarize only in `/final-report`:
+   ```powershell
+   node .cursor/hooks/token-usage-summarize.mjs
+   ```
 
 ```
 ## Benchmark — /<command-name> [Turn N if multi-turn]
@@ -92,13 +114,14 @@ Model tokens ≠ wall-clock work. Even with **0 files read** and “nothing to g
 | Coverage of changes | <pct> (code-review/gate only) |
 | Started             | yyyy-MM-dd HH:mm:ss |
 | Ended               | yyyy-MM-dd HH:mm:ss |
-| Duration            | Xm Ys  (Ended − Started) |
-| Model / mode        | Auto / Claude / Grok / … — only if this session showed it |
-| Tokens (this command) | <n>  (omit if no log row yet) |
-| Tokens (chat total) | <n>  (omit if log empty) |
+| Duration            | Xm Ys  (Ended − Started; e.g. `0m 12s` — never `<1m`) |
+| Model / mode        | e.g. `composer-2.5-fast` from summarize / picker — never `Agent` |
+| Tokens (input)      | <n from summarize --latest> |
+| Tokens (output)     | <n from summarize --latest> |
+| Tokens (this command) | <n from summarize --latest> |
 ```
 
-**Model / mode:** Print the name this turn actually ran as (Cursor model picker: Auto, Composer, Claude, Grok, GPT, …). If it is not shown in this session, write `not shown — check model picker or dashboard`. Never guess. If the user switched models mid-chat, say the one **this command** used.
+**Model / mode:** Prefer summarize’s `| Model / mode |` line (from the stop-hook log). Else the Cursor model picker name. **Never** write `Agent`. If unknown: `not shown — check model picker`.
 
 **Per-command minimums:**
 

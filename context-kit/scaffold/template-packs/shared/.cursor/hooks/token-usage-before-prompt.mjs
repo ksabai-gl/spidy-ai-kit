@@ -21,20 +21,15 @@ const TERMINAL_FIRST = new Set(['/quality-gate']);
 function isBareTerminalCommand(prompt, command) {
   if (!command || !TERMINAL_FIRST.has(command)) return false;
   const text = String(prompt || '').trim();
-  // Bare: only the slash command (optional ticket/args that are just words without "run" or paste)
-  // Allow if user clearly wants agent: run it, paste of report, done, etc.
   const allowHints =
     /\b(run it|yes run|go ahead and run|done\b|gate:\s*(pass|fail)|nothing to gate|# quality gate|exit code)/i;
   if (allowHints.test(text)) return false;
-  // Strip the command name; if almost nothing left → bare
   const rest = text
     .replace(new RegExp(`^/?${command.slice(1)}\\b`, 'i'), '')
     .replace(/^\s*\/quality-gate\b/i, '')
     .trim();
-  // Allow short ticket keys only still counts as "bare" for gate (no need for agent)
   if (!rest) return true;
   if (/^[A-Z][A-Z0-9]+-\d+$/i.test(rest) && rest.length < 20) return true;
-  // Longer leftover = user pasted or instructed → allow agent
   return rest.length < 8;
 }
 
