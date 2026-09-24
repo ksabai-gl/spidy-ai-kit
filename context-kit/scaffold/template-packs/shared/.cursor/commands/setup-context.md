@@ -44,7 +44,9 @@ Print a short status table:
 | `.github/copilot-instructions.md` | present / missing / customised |
 | `.github/instructions/` | present (path-scoped) / missing |
 | `.cursor/commands/` | N files present, list missing |
-| `.cursor/hooks.json` | present (token-usage hooks) / missing |
+| `.cursor/hooks.json` | present (Cursor token-usage hooks) / missing |
+| `.claude/settings.json` hooks | present (Claude Code token-usage) / missing / needs merge |
+| `.github/hooks/token-usage.json` | present (VS Code Copilot Agent hooks) / missing |
 | `.claude/commands/` | N files present, list missing |
 | `docs/command-rules.md` | present / missing |
 | `skills-lock.json` | version X (kit is Y) |

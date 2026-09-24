@@ -85,9 +85,9 @@ node .cursor/hooks/token-usage-summarize.mjs --command /<command-name> --latest
 
 1. Run that in **Shell** at the end of the turn (after Ended is stamped).
 2. Paste **`| Model / mode |`** (if summarize printed it) and the three **`| Tokens … |`** lines into the Benchmark (**do not** add chat total here).
-3. **Never** write `—`, `pending`, `omit`, or invent a number.
+3. **Never** write `—`, `pending`, `omit`, `omitted`, or invent a number. If summarize printed no `| Tokens … |` lines, leave those rows out of the table entirely.
 4. **Never** show raw `TOKEN_USAGE_REPORT` JSON or rely on a blocked-hook banner for Benchmark.
-5. If summarize says the log is empty: **omit all Tokens rows** (first turn in a fresh repo only). Model still follows the Model rules above.
+5. If summarize says the log is empty: **omit all Tokens rows** (first turn in a fresh repo only). Model still follows the Model rules above. If summarize prints a Copilot enable / hooks note, paste that under Benchmark (still **do not invent** token numbers).
 6. Do **not** paste Cursor Usage Summary chat totals as “this command.”
 7. **Never** put `Agent` in Model / mode or `<1m` in Duration.
 

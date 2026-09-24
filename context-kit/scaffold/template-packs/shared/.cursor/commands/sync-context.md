@@ -65,6 +65,7 @@ After `yes`, run the exact command. Print scaffold output.
 
 - Confirm updated files match kit versions.
 - Spot-check: `.cursor/commands/generate-code.md` (and peers) still contain `## End every turn` / `## Benchmark` — sync must not drop Benchmark footers.
+- Spot-check token hooks: `.cursor/hooks.json`, `.claude/settings.json` (merge `hooks` if the repo already had Claude settings), `.github/hooks/token-usage.json`.
 - Spot-check: `AGENTS.md` rule **12** (or equivalent) still says Benchmark every turn — if missing, re-sync from this kit (do not `--overwrite-agents` unless the user asked).
 - Print one-line **Next**: usually resume the command the user was running.
 

@@ -13,7 +13,16 @@
  *
  * Chat total is NOT in per-command Benchmark — use full summarize / /final-report.
  */
-import { readLogLines, summarizeLog } from './token-usage-lib.mjs';
+import {
+  extractTokensFromCopilotChatSession,
+  formatCopilotDebugEnableHint,
+  isCopilotTranscriptPath,
+  readCopilotDebugFileLoggingSetting,
+  readCurrent,
+  readLogLines,
+  resolveCopilotChatSessionPath,
+  summarizeLog,
+} from './token-usage-lib.mjs';
 
 function parseArgs(argv) {
   const opts = { command: null, since: null, json: false, latest: false };
@@ -65,20 +74,7 @@ function pickLatest(entries, command) {
   return last;
 }
 
-function printLatest(entries, command) {
-  const last = pickLatest(entries, command);
-
-  if (!last) {
-    console.log('No measured token rows in log yet.');
-    console.log('Omit Tokens rows from Benchmark — do not invent; do not paste Usage Summary.');
-    process.exit(0);
-  }
-
-  const input = last.input_tokens ?? 0;
-  const output = last.output_tokens ?? 0;
-  const cmdTotal = last.total_tokens ?? input + output;
-  const model = last.model || last.model_id || null;
-
+function printTokenRows({ input, output, total, model }) {
   if (model && model !== 'default' && !/^agent$/i.test(String(model))) {
     console.log(`| Model / mode | ${model} |`);
   } else if (model === 'default') {
@@ -86,7 +82,94 @@ function printLatest(entries, command) {
   }
   console.log(`| Tokens (input) | ${input} |`);
   console.log(`| Tokens (output) | ${output} |`);
-  console.log(`| Tokens (this command) | ${cmdTotal} |`);
+  console.log(`| Tokens (this command) | ${total} |`);
+}
+
+/**
+ * Copilot: read live chatSessions while the turn is still running (Stop has not
+ * appended log.jsonl yet). Prefer this over a stale previous log row.
+ */
+function tryLiveCopilotTokens(command) {
+  const current = readCurrent();
+  if (!current) return null;
+  const needle = normalizeCommand(command);
+  if (needle && current.command && current.command !== needle) return null;
+  const transcriptPath = current.transcript_path || null;
+  if (!isCopilotTranscriptPath(transcriptPath)) return null;
+  const sessionPath = resolveCopilotChatSessionPath(transcriptPath);
+  const fromSession = extractTokensFromCopilotChatSession(sessionPath, {
+    sinceIso: current.stamped_at || null,
+  });
+  if (!fromSession) return null;
+  return {
+    input_tokens: fromSession.input_tokens,
+    output_tokens: fromSession.output_tokens,
+    total_tokens: fromSession.total_tokens,
+    model: fromSession.model || null,
+    token_source: 'copilot-chat-session-live',
+  };
+}
+
+function printLatest(entries, command) {
+  // Prefer live Copilot chatSessions (Benchmark runs before Stop appends the log)
+  const live = tryLiveCopilotTokens(command);
+  if (live) {
+    printTokenRows({
+      input: live.input_tokens ?? 0,
+      output: live.output_tokens ?? 0,
+      total: live.total_tokens ?? (live.input_tokens ?? 0) + (live.output_tokens ?? 0),
+      model: live.model,
+    });
+    return;
+  }
+
+  const lastMeasured = pickLatest(entries, command);
+  const needle = command
+    ? command.startsWith('/')
+      ? command
+      : `/${command}`
+    : null;
+  const lastAny = needle
+    ? [...entries].reverse().find((e) => e.command === needle) || entries[entries.length - 1]
+    : entries[entries.length - 1];
+
+  if (!lastMeasured) {
+    console.log('No measured token rows in log yet.');
+    if (lastAny && lastAny.tokens_present === false) {
+      console.log(
+        `Hook ran for ${lastAny.command || 'command'} but host sent no usage (${lastAny.omit_reason || lastAny.token_source || 'unknown'}).`,
+      );
+    }
+    const dbg = readCopilotDebugFileLoggingSetting();
+    const looksCopilot =
+      isCopilotTranscriptPath(lastAny?.transcript_path) ||
+      String(lastAny?.source || '').includes('claude-or-copilot') ||
+      String(lastAny?.omit_reason || '').includes('copilot') ||
+      String(lastAny?.token_source || '').includes('copilot');
+    if (looksCopilot) {
+      console.log(
+        'Copilot: could not read promptTokens from chatSessions yet — finish the turn / confirm Agent hooks, then re-run summarize.',
+      );
+      if (dbg.enabled === false) {
+        console.log('');
+        console.log(formatCopilotDebugEnableHint({ includeJson: true }));
+      }
+    } else if (dbg.enabled === false) {
+      console.log('');
+      console.log(formatCopilotDebugEnableHint({ includeJson: true }));
+    } else {
+      console.log('Omit Tokens rows from Benchmark — do not invent; do not paste Usage Summary.');
+      console.log('Cursor: confirm Settings → Hooks are on for this project.');
+    }
+    process.exit(0);
+  }
+
+  printTokenRows({
+    input: lastMeasured.input_tokens ?? 0,
+    output: lastMeasured.output_tokens ?? 0,
+    total: lastMeasured.total_tokens ?? (lastMeasured.input_tokens ?? 0) + (lastMeasured.output_tokens ?? 0),
+    model: lastMeasured.model || lastMeasured.model_id || null,
+  });
 }
 
 const opts = parseArgs(process.argv);

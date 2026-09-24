@@ -57,6 +57,4 @@ Print **Benchmark** last - always (rule **0.H**).
 | Tokens (this command) | <n from summarize --latest> |
 ```
 
-One **Tokens** number only. No Usage URL.
-
 Before Tokens rows: run `node .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest` in Shell. Paste Model (if printed) + Tokens (input/output/this command). Duration must be exact `Xm Ys` (never `<1m`). Model must be the real id/picker name (never `Agent`). No chat total in Benchmark. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.
