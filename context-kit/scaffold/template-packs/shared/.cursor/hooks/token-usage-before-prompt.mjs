@@ -102,7 +102,8 @@ function scriptArgsFor(command, mode, prompt) {
   const rest = remainder(prompt, command);
   if (command === '/help') args.push(...helpTopic(rest));
   const extra = leftoverPath(rest);
-  if (command === '/setup-context' && extra) args.push('--repo', extra);
+  if (command === '/setup-context' && extra) args.push('--root', extra);
+  if (command === '/sync-context' && extra) args.push('--repo', extra);
   if (command === '/sync-context-all' && extra) args.push('--root', extra);
   return args;
 }

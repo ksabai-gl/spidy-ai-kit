@@ -1,6 +1,6 @@
 # Create PR — {{REPO_NAME}}
 
-Bare `/create-pr` does not call the model. Copy `node .cursor/scripts/run-create-pr.mjs`, or reply `/create-pr yes` and the hook runs it with `--apply`. `/create-pr address` starts the agent only after that script fails. `--apply` needs `BITBUCKET_TOKEN`, `BITBUCKET_PROJECT`, and `BITBUCKET_REPO`. This command does not merge.
+Bare `/create-pr` does not call the model. Copy `node .cursor/scripts/run-create-pr.mjs`, or reply `/create-pr yes` and the hook runs it with `--apply`. `/create-pr address` starts the agent only after that script fails. `--apply` needs `BITBUCKET_HOST`, `BITBUCKET_TOKEN`, `BITBUCKET_PROJECT`, and `BITBUCKET_REPO`. This command does not merge.
 
 Open **one** Bitbucket pull request: **feature branch → chosen base**.
 
@@ -25,7 +25,7 @@ After the answer, use that as `$base` in the Preview and REST call below. Never 
 - After merge, the developer **manually** back-merges `master` → `{{PR_BASE}}`. Do **not** open that second PR.
 - Same HARD GATE, same "no merge" rule.
 
-Bitbucket: **{{BITBUCKET_PROJECT}}** / **{{BITBUCKET_REPO}}** · Host: `https://bb.icimslabs.net`
+Bitbucket: **{{BITBUCKET_PROJECT}}** / **{{BITBUCKET_REPO}}** · Host: `{{BITBUCKET_HOST}}`
 
 Include **AI validation** from [validation-gate.md](../../docs/testing/validation-gate.md).
 
@@ -47,12 +47,14 @@ Create the Bitbucket PR only after **yes / apply / go**. The user can change tit
 4. Create the PR with Bitbucket Server REST (not `gh pr create`):
 
 ```powershell
-# Requires BITBUCKET_TOKEN in the Cursor terminal env (see MCP setup PDF).
+# Requires BITBUCKET_HOST and BITBUCKET_TOKEN in the Cursor terminal env (see MCP setup PDF).
+$bbHost = "{{BITBUCKET_HOST}}".TrimEnd('/')
 $project = "{{BITBUCKET_PROJECT}}"
 $repo = "{{BITBUCKET_REPO}}"
 $base = "<from Turn 1 answer: {{PR_BASE}} | master | custom>"
 $branch = (git branch --show-current).Trim()
 if ($branch -eq $base) { throw "Refuse: on $base. Use a feature branch." }
+if (-not $bbHost -or $bbHost -eq "[CONFIRM]") { throw "BITBUCKET_HOST not set. Set the env var or re-scaffold from git remote." }
 if (-not $env:BITBUCKET_TOKEN) { throw "BITBUCKET_TOKEN not set. Do not put it in the Jira MCP." }
 
 $title = "<draft title>"
@@ -74,7 +76,7 @@ $payload = @{
 } | ConvertTo-Json -Depth 8
 
 $pr = Invoke-RestMethod -Method Post `
-  -Uri "https://bb.icimslabs.net/rest/api/1.0/projects/$project/repos/$repo/pull-requests" `
+  -Uri "$bbHost/rest/api/1.0/projects/$project/repos/$repo/pull-requests" `
   -Headers @{ Authorization = "Bearer $env:BITBUCKET_TOKEN"; "Content-Type" = "application/json" } `
   -Body $payload
 $pr.links.self[0].href
@@ -82,7 +84,7 @@ $pr.links.self[0].href
 
 5. If `BITBUCKET_TOKEN` is missing: try GitLens Bitbucket `pull_request_create` (same source/target). If that also fails, print this URL and **stop** — do not fake a PR:
 
-`https://bb.icimslabs.net/projects/{{BITBUCKET_PROJECT}}/repos/{{BITBUCKET_REPO}}/pull-requests?create&sourceBranch=refs/heads/<branch>`
+`{{BITBUCKET_HOST}}/projects/{{BITBUCKET_PROJECT}}/repos/{{BITBUCKET_REPO}}/pull-requests?create&sourceBranch=refs/heads/<branch>`
 
 6. Return the PR URL. Do **not** click Merge.
 

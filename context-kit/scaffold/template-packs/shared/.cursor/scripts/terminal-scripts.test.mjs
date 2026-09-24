@@ -243,11 +243,13 @@ test('create-pr preview does not call Bitbucket and --apply stops without a toke
   git(cwd, ['update-ref', 'refs/remotes/origin/feature/ATS-3-pr', 'HEAD']);
   git(cwd, ['branch', '--set-upstream-to', 'origin/feature/ATS-3-pr']);
   const apply = runNode('run-create-pr.mjs', ['--apply'], cwd, {
+    BITBUCKET_HOST: '',
     BITBUCKET_TOKEN: '',
     BITBUCKET_PROJECT: 'PROJ',
     BITBUCKET_REPO: 'sample',
   });
   assert.equal(apply.status, 1);
+  assert.match(`${apply.stdout}${apply.stderr}`, /BITBUCKET_HOST/);
   assert.match(`${apply.stdout}${apply.stderr}`, /BITBUCKET_TOKEN/);
 });
 
@@ -287,16 +289,33 @@ test('setup preview lists missing kit files and --apply runs the scaffold', () =
     `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(marker)}, 'ok');\n`,
   );
 
-  const preview = runNode('run-setup-context.mjs', ['--kit', kit], repo);
+  const preview = runNode('run-setup-context.mjs', ['--kit', kit, '--repo', repo], repo);
   assert.equal(preview.status, 0, preview.stderr || preview.stdout);
   assert.match(preview.stdout, /AGENTS\.md/);
   assert.match(preview.stdout, /missing/);
-  assert.match(preview.stdout, /scaffold-ai-context\.mjs/);
+  assert.match(preview.stdout, /run-setup-context\.mjs/);
   assert.equal(fs.existsSync(marker), false);
 
-  const apply = runNode('run-setup-context.mjs', ['--kit', kit, '--apply'], repo);
+  const apply = runNode('run-setup-context.mjs', ['--kit', kit, '--repo', repo, '--apply'], repo);
   assert.equal(apply.status, 0, apply.stderr || apply.stdout);
   assert.equal(fs.readFileSync(marker, 'utf8'), 'ok');
+});
+
+test('setup without --repo lists child repos under the root', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'setup-root-'));
+  const kit = path.join(root, 'ai-kit');
+  const spa = path.join(root, 'person-spa');
+  const scaffold = path.join(kit, 'context-kit', 'scaffold');
+  fs.mkdirSync(scaffold, { recursive: true });
+  fs.mkdirSync(spa, { recursive: true });
+  fs.writeFileSync(path.join(spa, 'package.json'), '{}\n');
+  fs.writeFileSync(path.join(scaffold, 'scaffold-ai-context.mjs'), 'console.log("ok");\n');
+
+  const preview = runNode('run-setup-context.mjs', ['--kit', kit, '--root', root], spa);
+  assert.equal(preview.status, 0, preview.stderr || preview.stdout);
+  assert.match(preview.stdout, /person-spa/);
+  assert.match(preview.stdout, /install/);
+  assert.match(preview.stdout, /--root/);
 });
 
 test('sync-all preview updates a kit repo and skips the rest', () => {

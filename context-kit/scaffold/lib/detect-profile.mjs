@@ -141,12 +141,12 @@ function tryGit(root, args) {
 }
 
 function parseBitbucketRemote(remote) {
-  if (!remote) return { host: null, project: '[CONFIRM]', repo: '[CONFIRM]' };
-  const ssh = remote.match(/ssh:\/\/git@[^/]+\:\d+\/([^/]+)\/([^.]+)/);
-  if (ssh) return { host: 'bitbucket', project: ssh[1].toUpperCase(), repo: ssh[2] };
-  const https = remote.match(/\/([^/]+)\/([^/.]+)(?:\.git)?$/);
-  if (https) return { host: 'bitbucket', project: https[1].toUpperCase(), repo: https[2] };
-  return { host: null, project: '[CONFIRM]', repo: '[CONFIRM]' };
+  if (!remote) return { host: '[CONFIRM]', project: '[CONFIRM]', repo: '[CONFIRM]' };
+  const ssh = remote.match(/ssh:\/\/git@([^/:]+)(?::\d+)?\/(?:scm\/)?([^/]+)\/([^/.]+)/);
+  if (ssh) return { host: `https://${ssh[1]}`, project: ssh[2].toUpperCase(), repo: ssh[3] };
+  const https = remote.match(/https?:\/\/([^/]+)\/(?:scm\/)?([^/]+)\/([^/.]+)/);
+  if (https) return { host: `https://${https[1]}`, project: https[2].toUpperCase(), repo: https[3] };
+  return { host: '[CONFIRM]', project: '[CONFIRM]', repo: '[CONFIRM]' };
 }
 
 /* ------------------------------------------------------------------ *
@@ -543,6 +543,7 @@ export function detectProfile(repoPath, options = {}) {
 
   const git = {
     remote,
+    bitbucketHost: bb.host,
     bitbucketProject: bb.project,
     bitbucketRepo: bb.repo,
     defaultBranch,
@@ -880,8 +881,8 @@ export function enrichProfileWithPack(profile) {
   if (profile.repoType === 'unknown') {
     profile.confirm.push('Repo type unclear — confirm dc-library vs spa vs frontend');
   }
-  if (profile.git.bitbucketProject === '[CONFIRM]') {
-    profile.confirm.push('Bitbucket project/repo — fill in create-pr prompt');
+  if (profile.git.bitbucketHost === '[CONFIRM]' || profile.git.bitbucketProject === '[CONFIRM]') {
+    profile.confirm.push('Bitbucket host/project/repo — fill in create-pr or set BITBUCKET_HOST');
   }
 
   return {

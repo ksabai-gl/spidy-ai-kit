@@ -6,7 +6,7 @@
  *   node .cursor/scripts/run-create-pr.mjs
  *   node .cursor/scripts/run-create-pr.mjs --apply --base master
  *
- * --apply needs BITBUCKET_TOKEN, BITBUCKET_PROJECT, and BITBUCKET_REPO.
+ * --apply needs BITBUCKET_HOST, BITBUCKET_TOKEN, BITBUCKET_PROJECT, and BITBUCKET_REPO.
  */
 import { spawnSync } from 'node:child_process';
 
@@ -49,7 +49,7 @@ async function main() {
   const base = opts.base || (branch.startsWith('hotfix/') ? 'master' : 'master');
   const title = gitOut(['log', '-1', '--format=%s']) || branch;
   const onOrigin = git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']).status === 0;
-  const host = (process.env.BITBUCKET_HOST || 'https://bb.icimslabs.net').replace(/\/$/, '');
+  const host = (process.env.BITBUCKET_HOST || '').replace(/\/$/, '');
   const project = process.env.BITBUCKET_PROJECT || '';
   const repo = process.env.BITBUCKET_REPO || '';
 
@@ -59,6 +59,7 @@ async function main() {
   console.log(`Base: ${base}`);
   console.log(`Title: ${title}`);
   console.log(`On origin: ${onOrigin ? 'yes' : 'no — run /push-code first'}`);
+  console.log(`Host: ${host || '(set BITBUCKET_HOST)'}`);
   console.log('Does not merge.');
 
   if (!branch || branch === base || branch === 'master' || branch === 'main') {
@@ -74,9 +75,9 @@ async function main() {
     console.error('Branch is not on origin. Push first.');
     process.exit(1);
   }
-  if (!process.env.BITBUCKET_TOKEN || !project || !repo) {
-    console.error('BITBUCKET_TOKEN, BITBUCKET_PROJECT, and BITBUCKET_REPO are required. No pull request was created.');
-    if (project && repo) {
+  if (!host || !process.env.BITBUCKET_TOKEN || !project || !repo) {
+    console.error('BITBUCKET_HOST, BITBUCKET_TOKEN, BITBUCKET_PROJECT, and BITBUCKET_REPO are required. No pull request was created.');
+    if (host && project && repo) {
       console.error(`${host}/projects/${project}/repos/${repo}/pull-requests?create&sourceBranch=refs/heads/${branch}`);
     }
     process.exit(1);
