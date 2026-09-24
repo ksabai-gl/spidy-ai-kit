@@ -125,8 +125,14 @@ test('/setup-context yes runs the apply script', () => {
   assert.deepEqual(result.scriptArgs, ['.cursor/scripts/run-setup-context.mjs', '--apply']);
 });
 
-test('/setup-context with a repo path prints that path', () => {
-  const result = classifyPrompt('/setup-context C:\\ICIMS\\person-spa');
+test('/setup-context with a root path prints --root', () => {
+  const result = classifyPrompt('/setup-context C:\\ICIMS');
+  assert.equal(result.continue, false);
+  assert.match(result.user_message, /--root C:\\ICIMS/);
+});
+
+test('/sync-context with a repo path prints --repo', () => {
+  const result = classifyPrompt('/sync-context C:\\ICIMS\\person-spa');
   assert.equal(result.continue, false);
   assert.match(result.user_message, /--repo C:\\ICIMS\\person-spa/);
 });

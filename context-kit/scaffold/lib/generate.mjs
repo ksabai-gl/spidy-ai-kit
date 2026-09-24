@@ -312,6 +312,7 @@ export function buildTemplateVars(profile) {
     REPO_TYPE: profile.repoType,
     REFERENCE_REPO: profile.referenceRepo,
     PR_BASE: profile.prBase,
+    BITBUCKET_HOST: profile.git.bitbucketHost || process.env.BITBUCKET_HOST || '[CONFIRM]',
     BITBUCKET_PROJECT: profile.git.bitbucketProject,
     BITBUCKET_REPO: profile.git.bitbucketRepo,
     PACKAGE_MANAGER: staticProfile ? 'none (no npm/yarn)' : profile.packageManager,

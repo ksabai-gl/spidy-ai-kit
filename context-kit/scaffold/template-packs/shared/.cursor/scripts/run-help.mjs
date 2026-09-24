@@ -20,9 +20,9 @@ const LIST = `Ticket flow (mandatory):
   /create-pr        Open Bitbucket PR (no merge)
 
 Kit management:
-  /setup-context    First-time install
-  /sync-context     Refresh this repo
-  /sync-context-all Refresh all repos under root
+  /setup-context    List child repos + print install command
+  /sync-context     Refresh one repo
+  /sync-context-all Refresh all repos that already have kit
 
 Fixes / undo:
   /refine-analysis    Correct wrong plan

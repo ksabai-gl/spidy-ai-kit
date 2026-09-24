@@ -12,10 +12,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 function parseArgs(argv) {
-  const opts = { apply: false, kit: null, help: false };
+  const opts = { apply: false, kit: null, repo: null, help: false };
   for (let i = 2; i < argv.length; i++) {
     if (argv[i] === '--apply') opts.apply = true;
     else if (argv[i] === '--kit') opts.kit = argv[++i] || null;
+    else if (argv[i] === '--repo') opts.repo = argv[++i] || null;
     else if (argv[i] === '--help' || argv[i] === '-h') opts.help = true;
   }
   return opts;
@@ -69,8 +70,13 @@ function resolveKit(explicit) {
 function main() {
   const opts = parseArgs(process.argv);
   if (opts.help) {
-    console.log('run-sync-context.mjs [--apply] [--kit <path>]');
+    console.log('run-sync-context.mjs [--apply] [--kit <path>] [--repo <path>]');
     process.exit(0);
+  }
+  const repo = path.resolve(opts.repo || process.cwd());
+  if (!fs.existsSync(repo)) {
+    console.error(`Repo path does not exist: ${repo}`);
+    process.exit(1);
   }
   const kit = resolveKit(opts.kit);
   if (!kit) {
@@ -82,15 +88,17 @@ function main() {
     'node',
     scaffold,
     '--repo',
-    process.cwd(),
+    repo,
     '--apply',
     '--force',
     '--confirm-overwrite',
   ];
-  console.log('# Sync context preview');
+  console.log('# Sync context — one repo');
   console.log('');
+  console.log(`Repo: ${repo}`);
   console.log(`Kit: ${kit}`);
   console.log('');
+  console.log('Copy this command (or reply /sync-context yes):');
   console.log(command.join(' '));
   console.log('');
   console.log('AGENTS.md is left unchanged.');
@@ -99,11 +107,11 @@ function main() {
     process.exit(1);
   }
   if (!opts.apply) {
-    console.log('Preview only. Re-run with --apply to refresh kit files.');
+    console.log('Preview only. Reply /sync-context yes to refresh this repo only.');
     process.exit(0);
   }
   const result = spawnSync(process.execPath, command.slice(1), {
-    cwd: process.cwd(),
+    cwd: repo,
     encoding: 'utf8',
   });
   const out = `${result.stdout || ''}${result.stderr || ''}`.trim();

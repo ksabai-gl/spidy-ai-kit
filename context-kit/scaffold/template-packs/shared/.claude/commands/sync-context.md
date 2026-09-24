@@ -2,4 +2,4 @@
 
 Follow [`.cursor/commands/sync-context.md`](../../.cursor/commands/sync-context.md).
 
-Refresh AI context kit files in this repo. Preview drift → **stop** → apply after `yes`. Kit path never hardcoded.
+No model. One repo only. `/sync-context yes` runs the script. Does not overwrite `AGENTS.md`.

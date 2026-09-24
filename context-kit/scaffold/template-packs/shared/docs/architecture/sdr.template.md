@@ -1,7 +1,6 @@
 # [<PRODUCT>] <Feature Title> [SDR] [<YYYY-MM>]
 
-> **SDR template** aligned with iCIMS Solution Design Record structure  
-> (reference: [Confluence SDR example](https://confluence.icimslabs.net/pages/viewpage.action?pageId=391101008)).  
+> **SDR template** for a Solution Design Record.  
 > Fill every section. Mark unknowns `[INFERRED — CONFIRM]`. Do not invent APIs, tables, or services.
 
 | Date | Event |
@@ -290,7 +289,7 @@ sequenceDiagram
 
 ### Test Strategy and Approach
 
-- Exceptions/limitations vs iCIMS Test Strategy? — \<\>
+- Exceptions/limitations vs the org test strategy? — \<\>
 - Overall E2E test plan:
   - Unit / Integration: \<\>
   - E2E: \<\>

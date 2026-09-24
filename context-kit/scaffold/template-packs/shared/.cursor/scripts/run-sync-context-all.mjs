@@ -6,7 +6,7 @@
  *
  *   node .cursor/scripts/run-sync-context-all.mjs
  *   node .cursor/scripts/run-sync-context-all.mjs --apply
- *   node .cursor/scripts/run-sync-context-all.mjs --root C:\ICIMS --kit D:\ai-kit
+ *   node .cursor/scripts/run-sync-context-all.mjs --root <repos-root> --kit <kit-path>
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
