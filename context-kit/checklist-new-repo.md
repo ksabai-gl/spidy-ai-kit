@@ -20,7 +20,7 @@ Use after bootstrap prompt (human + AI) or manual setup.
 
 - [ ] Root `AGENTS.md` (include slash-command table)
 - [ ] `CLAUDE.md` → `@AGENTS.md`
-- [ ] `.cursor/commands/` — `analyze-ticket.md`, `refine-analysis.md`, `create-sdr.md`, `cross-repo-ticket.md`, `update-context.md`, `generate-code.md`, `generate-unit-tests.md`, `generate-integration-tests.md`, `generate-e2e-tests.md` (if this repo has a runner), `verify-ui.md` (if this repo has a UI), `commit.md`, `quality-gate.md`, `code-review.md`, `final-report.md`, `push-code.md`, `create-pr.md`, `address-review.md`, `setup-context.md`, `sync-context.md`, `sync-context-all.md`, `rollback-last.md`, `help.md`
+- [ ] `.cursor/commands/` — `analyze-ticket.md`, `analyze-repo.md`, `refine-analysis.md`, `create-sdr.md`, `cross-repo-ticket.md`, `update-context.md`, `generate-code.md`, `generate-unit-tests.md`, `generate-integration-tests.md`, `generate-e2e-tests.md` (if this repo has a runner), `verify-ui.md` (if this repo has a UI), `commit.md`, `quality-gate.md`, `code-review.md`, `final-report.md`, `push-code.md`, `create-pr.md`, `address-review.md`, `setup-context.md`, `sync-context.md`, `sync-context-all.md`, `rollback-last.md`, `help.md`
 - [ ] `.claude/commands/` — same set, mirrored
 - [ ] `.github/prompts/` — same set, mirrored (`*.prompt.md`, with YAML frontmatter; **full body**, not stubs)
 - [ ] `.github/copilot-instructions.md`
@@ -33,7 +33,7 @@ Use after bootstrap prompt (human + AI) or manual setup.
 - [ ] `docs/testing.md` + `docs/testing/validation-gate.md` + `docs/testing/quality-report.md` (actual results only; share via `docs/reports/`)
 - [ ] `docs/testing/token-usage.md` + `.cursor/hooks.json` (Cursor) + `.claude/settings.json` hooks (Claude Code) + `.github/hooks/token-usage.json` (VS Code Copilot Agent; Preview)
 - [ ] `docs/testing/ticket-plan.md` (analyze → `docs/reports/<TICKET>-plan.md` handoff for fresh chats)
-- [ ] `.cursor/scripts/run-quality-gate.mjs` + `run-tests.mjs` (+ `md-to-pdf.mjs` for SDR)
+- [ ] `.cursor/scripts/run-quality-gate.mjs` + `run-tests.mjs` + `run-commit.mjs` + `run-push.mjs` + `run-create-pr.mjs` + `run-sync-context.mjs` + `run-help.mjs` + `run-final-report.mjs` (+ `md-to-pdf.mjs` for SDR)
 - [ ] `docs/common-tasks.md`
 - [ ] `docs/ai-assisted-development.md` (from team guide + §14 filled)
 - [ ] `sdlc.config.json` (coverage thresholds — from `sdlc.config.json.template`)

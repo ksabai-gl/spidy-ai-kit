@@ -13,7 +13,7 @@ See {{MANIFEST_FILE}} scripts â€” [CONFIRM and document key scripts here].
 1. `/analyze-ticket` â€” two turns: Jira headline + description + this repo + type + **Repos** table (this repo enough or named remotes). Confirm (stop). Confluence only if Jira not enough. Then after **yes** Scope + plan. **No code.**  
 2. New capability / architecture? `/create-sdr` (two turns: analyze open linked codebases; then full SDR after **yes**). Template: [architecture/sdr.template.md](./architecture/sdr.template.md).  
 3. Other remotes leftover? `/cross-repo-ticket` (all involved folders open; same two turns). N remotes â†’ N PRs.  
-4. Scope wrong? `/refine-analysis` (v1 + corrections). Do not edit `AGENTS.md`.  
+4. Scope wrong? Stay on `/analyze-ticket`. Rewrite the plan tables. Do not edit `AGENTS.md`.  
 5. **Ready: Yes** â†’ `/generate-code`  
 6. `/generate-unit-tests` then `/generate-integration-tests` (only layers this ticket changed)  
 7. `/generate-e2e-tests` **only** if this repo already has playwright/cypress/selenium  
@@ -25,9 +25,9 @@ Lasting repo rule (leads): `/update-context`.
 | Command | Input | Do | Donâ€™t |
 |---------|-------|----|--------|
 | `/analyze-ticket` | Jira key | Turn 1 **stop**; **Repos** table; Confluence link **or** search from Jira text; ask paste only if that fails | Write code; plan in Turn 1; invent a remote; crawl a space |
+| `/analyze-repo` | Repo path + optional question | Path-only → ask intent; then stack / matching paths / deps; compare only if other folder is **open** | Jira; write code; invent remotes; browse Bitbucket |
 | `/create-sdr` | Jira / PRD + open repos | Turn 1 evidence **stop**; Turn 2 full SDR from template after **yes** | Invent services/tables; write product code; skip codebase search |
 | `/cross-repo-ticket` | Jira + 2+ open folders | Turn 1 reading **stop**; then per repo: Scope + **Files to change** + merge order | One PR for two remotes; plan in Turn 1; edit any folder here |
-| `/refine-analysis` | v1 + corrections | User corrections win | Put one-ticket scope in `AGENTS.md` |
 | `/update-context` | Lasting convention | `AGENTS.md` first | Encode a Jira id |
 | `/generate-code` | Ready: Yes | Propose files, **stop**, then IN SCOPE after yes | Edit before approval; LIMITED leftovers |
 | `/generate-unit-tests` | Changed hooks/utils | Propose tests, **stop**, then write after yes | Patch `src/` to go green |

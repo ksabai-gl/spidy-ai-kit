@@ -2,4 +2,4 @@
 
 Follow [`.cursor/commands/sync-context-all.md`](../../.cursor/commands/sync-context-all.md).
 
-Refresh AI context kit files in every repo under a root. Preview per-repo list → **stop** → apply after `yes`. Wraps `rescaffold-all.ps1`.
+No model. All children that already have kit. `/sync-context-all yes` runs the script. Does not overwrite `AGENTS.md`.

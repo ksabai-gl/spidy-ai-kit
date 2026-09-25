@@ -4,7 +4,7 @@
 
 > Copilot prompts under [`.github/prompts/`](prompts/) are **full procedures** with the **same names** as Cursor commands (e.g. `analyze-ticket.prompt.md` ↔ `.cursor/commands/analyze-ticket.md`). Do not ship stub prompts that only say "Follow `.cursor/commands/...`".
 
-This repository is an iCIMS {{DC library | SPA}}.
+This repository is a {{DC library | SPA}}.
 
 ## Stack
 

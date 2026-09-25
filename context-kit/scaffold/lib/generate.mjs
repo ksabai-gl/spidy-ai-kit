@@ -47,7 +47,13 @@ export function listPackFiles(scaffoldRoot, packId) {
  * Each id maps to up to 3 source files, one per tool. A profile's `suggestedSkills` entry that is
  * not in this set (e.g. an org-specific `[CONFIRM ...]` placeholder) is simply not generated.
  */
-export const KNOWN_SKILLS = ['verify-ui', 'tanstack-query-best-practices', 'i18n-extraction'];
+export const KNOWN_SKILLS = [
+  'verify-ui',
+  'tanstack-query-best-practices',
+  'tanstack-router-best-practices',
+  'tanstack-integration-best-practices',
+  'i18n-extraction',
+];
 
 const SKILL_TARGETS = {
   'claude.SKILL.md': (id) => `.claude/skills/${id}/SKILL.md`,
@@ -155,6 +161,8 @@ function buildNodeQualityGateChecklist(profile) {
   if (scripts.includes('lint')) lines.push(`- [ ] \`${run} lint\``);
   const formatScript = profile.qualityGate?.formatScript;
   if (formatScript) lines.push(`- [ ] \`${run} ${formatScript}\``);
+  const typecheckScript = ['typecheck', 'type-check', 'check-types'].find((name) => scripts.includes(name));
+  if (typecheckScript) lines.push(`- [ ] \`${run} ${typecheckScript}\``);
   if (scripts.includes('test')) lines.push(`- [ ] \`${run} test\` (must pass)`);
   if (scripts.includes('build')) lines.push(`- [ ] \`${run} build\``);
   const auditScript = ['audit', 'security', 'veracode'].find((k) => scripts.includes(k));
@@ -304,6 +312,7 @@ export function buildTemplateVars(profile) {
     REPO_TYPE: profile.repoType,
     REFERENCE_REPO: profile.referenceRepo,
     PR_BASE: profile.prBase,
+    BITBUCKET_HOST: profile.git.bitbucketHost || process.env.BITBUCKET_HOST || '[CONFIRM]',
     BITBUCKET_PROJECT: profile.git.bitbucketProject,
     BITBUCKET_REPO: profile.git.bitbucketRepo,
     PACKAGE_MANAGER: staticProfile ? 'none (no npm/yarn)' : profile.packageManager,

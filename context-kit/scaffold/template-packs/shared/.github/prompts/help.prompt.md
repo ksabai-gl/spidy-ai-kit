@@ -24,6 +24,7 @@ Follow [`docs/command-rules.md`](../../docs/command-rules.md) -> **Output style*
 ```
 Ticket flow (mandatory):
   /analyze-ticket   Read Jira, plan changes (no code)
+  /analyze-repo     No Jira. Stack, tabs, deps, compare open folders
   /generate-code    Apply previewed changes
   /quality-gate     Lint / test / build
   /code-review      DoD check vs diff
@@ -31,12 +32,11 @@ Ticket flow (mandatory):
   /create-pr        Open Bitbucket PR (no merge)
 
 Kit management:
-  /setup-context    First-time install
-  /sync-context     Refresh this repo
-  /sync-context-all Refresh all repos under root
+  /setup-context    List child repos + print install command
+  /sync-context     Refresh one repo
+  /sync-context-all Refresh all repos that already have kit
 
 Fixes / undo:
-  /refine-analysis    Correct wrong plan
   /rollback-last      Undo last /generate-code
   /address-review     Handle PR reviewer comments
   /update-context     Add lasting repo rule

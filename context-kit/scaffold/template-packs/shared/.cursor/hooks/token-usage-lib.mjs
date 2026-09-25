@@ -13,9 +13,11 @@ export const LAST_TURN_FILE = path.join(USAGE_DIR, 'last-turn.json');
 /** Known kit slash commands — used to stamp the active command from the prompt. */
 export const KNOWN_COMMANDS = [
   'analyze-ticket',
+  'analyze-repo',
   'cross-repo-ticket',
+  'verify-ui',
+  'commit',
   'create-sdr',
-  'refine-analysis',
   'update-context',
   'setup-context',
   'sync-context',

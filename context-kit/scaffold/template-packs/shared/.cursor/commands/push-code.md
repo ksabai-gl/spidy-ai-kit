@@ -1,4 +1,6 @@
-# Push code â€” {{REPO_NAME}}
+# Push code — {{REPO_NAME}}
+
+Bare `/push-code` does not call the model. Copy `node .cursor/scripts/run-push.mjs`, or reply `/push-code yes` and the hook runs it with `--apply`. `/push-code address` starts the agent only after that script fails. No merge and no `--force`.
 
 Push the **current feature branch** to `origin`. Do **not** merge `origin/{{PR_BASE}}`. Do **not** open or merge a PR. After a successful push, the next command is `/create-pr`.
 
@@ -80,3 +82,4 @@ The user can drop a path from â€œWill pushâ€, keep something local, or 
 SSH timeout / permission error â†’ stop. Do not invent GitHub (`gh`). This org is Bitbucket.
 
 **Before you act:** [docs/command-rules.md](../../docs/command-rules.md)
+

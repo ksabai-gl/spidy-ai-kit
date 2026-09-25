@@ -3,11 +3,34 @@
 All notable changes to this kit are recorded here. Versions track the scaffold tool and template packs
 (`context-kit/scaffold/package.json`), not any individual repo the kit has scaffolded.
 
+## [Unreleased]
+
+### Changed
+
+- Generated `/create-pr` and `/create-sdr` packs no longer hardcode an iCIMS Bitbucket host or Confluence page. Host comes from `git remote` or `BITBUCKET_HOST`. Org names stay in `examples/icims/`.
+
+### Added
+
+- **`/commit` prechecks before the file list.** Calling `/commit` runs lint, `format:check` / `prettier:check`, and `typecheck` / `type-check` / `check-types` from `package.json`, then lists Will commit and Will leave out. Nothing is committed until `/commit yes`. A failed check does not commit. If lint, format, or typecheck is missing, the output prints a copy-paste install command (`npm install -D eslint prettier` or `npm install -D typescript`, or the yarn/pnpm form) and the user can run it or skip. The kit does not install them.
+- **`/setup-context` / `/sync-context` / `/sync-context-all` are scripts.** Bare command prints the copy-paste line. `yes` runs it. No model unless `address` after a failure. `/setup-context` lists child repos under the root and installs only repos with no kit. `/sync-context` refreshes **one** repo. `/sync-context-all` refreshes every child that already has kit. None overwrite `AGENTS.md`.
+- **`/analyze-ticket` skips Jira when the paste is enough.** A message that already has a headline and a description is the ticket. Turn 1 does not call Jira or Confluence. A key alone, or a paste missing a fact the plan needs, is when it fetches.
+- **Language-agnostic checks.** `/commit` and `/quality-gate` read the repo manifest (`package.json`, Maven, Gradle, Go, Rust, Python, .NET, PHP, Ruby, or Makefile) and run that language's lint, format, and typecheck. A missing check prints an install command for that language, or the user skips. TypeScript is suggested only when the repo already has TypeScript.
+
+## [1.2.0]
+
+### Added
+
+- **`tanstack-router-best-practices`** — new generated skill, suggested when `@tanstack/react-router` is detected. Covers typed route/search params, loader-based data fetching, and navigation patterns.
+- **`tanstack-integration-best-practices`** — new generated skill, suggested when both `@tanstack/react-router` and `@tanstack/react-query` are detected. Covers loader/query cache coordination, prefetching, and SSR hydration.
+- Five skills ship today: `verify-ui`, `tanstack-query-best-practices`, `tanstack-router-best-practices`, `tanstack-integration-best-practices`, `i18n-extraction`.
+
 ## [1.1.0]
 
 ### Added
 
 - **Self-validation:** `context-kit/scaffold/lib/validate-kit.mjs` (`npm run validate` in `context-kit/scaffold/`) — checks that every template pack renders with no unresolved `{{VAR}}` placeholders, that JSON templates parse, and that `.cursor/commands`, `.claude/commands`, and `.github/prompts` stay in sync per pack.
+- **`/analyze-repo`** — no Jira. Understand a repo (stack, find a tab/component, deps, compare another **open** folder). Path-only asks intent first (`A/B/C`). Ticket keys still go to `/analyze-ticket`.
+- **Scaffold apply:** if an old skill *file* blocks a new skill *folder* (Windows `EEXIST` on mkdir), skip that file with a reason instead of crashing the whole run. `--force --confirm-overwrite` renames the file to `*.legacy` then writes `SKILL.md`.
 - **`/verify-ui`** — live UI verification loop: detects the repo's dev server / Storybook / served UI, checks the change actually renders, bounded to 3 fix cycles. N/A override for backend (`java-junit`) repos.
 - **`/commit`** — drafts and creates a Conventional Commit, with ticket-key detection from the branch name and git-hook timeout handling.
 - **`docs/context-authoring-standards.md`** — size limits and progressive-disclosure rules for `AGENTS.md` and kit docs, so generated context stays thin as a repo grows.

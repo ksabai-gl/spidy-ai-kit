@@ -31,8 +31,14 @@ Do **not** commit nested `icims-agent-skills/` inside project repos.
 
 ## Bitbucket
 
+- Host: `https://bb.icimslabs.net` — set `BITBUCKET_HOST=https://bb.icimslabs.net` before `/create-pr yes` if the scaffold did not fill it from `git remote`
 - SSH port **7999** for `bb.icimslabs.net`
 - PR base: `master` (DC libs) or `develop` (SPAs) — confirm per repo
+
+## Confluence SDR
+
+- Example page: https://confluence.icimslabs.net/pages/viewpage.action?pageId=391101008
+- Test strategy name: iCIMS Test Strategy
 
 ## Full generator (avoid as default)
 

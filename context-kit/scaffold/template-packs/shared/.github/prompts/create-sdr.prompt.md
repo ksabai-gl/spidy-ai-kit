@@ -9,7 +9,7 @@ Produce a **Solution Design Record (SDR)**. **No production code.** Architecture
 
 Follow [`docs/command-rules.md`](../../docs/command-rules.md) -> **Output style** and **Slash command discipline**.
 
-**Template:** [docs/architecture/sdr.template.md](../../docs/architecture/sdr.template.md) - same section order as the iCIMS Confluence SDR pattern ([example](https://confluence.icimslabs.net/pages/viewpage.action?pageId=391101008)): TOC, Agenda, Goal, Overview, Open Questions, NFRs, C4 diagrams, Dependencies, Database, Interaction Patterns (journeys, sequences, APIs, privacy, analytics, data mgmt, test strategy, cloud).
+**Template:** [docs/architecture/sdr.template.md](../../docs/architecture/sdr.template.md) - section order: TOC, Agenda, Goal, Overview, Open Questions, NFRs, C4 diagrams, Dependencies, Database, Interaction Patterns (journeys, sequences, APIs, privacy, analytics, data mgmt, test strategy, cloud).
 
 **Two turns.** Turn 1 = codebase + ticket reading only. Turn 2 = full SDR after **yes**. Never both in one turn. Never write product code.
 

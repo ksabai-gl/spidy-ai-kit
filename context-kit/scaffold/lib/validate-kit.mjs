@@ -40,7 +40,7 @@ function syntheticProfile(packId) {
     repoType: isJvm ? 'Backend microservice' : isStatic ? 'Static admin tool' : 'SPA',
     referenceRepo: 'reference-repo',
     prBase: 'develop',
-    git: { bitbucketProject: 'PROJ', bitbucketRepo: 'sample-repo' },
+    git: { bitbucketHost: 'https://bitbucket.example.com', bitbucketProject: 'PROJ', bitbucketRepo: 'sample-repo' },
     packageManager: isJvm || isStatic ? 'none (no npm/yarn)' : 'yarn',
     buildSystem: isJvm ? 'maven' : isStatic ? 'make-docker' : 'node',
     manifestFile: isJvm ? 'pom.xml' : isStatic ? 'Makefile' : 'package.json',

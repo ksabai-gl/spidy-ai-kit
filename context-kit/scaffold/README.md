@@ -111,7 +111,7 @@ Every repo also gets a `/setup-context` command (`.github/prompts/setup-context.
 
 Every command follows [docs/command-rules.md](template-packs/shared/docs/command-rules.md): analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply; **do not create or edit until the user approves**.
 
-**Skills** (`.claude/skills/<name>/SKILL.md`, `.cursor/rules/<name>.mdc`, `.github/instructions/<name>.instructions.md`) are generated the same way, for whichever ids this repo's profile detects (see `context-kit/scaffold/skills/` in this kit for the full list — currently `verify-ui`, `tanstack-query-best-practices`, `i18n-extraction`). Unlike commands, a skill is not user-invoked — the tool loads it automatically when its `description` (Claude/Cursor) or `applyTo` glob (Copilot) matches. Add a new one by copying an existing skill folder and registering its id in `detect-profile.mjs`'s `suggestedSkills` logic.
+**Skills** (`.claude/skills/<name>/SKILL.md`, `.cursor/rules/<name>.mdc`, `.github/instructions/<name>.instructions.md`) are generated the same way, for whichever ids this repo's profile detects (see `context-kit/scaffold/skills/` in this kit for the full list — currently `verify-ui`, `tanstack-query-best-practices`, `tanstack-router-best-practices`, `tanstack-integration-best-practices`, `i18n-extraction`). Unlike commands, a skill is not user-invoked — the tool loads it automatically when its `description` (Claude/Cursor) or `applyTo` glob (Copilot) matches. Add a new one by copying an existing skill folder and registering its id in `detect-profile.mjs`'s `suggestedSkills` logic.
 
 **Output in target repo:** `.scaffold-ai-context/profile.json` + `report.md`
 
@@ -151,7 +151,7 @@ context-kit/scaffold/
     generate.mjs
     apply.mjs
     validate-kit.mjs
-  skills/                      # verify-ui, tanstack-query-best-practices, i18n-extraction
+  skills/                      # verify-ui, tanstack-query/router/integration-best-practices, i18n-extraction
   template-packs/
     shared/                    # All repos
     spa-vitest-playwright/     # E2e extras

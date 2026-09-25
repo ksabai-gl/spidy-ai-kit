@@ -4,6 +4,12 @@ Follow [`docs/command-rules.md`](../../docs/command-rules.md) â†’ **Output 
 
 **Two turns.** Turn 1 = reading only. Turn 2 = plan only. Never both in one turn. Never write code.
 
+## Jira fetch — skip when the paste is enough
+
+If the user message already includes a **headline and a description** (acceptance criteria count as the description), that text is the ticket. Fill the Ticket table from it. **Do not call Jira.** Do not call Confluence. Do not re-fetch to confirm the paste.
+
+Fetch Jira only when the message is a key or URL alone, the paste has no description, or one decision needs a comment, acceptance criterion, or link that was **not** in the message. Say which missing fact you are fetching. Sources: `Jira fetched: no (user paste)` when you did not call Jira.
+
 ## Turn 1 â€” Reading (chat only, then stop)
 
 Print **exactly these six sections**, tables/bullets only:
@@ -41,9 +47,9 @@ Only name remotes cited in Jira / AGENTS / package.json. Never invent.
 
 | Source | Used? |
 |---|---|
-| Jira description + AC | yes |
-| Jira comments | yes / none |
-| Confluence linked page | yes / skipped (Jira enough) |
+| Jira description + AC | user paste (not fetched) / fetched |
+| Jira comments | not fetched / yes / none |
+| Confluence linked page | skipped (paste enough) / yes / skipped (Jira enough) |
 | Confluence search | skipped / N pages |
 
 ### 5. Assumptions and open question
@@ -117,7 +123,8 @@ If Ready: No â€” do **not** write the plan file.
 
 ## Burn less on Turn 1
 
-- Jira description + AC + comments first. **Skip Confluence** unless Jira is not enough.
+- Headline + description already in the message: use that text. Do not open Jira or Confluence.
+- Key only: then read Jira description, acceptance criteria, and comments. **Skip Confluence** unless that Jira text is not enough.
 - Search/read **only** paths needed for the matching-paths table â€” prefer `rg`/filename search over opening large files end-to-end.
 - Do **not** dump Jira/Confluence bodies back into chat (cite key + 2â€“3 fact bullets).
 - Cap exploration: if 5â€“8 solid matches exist, stop searching.
@@ -131,6 +138,7 @@ If Ready: No â€” do **not** write the plan file.
 - Plan tests. Plan `AGENTS.md` edits. Plan work in unopened repos.
 - Recommend more than one next command.
 - Paste full Jira/Confluence pages into the reply.
+- Fetch Jira when the user already pasted a headline and a description.
 
 ## End every turn (required)
 

@@ -14,6 +14,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { executeTask, planChecks, taskApplies, usesTypeScript } from './detect-checks.mjs';
 
 function parseArgs(argv) {
   const opts = { base: null, skipAudit: false, json: false, help: false, timeoutMs: 600_000 };
@@ -78,6 +79,34 @@ function changedFiles(base) {
     }
   }
   return [...set];
+}
+
+function installCommand(pm) {
+  if (pm === 'yarn') return 'yarn add -D eslint prettier';
+  if (pm === 'pnpm') return 'pnpm add -D eslint prettier';
+  return 'npm install -D eslint prettier';
+}
+
+function missingToolHint(pm) {
+  return `Install yourself, or skip: ${installCommand(pm)}. Then add package.json scripts named lint and format:check. This script does not install them.`;
+}
+
+function typecheckInstallCommand(pm) {
+  if (pm === 'yarn') return 'yarn add -D typescript';
+  if (pm === 'pnpm') return 'pnpm add -D typescript';
+  return 'npm install -D typescript';
+}
+
+function typecheckHint(pm) {
+  return `Install yourself, or skip: ${typecheckInstallCommand(pm)}. Then add a package.json script named typecheck, for example "typecheck": "tsc --noEmit". This script does not install it.`;
+}
+
+function typecheckName(scripts) {
+  return ['typecheck', 'type-check', 'check-types'].find((name) => scripts[name]) || null;
+}
+
+function isTypeScript(f) {
+  return /\.(tsx?|mts|cts)$/i.test(f) || /tsconfig/i.test(f);
 }
 
 function detectPm(root) {
@@ -168,16 +197,46 @@ function main() {
     process.exit(0);
   }
 
-  const pm = detectPm(root);
+  let pm = detectPm(root);
   const pkg = readPkg(root);
   const scripts = (pkg && pkg.scripts) || {};
+  const extra = planChecks(root, { gate: true });
+
+  const runExtra = () => {
+    for (const item of extra) {
+      const label = `${item.check} (${item.ecosystem})`;
+      if (!taskApplies(item, files)) {
+        push(label, '—', 'skipped', 'no matching files in diff');
+        continue;
+      }
+      if (item.skip) {
+        push(label, '—', 'skipped', item.install ? `${item.detail}. Install yourself, or skip: ${item.install}` : item.detail);
+        continue;
+      }
+      const ran = executeTask(item, opts.timeoutMs);
+      if (ran.planned) {
+        push(label, ran.cmd, 'skipped', 'planned');
+        continue;
+      }
+      if (ran.missing) {
+        push(label, ran.cmd, 'skipped', `${item.cmd} is not on PATH. Install yourself, or skip: ${item.display}`);
+        continue;
+      }
+      push(label, ran.cmd, ran.code === 0 ? 'pass' : 'fail', `exit ${ran.code} · ${ran.ms}ms`);
+      rows[rows.length - 1].output = ran.out;
+    }
+  };
 
   if (!pm || !pkg) {
-    console.log(
-      `# Quality gate\n\nNo \`package.json\` / package manager detected in ${root}.\nUse Maven/Gradle/Make gate for this repo, or run checks manually.\n`,
-    );
-    process.exit(0);
-  }
+    if (extra.length === 0) {
+      console.log(
+        `# Quality gate\n\nNo build manifest in ${root}.\nLooked for package.json, pom.xml, build.gradle, go.mod, Cargo.toml, pyproject.toml, a .csproj, composer.json, Gemfile, and Makefile.\n`,
+      );
+      process.exit(0);
+    }
+    runExtra();
+    pm = [...new Set(extra.map((item) => item.ecosystem))].join(', ');
+  } else {
 
   const needLint = files.some(isLintable);
   const needTest = files.some(isTestRelevant);
@@ -186,7 +245,7 @@ function main() {
 
   // lint
   if (!needLint) push('lint', '—', 'skipped', 'no lintable files in diff');
-  else if (!scripts.lint) push('lint', '—', 'skipped', 'no lint script in package.json');
+  else if (!scripts.lint) push('lint', '—', 'skipped', `no lint script in package.json. ${missingToolHint(pm)}`);
   else {
     const { cmd, args } = pmRun(pm, 'lint');
     const r = run(cmd, args, { timeoutMs: opts.timeoutMs });
@@ -197,7 +256,7 @@ function main() {
   // format (optional)
   const formatScript = ['format', 'prettier', 'lint:fix'].find((s) => scripts[s]);
   if (!needLint) push('format', '—', 'skipped', 'no lintable files in diff');
-  else if (!formatScript) push('format', '—', 'skipped', 'no format script in package.json');
+  else if (!formatScript) push('format', '—', 'skipped', `no format script in package.json. ${missingToolHint(pm)}`);
   else {
     const { cmd, args } = pmRun(pm, formatScript);
     // Prefer check-only if script name suggests write — still run what exists
@@ -205,6 +264,28 @@ function main() {
     push('format', r.cmd, r.code === 0 ? 'pass' : 'fail', `exit ${r.code} · ${r.ms}ms`);
     rows[rows.length - 1].output = r.out;
   }
+
+  // typecheck — any language that already has this script, not only TypeScript files
+  const typeName = typecheckName(scripts);
+  const typeScriptRepo = usesTypeScript(root) || files.some(isTypeScript);
+  if (!needLint) push('typecheck', '—', 'skipped', 'no lintable files in diff');
+  else if (!typeName) {
+    push(
+      'typecheck',
+      '—',
+      'skipped',
+      typeScriptRepo
+        ? `no typecheck script in package.json. ${typecheckHint(pm)}`
+        : 'no typecheck script in package.json',
+    );
+  } else {
+    const { cmd, args } = pmRun(pm, typeName);
+    const r = run(cmd, args, { timeoutMs: opts.timeoutMs });
+    push('typecheck', r.cmd, r.code === 0 ? 'pass' : 'fail', `exit ${r.code} · ${r.ms}ms (${typeName})`);
+    rows[rows.length - 1].output = r.out;
+  }
+
+  runExtra();
 
   // test
   if (!needTest) push('test', '—', 'skipped', 'no test-relevant files in diff');
@@ -243,6 +324,8 @@ function main() {
       );
       rows[rows.length - 1].output = r.out;
     }
+  }
+
   }
 
   push('Sonar', 'CI', 'skipped', 'local N/A — paste pipeline after push if repo has Sonar');

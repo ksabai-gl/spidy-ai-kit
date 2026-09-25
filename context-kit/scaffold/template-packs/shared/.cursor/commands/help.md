@@ -1,5 +1,7 @@
 # Help — {{REPO_NAME}}
 
+Bare `/help` does not call the model. Copy `node .cursor/scripts/run-help.mjs`, or reply `/help yes` and the hook runs that script. `/help address` is the only path that starts the agent.
+
 Read-only. Lists available slash commands or explains one. No gate, no state change, no follow-up command.
 
 Follow [`docs/command-rules.md`](../../docs/command-rules.md) → **Output style** (tables only).
@@ -19,6 +21,7 @@ Follow [`docs/command-rules.md`](../../docs/command-rules.md) → **Output style
 ```
 Ticket flow (mandatory):
   /analyze-ticket   Read Jira, plan changes (no code)
+  /analyze-repo     No Jira. Stack, tabs, deps, compare open folders
   /generate-code    Apply previewed changes
   /quality-gate     Lint / test / build
   /code-review      DoD check vs diff
@@ -27,9 +30,9 @@ Ticket flow (mandatory):
   /create-pr        Open Bitbucket PR (no merge)
 
 Kit management:
-  /setup-context    First-time install
-  /sync-context     Refresh this repo
-  /sync-context-all Refresh all repos under root
+  /setup-context    List child repos + print install command
+  /sync-context     Refresh one repo
+  /sync-context-all Refresh all repos that already have kit
 
 Fixes / undo:
   /refine-analysis    Correct wrong plan

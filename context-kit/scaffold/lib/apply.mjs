@@ -34,7 +34,11 @@ export function applyGeneration(scaffoldRoot, profile, { force = false, overwrit
     }
 
     const content = renderTemplate(fs.readFileSync(srcPath, 'utf8'), vars);
-    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    const dir = ensureParentDir(targetPath, { force });
+    if (!dir.ok) {
+      skipped.push(`${relTarget} (${dir.reason})`);
+      continue;
+    }
     fs.writeFileSync(targetPath, content, 'utf8');
     if (exists) overwritten.push(relTarget);
     created.push(relTarget);
@@ -48,6 +52,38 @@ export function applyGeneration(scaffoldRoot, profile, { force = false, overwrit
   created.push('.scaffold-ai-context/profile.json', '.scaffold-ai-context/report.md');
 
   return { packId, created, skipped, protectedSkipped, overwritten };
+}
+
+/**
+ * Create parent folders for a file. On Windows, `mkdirSync({ recursive: true })` throws EEXIST
+ * when a *file* already occupies that path (e.g. old `npx skills` left
+ * `.claude/skills/tanstack-query-best-practices` as a file, but we need a folder + SKILL.md).
+ * Never crash the whole apply — skip, or with --force rename the file to `*.legacy`.
+ */
+function ensureParentDir(targetPath, { force = false } = {}) {
+  const dir = path.dirname(targetPath);
+  if (fs.existsSync(dir)) {
+    const st = fs.statSync(dir);
+    if (st.isDirectory()) return { ok: true };
+    if (st.isFile()) {
+      if (!force) {
+        return {
+          ok: false,
+          reason: `file already exists at folder path — remove it or re-run with --force --confirm-overwrite (will rename to .legacy)`,
+        };
+      }
+      fs.renameSync(dir, `${dir}.legacy`);
+    }
+  }
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+  } catch (err) {
+    if (err && err.code === 'EEXIST' && fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
+      return { ok: true };
+    }
+    throw err;
+  }
+  return { ok: true };
 }
 
 function buildReport(profile, { packId, created, skipped, protectedSkipped, overwritten, vars }) {
