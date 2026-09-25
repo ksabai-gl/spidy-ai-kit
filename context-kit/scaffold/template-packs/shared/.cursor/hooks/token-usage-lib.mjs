@@ -109,6 +109,426 @@ export function readLastTurn(cwd = process.cwd()) {
   }
 }
 
+/** Detect which host fired the hook (best-effort). */
+export function detectHookHost(payload = {}) {
+  const name = String(payload.hook_event_name || payload.hookEventName || '').toLowerCase();
+  if (name === 'beforesubmitprompt' || payload.cursor_version || payload.composer_mode) {
+    return 'cursor';
+  }
+  if (name.includes('userprompt') || name === 'stop' || name === 'subagentstop') {
+    // Claude Code + VS Code Copilot share Claude-style event names
+    if (payload.transcript_path || payload.cwd || payload.session_id) {
+      return payload.claude_code_version || payload.permission_mode != null
+        ? 'claude'
+        : 'copilot-or-claude';
+    }
+  }
+  if (payload.prompt != null && !payload.hook_event_name) return 'cursor';
+  return 'unknown';
+}
+
+/**
+ * Sum usage objects found in a Claude / VS Code transcript JSONL.
+ * Prefer messages at/after `sinceIso` when provided (this turn).
+ */
+export function extractTokensFromTranscript(transcriptPath, { sinceIso } = {}) {
+  if (!transcriptPath || !fs.existsSync(transcriptPath)) return null;
+  let raw;
+  try {
+    raw = fs.readFileSync(transcriptPath, 'utf8');
+  } catch {
+    return null;
+  }
+  const sinceMs = sinceIso ? Date.parse(sinceIso) : NaN;
+  let input = 0;
+  let output = 0;
+  let cacheRead = 0;
+  let cacheWrite = 0;
+  let found = false;
+  let model = null;
+
+  for (const line of raw.split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t) continue;
+    let row;
+    try {
+      row = JSON.parse(t);
+    } catch {
+      continue;
+    }
+    const ts =
+      row.timestamp ||
+      row.ts ||
+      row.created_at ||
+      row.message?.timestamp ||
+      null;
+    if (!Number.isNaN(sinceMs) && ts) {
+      const ms = typeof ts === 'number' ? ts : Date.parse(ts);
+      if (!Number.isNaN(ms) && ms < sinceMs - 2000) continue;
+    }
+    const usage =
+      row.usage ||
+      row.message?.usage ||
+      row.message?.message?.usage ||
+      row.tool_response?.usage ||
+      row.data?.usage ||
+      null;
+    if (!usage || typeof usage !== 'object') continue;
+    const i = usage.input_tokens ?? usage.inputTokens;
+    const o = usage.output_tokens ?? usage.outputTokens;
+    const cr =
+      usage.cache_read_input_tokens ??
+      usage.cache_read_tokens ??
+      usage.cacheReadTokens ??
+      usage.cachedTokens;
+    const cw =
+      usage.cache_creation_input_tokens ??
+      usage.cache_write_tokens ??
+      usage.cacheWriteTokens;
+    if (
+      typeof i !== 'number' &&
+      typeof o !== 'number' &&
+      typeof cr !== 'number' &&
+      typeof cw !== 'number'
+    ) {
+      continue;
+    }
+    found = true;
+    if (typeof i === 'number') input += i;
+    if (typeof o === 'number') output += o;
+    if (typeof cr === 'number') cacheRead += cr;
+    if (typeof cw === 'number') cacheWrite += cw;
+    const m =
+      row.model ||
+      row.message?.model ||
+      row.message?.message?.model ||
+      row.data?.model ||
+      null;
+    if (m) model = m;
+  }
+
+  if (!found) return null;
+  return {
+    input_tokens: input,
+    output_tokens: output,
+    cache_read_tokens: cacheRead,
+    cache_write_tokens: cacheWrite,
+    total_tokens: input + output,
+    model,
+  };
+}
+
+/**
+ * VS Code Copilot Agent Debug Log (main.jsonl).
+ * Path is usually next to the chat transcript:
+ *   .../GitHub.copilot-chat/transcripts/<sid>.jsonl
+ *   .../GitHub.copilot-chat/debug-logs/<sid>/main.jsonl
+ * Requires setting: github.copilot.chat.agentDebugLog.fileLogging.enabled = true
+ * Note: many builds only write session_start here — prefer chatSessions for tokens.
+ */
+export function resolveCopilotDebugLogPath(transcriptPath) {
+  if (!transcriptPath) return null;
+  const norm = String(transcriptPath).replace(/\\/g, '/');
+  const m = norm.match(/^(.*)\/transcripts\/([^/]+)\.jsonl$/i);
+  if (!m) return null;
+  const sid = m[2];
+  const debugMain = path.join(m[1], 'debug-logs', sid, 'main.jsonl');
+  return debugMain;
+}
+
+/**
+ * VS Code Copilot chat session CRDT log (has promptTokens / completionTokens).
+ *   .../workspaceStorage/<ws>/GitHub.copilot-chat/transcripts/<sid>.jsonl
+ *   .../workspaceStorage/<ws>/chatSessions/<sid>.jsonl
+ */
+export function resolveCopilotChatSessionPath(transcriptPath) {
+  if (!transcriptPath) return null;
+  const norm = String(transcriptPath).replace(/\\/g, '/');
+  const m = norm.match(
+    /^(.*)\/workspaceStorage\/([^/]+)\/GitHub\.copilot-chat\/transcripts\/([^/]+)\.jsonl$/i,
+  );
+  if (!m) return null;
+  const root = m[1];
+  const ws = m[2];
+  const sid = m[3];
+  return path.join(root, 'workspaceStorage', ws, 'chatSessions', `${sid}.jsonl`);
+}
+
+/**
+ * Reconstruct per-request prompt/completion tokens from VS Code chatSessions JSONL.
+ * Uses the latest request that has token fields (optionally filtered by sinceIso).
+ */
+export function extractTokensFromCopilotChatSession(sessionPath, { sinceIso } = {}) {
+  if (!sessionPath || !fs.existsSync(sessionPath)) return null;
+  let raw;
+  try {
+    raw = fs.readFileSync(sessionPath, 'utf8');
+  } catch {
+    return null;
+  }
+
+  /** @type {Map<number, { promptTokens?: number, completionTokens?: number, modelId?: string, timestamp?: number }>} */
+  const reqs = new Map();
+
+  const upsert = (idx, patch) => {
+    if (typeof idx !== 'number' || Number.isNaN(idx)) return;
+    if (!reqs.has(idx)) reqs.set(idx, {});
+    Object.assign(reqs.get(idx), patch);
+  };
+
+  for (const line of raw.split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t) continue;
+    let row;
+    try {
+      row = JSON.parse(t);
+    } catch {
+      continue;
+    }
+    const k = row.k;
+    if (!Array.isArray(k) || k[0] !== 'requests') continue;
+
+    // kind 1: ["requests", N, "promptTokens"|"completionTokens"|...]
+    if (row.kind === 1 && k.length === 3 && typeof k[1] === 'number') {
+      const field = k[2];
+      if (field === 'promptTokens' && typeof row.v === 'number') {
+        upsert(k[1], { promptTokens: row.v });
+      } else if (field === 'completionTokens' && typeof row.v === 'number') {
+        upsert(k[1], { completionTokens: row.v });
+      } else if (field === 'modelId' && row.v) {
+        upsert(k[1], { modelId: String(row.v) });
+      } else if (field === 'timestamp' && typeof row.v === 'number') {
+        upsert(k[1], { timestamp: row.v });
+      }
+      continue;
+    }
+
+    // kind 2: full requests array replace
+    if (row.kind === 2 && k.length === 1 && Array.isArray(row.v)) {
+      row.v.forEach((req, idx) => {
+        if (!req || typeof req !== 'object' || !req.requestId) return;
+        const patch = {};
+        if (typeof req.promptTokens === 'number') patch.promptTokens = req.promptTokens;
+        if (typeof req.completionTokens === 'number') patch.completionTokens = req.completionTokens;
+        if (req.modelId) patch.modelId = String(req.modelId);
+        if (typeof req.timestamp === 'number') patch.timestamp = req.timestamp;
+        upsert(idx, patch);
+      });
+      continue;
+    }
+
+    // kind 2: single request replace ["requests", N]
+    if (row.kind === 2 && k.length === 2 && typeof k[1] === 'number' && row.v?.requestId) {
+      const req = row.v;
+      const patch = {};
+      if (typeof req.promptTokens === 'number') patch.promptTokens = req.promptTokens;
+      if (typeof req.completionTokens === 'number') patch.completionTokens = req.completionTokens;
+      if (req.modelId) patch.modelId = String(req.modelId);
+      if (typeof req.timestamp === 'number') patch.timestamp = req.timestamp;
+      upsert(k[1], patch);
+    }
+  }
+
+  const withTokens = [...reqs.entries()]
+    .filter(
+      ([, r]) => typeof r.promptTokens === 'number' || typeof r.completionTokens === 'number',
+    )
+    .sort((a, b) => a[0] - b[0]);
+  if (!withTokens.length) return null;
+
+  const sinceMs = sinceIso ? Date.parse(sinceIso) : NaN;
+  let chosen = null;
+  if (!Number.isNaN(sinceMs)) {
+    // Prefer last request at/after command stamp (15s skew — hook vs request clock)
+    const recent = withTokens.filter(([, r]) => {
+      if (typeof r.timestamp !== 'number') return false;
+      return r.timestamp >= sinceMs - 15000;
+    });
+    if (recent.length) chosen = recent[recent.length - 1][1];
+  }
+  // Fallback: highest request index with tokens (= latest turn in session)
+  if (!chosen) chosen = withTokens[withTokens.length - 1][1];
+
+  const input = typeof chosen.promptTokens === 'number' ? chosen.promptTokens : 0;
+  const output = typeof chosen.completionTokens === 'number' ? chosen.completionTokens : 0;
+  let model = chosen.modelId || null;
+  if (model === 'copilot/auto') model = null; // not useful for Benchmark Model row
+
+  return {
+    input_tokens: input,
+    output_tokens: output,
+    cache_read_tokens: 0,
+    cache_write_tokens: 0,
+    total_tokens: input + output,
+    model,
+    request_count: withTokens.length,
+  };
+}
+
+export function extractTokensFromCopilotDebugLog(debugLogPath, { sinceIso } = {}) {
+  if (!debugLogPath || !fs.existsSync(debugLogPath)) return null;
+  let raw;
+  try {
+    raw = fs.readFileSync(debugLogPath, 'utf8');
+  } catch {
+    return null;
+  }
+  const sinceMs = sinceIso ? Date.parse(sinceIso) : NaN;
+  let input = 0;
+  let output = 0;
+  let cacheRead = 0;
+  let found = false;
+  let model = null;
+  let llmRequests = 0;
+
+  for (const line of raw.split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t) continue;
+    let row;
+    try {
+      row = JSON.parse(t);
+    } catch {
+      continue;
+    }
+    const typ = String(row.type || row.name || '').toLowerCase();
+    if (!typ.includes('llm') && !typ.includes('request')) {
+      // still allow attrs with inputTokens on other event types
+      if (!row.attrs?.inputTokens && row.attrs?.input_tokens == null) continue;
+    }
+    const ts = row.ts ?? row.timestamp ?? null;
+    if (!Number.isNaN(sinceMs) && ts != null) {
+      const ms = typeof ts === 'number' ? (ts < 1e12 ? ts * 1000 : ts) : Date.parse(ts);
+      if (!Number.isNaN(ms) && ms < sinceMs - 2000) continue;
+    }
+    const attrs = row.attrs || row;
+    const i = attrs.inputTokens ?? attrs.input_tokens;
+    const o = attrs.outputTokens ?? attrs.output_tokens;
+    const cr = attrs.cachedTokens ?? attrs.cache_read_tokens ?? attrs.cacheReadTokens;
+    if (typeof i !== 'number' && typeof o !== 'number') continue;
+    found = true;
+    llmRequests += 1;
+    if (typeof i === 'number') input += i;
+    if (typeof o === 'number') output += o;
+    if (typeof cr === 'number') cacheRead += cr;
+    if (attrs.model || row.name) model = attrs.model || String(row.name).replace(/^chat:/, '');
+  }
+
+  if (!found) return null;
+  return {
+    input_tokens: input,
+    output_tokens: output,
+    cache_read_tokens: cacheRead,
+    cache_write_tokens: 0,
+    total_tokens: input + output,
+    model,
+    llm_requests: llmRequests,
+  };
+}
+
+/** True when transcript path looks like VS Code Copilot Chat. */
+export function isCopilotTranscriptPath(transcriptPath) {
+  return /GitHub\.copilot-chat/i.test(String(transcriptPath || ''));
+}
+
+/**
+ * Read VS Code user settings for Copilot Agent Debug file logging.
+ * Returns { enabled: boolean|null, settingsPath, settingKey }.
+ * enabled=null means settings file missing / unreadable.
+ */
+export function readCopilotDebugFileLoggingSetting() {
+  const settingKey = 'github.copilot.chat.agentDebugLog.fileLogging.enabled';
+  const candidates = [];
+  if (process.env.APPDATA) {
+    candidates.push(path.join(process.env.APPDATA, 'Code', 'User', 'settings.json'));
+    candidates.push(path.join(process.env.APPDATA, 'Code - Insiders', 'User', 'settings.json'));
+  }
+  if (process.env.HOME) {
+    candidates.push(path.join(process.env.HOME, 'Library', 'Application Support', 'Code', 'User', 'settings.json'));
+    candidates.push(
+      path.join(process.env.HOME, '.config', 'Code', 'User', 'settings.json'),
+    );
+  }
+  for (const settingsPath of candidates) {
+    if (!fs.existsSync(settingsPath)) continue;
+    try {
+      const raw = fs.readFileSync(settingsPath, 'utf8');
+      // VS Code settings may be JSONC (comments) — strip // and /* */ lightly
+      const json = raw
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/^\s*\/\/.*$/gm, '');
+      const data = JSON.parse(json);
+      if (Object.prototype.hasOwnProperty.call(data, settingKey)) {
+        return { enabled: Boolean(data[settingKey]), settingsPath, settingKey };
+      }
+      // Key absent → unknown (do not treat as false; Cursor shares this machine)
+      return { enabled: null, settingsPath, settingKey };
+    } catch {
+      return { enabled: null, settingsPath, settingKey };
+    }
+  }
+  return { enabled: null, settingsPath: null, settingKey };
+}
+
+/** Message shown when Copilot token metering needs file logging. */
+export function formatCopilotDebugEnableHint({ includeJson = true } = {}) {
+  const lines = [
+    '## Token metering — Copilot debug logging is OFF',
+    '',
+    'Copilot chat transcripts do **not** include token counts. Enable Agent Debug **file** logging, then start a **new** chat and re-run the command:',
+    '',
+  ];
+  if (includeJson) {
+    lines.push(
+      '```json',
+      '{',
+      '  "github.copilot.chat.agentDebugLog.fileLogging.enabled": true',
+      '}',
+      '```',
+      '',
+    );
+  } else {
+    lines.push(
+      '`github.copilot.chat.agentDebugLog.fileLogging.enabled`: **true**',
+      '',
+    );
+  }
+  lines.push(
+    'VS Code: **Settings** → search `agentDebugLog fileLogging` → enable.',
+    'Then: **Developer: Reload Window** → **new chat** → `/command` → summarize `--latest`.',
+  );
+  return lines.join('\n');
+}
+
+/** Quality-gate block copy shared by Cursor / Claude / Copilot hooks. */
+export function qualityGateBlockMessage() {
+  return [
+    'Blocked `/quality-gate` Agent turn to save tokens (chat history would be re-sent to the model).',
+    '',
+    'Run this in the IDE terminal (repo root) — ~0 model tokens:',
+    '',
+    '  node .cursor/scripts/run-quality-gate.mjs --base master',
+    '',
+    'Then either:',
+    '  • Use the terminal output as your evidence, or',
+    '  • Paste the output in chat with: /quality-gate done',
+    '  • Or type: /quality-gate run it   (Agent runs it — still costs history tokens)',
+  ].join('\n');
+}
+
+export function isBareQualityGate(prompt, command) {
+  if (command !== '/quality-gate') return false;
+  const text = String(prompt || '').trim();
+  const allowHints =
+    /\b(run it|yes run|go ahead and run|done\b|gate:\s*(pass|fail)|nothing to gate|# quality gate|exit code)/i;
+  if (allowHints.test(text)) return false;
+  const rest = text
+    .replace(/^\/?quality-gate\b/i, '')
+    .trim();
+  if (!rest) return true;
+  if (/^[A-Z][A-Z0-9]+-\d+$/i.test(rest) && rest.length < 20) return true;
+  return rest.length < 8;
+}
+
 /** Pick token fields from whatever Cursor put on the hook payload. */
 export function extractTokens(payload) {
   if (!payload || typeof payload !== 'object') return null;

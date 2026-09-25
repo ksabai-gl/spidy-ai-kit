@@ -116,6 +116,33 @@ function main() {
   });
   const out = `${result.stdout || ''}${result.stderr || ''}`.trim();
   if (out) console.log(out);
+  if (result.status === 0) {
+    console.log('');
+    console.log('Spot-check after sync:');
+    const checks = [
+      ['.cursor/hooks.json', '.cursor/hooks.json'],
+      ['.claude/settings.json', '.claude/settings.json'],
+      ['.github/hooks/token-usage.json', '.github/hooks/token-usage.json'],
+      ['docs/command-rules.md', 'docs/command-rules.md'],
+    ];
+    for (const [label, rel] of checks) {
+      const ok = fs.existsSync(path.join(repo, rel));
+      console.log(`- ${label}: ${ok ? 'present' : 'MISSING'}`);
+    }
+    const genCode = path.join(repo, '.cursor', 'commands', 'generate-code.md');
+    if (fs.existsSync(genCode)) {
+      const body = fs.readFileSync(genCode, 'utf8');
+      const hasBench = /##\s*Benchmark/i.test(body) || /##\s*End every turn/i.test(body);
+      console.log(`- Benchmark footer on generate-code.md: ${hasBench ? 'ok' : 'MISSING — re-sync from kit'}`);
+    }
+    const agents = path.join(repo, 'AGENTS.md');
+    if (fs.existsSync(agents)) {
+      const body = fs.readFileSync(agents, 'utf8');
+      const hasRule = /Benchmark/i.test(body) && (/every turn/i.test(body) || /\b0\.H\b/.test(body) || /\b12\b/.test(body));
+      console.log(`- AGENTS.md Benchmark-every-turn: ${hasRule ? 'ok' : 'check rule 12 / 0.H'}`);
+    }
+    console.log('AGENTS.md was not overwritten.');
+  }
   process.exit(result.status === 0 ? 0 : result.status || 1);
 }
 

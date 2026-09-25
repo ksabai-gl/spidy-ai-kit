@@ -27,9 +27,14 @@ const ITEMS = [
   ['AGENTS.md', 'AGENTS.md'],
   ['.cursor/commands/', '.cursor/commands'],
   ['.github/prompts/', '.github/prompts'],
+  ['.github/copilot-instructions.md', '.github/copilot-instructions.md'],
+  ['.github/instructions/', '.github/instructions'],
   ['.claude/commands/', '.claude/commands'],
   ['docs/command-rules.md', 'docs/command-rules.md'],
   ['.cursor/hooks.json', '.cursor/hooks.json'],
+  ['.claude/settings.json', '.claude/settings.json'],
+  ['.github/hooks/token-usage.json', '.github/hooks/token-usage.json'],
+  ['skills-lock.json', 'skills-lock.json'],
 ];
 
 function parseArgs(argv) {

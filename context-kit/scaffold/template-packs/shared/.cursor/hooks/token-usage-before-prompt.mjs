@@ -243,6 +243,7 @@ function main() {
         conversation_id: payload.conversation_id || payload.session_id || null,
         generation_id: payload.generation_id || null,
         prompt_preview: String(prompt).slice(0, 120),
+        host: 'cursor',
       });
     }
 

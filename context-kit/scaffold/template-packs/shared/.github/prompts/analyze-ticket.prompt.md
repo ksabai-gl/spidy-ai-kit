@@ -165,6 +165,4 @@ Print **Benchmark** last - always (rule **0.H**). Turn 1 stop and Turn 2 both en
 | Tokens (this command) | <n from summarize --latest> |
 ```
 
-One **Tokens** number only. No Usage URL. See [docs/command-rules.md](../../docs/command-rules.md) -> Benchmark block.
-
-Before Tokens rows: run `node .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest` in Shell. Paste Model (if printed) + Tokens (input/output/this command). Duration must be exact `Xm Ys` (never `<1m`). Model must be the real id/picker name (never `Agent`). No chat total in Benchmark. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.
+Before Tokens rows: run `node .cursor/hooks/token-usage-summarize.mjs --command /analyze-ticket --latest` in Shell (last tool before Benchmark). Paste every `| Tokens … |` line it prints as-is. **Never** write `omitted`, `—`, or invent numbers — if summarize printed no Tokens lines, leave those rows out. Duration must be exact `Xm Ys` (never `<1m`). Model must be the real id/picker name (never `Agent`). No chat total in Benchmark. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.
