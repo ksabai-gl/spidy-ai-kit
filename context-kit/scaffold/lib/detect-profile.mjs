@@ -14,6 +14,12 @@ const E2E_TOOLS = {
   selenium: ['selenium-webdriver', 'webdriverio', '@wdio/cli'],
 };
 
+/** Backend Node frameworks — signals a service/BFF rather than a browser app. */
+const SERVER_FRAMEWORKS = ['express', 'fastify', 'koa', '@nestjs/core', 'hapi', '@hapi/hapi', 'restify'];
+
+/** Any client-side router, not just TanStack — signals a browser SPA. */
+const ROUTER_DEPS = ['@tanstack/react-router', 'react-router-dom', 'react-router', 'vue-router', '@angular/router'];
+
 /** JVM test artifacts, most specific first. */
 const JVM_TEST_RUNNERS = {
   junit5: ['junit-jupiter', 'junit-jupiter-api', 'junit-jupiter-engine', 'spring-boot-starter-test'],
@@ -480,10 +486,16 @@ function detectJvmProfile(root, buildSystem) {
   const repoDirs = listRepoDirs(root);
   const hasWebModule = repoDirs.some((d) => /^(web|webapp)$/i.test(d));
 
+  // A repo can depend on spring-boot-starter-test (or similar) purely for testing
+  // without ever being a deployable service — packaging=jar with no repackage
+  // plugin means "library", regardless of Spring Boot appearing in the tree.
+  const hasExecutablePluginConfig = [...plugins].some((p) => p === 'spring-boot-maven-plugin' || p === 'org.springframework.boot');
+  const isLibraryPackaging = buildSystem === 'maven' && parsed.packaging === 'jar' && !hasExecutablePluginConfig;
+
   let repoType = 'jvm-service';
-  if (parsed.springBoot) repoType = 'spring-service';
+  if (parsed.springBoot && !isLibraryPackaging) repoType = 'spring-service';
   if (hasWebModule && (modules.length > 3 || repoDirs.length > 5)) repoType = 'jvm-monolith';
-  if (!parsed.springBoot && !modules.length && !hasWebModule) repoType = 'jvm-library';
+  if ((!parsed.springBoot || isLibraryPackaging) && !modules.length && !hasWebModule) repoType = 'jvm-library';
 
   const commands = jvmCommands(root, buildSystem, Boolean(lintTool), lintTool);
 
@@ -670,10 +682,13 @@ function detectNodeProfile(root, common) {
   const hasTypeScript = fileExists(root, 'tsconfig.json');
   const hasStorybook = Boolean(deps['@storybook/react'] || deps['storybook'] || dirExists(root, '.storybook'));
   const hasTanstackRouter = Boolean(deps['@tanstack/react-router']);
+  const hasRouter = ROUTER_DEPS.some((d) => deps[d]);
   const hasTanstackQuery = Boolean(deps['@tanstack/react-query']);
   const hasReact = Boolean(deps.react);
   const hasMui = Boolean(deps['@mui/material'] || deps['@icims-design-system/mui-core']);
   const hasI18n = Boolean(deps['react-i18next'] || deps['@icims-design-system/i18next']);
+  const hasServerFramework = SERVER_FRAMEWORKS.some((d) => deps[d]);
+  const hasBrowserEntry = fileExists(root, 'index.html') || dirExists(root, 'public');
 
   const folders = {
     src: dirExists(root, 'src'),
@@ -686,17 +701,27 @@ function detectNodeProfile(root, common) {
     cypressFolder: dirExists(root, 'cypress'),
   };
 
+  // Order matters: each branch below only runs if every earlier one missed,
+  // so a stronger/more specific signal (router, server framework, bin entry)
+  // must be checked before the broad "has a src folder" fallback wins by default.
   let repoType = 'unknown';
-  if (hasStorybook && !hasTanstackRouter && folders.components) repoType = 'dc-library';
-  else if (hasTanstackRouter && folders.routes) repoType = 'spa';
+  if (hasStorybook && !hasRouter && folders.components) repoType = 'dc-library';
+  else if (hasRouter && (folders.routes || hasBrowserEntry)) repoType = 'spa';
+  else if (hasServerFramework && !hasBrowserEntry) repoType = 'node-service';
+  else if (Boolean(pkg.bin) && !hasBrowserEntry) repoType = 'node-library';
   else if (hasReact && folders.components) repoType = 'frontend';
-  else if (folders.src) repoType = 'frontend';
+  else if (hasBrowserEntry) repoType = 'frontend';
+  else if (folders.src && !hasServerFramework) repoType = 'frontend';
 
   let referenceRepo = '[CONFIRM — add similar repo to workspace]';
   if (repoType === 'dc-library') {
     referenceRepo = '[CONFIRM — similar component library in your org]';
   } else if (repoType === 'spa') {
     referenceRepo = '[CONFIRM — similar SPA in your org]';
+  } else if (repoType === 'node-service') {
+    referenceRepo = '[CONFIRM — similar backend/BFF service in your org]';
+  } else if (repoType === 'node-library') {
+    referenceRepo = '[CONFIRM — similar Node CLI/library in your org]';
   }
 
   const suggestedSkills = [];
@@ -860,6 +885,8 @@ export function resolveTemplatePack(profile) {
     if (testing.e2e === 'selenium') return 'spa-vitest-selenium';
     return 'spa-vitest-only';
   }
+  if (repoType === 'node-service') return 'node-service';
+  if (repoType === 'node-library') return 'node-library';
   if (testing.e2e === 'playwright') return 'spa-vitest-playwright';
   return 'generic-frontend';
 }
@@ -879,7 +906,7 @@ export function enrichProfileWithPack(profile) {
     profile.confirm.push('No test runner detected — add testing section manually');
   }
   if (profile.repoType === 'unknown') {
-    profile.confirm.push('Repo type unclear — confirm dc-library vs spa vs frontend');
+    profile.confirm.push('Repo type unclear — confirm dc-library vs spa vs node-service vs node-library vs frontend');
   }
   if (profile.git.bitbucketHost === '[CONFIRM]' || profile.git.bitbucketProject === '[CONFIRM]') {
     profile.confirm.push('Bitbucket host/project/repo — fill in create-pr or set BITBUCKET_HOST');
