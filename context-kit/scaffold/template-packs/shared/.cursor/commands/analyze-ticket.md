@@ -10,6 +10,18 @@ If the user message already includes a **headline and a description** (acceptanc
 
 Fetch Jira only when the message is a key or URL alone, the paste has no description, or one decision needs a comment, acceptance criterion, or link that was **not** in the message. Say which missing fact you are fetching. Sources: `Jira fetched: no (user paste)` when you did not call Jira.
 
+## Integration transport (REST vs MCP)
+
+After `. $HOME\.ai-kit\load-integrations.ps1` (or `source ~/.ai-kit/load-integrations.sh`), read `JIRA_TRANSPORT` and `CONFLUENCE_TRANSPORT` (`rest` | `mcp` | `both`). Full table: [docs/integrations-transport.md](../../docs/integrations-transport.md).
+
+| Transport | Jira fetch | Confluence linked page |
+|-----------|------------|------------------------|
+| `rest` | Shell: `node .cursor/scripts/fetch-jira-issue.mjs <KEY> [--comments]` — summarize JSON to 2–3 bullets; do not paste raw JSON | `node .cursor/scripts/fetch-confluence-page.mjs <url>` |
+| `mcp` | Atlassian MCP (this issue only) | Atlassian MCP (linked page only) |
+| `both` | REST script **first**; MCP only if REST fails | Same |
+
+If env is not loaded and transport unknown → ask user to paste, or run setup once. Never commit PATs.
+
 ## Turn 1 â€” Reading (chat only, then stop)
 
 Print **exactly these six sections**, tables/bullets only:

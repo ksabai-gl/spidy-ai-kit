@@ -242,15 +242,47 @@ test('create-pr preview does not call Bitbucket and --apply stops without a toke
   git(cwd, ['remote', 'add', 'origin', cwd]);
   git(cwd, ['update-ref', 'refs/remotes/origin/feature/ATS-3-pr', 'HEAD']);
   git(cwd, ['branch', '--set-upstream-to', 'origin/feature/ATS-3-pr']);
-  const apply = runNode('run-create-pr.mjs', ['--apply'], cwd, {
+  const applyNoToken = runNode('run-create-pr.mjs', ['--apply'], cwd, {
     BITBUCKET_HOST: '',
     BITBUCKET_TOKEN: '',
-    BITBUCKET_PROJECT: 'PROJ',
-    BITBUCKET_REPO: 'sample',
+    BITBUCKET_PROJECT: '',
+    BITBUCKET_REPO: '',
   });
-  assert.equal(apply.status, 1);
-  assert.match(`${apply.stdout}${apply.stderr}`, /BITBUCKET_HOST/);
-  assert.match(`${apply.stdout}${apply.stderr}`, /BITBUCKET_TOKEN/);
+  assert.equal(applyNoToken.status, 1);
+  assert.match(`${applyNoToken.stdout}${applyNoToken.stderr}`, /BITBUCKET_TOKEN/);
+
+  // Token set but origin is not a Bitbucket URL → cannot resolve project/repo
+  const applyBadRemote = runNode('run-create-pr.mjs', ['--apply'], cwd, {
+    BITBUCKET_HOST: '',
+    BITBUCKET_TOKEN: 'test-token',
+    BITBUCKET_PROJECT: '',
+    BITBUCKET_REPO: '',
+  });
+  assert.equal(applyBadRemote.status, 1);
+  assert.match(`${applyBadRemote.stdout}${applyBadRemote.stderr}`, /host\/project\/repo|git remote/i);
+});
+
+test('create-pr resolves project/repo from Bitbucket origin when env omitted', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-remote-'));
+  initRepo(cwd, 'feature/ATS-4-pr');
+  git(cwd, [
+    'remote',
+    'add',
+    'origin',
+    'ssh://git@bb.example.com:7999/scm/demo/sample-app.git',
+  ]);
+  git(cwd, ['update-ref', 'refs/remotes/origin/feature/ATS-4-pr', 'HEAD']);
+  git(cwd, ['branch', '--set-upstream-to', 'origin/feature/ATS-4-pr']);
+  const preview = runNode('run-create-pr.mjs', [], cwd, {
+    BITBUCKET_TOKEN: 'test-token',
+    BITBUCKET_HOST: '',
+    BITBUCKET_PROJECT: '',
+    BITBUCKET_REPO: '',
+  });
+  assert.equal(preview.status, 0, preview.stderr || preview.stdout);
+  assert.match(preview.stdout, /https:\/\/bb\.example\.com/);
+  assert.match(preview.stdout, /DEMO/);
+  assert.match(preview.stdout, /sample-app/);
 });
 
 test('sync preview prints the scaffold command and --apply runs it', () => {

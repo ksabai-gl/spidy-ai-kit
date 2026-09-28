@@ -24,7 +24,7 @@ Follow [docs/command-rules.md](../../docs/command-rules.md). Same command in Cla
 
 1. List workspace folders. Name **every** repo this ticket needs, then give each a **Local status**: **open** / **on disk** (cloned nearby, not in the workspace) / **not cloned**. If any required repo is not **open**, **stop** and say exactly what to do â€” add the folder, or **clone it first** then add it. Do not invent missing repos or plan their files.
 2. Read **each** open involved repoâ€™s `{{MANIFEST_FILE}}` + `AGENTS.md`. Do not mix stacks.
-3. Paste the Jira key (or issue) below. Fetch **this issue**. Confluence: same as `/analyze-ticket` â€” linked page, or search **only if Jira is not enough**. Do **not** invent the spec.
+3. Paste the Jira key (or issue) below. Fetch **this issue** using the same REST/MCP rules as `/analyze-ticket` ([integrations-transport.md](../../docs/integrations-transport.md)). Confluence: linked page, or search **only if Jira is not enough**. Do **not** invent the spec.
 
 Do **not** add every ATS repo â€œjust in case.â€ Only folders this ticket actually needs.
 

@@ -6,7 +6,8 @@
  *   node .cursor/scripts/run-create-pr.mjs
  *   node .cursor/scripts/run-create-pr.mjs --apply --base master
  *
- * --apply needs BITBUCKET_HOST, BITBUCKET_TOKEN, BITBUCKET_PROJECT, and BITBUCKET_REPO.
+ * --apply needs BITBUCKET_TOKEN. Host / project / repo come from env when set,
+ * otherwise from `git remote get-url origin` (cloned repo).
  */
 import { spawnSync } from 'node:child_process';
 
@@ -34,10 +35,29 @@ function gitOut(args) {
   return result.status === 0 ? (result.stdout || '').trim() : '';
 }
 
+/** Parse Bitbucket Server/DC remote → { host, project, repo }. */
+function parseBitbucketRemote(remote) {
+  if (!remote) return { host: '', project: '', repo: '' };
+  const ssh = remote.match(/ssh:\/\/git@([^/:]+)(?::\d+)?\/(?:scm\/)?([^/]+)\/([^/.]+)/);
+  if (ssh) return { host: `https://${ssh[1]}`, project: ssh[2].toUpperCase(), repo: ssh[3] };
+  const https = remote.match(/https?:\/\/([^/]+)\/(?:scm\/)?([^/]+)\/([^/.]+)/);
+  if (https) return { host: `https://${https[1]}`, project: https[2].toUpperCase(), repo: https[3] };
+  return { host: '', project: '', repo: '' };
+}
+
+function resolveBitbucketCoords() {
+  const fromRemote = parseBitbucketRemote(gitOut(['remote', 'get-url', 'origin']));
+  const host = (process.env.BITBUCKET_HOST || fromRemote.host || '').replace(/\/$/, '');
+  const project = process.env.BITBUCKET_PROJECT || fromRemote.project || '';
+  const repo = process.env.BITBUCKET_REPO || fromRemote.repo || '';
+  return { host, project, repo };
+}
+
 async function main() {
   const opts = parseArgs(process.argv);
   if (opts.help) {
     console.log('run-create-pr.mjs [--apply] [--base master]');
+    console.log('Needs BITBUCKET_TOKEN. Host/project/repo: env or git remote origin.');
     process.exit(0);
   }
   if (git(['rev-parse', '--is-inside-work-tree']).status !== 0) {
@@ -49,9 +69,7 @@ async function main() {
   const base = opts.base || (branch.startsWith('hotfix/') ? 'master' : 'master');
   const title = gitOut(['log', '-1', '--format=%s']) || branch;
   const onOrigin = git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']).status === 0;
-  const host = (process.env.BITBUCKET_HOST || '').replace(/\/$/, '');
-  const project = process.env.BITBUCKET_PROJECT || '';
-  const repo = process.env.BITBUCKET_REPO || '';
+  const { host, project, repo } = resolveBitbucketCoords();
 
   console.log('# Pull request preview');
   console.log('');
@@ -59,7 +77,8 @@ async function main() {
   console.log(`Base: ${base}`);
   console.log(`Title: ${title}`);
   console.log(`On origin: ${onOrigin ? 'yes' : 'no — run /push-code first'}`);
-  console.log(`Host: ${host || '(set BITBUCKET_HOST)'}`);
+  console.log(`Host: ${host || '(set BITBUCKET_HOST or use a Bitbucket origin remote)'}`);
+  console.log(`Project / repo: ${project || '?'} / ${repo || '?'} (env or git remote)`);
   console.log('Does not merge.');
 
   if (!branch || branch === base || branch === 'master' || branch === 'main') {
@@ -75,11 +94,14 @@ async function main() {
     console.error('Branch is not on origin. Push first.');
     process.exit(1);
   }
-  if (!host || !process.env.BITBUCKET_TOKEN || !project || !repo) {
-    console.error('BITBUCKET_HOST, BITBUCKET_TOKEN, BITBUCKET_PROJECT, and BITBUCKET_REPO are required. No pull request was created.');
-    if (host && project && repo) {
-      console.error(`${host}/projects/${project}/repos/${repo}/pull-requests?create&sourceBranch=refs/heads/${branch}`);
-    }
+  if (!process.env.BITBUCKET_TOKEN) {
+    console.error('BITBUCKET_TOKEN is required. No pull request was created.');
+    process.exit(1);
+  }
+  if (!host || !project || !repo) {
+    console.error(
+      'Could not resolve Bitbucket host/project/repo. Set BITBUCKET_HOST / BITBUCKET_PROJECT / BITBUCKET_REPO, or clone from a Bitbucket origin remote.',
+    );
     process.exit(1);
   }
 

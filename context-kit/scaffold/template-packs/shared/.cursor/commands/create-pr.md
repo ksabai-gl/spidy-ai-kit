@@ -1,6 +1,6 @@
 # Create PR — {{REPO_NAME}}
 
-Bare `/create-pr` does not call the model. Copy `node .cursor/scripts/run-create-pr.mjs`, or reply `/create-pr yes` and the hook runs it with `--apply`. `/create-pr address` starts the agent only after that script fails. `--apply` needs `BITBUCKET_HOST`, `BITBUCKET_TOKEN`, `BITBUCKET_PROJECT`, and `BITBUCKET_REPO`. This command does not merge.
+Bare `/create-pr` does not call the model. Copy `node .cursor/scripts/run-create-pr.mjs`, or reply `/create-pr yes` and the hook runs it with `--apply`. `/create-pr address` starts the agent only after that script fails. `--apply` needs `BITBUCKET_TOKEN`. Host / project / repo come from env when set, otherwise from `git remote origin`. This command does not merge.
 
 Open **one** Bitbucket pull request: **feature branch → chosen base**.
 
@@ -54,8 +54,8 @@ $repo = "{{BITBUCKET_REPO}}"
 $base = "<from Turn 1 answer: {{PR_BASE}} | master | custom>"
 $branch = (git branch --show-current).Trim()
 if ($branch -eq $base) { throw "Refuse: on $base. Use a feature branch." }
-if (-not $bbHost -or $bbHost -eq "[CONFIRM]") { throw "BITBUCKET_HOST not set. Set the env var or re-scaffold from git remote." }
 if (-not $env:BITBUCKET_TOKEN) { throw "BITBUCKET_TOKEN not set. Do not put it in the Jira MCP." }
+# Host / project / repo: prefer env; else parse from git remote origin (cloned repo).
 
 $title = "<draft title>"
 $description = @"
