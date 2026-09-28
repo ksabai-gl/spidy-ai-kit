@@ -20,13 +20,15 @@ const LIST = `Ticket flow (mandatory):
   /create-pr        Open Bitbucket PR (no merge)
 
 Kit management:
-  /setup-context    List child repos + print install command
-  /sync-context     Refresh one repo
-  /sync-context-all Refresh all repos that already have kit
+  /setup-context        List child repos + print install command
+  /setup-integrations   PAT setup (~/.ai-kit/) — node tools/ai-kit/setup-integrations.mjs
+  /sync-context         Refresh one repo
+  /sync-context-all     Refresh all repos that already have kit
 
 Fixes / undo:
   /refine-analysis    Correct wrong plan
   /rollback-last      Undo last /generate-code
+  /fix-terminal       Fix last recorded /quality-gate or test failure
   /address-review     Handle PR reviewer comments
   /update-context     Add lasting repo rule
 
@@ -48,6 +50,7 @@ const FLOW = `Next-step chain:
   /generate-code → /generate-unit-tests (or the next test layer)
   /quality-gate → /code-review → /final-report
   /final-report → /commit → /push-code → /create-pr
+  /quality-gate fail → /fix-terminal → /quality-gate (re-run)
   /address-review fixes → /push-code
 Skip a test layer when this repo has no runner for it.`;
 

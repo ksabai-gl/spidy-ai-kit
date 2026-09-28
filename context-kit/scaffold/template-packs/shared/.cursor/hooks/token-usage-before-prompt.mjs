@@ -57,6 +57,10 @@ const SCRIPT_COMMANDS = {
     show: ['.cursor/scripts/run-setup-context.mjs'],
     run: ['.cursor/scripts/run-setup-context.mjs', '--apply'],
   },
+  '/setup-integrations': {
+    show: ['tools/ai-kit/setup-integrations.mjs', '--help'],
+    run: ['tools/ai-kit/setup-integrations.mjs', '--all', '--interactive', '--verify'],
+  },
   '/sync-context-all': {
     show: ['.cursor/scripts/run-sync-context-all.mjs'],
     run: ['.cursor/scripts/run-sync-context-all.mjs', '--apply'],
@@ -68,6 +72,10 @@ const SCRIPT_COMMANDS = {
   '/final-report': {
     show: ['.cursor/scripts/run-final-report.mjs'],
     run: ['.cursor/scripts/run-final-report.mjs'],
+  },
+  '/fix-terminal': {
+    show: ['.cursor/scripts/run-fix-terminal.mjs'],
+    run: ['.cursor/scripts/run-fix-terminal.mjs'],
   },
 };
 
@@ -105,6 +113,7 @@ function scriptArgsFor(command, mode, prompt) {
   if (command === '/setup-context' && extra) args.push('--root', extra);
   if (command === '/sync-context' && extra) args.push('--repo', extra);
   if (command === '/sync-context-all' && extra) args.push('--root', extra);
+  if (command === '/fix-terminal' && extra) args.push('--which', extra);
   return args;
 }
 

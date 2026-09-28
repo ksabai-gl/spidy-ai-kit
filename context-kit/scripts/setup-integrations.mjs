@@ -3,9 +3,10 @@
  * setup-integrations.mjs — PAT setup for Jira / Confluence / Bitbucket / GitHub
  * with per-service REST vs MCP transport (~/.ai-kit/integrations.config.json).
  *
- * Usage:
+ * Usage (product repo after kit install):
+ *   node .cursor/scripts/setup-integrations.mjs --all --interactive --verify
+ * Usage (ai-kit clone only):
  *   node context-kit/scripts/setup-integrations.mjs --all --interactive --verify
- *   node context-kit/scripts/setup-integrations.mjs --api --mcp --bitbucket-host ... ...
  *
  * Modes (default without flags = --api + --mcp using saved transport):
  *   --api     Write ~/.ai-kit/integrations.env (+ load scripts)

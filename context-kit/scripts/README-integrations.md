@@ -37,7 +37,7 @@ Pressing Enter on **`both`** does not enable MCP on Server/DC; verify **200 OK**
 
 | Service | REST (scripts) | MCP |
 |---------|----------------|-----|
-| Jira | `context-kit/scripts/fetch-jira-issue.mjs` or `.cursor/scripts/` in scaffold | Atlassian Rovo |
+| Jira | `tools/ai-kit/fetch-jira-issue.mjs` in product repos; `context-kit/scripts/` in ai-kit clone | Atlassian Rovo |
 | Confluence | `fetch-confluence-page.mjs` | Atlassian Rovo |
 | Bitbucket Server | `run-create-pr.mjs`, `fetch-bitbucket-pr.mjs` | Not available — forced `rest` |
 | GitHub | env / `gh` | GitHub MCP when transport allows |

@@ -1,0 +1,4 @@
+# Local last-run script output (for /fix-terminal). Keep the folder; do not commit output.
+*
+!.gitignore
+!README.md

@@ -16,7 +16,7 @@ After `. $HOME\.ai-kit\load-integrations.ps1` (or `source ~/.ai-kit/load-integra
 
 | Transport | Jira fetch | Confluence linked page |
 |-----------|------------|------------------------|
-| `rest` | Shell: `node .cursor/scripts/fetch-jira-issue.mjs <KEY> [--comments]` — summarize JSON to 2–3 bullets; do not paste raw JSON | `node .cursor/scripts/fetch-confluence-page.mjs <url>` |
+| `rest` | Shell: `node tools/ai-kit/fetch-jira-issue.mjs <KEY> [--comments]` — summarize JSON to 2–3 bullets; do not paste raw JSON | `node tools/ai-kit/fetch-confluence-page.mjs <url>` |
 | `mcp` | Atlassian MCP (this issue only) | Atlassian MCP (linked page only) |
 | `both` | REST script **first**; MCP only if REST fails | Same |
 

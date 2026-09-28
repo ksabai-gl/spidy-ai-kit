@@ -134,7 +134,19 @@ function printLatest(entries, command) {
     : entries[entries.length - 1];
 
   if (!lastMeasured) {
-    console.log('No measured token rows in log yet.');
+    const cur = readCurrent();
+    const needle = normalizeCommand(command);
+    if (cur?.command && needle && cur.command === needle) {
+      console.log(
+        'This slash-command turn is still open — the Stop hook logs tokens after the assistant finishes.',
+      );
+      console.log(
+        'For Benchmark now: omit all Tokens rows (do not invent). Optional after this message completes:',
+      );
+      console.log(`  node .cursor/hooks/token-usage-summarize.mjs --command ${needle} --latest`);
+    } else {
+      console.log('No measured token rows in log yet.');
+    }
     if (lastAny && lastAny.tokens_present === false) {
       console.log(
         `Hook ran for ${lastAny.command || 'command'} but host sent no usage (${lastAny.omit_reason || lastAny.token_source || 'unknown'}).`,

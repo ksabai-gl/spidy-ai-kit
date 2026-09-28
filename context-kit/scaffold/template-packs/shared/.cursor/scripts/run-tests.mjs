@@ -51,6 +51,17 @@ function clip(text, max = 4000) {
   return `${text.slice(0, max)}\n… (truncated ${text.length - max} chars)`;
 }
 
+/** Best-effort persist so /fix-terminal can read this run without a chat re-paste. */
+function persistLastRun(entry) {
+  try {
+    const dir = path.join(process.cwd(), '.cursor', 'last-run');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${entry.check}.json`), JSON.stringify(entry, null, 2));
+  } catch {
+    // never fail the real run because logging failed
+  }
+}
+
 function main() {
   const opts = parseArgs(process.argv);
   if (opts.help) {
@@ -96,6 +107,16 @@ function main() {
   const code = r.status === null ? 1 : r.status;
   const out = `${r.stdout || ''}${r.stderr || ''}`.trim();
   const ms = Date.now() - started;
+
+  persistLastRun({
+    check: 'tests',
+    command: [cmd, ...args].join(' '),
+    code,
+    ms,
+    ts: new Date().toISOString(),
+    files: opts.files,
+    output: clip(out, 20000),
+  });
 
   console.log(`# Tests`);
   console.log('');
