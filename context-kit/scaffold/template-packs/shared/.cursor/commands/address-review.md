@@ -24,7 +24,7 @@ Paste the PR URL **and** the comments (or export). After loading integrations en
 
 | Transport | Fetch this PR only |
 |-----------|-------------------|
-| `rest` | `node .cursor/scripts/fetch-bitbucket-pr.mjs <prId>` — summarize comments; do not dump raw JSON |
+| `rest` | `node tools/ai-kit/fetch-bitbucket-pr.mjs <prId>` — summarize comments; do not dump raw JSON |
 | `mcp` | Bitbucket / Atlassian MCP if connected |
 | `both` | REST script first; MCP if REST fails |
 

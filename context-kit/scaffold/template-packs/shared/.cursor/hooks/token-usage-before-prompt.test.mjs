@@ -153,6 +153,31 @@ test('/help yes runs the help script', () => {
   assert.deepEqual(classifyPrompt('/help yes').scriptArgs, ['.cursor/scripts/run-help.mjs']);
 });
 
+test('bare /fix-terminal does not call the model', () => {
+  const result = classifyPrompt('/fix-terminal');
+  assert.equal(result.continue, false);
+  assert.match(result.user_message, /run-fix-terminal\.mjs/);
+});
+
+test('/fix-terminal yes runs the fix-terminal script (still no model)', () => {
+  const result = classifyPrompt('/fix-terminal yes');
+  assert.equal(result.continue, false);
+  assert.deepEqual(result.scriptArgs, ['.cursor/scripts/run-fix-terminal.mjs']);
+});
+
+test('/fix-terminal quality-gate scopes to that recorded run', () => {
+  assert.deepEqual(classifyPrompt('/fix-terminal quality-gate yes').scriptArgs, [
+    '.cursor/scripts/run-fix-terminal.mjs',
+    '--which',
+    'quality-gate',
+  ]);
+});
+
+test('/fix-terminal address starts the Agent (does not block)', () => {
+  const result = classifyPrompt('/fix-terminal address');
+  assert.equal(result.continue, true);
+});
+
 test('/final-report prints the report command', () => {
   const result = classifyPrompt('/final-report');
   assert.equal(result.continue, false);

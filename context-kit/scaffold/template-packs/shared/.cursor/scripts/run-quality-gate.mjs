@@ -166,6 +166,17 @@ function clip(text, max = 2500) {
   return `${text.slice(0, max)}\n… (truncated ${text.length - max} chars)`;
 }
 
+/** Best-effort persist so /fix-terminal can read this run without a chat re-paste. */
+function persistLastRun(entry) {
+  try {
+    const dir = path.join(process.cwd(), '.cursor', 'last-run');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${entry.check}.json`), JSON.stringify(entry, null, 2));
+  } catch {
+    // never fail the real run because logging failed
+  }
+}
+
 function main() {
   const opts = parseArgs(process.argv);
   if (opts.help) {
@@ -179,6 +190,7 @@ function main() {
     process.exit(0);
   }
 
+  const gateStarted = Date.now();
   const root = process.cwd();
   const base = detectBase(opts.base);
   const files = changedFiles(base);
@@ -329,6 +341,23 @@ function main() {
   }
 
   push('Sonar', 'CI', 'skipped', 'local N/A — paste pipeline after push if repo has Sonar');
+
+  persistLastRun({
+    check: 'quality-gate',
+    command: `node .cursor/scripts/run-quality-gate.mjs --base ${base}`,
+    code: failed ? 1 : 0,
+    ms: Date.now() - gateStarted,
+    ts: new Date().toISOString(),
+    base,
+    files,
+    rows: rows.map((r) => ({
+      check: r.check,
+      command: r.command,
+      result: r.result,
+      evidence: r.evidence,
+      output: r.result === 'fail' && r.output ? clip(r.output, 8000) : undefined,
+    })),
+  });
 
   if (opts.json) {
     console.log(

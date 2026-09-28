@@ -38,7 +38,7 @@ Rules 0.A–0.H apply to **every** command. They exist to save tokens, cut hallu
 
 ### Terminal scripts — offer first (token-saving)
 
-Applies to `/quality-gate`, `/commit`, `/push-code`, `/create-pr`, `/sync-context`, `/help`, `/final-report`, `/generate-unit-tests` Turn 3, `/generate-integration-tests` Turn 3, `/generate-e2e-tests` when the user is only running specs (and any command that only needs a Node/git script).
+Applies to `/quality-gate`, `/commit`, `/push-code`, `/create-pr`, `/sync-context`, `/help`, `/final-report`, `/fix-terminal`, `/generate-unit-tests` Turn 3, `/generate-integration-tests` Turn 3, `/generate-e2e-tests` when the user is only running specs (and any command that only needs a Node/git script).
 
 1. **Kit hook (automatic):** bare `/quality-gate` is **blocked** in `beforeSubmitPrompt` so the model is **not** called (no history tax). The same hook blocks a **run-only** test prompt: `/generate-unit-tests run`, `/generate-integration-tests run tests`, `/generate-e2e-tests execute`. A bare `/generate-unit-tests` (no `run`) still starts the Agent, because that turn writes tests. The hook shows the terminal command. See `.cursor/hooks/token-usage-before-prompt.mjs`.
 2. **`yes` runs the script in the hook** (still no model). A pass stops there. A failure prints the script output and stops. The Agent starts only when the user replies `address`, then previews fixes and waits before editing.
@@ -202,6 +202,8 @@ Change this list now. After **yes**, I do only the â€œWill applyâ€ rows
 | `/generate-integration-tests` | `/generate-e2e-tests` | No e2e runner in `{{MANIFEST_FILE}}` â†’ `/quality-gate` |
 | `/generate-e2e-tests` | `/verify-ui` | No UI in this repo â†’ `/quality-gate` |
 | `/verify-ui` | `/quality-gate` | â€” |
+| `/quality-gate` **fail** (or a test run fails) | `/fix-terminal` | User already knows the fix and will edit directly |
+| `/fix-terminal` Turn 2 (fix applied) | Re-run the original script (`/quality-gate yes` or the test command) | â€” |
 | `/quality-gate` **pass** (or waived) | `/code-review` | â€” |
 | `/code-review` | `/final-report` | â€” |
 | `/final-report` | `/commit` | Already committed â†’ `/push-code` |

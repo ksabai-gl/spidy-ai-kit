@@ -150,3 +150,9 @@ if (result.protectedSkipped?.length) {
   result.protectedSkipped.forEach((f) => console.log(`  * ${f}`));
 }
 console.log(`\nReport: ${path.join(profile.repoPath, '.scaffold-ai-context', 'report.md')}`);
+if (opts.apply) {
+  console.log('\nNext — integrations (once per machine, from the target repo root):');
+  console.log(`  cd ${profile.repoPath}`);
+  console.log('  node tools/ai-kit/setup-integrations.mjs --all --interactive --verify');
+  console.log('  (IDE-neutral — same ~/.ai-kit/ for Cursor, Copilot, Claude Code.)');
+}

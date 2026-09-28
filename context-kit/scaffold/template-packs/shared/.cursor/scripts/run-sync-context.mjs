@@ -124,6 +124,8 @@ function main() {
       ['.claude/settings.json', '.claude/settings.json'],
       ['.github/hooks/token-usage.json', '.github/hooks/token-usage.json'],
       ['docs/command-rules.md', 'docs/command-rules.md'],
+      ['.cursor/commands/fix-terminal.md', '.cursor/commands/fix-terminal.md'],
+      ['.cursor/scripts/run-fix-terminal.mjs', '.cursor/scripts/run-fix-terminal.mjs'],
     ];
     for (const [label, rel] of checks) {
       const ok = fs.existsSync(path.join(repo, rel));

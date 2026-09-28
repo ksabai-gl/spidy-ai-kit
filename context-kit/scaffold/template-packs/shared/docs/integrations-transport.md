@@ -1,12 +1,24 @@
 # Integration transport (REST vs MCP)
 
-Configured once on your machine by:
+## Run from **this product repo** (after kit install)
 
 ```powershell
-node context-kit/scripts/setup-integrations.mjs --all --interactive --verify
+cd C:\path\to\your-app-repo
+node tools/ai-kit/setup-integrations.mjs --all --interactive --verify
+node tools/ai-kit/setup-integrations.mjs --verify
 ```
 
-(from the ai-context-kit repo), or the same script path your team documents.
+Slash command: **`/setup-integrations`** (see `.cursor/commands/setup-integrations.md`).
+
+### Do not use (MODULE_NOT_FOUND)
+
+```powershell
+node context-kit/scripts/setup-integrations.mjs --verify
+```
+
+There is **no** `context-kit/` folder inside product repos. That path is only valid inside the **ai-kit** clone (`C:\aiCk\context-kit\scripts\...`).
+
+Credentials always go to **`~/.ai-kit/`** on your machine, not into git.
 
 ## What gets written
 
@@ -38,9 +50,11 @@ After `load-integrations.ps1`:
 
 | Need | Command |
 |------|---------|
-| Jira issue | `node .cursor/scripts/fetch-jira-issue.mjs KEY [--comments]` |
-| Confluence page | `node .cursor/scripts/fetch-confluence-page.mjs <url or pageId>` |
-| Bitbucket PR comments | `node .cursor/scripts/fetch-bitbucket-pr.mjs <prId>` |
+| Jira issue | `node tools/ai-kit/fetch-jira-issue.mjs KEY [--comments]` |
+| Confluence page | `node tools/ai-kit/fetch-confluence-page.mjs <url or pageId>` |
+| Bitbucket PR comments | `node tools/ai-kit/fetch-bitbucket-pr.mjs <prId>` |
+
+Legacy: `.cursor/scripts/*.mjs` wrappers forward to the same `tools/ai-kit/` scripts.
 
 Read `JIRA_TRANSPORT` / `CONFLUENCE_TRANSPORT` / `BITBUCKET_TRANSPORT` from the loaded env before choosing MCP vs REST.
 

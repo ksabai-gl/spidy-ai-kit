@@ -44,4 +44,5 @@ Lasting repo rule (leads): `/update-context`.
 | `/sync-context` | `<repo-path>` | Refresh kit files in this repo | Skip preview |
 | `/sync-context-all` | `<repos-root>` (optional) | Refresh kit in every code repo under root | Include non-code folders |
 | `/rollback-last` | none | Undo files from last `/generate-code` apply | `reset --hard`; force-push; touch `.git/` |
+| `/fix-terminal` | none / `tests` / `quality-gate` | Read the **last recorded** `run-tests.mjs` / `run-quality-gate.mjs` failure from `.cursor/last-run/*.json` (no re-paste needed); propose a fix, **stop**, fix after yes | Re-run the failing script "to confirm"; invent a failure not in the recorded file; edit past what the failure names |
 

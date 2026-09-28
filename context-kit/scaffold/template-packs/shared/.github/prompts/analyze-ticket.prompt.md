@@ -17,7 +17,7 @@ Fetch Jira only when the message is a key or URL alone, the paste has no descrip
 
 ## Integration transport (REST vs MCP)
 
-Load `~/.ai-kit/integrations.env` then read `JIRA_TRANSPORT` / `CONFLUENCE_TRANSPORT`. See [integrations-transport.md](../../docs/integrations-transport.md). `rest` → `node .cursor/scripts/fetch-jira-issue.mjs KEY`; `mcp` → Atlassian MCP; `both` → REST first.
+Load `~/.ai-kit/integrations.env` then read `JIRA_TRANSPORT` / `CONFLUENCE_TRANSPORT`. See [integrations-transport.md](../../docs/integrations-transport.md). `rest` → `node tools/ai-kit/fetch-jira-issue.mjs KEY`; `mcp` → Atlassian MCP; `both` → REST first.
 
 ## Turn 1 - Reading (chat only, then stop)
 
