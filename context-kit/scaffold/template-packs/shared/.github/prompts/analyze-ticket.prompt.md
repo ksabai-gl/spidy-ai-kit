@@ -15,6 +15,10 @@ If the user message already includes a **headline and a description** (acceptanc
 
 Fetch Jira only when the message is a key or URL alone, the paste has no description, or one decision needs a comment, acceptance criterion, or link that was **not** in the message. Say which missing fact you are fetching. Sources: `Jira fetched: no (user paste)` when you did not call Jira.
 
+## Integration transport (REST vs MCP)
+
+Load `~/.ai-kit/integrations.env` then read `JIRA_TRANSPORT` / `CONFLUENCE_TRANSPORT`. See [integrations-transport.md](../../docs/integrations-transport.md). `rest` → `node .cursor/scripts/fetch-jira-issue.mjs KEY`; `mcp` → Atlassian MCP; `both` → REST first.
+
 ## Turn 1 - Reading (chat only, then stop)
 
 Print **exactly these six sections**, tables/bullets only:

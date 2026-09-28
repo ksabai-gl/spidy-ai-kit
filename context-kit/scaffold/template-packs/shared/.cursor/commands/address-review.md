@@ -20,9 +20,15 @@ Calling **`/address-review` is not approval to edit.** Reviewer comments and Bit
 
 ## Input
 
-Paste the PR URL **and** the comments (or export). If Bitbucket MCP is connected, fetch **this PR only**. A URL alone is not enough if SSO blocks fetch.
+Paste the PR URL **and** the comments (or export). After loading integrations env, read `BITBUCKET_TRANSPORT` ([integrations-transport.md](../../docs/integrations-transport.md)):
 
-Do **not** require the scaffold to generate MCP. Connect MCP manually, or paste.
+| Transport | Fetch this PR only |
+|-----------|-------------------|
+| `rest` | `node .cursor/scripts/fetch-bitbucket-pr.mjs <prId>` — summarize comments; do not dump raw JSON |
+| `mcp` | Bitbucket / Atlassian MCP if connected |
+| `both` | REST script first; MCP if REST fails |
+
+A URL alone is not enough if SSO blocks fetch — user paste still works.
 
 ## Classify each comment
 
