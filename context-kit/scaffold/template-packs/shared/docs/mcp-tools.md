@@ -36,9 +36,13 @@ Most AI IDEs read MCP server config from a project or user-level JSON file, for 
 }
 ```
 
-**PAT / REST / MCP in one step:** from the ai-kit repo run
-`node tools/ai-kit/setup-integrations.mjs --all --interactive --verify`
-(see [integrations-transport.md](integrations-transport.md); ai-kit repo also has `context-kit/scripts/` copy). Interactive setup asks **rest / mcp / both** per service, writes `~/.ai-kit/integrations.env` + `integrations.config.json`, and merges MCP only where transport allows. Commands follow [integrations-transport.md](integrations-transport.md). Do not commit tokens.
+**PAT / REST / MCP in one step:** from **this repo's root** (not the ai-kit clone) run
+
+```powershell
+node tools/ai-kit/setup-integrations.mjs --all --interactive --verify
+```
+
+(see [integrations-transport.md](integrations-transport.md)). `context-kit/scripts/setup-integrations.mjs` is a **different path that only exists inside the ai-kit clone itself** — do not use it here. Interactive setup asks **rest / mcp / both** per service, writes `~/.ai-kit/integrations.env` + `integrations.config.json`, and merges MCP only where transport allows. Commands follow [integrations-transport.md](integrations-transport.md). Do not commit tokens.
 
 Check your IDE's MCP documentation for the exact config file location and schema — this varies by tool
 (Cursor, Claude Code, VS Code, etc.) and is intentionally not duplicated here to avoid it going stale.

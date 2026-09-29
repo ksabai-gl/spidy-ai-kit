@@ -8,7 +8,7 @@ Follow [`.cursor/commands/generate-code.md`](../../.cursor/commands/generate-cod
 
 1. **Preview** — `Will apply` + `Will skip` + `Assumptions` tables + optional single `Question`. Stop.
 2. **Apply** (after `yes`) — edit only previewed files. No tests. No drive-by refactors. No scope expansion.
-3. **Summary** — `Applied` table + `Verification` table + one `Next` recommendation. Nothing else.
+3. **Summary** — `Applied` table + `Verification` table + one `Next` recommendation, then save `docs/reports/<TICKET>-test-scope.md` and tell the user: **open a new chat and run `/generate-unit-tests <TICKET>`** — it reads that file, not this thread. Recommended whenever this chat is already long.
 
 **Never:**
 - Write tests (that's `/generate-unit-tests`).

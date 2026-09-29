@@ -69,7 +69,29 @@ Config (scaffolded):
 node .cursor/hooks/token-usage-summarize.mjs --command /<name> --latest
 ```
 
-Run that in Shell, then paste the three lines **into** the Benchmark. **Do not** put chat total in Benchmark — that belongs in `/final-report` only (`node .cursor/hooks/token-usage-summarize.mjs`). Never write `—` or `pending`. If the log is empty, omit all Tokens rows.
+Run that in Shell, then paste **every line it prints** into the Benchmark (not just three — see cache rows below). **Do not** put chat total in Benchmark — that belongs in `/final-report` only (`node .cursor/hooks/token-usage-summarize.mjs`). Never write `—` or `pending`. If the log is empty, omit all Tokens rows.
+
+### Optional cache rows — read these before assuming the kit is "too expensive"
+
+When the host reports `cache_read_tokens` / `cache_write_tokens` (Cursor, Claude Code — not Copilot), `--latest` prints extra rows:
+
+```
+| Tokens (cache read)      | <n> |
+| Tokens (cache write)     | <n> |
+| — of which never cached  | <n> |
+```
+
+**Confirmed** (Cursor community forum, corroborated independently by a third-party CLI's reverse-engineering of the same stop-hook payload — not an assumption): Cursor's own `input_tokens` is **inclusive** of `cache_read_tokens` + `cache_write_tokens`. This is the *opposite* of Anthropic's raw API (which reports only the tokens after the last cache breakpoint, excluding cache). So for Cursor's logged numbers: `never cached = input − cache_read − cache_write`, clamped at zero — that's the only portion billed at full fresh price.
+
+Also confirmed (Anthropic's public pricing, checked directly): a cache **read** costs ~10% of the base input price (a 90% discount) on most Claude models; a cache **write** costs *more* than a fresh token the first time (125%–200%) and only pays off once it's read back.
+
+Real measured example on this kit (`/analyze-ticket`, 3 turns, one ticket):
+
+```
+Input (incl. cache): 1,304,428  |  cache read: 1,218,351  |  cache write: 86,031  |  never cached: 46
+```
+
+**Only 46 of 1,304,428 "input" tokens across the whole flow were ever billed at full fresh price.** At Claude Sonnet 5 rates ($2/$10/$0.20/$2.50 per MTok for input/output/cache-read/cache-write), that flow's real effective cost is **~$0.71** — not what "1.3 million input tokens" sounds like. `AGENTS.md`, `docs/command-rules.md`, and the command file are the **same bytes every turn in the same chat** — exactly what prompt caching is built for. A raw prompt with no repeated structure across turns gets far less of this discount. This is the kit's real token argument: not "fewer tokens sent," but "the overwhelming majority of what's sent is cache-priced, not fresh." It does not make it free — cache **writes** cost more than a miss, and a brand-new chat still pays full price for its first unique content.
 
 ## `/final-report` roll-up
 

@@ -73,25 +73,38 @@ function walkKitConfig(start) {
   return null;
 }
 
-function siblingKit(start) {
+// Returns every sibling folder containing context-kit/scaffold/scaffold-ai-context.mjs —
+// not just the first match. Multiple kit clones under the same parent dir (e.g. an old
+// stale clone alongside the one you're actively editing) must never be silently
+// disambiguated by directory listing order; the caller decides what to do with 2+.
+function siblingKits(start) {
   const parent = path.dirname(path.resolve(start));
   let names = [];
   try {
     names = fs.readdirSync(parent);
   } catch {
-    return null;
+    return [];
   }
+  const found = [];
   for (const name of names) {
     const candidate = path.join(parent, name, 'context-kit', 'scaffold', 'scaffold-ai-context.mjs');
-    if (fs.existsSync(candidate)) return path.join(parent, name);
+    if (fs.existsSync(candidate)) found.push(path.join(parent, name));
   }
-  return null;
+  return found;
 }
 
+// Returns { kit, ambiguous }. `kit` is the resolved path, or null if unresolved/ambiguous.
+// `ambiguous` is the candidate list only when 2+ sibling kits were found with no other
+// signal (no --kit, no AI_KIT_PATH, no .ai-kit.json) to pick between them.
 function resolveKit(explicit, start) {
-  if (explicit) return path.resolve(explicit);
-  if (process.env.AI_KIT_PATH) return path.resolve(process.env.AI_KIT_PATH);
-  return walkKitConfig(start) || siblingKit(start);
+  if (explicit) return { kit: path.resolve(explicit), ambiguous: null };
+  if (process.env.AI_KIT_PATH) return { kit: path.resolve(process.env.AI_KIT_PATH), ambiguous: null };
+  const walked = walkKitConfig(start);
+  if (walked) return { kit: walked, ambiguous: null };
+  const candidates = siblingKits(start);
+  if (candidates.length === 1) return { kit: candidates[0], ambiguous: null };
+  if (candidates.length > 1) return { kit: null, ambiguous: candidates };
+  return { kit: null, ambiguous: null };
 }
 
 function resolveRoot(explicit, kit, cwd) {
@@ -165,7 +178,14 @@ function main() {
   }
   const cwd = process.cwd();
   const start = opts.repo ? path.resolve(opts.repo) : cwd;
-  const kit = resolveKit(opts.kit, start);
+  const resolved = resolveKit(opts.kit, start);
+  if (resolved.ambiguous) {
+    console.error(`Found ${resolved.ambiguous.length} possible ai-kit folders next to this repo — refusing to guess:`);
+    for (const c of resolved.ambiguous) console.error(`  - ${c}`);
+    console.error('Pick one: pass --kit <path>, set AI_KIT_PATH, or add .ai-kit.json { "kitPath": "<path>" } to this repo.');
+    process.exit(1);
+  }
+  const kit = resolved.kit;
   if (!kit) {
     console.error('Cannot find ai-kit. Set AI_KIT_PATH, .ai-kit.json kitPath, or pass --kit.');
     process.exit(1);
