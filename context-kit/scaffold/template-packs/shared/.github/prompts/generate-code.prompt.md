@@ -124,7 +124,13 @@ Write **`docs/reports/<TICKET>-test-scope.md`** (thin - paths only):
 | | no unit surface / covered elsewhere |
 ```
 
-One chat line: `Saved docs/reports/<TICKET>-test-scope.md`.  
+End with exactly these two lines:
+
+```
+Saved docs/reports/<TICKET>-test-scope.md
+Recommended: open a NEW chat now, then run /generate-unit-tests <TICKET> - it reads this file, not this thread. Cheaper if this chat is already long.
+```
+
 Later `/generate-*-tests` must prefer this file over re-exploring the repo.
 
 ## Do not

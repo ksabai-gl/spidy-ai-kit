@@ -60,6 +60,12 @@ function chatOutput(entries) {
     .reduce((sum, e) => sum + (e.output_tokens || 0), 0);
 }
 
+function chatCacheRead(entries) {
+  return entries
+    .filter((e) => e.tokens_present)
+    .reduce((sum, e) => sum + (e.cache_read_tokens || 0), 0);
+}
+
 function pickLatest(entries, command) {
   const withTokens = entries.filter((e) => e.tokens_present);
   const needle = normalizeCommand(command);
@@ -74,15 +80,44 @@ function pickLatest(entries, command) {
   return last;
 }
 
-function printTokenRows({ input, output, total, model }) {
+function printModelRow(model) {
   if (model && model !== 'default' && !/^agent$/i.test(String(model))) {
     console.log(`| Model / mode | ${model} |`);
   } else if (model === 'default') {
     console.log('| Model / mode | not shown — check model picker (log said default) |');
   }
+}
+
+// Optional cache rows — only when the host reported cache fields (Cursor + Claude Code;
+// not Copilot). Cache reads are billed far below fresh input on providers with prompt
+// caching (e.g. Anthropic: ~10% of base input price for a read, ~125-200% for a write).
+// CONFIRMED (Cursor community forum, corroborated independently by a third-party CLI's
+// reverse-engineering — see docs/testing/token-usage.md): Cursor's own hook "input_tokens"
+// is INCLUSIVE of cache_read_tokens + cache_write_tokens, unlike Anthropic's raw API
+// (which reports only the post-breakpoint tail). So the never-cached remainder is
+// input - cache_read - cache_write, clamped at zero. Never invent — only compute when
+// input is a real number.
+function printCacheRows(input, cacheRead, cacheWrite) {
+  const cr = typeof cacheRead === 'number' ? cacheRead : 0;
+  const cw = typeof cacheWrite === 'number' ? cacheWrite : 0;
+  if (cr > 0) {
+    console.log(`| Tokens (cache read) | ${cr} |`);
+  }
+  if (cw > 0) {
+    console.log(`| Tokens (cache write) | ${cw} |`);
+  }
+  if ((cr > 0 || cw > 0) && typeof input === 'number') {
+    const fresh = Math.max(input - cr - cw, 0);
+    console.log(`| — of which never cached | ${fresh} |`);
+  }
+}
+
+function printTokenRows({ input, output, total, model, cacheRead, cacheWrite }) {
+  printModelRow(model);
   console.log(`| Tokens (input) | ${input} |`);
   console.log(`| Tokens (output) | ${output} |`);
   console.log(`| Tokens (this command) | ${total} |`);
+  printCacheRows(input, cacheRead, cacheWrite);
 }
 
 /**
@@ -181,6 +216,8 @@ function printLatest(entries, command) {
     output: lastMeasured.output_tokens ?? 0,
     total: lastMeasured.total_tokens ?? (lastMeasured.input_tokens ?? 0) + (lastMeasured.output_tokens ?? 0),
     model: lastMeasured.model || lastMeasured.model_id || null,
+    cacheRead: lastMeasured.cache_read_tokens ?? 0,
+    cacheWrite: lastMeasured.cache_write_tokens ?? 0,
   });
 }
 
@@ -252,16 +289,27 @@ if (summary.length === 0) {
   process.exit(0);
 }
 
-console.log('| Command | Turns | Input | Output | Total |');
-console.log('|---------|------:|------:|-------:|------:|');
+console.log('| Command | Turns | Input | Output | Total | Cache read | Never cached |');
+console.log('|---------|------:|------:|-------:|------:|-----------:|-------------:|');
 for (const row of summary) {
+  const cacheRead = row.cache_read_tokens || 0;
+  const cacheWrite = row.cache_write_tokens || 0;
+  const neverCached = Math.max(row.input_tokens - cacheRead - cacheWrite, 0);
   console.log(
-    `| ${row.command} | ${row.turns} | ${row.input_tokens} | ${row.output_tokens} | ${row.total_tokens} |`,
+    `| ${row.command} | ${row.turns} | ${row.input_tokens} | ${row.output_tokens} | ${row.total_tokens} | ${cacheRead} | ${neverCached} |`,
   );
 }
+const totalCacheRead = chatCacheRead(entries);
+const totalCacheWrite = entries
+  .filter((e) => e.tokens_present)
+  .reduce((sum, e) => sum + (e.cache_write_tokens || 0), 0);
+const totalNeverCached = Math.max(chatInput(entries) - totalCacheRead - totalCacheWrite, 0);
 console.log(
-  `| **chat total** | ${withTokens.length} | **${chatInput(entries)}** | **${chatOutput(entries)}** | **${chatTotal(entries)}** |`,
+  `| **chat total** | ${withTokens.length} | **${chatInput(entries)}** | **${chatOutput(entries)}** | **${chatTotal(entries)}** | **${totalCacheRead}** | **${totalNeverCached}** |`,
 );
 console.log('');
+console.log(
+  '"Input" is Cursor\'s own total, INCLUSIVE of cache read/write (confirmed: Cursor forum + independent third-party reverse-engineering — not Anthropic\'s raw API convention, which excludes cache). "Never cached" = Input - cache read - cache write; that portion alone paid full fresh price. Cache read is billed ~10% of fresh price on most Claude models; cache write costs ~125-200% of fresh (one-time, pays off once read back).',
+);
 console.log('Source: `.cursor/token-usage/log.jsonl` (not Usage Summary).');
 console.log('For Benchmark: --latest --command /<name>');

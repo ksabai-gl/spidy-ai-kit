@@ -556,8 +556,12 @@ export function extractTokens(payload) {
     return null;
   }
   // Benchmark "this command" = input + output only (never add cache_read — that
-  // double-counts context already in input). Ignore host total_tokens if it
-  // looks like input+output+cache (larger than input+output).
+  // double-counts context already in input). CONFIRMED, not assumed: Cursor's own
+  // "input_tokens" is inclusive of cache_read_tokens/cache_write_tokens (per Cursor
+  // community forum + independent third-party reverse-engineering of the stop-hook
+  // payload) — unlike Anthropic's raw API, which reports only the post-cache-breakpoint
+  // tail. Ignore host total_tokens if it looks like input+output+cache (larger than
+  // input+output).
   const io = [input, output]
     .filter((n) => typeof n === 'number')
     .reduce((a, b) => a + b, 0);

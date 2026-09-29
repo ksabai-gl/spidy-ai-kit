@@ -68,14 +68,19 @@ Every slash command (including `/analyze-ticket` Turn 1 / Turn 2) uses this **pe
 4. If neither log nor picker is available → `not shown — check model picker`. Never guess.
 5. If the user switched models mid-chat, print the one **this command** used.
 
-**Tokens — three rows in each command Benchmark (input / output / this command). Chat total only in `/final-report`.**
+**Tokens — three required rows in each command Benchmark (input / output / this command), plus cache rows when printed. Chat total only in `/final-report`.**
 
 | Row | Meaning | Where |
 |-----|---------|--------|
 | **Tokens (input)** | Prompt / context tokens read for that turn | Per-command Benchmark |
 | **Tokens (output)** | Model reply tokens for that turn | Per-command Benchmark |
 | **Tokens (this command)** | That turn’s total (`input + output`) | Per-command Benchmark |
+| **Tokens (cache read)** | Optional — only when `--latest` prints it (Cursor/Claude). Cache-priced (~10% of fresh price), not fresh. Already included in Input (confirmed: Cursor's `input_tokens` is cache-inclusive) | Per-command Benchmark, right after Tokens rows |
+| **Tokens (cache write)** | Optional — only when `--latest` prints it. Costs *more* than fresh (125–200%) the first time. Already included in Input | Per-command Benchmark |
+| **— of which never cached** | Optional — `Input − cache read − cache write`. Only this portion was billed at full fresh price | Per-command Benchmark |
 | **Tokens (chat total)** | Sum of every measured turn total in the log | **`/final-report` only** (not each Benchmark) |
+
+Paste **every line** `token-usage-summarize.mjs --latest` prints — not just three fixed rows. If it printed cache rows, include them; if it didn't, don't invent them.
 
 **Required before printing Benchmark Tokens rows (do not skip):**
 
@@ -83,11 +88,11 @@ Every slash command (including `/analyze-ticket` Turn 1 / Turn 2) uses this **pe
 node .cursor/hooks/token-usage-summarize.mjs --command /<command-name> --latest
 ```
 
-1. Run that in **Shell** at the end of the turn (after Ended is stamped).
+1. **MANDATORY, every single turn — no exceptions for turn 2+.** Actually invoke the Shell tool with that exact command at the end of **every** turn (after Ended is stamped), including turn 2, 3, … of a multi-turn command (`/analyze-ticket`, `/cross-repo-ticket`, `/create-sdr`, `/generate-unit-tests`, etc.). Do **not** skip this because "it's probably the same as last turn" or "the log is probably still empty" — that is a guess, not a check. Run it, then look at what it printed.
 2. Paste **`| Model / mode |`** (if summarize printed it) and the three **`| Tokens … |`** lines into the Benchmark (**do not** add chat total here).
 3. **Never** write `—`, `pending`, `omit`, `omitted`, or invent a number. If summarize printed no `| Tokens … |` lines, leave those rows out of the table entirely.
 4. **Never** show raw `TOKEN_USAGE_REPORT` JSON or rely on a blocked-hook banner for Benchmark.
-5. If summarize says the log is empty: **omit all Tokens rows** (first turn in a fresh repo only). Model still follows the Model rules above. If summarize prints a Copilot enable / hooks note, paste that under Benchmark (still **do not invent** token numbers).
+5. If summarize says the log is empty: **omit all Tokens rows** — but this is expected **only on turn 1 of a brand-new chat**. From **turn 2 onward** in the same command, a prior turn's row is almost always already in `log.jsonl` (its `stop` hook fired before this turn began), so an "empty" result on turn 2+ is a **red flag**, not confirmation to omit: re-run the command from the **repo root** (not a subfolder) before accepting that there is nothing to paste. Model still follows the Model rules above. If summarize prints a Copilot enable / hooks note, paste that under Benchmark (still **do not invent** token numbers).
 6. Do **not** paste Cursor Usage Summary chat totals as “this command.”
 7. **Never** put `Agent` in Model / mode or `<1m` in Duration.
 

@@ -138,6 +138,18 @@ function testRunAction(prompt, command) {
   return 'allow';
 }
 
+/**
+ * Wrap a single command in a real fenced code block (```) so the chat UI renders
+ * a monospace block with a Copy button. Plain indented text has no Copy button and
+ * invites manual retyping — which is exactly how a stray leading character (e.g. a
+ * copied ">" prompt glyph) ends up pasted into the user's shell and breaks the paste
+ * (PowerShell: "The term '>' is not recognized..."). Copying the fenced block's exact
+ * bytes avoids that class of error entirely.
+ */
+function fence(line) {
+  return ['```', line, '```'];
+}
+
 function showMessage(command, prompt) {
   const showLine = `node ${scriptArgsFor(command, 'show', prompt).join(' ')}`;
   const runLine = `node ${scriptArgsFor(command, 'run', prompt).join(' ')}`;
@@ -147,7 +159,7 @@ function showMessage(command, prompt) {
       '',
       'Copy and run this in the IDE terminal (repo root):',
       '',
-      `  ${showLine}`,
+      ...fence(showLine),
       '',
       `Or reply \`${command} run yes\` and this hook runs that same script.`,
       `Writing tests is unchanged — \`${command}\` with no \`run\` still starts the Agent.`,
@@ -159,12 +171,12 @@ function showMessage(command, prompt) {
     '',
     'Copy and run this in the IDE terminal (repo root):',
     '',
-    `  ${showLine}`,
+    ...fence(showLine),
   ];
   if (runLine === showLine) {
     lines.push('', `Or reply \`${command} yes\` and this hook runs that same script.`);
   } else {
-    lines.push('', `Or reply \`${command} yes\` and this hook runs:`, '', `  ${runLine}`);
+    lines.push('', `Or reply \`${command} yes\` and this hook runs:`, '', ...fence(runLine));
   }
   lines.push(
     '',

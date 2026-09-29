@@ -308,6 +308,79 @@ test('sync preview prints the scaffold command and --apply runs it', () => {
   assert.equal(fs.readFileSync(marker, 'utf8'), 'ok');
 });
 
+test('sync auto-resolves a single sibling kit folder with no --kit flag', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-onesib-'));
+  const kit = path.join(root, 'kit');
+  const repo = path.join(root, 'repo');
+  const scaffold = path.join(kit, 'context-kit', 'scaffold');
+  fs.mkdirSync(scaffold, { recursive: true });
+  fs.mkdirSync(repo, { recursive: true });
+  fs.writeFileSync(path.join(scaffold, 'scaffold-ai-context.mjs'), '// noop\n');
+
+  // No --kit, no AI_KIT_PATH — must fall back to the sibling scan and find exactly one.
+  const preview = runNode('run-sync-context.mjs', [], repo, { AI_KIT_PATH: '' });
+  assert.equal(preview.status, 0, preview.stderr || preview.stdout);
+  assert.match(preview.stdout, new RegExp(`Kit: ${kit.replace(/\\/g, '\\\\')}`));
+});
+
+test('sync refuses to guess when 2+ sibling kit folders exist with no --kit flag', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-ambig-'));
+  const kitA = path.join(root, 'kit-a');
+  const kitB = path.join(root, 'kit-b');
+  const repo = path.join(root, 'repo');
+  for (const kit of [kitA, kitB]) {
+    const scaffold = path.join(kit, 'context-kit', 'scaffold');
+    fs.mkdirSync(scaffold, { recursive: true });
+    fs.writeFileSync(path.join(scaffold, 'scaffold-ai-context.mjs'), '// noop\n');
+  }
+  fs.mkdirSync(repo, { recursive: true });
+
+  const preview = runNode('run-sync-context.mjs', [], repo, { AI_KIT_PATH: '' });
+  assert.notEqual(preview.status, 0);
+  assert.match(preview.stderr, /refusing to guess/i);
+  assert.match(preview.stderr, new RegExp(kitA.replace(/\\/g, '\\\\')));
+  assert.match(preview.stderr, new RegExp(kitB.replace(/\\/g, '\\\\')));
+  assert.match(preview.stderr, /--kit/);
+
+  // Passing --kit explicitly must still resolve cleanly despite the ambiguity.
+  const withKit = runNode('run-sync-context.mjs', ['--kit', kitA], repo, { AI_KIT_PATH: '' });
+  assert.equal(withKit.status, 0, withKit.stderr || withKit.stdout);
+});
+
+test('sync-context-all refuses to guess when 2+ sibling kit folders exist', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'syncall-ambig-'));
+  const kitA = path.join(root, 'kit-a');
+  const kitB = path.join(root, 'kit-b');
+  for (const kit of [kitA, kitB]) {
+    const scaffold = path.join(kit, 'context-kit', 'scaffold');
+    fs.mkdirSync(scaffold, { recursive: true });
+    fs.writeFileSync(path.join(scaffold, 'scaffold-ai-context.mjs'), '// noop\n');
+  }
+  const cwd = path.join(root, 'somewhere');
+  fs.mkdirSync(cwd, { recursive: true });
+
+  const preview = runNode('run-sync-context-all.mjs', [], cwd, { AI_KIT_PATH: '' });
+  assert.notEqual(preview.status, 0);
+  assert.match(preview.stderr, /refusing to guess/i);
+});
+
+test('setup-context refuses to guess when 2+ sibling kit folders exist', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'setup-ambig-'));
+  const kitA = path.join(root, 'kit-a');
+  const kitB = path.join(root, 'kit-b');
+  const repo = path.join(root, 'repo');
+  for (const kit of [kitA, kitB]) {
+    const scaffold = path.join(kit, 'context-kit', 'scaffold');
+    fs.mkdirSync(scaffold, { recursive: true });
+    fs.writeFileSync(path.join(scaffold, 'scaffold-ai-context.mjs'), '// noop\n');
+  }
+  fs.mkdirSync(repo, { recursive: true });
+
+  const preview = runNode('run-setup-context.mjs', ['--repo', repo], repo, { AI_KIT_PATH: '' });
+  assert.notEqual(preview.status, 0);
+  assert.match(preview.stderr, /refusing to guess/i);
+});
+
 test('setup preview lists missing kit files and --apply runs the scaffold', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'setup-'));
   const kit = path.join(root, 'kit');
