@@ -1,0 +1,74 @@
+# CODEOWNERS guidance
+#
+# This file is intentionally non-functional in the template repository.
+# Uncomment and replace the example owners before using it in a real repository.
+#
+# CODEOWNERS syntax:
+#   <file or directory pattern> <owner> [additional-owner...]
+#
+# Owners can be:
+#   @github-username
+#   @organization/team-name
+#
+# The last matching rule takes precedence. Patterns use gitignore-style syntax.
+
+# ----------------------------------------------------------------------
+# Repository administration
+# ----------------------------------------------------------------------
+
+# Require the platform team to review changes to this file.
+# /.github/CODEOWNERS                    @organization/platform-team
+
+# Require the platform team to review repository configuration.
+# /.github/                               @organization/platform-team
+
+# ----------------------------------------------------------------------
+# CI/CD and automation
+# ----------------------------------------------------------------------
+
+# Protect workflows because they can execute code with repository credentials.
+# /.github/workflows/                    @organization/platform-team @organization/security-team
+
+# Protect deployment and infrastructure automation.
+# /deploy/                               @organization/platform-team
+# /scripts/                              @organization/platform-team
+# /terraform/                            @organization/platform-team @organization/security-team
+
+# ----------------------------------------------------------------------
+# Application source code
+# ----------------------------------------------------------------------
+
+# Assign ownership for the primary application source.
+# /src/                                  @organization/application-team
+
+# Assign ownership for specific components.
+# /src/frontend/                         @organization/frontend-team
+# /src/backend/                          @organization/backend-team
+# /src/api/                              @organization/api-team
+
+# ----------------------------------------------------------------------
+# Tests and quality controls
+# ----------------------------------------------------------------------
+
+# Assign test ownership to the quality engineering team.
+# /tests/                                @organization/quality-engineering
+
+# Protect security-sensitive configuration and tests.
+# /security/                             @organization/security-team
+# **/*security*                          @organization/security-team
+
+# ----------------------------------------------------------------------
+# Documentation
+# ----------------------------------------------------------------------
+
+# Assign documentation ownership.
+# /docs/                                 @organization/documentation-team
+# /README.md                             @organization/documentation-team
+
+# ----------------------------------------------------------------------
+# Global fallback
+# ----------------------------------------------------------------------
+
+# Uncomment this to require a general engineering team to review anything
+# not matched by a more specific rule above.
+# *                                      @organization/engineering-team
