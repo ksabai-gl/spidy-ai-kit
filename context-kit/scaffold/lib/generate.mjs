@@ -1,0 +1,396 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+function walkDir(dir, baseDir, result) {
+  if (!fs.existsSync(dir)) return;
+  for (const name of fs.readdirSync(dir)) {
+    const full = path.join(dir, name);
+    const stat = fs.statSync(full);
+    if (stat.isDirectory()) walkDir(full, baseDir, result);
+    else {
+      const rel = path.relative(baseDir, full).replace(/\\/g, '/');
+      result.set(rel, full);
+    }
+  }
+}
+
+/**
+ * Relative paths a pack drops from `shared`, one per line in `pack-exclude.txt`.
+ * Lets a JVM pack skip Node-only docs instead of shipping a Vitest guide to a Maven repo.
+ */
+function readPackExcludes(scaffoldRoot, packId) {
+  const file = path.join(scaffoldRoot, 'template-packs', packId, 'pack-exclude.txt');
+  if (!fs.existsSync(file)) return new Set();
+  return new Set(
+    fs.readFileSync(file, 'utf8')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith('#')),
+  );
+}
+
+/** Merge shared + pack templates; pack overrides shared on same relative path */
+export function listPackFiles(scaffoldRoot, packId) {
+  const result = new Map();
+  const shared = path.join(scaffoldRoot, 'template-packs', 'shared');
+  const pack = path.join(scaffoldRoot, 'template-packs', packId);
+  walkDir(shared, shared, result);
+  walkDir(pack, pack, result);
+
+  for (const excluded of readPackExcludes(scaffoldRoot, packId)) result.delete(excluded);
+  result.delete('pack-exclude.txt');
+  return result;
+}
+
+/**
+ * Skills this kit can generate directly into a repo (`context-kit/scaffold/skills/<id>/`).
+ * Each id maps to up to 3 source files, one per tool. A profile's `suggestedSkills` entry that is
+ * not in this set (e.g. an org-specific `[CONFIRM ...]` placeholder) is simply not generated.
+ */
+export const KNOWN_SKILLS = [
+  'verify-ui',
+  'tanstack-query-best-practices',
+  'tanstack-router-best-practices',
+  'tanstack-integration-best-practices',
+  'i18n-extraction',
+];
+
+const SKILL_TARGETS = {
+  'claude.SKILL.md': (id) => `.claude/skills/${id}/SKILL.md`,
+  'cursor.mdc': (id) => `.cursor/rules/${id}.mdc`,
+  'copilot.instructions.md': (id) => `.github/instructions/${id}.instructions.md`,
+};
+
+/** Skill files to generate for the ids this repo's profile actually suggested. */
+export function listSkillFiles(scaffoldRoot, skillIds) {
+  const result = new Map();
+  const skillsRoot = path.join(scaffoldRoot, 'skills');
+  for (const id of skillIds || []) {
+    if (!KNOWN_SKILLS.includes(id)) continue;
+    const dir = path.join(skillsRoot, id);
+    if (!fs.existsSync(dir)) continue;
+    for (const [srcName, toTarget] of Object.entries(SKILL_TARGETS)) {
+      const srcPath = path.join(dir, srcName);
+      if (fs.existsSync(srcPath)) result.set(toTarget(id), srcPath);
+    }
+  }
+  return result;
+}
+
+/** Markdown table of skills actually generated for this profile, or a fallback note. */
+export function buildSkillsTable(profile) {
+  const ids = (profile.suggestedSkills || []).filter((id) => KNOWN_SKILLS.includes(id));
+  if (!ids.length) {
+    return '_None detected for this stack._ To add one by hand, copy a folder from `context-kit/scaffold/skills/` in the kit repo.';
+  }
+  const rows = ids.map(
+    (id) => `| \`${id}\` | \`.claude/skills/${id}/SKILL.md\` | \`.cursor/rules/${id}.mdc\` | \`.github/instructions/${id}.instructions.md\` |`,
+  );
+  return ['| Skill | Claude | Cursor | Copilot |', '|---|---|---|---|', ...rows].join('\n');
+}
+
+export function renderTemplate(content, vars) {
+  let out = content;
+  for (const [key, value] of Object.entries(vars)) {
+    out = out.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), String(value ?? ''));
+  }
+  return out;
+}
+
+function runPrefix(packageManager) {
+  if (packageManager === 'yarn') return 'yarn';
+  if (packageManager === 'pnpm') return 'pnpm';
+  if (packageManager === 'maven' || packageManager === 'gradle') return '';
+  return 'npm run';
+}
+
+export function isJvmProfile(profile) {
+  return profile.buildSystem === 'maven' || profile.buildSystem === 'gradle';
+}
+
+export function isStaticProfile(profile) {
+  return profile.buildSystem === 'make-docker';
+}
+
+/** Checkboxes from this repo's build manifest — do not invent tools. */
+export function buildQualityGateChecklist(profile) {
+  if (isStaticProfile(profile)) return buildStaticQualityGateChecklist(profile);
+  return isJvmProfile(profile)
+    ? buildJvmQualityGateChecklist(profile)
+    : buildNodeQualityGateChecklist(profile);
+}
+
+function buildStaticQualityGateChecklist(profile) {
+  const c = profile.commands || {};
+  const manifest = profile.manifestFile || 'Makefile';
+  const prBase = profile.prBase || profile.git?.defaultBranch || 'master';
+  const lines = [
+    `**Diff scope:** run only checks affected by files in \`git diff --name-only ${prBase}...HEAD\` (and \`@{u}..HEAD\` if upstream). Skip checks with no changed inputs. Do not fail or fix outside the diff.`,
+    `Commands from this repo's \`${manifest}\`, \`Dockerfile\`, and \`docker-compose.yml\` (re-read each run). ` +
+    'Do **not** invent `npm`, `yarn`, Vitest, Jest, or Maven/Gradle tasks.',
+  ];
+  if (c.bundle && c.bundle !== '[CONFIRM bundle command]') {
+    lines.push(`- [ ] \`${c.bundle}\` (JS bundle — **only if** diff touches \`scripts/common/\`, Makefile, or \`lib/compiler.jar\`)`);
+  } else {
+    lines.push('- [ ] JS bundle — **N/A** or [CONFIRM] (no Makefile target detected; cite evidence)');
+  }
+  if (c.dockerBuild && !c.dockerBuild.startsWith('[CONFIRM')) {
+    lines.push(`- [ ] \`${c.dockerBuild}\` (Docker image — **only if** diff touches runtime assets: JS bundle, scripts, styles, html, conf, images, Dockerfile, compose)`);
+  }
+  lines.push('- [ ] Unit tests — **N/A** (no test runner in this repo; cite evidence)');
+  lines.push('- [ ] Integration tests — **N/A** (no test runner in this repo; cite evidence)');
+  lines.push('- [ ] E2e — **N/A** or manual browser verify only (no Playwright/Cypress here)');
+  lines.push('- [ ] Lint / static analysis — **N/A** unless declared in Makefile or CI config');
+  lines.push('- [ ] Dependency advisories — **N/A** (no npm/Maven/Gradle manifest; cite evidence)');
+  if (profile.qualityGate?.hasSonar) {
+    lines.push('- [ ] **CI quality gate (SonarQube)** — after push, paste the pipeline result');
+  } else {
+    lines.push('- [ ] SonarQube — **N/A** (no sonar config in this repo; cite evidence)');
+  }
+  return lines.join('\n');
+}
+
+function buildNodeQualityGateChecklist(profile) {
+  const scripts = profile.scripts || [];
+  const run = runPrefix(profile.packageManager);
+  const prBase = profile.prBase || profile.git?.defaultBranch || 'develop';
+  const lines = [
+    `**Diff scope:** run only checks affected by files in \`git diff --name-only ${prBase}...HEAD\` (and \`@{u}..HEAD\` if upstream). Skip checks with no changed inputs. Do not fail or fix outside the diff.`,
+    'Scripts from this repo’s `package.json` (re-read each run — they can change). Do **not** invent a tool that is not here.',
+  ];
+  if (scripts.includes('lint')) lines.push(`- [ ] \`${run} lint\``);
+  const formatScript = profile.qualityGate?.formatScript;
+  if (formatScript) lines.push(`- [ ] \`${run} ${formatScript}\``);
+  const typecheckScript = ['typecheck', 'type-check', 'check-types'].find((name) => scripts.includes(name));
+  if (typecheckScript) lines.push(`- [ ] \`${run} ${typecheckScript}\``);
+  if (scripts.includes('test')) lines.push(`- [ ] \`${run} test\` (must pass)`);
+  if (scripts.includes('build')) lines.push(`- [ ] \`${run} build\``);
+  const auditScript = ['audit', 'security', 'veracode'].find((k) => scripts.includes(k));
+  if (auditScript) {
+    lines.push(`- [ ] \`${run} ${auditScript}\` (high/critical; **60s max** — timeout = skipped, not fail)`);
+  } else {
+    const auditCmd =
+      profile.packageManager === 'pnpm'
+        ? '`pnpm audit --audit-level high --prod`'
+        : profile.packageManager === 'npm'
+          ? '`npm audit --omit=dev --audit-level=high`'
+          : '`yarn npm audit --environment production --severity high` (Yarn Berry) or `yarn audit --groups dependencies --level high` (Yarn 1)';
+    lines.push(
+      `- [ ] **Dependency advisories** (high/critical) — ${auditCmd}. **60s max.** Timeout / no network = skipped (not fail). Do not install. Do not invent Veracode.`,
+    );
+  }
+  if (profile.qualityGate?.hasSonar) {
+    lines.push(
+      '- [ ] **CI quality gate (SonarQube)** — after push, paste the pipeline result. Do **not** run `sonar-scanner` unless it is a script in `package.json`.',
+    );
+  } else {
+    lines.push('- [ ] SonarQube — **N/A** (no sonar config/script in this repo; cite evidence)');
+  }
+  return lines.join('\n');
+}
+
+function buildJvmQualityGateChecklist(profile) {
+  const c = profile.commands || {};
+  const manifest = profile.manifestFile || 'pom.xml';
+  const isMaven = profile.buildSystem === 'maven';
+  const prBase = profile.prBase || profile.git?.defaultBranch || 'master';
+  const lines = [
+    `**Diff scope:** run only checks affected by files in \`git diff --name-only ${prBase}...HEAD\` (and \`@{u}..HEAD\` if upstream). Skip checks with no changed inputs. Do not fail or fix outside the diff.`,
+    `Goals/tasks from this repo’s \`${manifest}\` (re-read each run — they can change). Do **not** invent a tool that is not here.`,
+  ];
+
+  if (c.lint) {
+    lines.push(`- [ ] \`${c.lint}\` (${profile.qualityGate?.lintTool})`);
+  } else {
+    lines.push('- [ ] Static analysis — **N/A** (no Spotless/Checkstyle/PMD in this build; cite evidence)');
+  }
+  if (c.unit) lines.push(`- [ ] \`${c.unit}\` (unit — must pass)`);
+  if (c.integration) {
+    lines.push(
+      `- [ ] \`${c.integration}\` (integration${
+        profile.testing.integration !== 'none' ? ` — ${profile.testing.integration}` : ''
+      }). Needs Docker if Testcontainers is used — no Docker = **skipped**, not fail`,
+    );
+  }
+  if (c.build) lines.push(`- [ ] \`${c.build}\``);
+
+  const auditCmd = isMaven
+    ? '`mvn org.owasp:dependency-check-maven:check` **only if** the plugin is declared in `pom.xml`'
+    : '`./gradlew dependencyCheckAnalyze` **only if** the plugin is applied';
+  lines.push(
+    `- [ ] **Dependency advisories** (high/critical) — ${auditCmd}. **60s max.** Not declared = **N/A**, do not add the plugin. Do not invent Veracode.`,
+  );
+
+  if (profile.qualityGate?.hasSonar) {
+    lines.push(
+      `- [ ] **CI quality gate (SonarQube)** — after push, paste the pipeline result. Do **not** run \`sonar-scanner\` locally unless the plugin is declared in \`${manifest}\`.`,
+    );
+  } else {
+    lines.push('- [ ] SonarQube — **N/A** (no sonar config/plugin in this repo; cite evidence)');
+  }
+  return lines.join('\n');
+}
+
+function nodeTestCommands(profile) {
+  const testImport = profile.testing.unit === 'vitest' ? "'test-utils'" : '[CONFIRM test helper path]';
+  const unitCmd = profile.scripts.includes('test') ? 'yarn test' : '[CONFIRM]';
+  let e2eCmd = 'N/A';
+  if (profile.testing.e2e === 'playwright') {
+    e2eCmd = profile.scripts.includes('test:subsystem') ? 'yarn test:subsystem' : 'yarn test:playwright';
+  } else if (profile.testing.e2e === 'cypress') {
+    e2eCmd = 'yarn cypress run';
+  } else if (profile.testing.e2e === 'selenium') {
+    e2eCmd = '[CONFIRM selenium/wdio command]';
+  }
+  return { testImport, unitCmd, e2eCmd, integrationCmd: unitCmd, buildCmd: profile.scripts.includes('build') ? 'yarn build' : '[CONFIRM]' };
+}
+
+function jvmTestCommands(profile) {
+  const c = profile.commands || {};
+  return {
+    testImport: profile.testing.unit === 'junit5' ? 'JUnit 5 (`org.junit.jupiter`)' : `[CONFIRM ${profile.testing.unit}]`,
+    unitCmd: c.unit || '[CONFIRM]',
+    integrationCmd: c.integration || '[CONFIRM]',
+    e2eCmd: 'N/A',
+    buildCmd: c.build || '[CONFIRM]',
+  };
+}
+
+function staticTestCommands(profile) {
+  const c = profile.commands || {};
+  return {
+    testImport: 'N/A — no automated test runner',
+    unitCmd: 'N/A',
+    integrationCmd: 'N/A',
+    e2eCmd: 'N/A — manual browser verify only',
+    buildCmd: c.build || c.dockerBuild || '[CONFIRM]',
+    bundleCmd: c.bundle || '[CONFIRM]',
+    bundleAltCmd: c.bundleAlt || '[CONFIRM]',
+    dockerUpCmd: c.dockerUp || '[CONFIRM]',
+    dockerDownCmd: c.dockerDown || 'N/A',
+  };
+}
+
+export function buildTemplateVars(profile) {
+  const jvm = isJvmProfile(profile);
+  const staticProfile = isStaticProfile(profile);
+  const { testImport, unitCmd, e2eCmd, integrationCmd, buildCmd, bundleCmd, bundleAltCmd, dockerUpCmd, dockerDownCmd } =
+    staticProfile ? staticTestCommands(profile)
+    : jvm ? jvmTestCommands(profile)
+    : nodeTestCommands(profile);
+
+  const structureSource = profile.srcTopLevel.length
+    ? profile.srcTopLevel
+    : jvm ? (profile.modules.length ? profile.modules : ['src/main/java']) : ['src'];
+  const structureRows = structureSource
+    .map((d) => `| \`${d.replace(/\/$/, '')}/\` | [CONFIRM role] |`)
+    .join('\n');
+
+  const testingLayers = [];
+  if (profile.testing.unit !== 'none') {
+    testingLayers.push(
+      `| **Unit** | ${profile.testing.unit} | ${jvm ? '`src/test/java/**`' : '`src/**`'} | \`${unitCmd}\` |`,
+    );
+  }
+  if (jvm && profile.testing.integration !== 'none') {
+    testingLayers.push(
+      `| **Integration** | ${profile.testing.integration} | \`src/test/java/**\` | \`${integrationCmd}\` |`,
+    );
+  }
+  if (!jvm && profile.testing.e2e !== 'none') {
+    testingLayers.push(`| **E2e/subsystem** | ${profile.testing.e2e} | e2e folder | \`${e2eCmd}\` |`);
+  }
+
+  const languageLabel = staticProfile
+    ? 'JavaScript (static HTML/JS admin tool)'
+    : jvm
+      ? `Java ${profile.stack.java || '[CONFIRM]'}${profile.stack.springBoot ? ' + Spring Boot' : ''}`
+      : `React ${profile.stack.react || '[CONFIRM]'}, TypeScript`;
+
+  return {
+    REPO_NAME: profile.repoName,
+    REPO_TYPE: profile.repoType,
+    REFERENCE_REPO: profile.referenceRepo,
+    PR_BASE: profile.prBase,
+    BITBUCKET_HOST: profile.git.bitbucketHost || process.env.BITBUCKET_HOST || '[CONFIRM]',
+    BITBUCKET_PROJECT: profile.git.bitbucketProject,
+    BITBUCKET_REPO: profile.git.bitbucketRepo,
+    PACKAGE_MANAGER: staticProfile ? 'none (no npm/yarn)' : profile.packageManager,
+    BUILD_SYSTEM: staticProfile ? 'Makefile + Docker' : profile.buildSystem,
+    MANIFEST_FILE: profile.manifestFile,
+    LANGUAGE: profile.language,
+    LANGUAGE_LABEL: languageLabel,
+    JAVA_VERSION: profile.stack.java || '[CONFIRM]',
+    REACT_VERSION: profile.stack.react || '[CONFIRM]',
+    MODULE_COUNT: profile.modules.length,
+    UNIT_TEST_RUNNER: profile.testing.unit,
+    INTEGRATION_TEST_RUNNER: profile.testing.integration || 'none',
+    E2E_TEST_RUNNER: profile.testing.e2e,
+    UNIT_TEST_CMD: unitCmd,
+    INTEGRATION_TEST_CMD: integrationCmd,
+    E2E_TEST_CMD: e2eCmd,
+    BUILD_CMD: buildCmd,
+    BUNDLE_CMD: bundleCmd,
+    BUNDLE_CMD_ALT: bundleAltCmd,
+    DOCKER_UP_CMD: dockerUpCmd,
+    DOCKER_DOWN_CMD: dockerDownCmd,
+    LINT_CMD: profile.commands?.lint || (profile.scripts?.includes('lint') ? `${runPrefix(profile.packageManager)} lint`.trim() : 'N/A'),
+    TEST_IMPORT: testImport,
+    SKILLS_SUGGESTED: profile.suggestedSkills.join(', ') || 'none (optional)',
+    SKILLS_TABLE: buildSkillsTable(profile),
+    STRUCTURE_TABLE_ROWS: structureRows,
+    TESTING_LAYERS_TABLE: testingLayers.join('\n') || '| None detected | — | — | [CONFIRM] |',
+    GENERATE_E2E_COMMAND: (profile.testing.e2e !== 'none' && !staticProfile) ? '/generate-e2e-tests' : '(skip — no e2e runner)',
+    ROUTER_NOTE: staticProfile
+      ? 'After JS changes under `scripts/common/`, rebuild the bundle before Docker.'
+      : profile.stack.tanstackRouter ? 'Run `yarn generate-routes` after route changes.' : '',
+    I18N_NAMESPACE: profile.repoName,
+    QUALITY_GATE_CHECKLIST: buildQualityGateChecklist(profile),
+  };
+}
+
+export function planGeneration(scaffoldRoot, profile) {
+  const packId = profile.templatePack;
+  const files = listPackFiles(scaffoldRoot, packId);
+  for (const [target, src] of listSkillFiles(scaffoldRoot, profile.suggestedSkills)) {
+    files.set(target, src);
+  }
+  const plan = [...files.keys()].map((target) => ({ target, action: 'create' }));
+  return { packId, plan, vars: buildTemplateVars(profile), files };
+}
+
+export function formatProfileYaml(profile) {
+  const jvm = isJvmProfile(profile);
+  const staticProfile = isStaticProfile(profile);
+  return [
+    `# Repo profile — ${profile.repoName}`,
+    `repoType: ${profile.repoType}`,
+    `templatePack: ${profile.templatePack}`,
+    `referenceRepo: ${profile.referenceRepo}`,
+    `language: ${profile.language}`,
+    `buildSystem: ${profile.buildSystem}`,
+    `manifestFile: ${profile.manifestFile}`,
+    `packageManager: ${profile.packageManager}`,
+    ...(staticProfile ? [`bundleTool: ${profile.stack.bundleTool || 'none'}`, `webServer: ${profile.stack.webServer || 'none'}`] : []),
+    ...(jvm ? [`java: ${profile.stack.java || '[CONFIRM]'}`, `springBoot: ${profile.stack.springBoot ? 'yes' : 'no'}`] : []),
+    `unitTest: ${profile.testing.unit}`,
+    ...(jvm ? [`integrationTest: ${profile.testing.integration}`] : []),
+    `e2eTest: ${profile.testing.e2e}`,
+    ...(jvm
+      ? [`lintTool: ${profile.qualityGate?.lintTool || 'none'}`]
+      : [`formatScript: ${profile.qualityGate?.formatScript || 'none'}`]),
+    `hasSonar: ${profile.qualityGate?.hasSonar ? 'yes' : 'no'}`,
+    `prBase: ${profile.prBase}`,
+    `bitbucket: ${profile.git.bitbucketProject}/${profile.git.bitbucketRepo}`,
+    `suggestedSkills: [${profile.suggestedSkills.join(', ')}]`,
+    `existingContext:`,
+    `  AGENTS.md: ${profile.existingContext.agentsMd}`,
+    ...(jvm && profile.modules.length
+      ? [`modules: (${profile.modules.length})`, ...profile.modules.map((m) => `  - ${m}`)]
+      : []),
+    `confirm:`,
+    ...(profile.confirm || []).map((c) => `  - ${c}`),
+    `srcTopLevel:`,
+    ...profile.srcTopLevel.map((d) => `  - ${d}`),
+  ].join('\n');
+}

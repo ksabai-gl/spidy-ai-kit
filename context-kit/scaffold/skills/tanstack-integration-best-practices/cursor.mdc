@@ -1,0 +1,12 @@
+---
+description: TanStack Query + Router integration best practices (loader/query coordination, prefetching, SSR hydration) — apply when a route loader and useQuery share the same data.
+globs:
+alwaysApply: false
+---
+
+# TanStack Query + Router integration — {{REPO_NAME}}
+
+Follow `.claude/skills/tanstack-integration-best-practices/SKILL.md` (source of truth). Key rules: a route
+loader that needs query data uses `ensureQueryData` with the same key/options as the component's `useQuery`
+(`int-1`); SSR hydration reuses the server's dehydrated query state instead of refetching (`ssr-1`). Full
+rule catalog is in the SKILL.md.

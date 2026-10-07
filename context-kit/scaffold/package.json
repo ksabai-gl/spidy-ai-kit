@@ -1,0 +1,18 @@
+{
+  "name": "ai-context-scaffold",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Detect repo stack and scaffold AI context files (dev + QA) for any frontend project",
+  "type": "module",
+  "bin": {
+    "scaffold-ai-context": "./scaffold-ai-context.mjs"
+  },
+  "scripts": {
+    "scaffold": "node ./scaffold-ai-context.mjs",
+    "validate": "node ./lib/validate-kit.mjs",
+    "test": "node --test --test-concurrency=1 template-packs/shared/.cursor/hooks/token-usage-before-prompt.test.mjs template-packs/shared/.cursor/scripts/terminal-scripts.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

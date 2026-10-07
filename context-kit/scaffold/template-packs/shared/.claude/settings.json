@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "type": "command",
+        "command": "node .cursor/hooks/token-usage-host-prompt.mjs",
+        "timeout": 15
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node .cursor/hooks/token-usage-host-stop.mjs",
+        "timeout": 30
+      }
+    ]
+  }
+}

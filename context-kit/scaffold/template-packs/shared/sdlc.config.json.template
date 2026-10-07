@@ -1,0 +1,25 @@
+{
+  "_comment": "Optional thresholds file read by /code-review DoD validation. Copy to repo root and tune per team. Inspired by claude-agents-vanguards sdlc.config.json.",
+  "scope": {
+    "strategy": "git-diff",
+    "base_branch": "master"
+  },
+  "thresholds": {
+    "coverage_min_pct": 80,
+    "lighthouse_min_score": 90,
+    "jmeter_avg_ms": 200,
+    "jmeter_p95_ms": 500
+  },
+  "dod": {
+    "categories": [
+      "convention",
+      "tests",
+      "i18n",
+      "accessibility",
+      "security",
+      "performance",
+      "dependencies",
+      "scope"
+    ]
+  }
+}
