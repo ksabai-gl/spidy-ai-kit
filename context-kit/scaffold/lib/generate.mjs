@@ -112,9 +112,14 @@ export function isStaticProfile(profile) {
   return profile.buildSystem === 'make-docker';
 }
 
+export function isPythonProfile(profile) {
+  return profile.buildSystem === 'python';
+}
+
 /** Checkboxes from this repo's build manifest — do not invent tools. */
 export function buildQualityGateChecklist(profile) {
   if (isStaticProfile(profile)) return buildStaticQualityGateChecklist(profile);
+  if (isPythonProfile(profile)) return buildPythonQualityGateChecklist(profile);
   return isJvmProfile(profile)
     ? buildJvmQualityGateChecklist(profile)
     : buildNodeQualityGateChecklist(profile);
@@ -142,6 +147,45 @@ function buildStaticQualityGateChecklist(profile) {
   lines.push('- [ ] E2e — **N/A** or manual browser verify only (no Playwright/Cypress here)');
   lines.push('- [ ] Lint / static analysis — **N/A** unless declared in Makefile or CI config');
   lines.push('- [ ] Dependency advisories — **N/A** (no npm/Maven/Gradle manifest; cite evidence)');
+  if (profile.qualityGate?.hasSonar) {
+    lines.push('- [ ] **CI quality gate (SonarQube)** — after push, paste the pipeline result');
+  } else {
+    lines.push('- [ ] SonarQube — **N/A** (no sonar config in this repo; cite evidence)');
+  }
+  return lines.join('\n');
+}
+
+function buildPythonQualityGateChecklist(profile) {
+  const c = profile.commands || {};
+  const manifest = profile.manifestFile || 'requirements.txt';
+  const prBase = profile.prBase || profile.git?.defaultBranch || 'master';
+  const lines = [
+    `**Diff scope:** run only checks affected by files in \`git diff --name-only ${prBase}...HEAD\` (and \`@{u}..HEAD\` if upstream). Skip checks with no changed inputs. Do not fail or fix outside the diff.`,
+    `Commands from this repo's \`${manifest}\`${profile.stack?.databricksBundle ? ', `databricks.yml`,' : ''} and \`Jenkinsfile\` (re-read each run). ` +
+    'Do **not** invent `npm`, `yarn`, Maven, or Gradle tasks.',
+  ];
+  if (c.lint) {
+    lines.push(`- [ ] \`${c.lint}\` (${profile.qualityGate?.lintTool})`);
+  } else {
+    lines.push('- [ ] Lint / static analysis — **N/A** (no ruff/flake8/black/pylint config in this repo; cite evidence)');
+  }
+  if (profile.testing.unit !== 'none') {
+    lines.push(`- [ ] \`${c.unit}\` (unit — must pass)`);
+  } else {
+    lines.push('- [ ] Unit tests — **N/A** or [CONFIRM] (no pytest config detected; cite evidence)');
+  }
+  if (profile.testing.integration !== 'none') {
+    lines.push(`- [ ] \`${c.unit} tests/integration\` (integration — needs the real dependency; unavailable = **skipped**, not fail)`);
+  } else {
+    lines.push('- [ ] Integration tests — **N/A** (no `tests/integration` folder in this repo; cite evidence)');
+  }
+  lines.push('- [ ] E2e — **N/A** (ETL/Databricks job repo, no UI layer)');
+  if (profile.stack?.databricksBundle) {
+    lines.push(`- [ ] \`${c.build}\` (Databricks Asset Bundle validation — **only if** diff touches \`databricks.yml\` or \`src/\`)`);
+  }
+  lines.push(
+    '- [ ] **Dependency advisories** (high/critical) — `pip-audit` **only if** already installed/declared. **60s max.** Not declared = **N/A**, do not install it. Do not invent Veracode.',
+  );
   if (profile.qualityGate?.hasSonar) {
     lines.push('- [ ] **CI quality gate (SonarQube)** — after push, paste the pipeline result');
   } else {
@@ -256,6 +300,17 @@ function jvmTestCommands(profile) {
   };
 }
 
+function pythonTestCommands(profile) {
+  const c = profile.commands || {};
+  return {
+    testImport: profile.testing.unit === 'pytest' ? 'pytest fixtures (`tests/**`)' : '[CONFIRM test helper]',
+    unitCmd: c.unit || '[CONFIRM]',
+    integrationCmd: profile.testing.integration !== 'none' ? `${c.unit} tests/integration` : 'N/A',
+    e2eCmd: 'N/A',
+    buildCmd: c.build || '[CONFIRM]',
+  };
+}
+
 function staticTestCommands(profile) {
   const c = profile.commands || {};
   return {
@@ -274,9 +329,11 @@ function staticTestCommands(profile) {
 export function buildTemplateVars(profile) {
   const jvm = isJvmProfile(profile);
   const staticProfile = isStaticProfile(profile);
+  const pythonProfile = isPythonProfile(profile);
   const { testImport, unitCmd, e2eCmd, integrationCmd, buildCmd, bundleCmd, bundleAltCmd, dockerUpCmd, dockerDownCmd } =
     staticProfile ? staticTestCommands(profile)
     : jvm ? jvmTestCommands(profile)
+    : pythonProfile ? pythonTestCommands(profile)
     : nodeTestCommands(profile);
 
   const structureSource = profile.srcTopLevel.length
@@ -288,8 +345,9 @@ export function buildTemplateVars(profile) {
 
   const testingLayers = [];
   if (profile.testing.unit !== 'none') {
+    const unitPath = jvm ? '`src/test/java/**`' : pythonProfile ? '`tests/**`' : '`src/**`';
     testingLayers.push(
-      `| **Unit** | ${profile.testing.unit} | ${jvm ? '`src/test/java/**`' : '`src/**`'} | \`${unitCmd}\` |`,
+      `| **Unit** | ${profile.testing.unit} | ${unitPath} | \`${unitCmd}\` |`,
     );
   }
   if (jvm && profile.testing.integration !== 'none') {
@@ -297,7 +355,12 @@ export function buildTemplateVars(profile) {
       `| **Integration** | ${profile.testing.integration} | \`src/test/java/**\` | \`${integrationCmd}\` |`,
     );
   }
-  if (!jvm && profile.testing.e2e !== 'none') {
+  if (pythonProfile && profile.testing.integration !== 'none') {
+    testingLayers.push(
+      `| **Integration** | ${profile.testing.integration} | \`tests/integration/**\` | \`${integrationCmd}\` |`,
+    );
+  }
+  if (!jvm && !pythonProfile && profile.testing.e2e !== 'none') {
     testingLayers.push(`| **E2e/subsystem** | ${profile.testing.e2e} | e2e folder | \`${e2eCmd}\` |`);
   }
 
@@ -305,7 +368,9 @@ export function buildTemplateVars(profile) {
     ? 'JavaScript (static HTML/JS admin tool)'
     : jvm
       ? `Java ${profile.stack.java || '[CONFIRM]'}${profile.stack.springBoot ? ' + Spring Boot' : ''}`
-      : `React ${profile.stack.react || '[CONFIRM]'}, TypeScript`;
+      : pythonProfile
+        ? `Python ${profile.stack.python || '[CONFIRM]'}${profile.stack.databricksBundle ? ' + Databricks Asset Bundle (PySpark)' : profile.stack.pyspark ? ' + PySpark' : ''}`
+        : `React ${profile.stack.react || '[CONFIRM]'}, TypeScript`;
 
   return {
     REPO_NAME: profile.repoName,
@@ -316,11 +381,17 @@ export function buildTemplateVars(profile) {
     BITBUCKET_PROJECT: profile.git.bitbucketProject,
     BITBUCKET_REPO: profile.git.bitbucketRepo,
     PACKAGE_MANAGER: staticProfile ? 'none (no npm/yarn)' : profile.packageManager,
-    BUILD_SYSTEM: staticProfile ? 'Makefile + Docker' : profile.buildSystem,
+    BUILD_SYSTEM: staticProfile
+      ? 'Makefile + Docker'
+      : pythonProfile
+        ? (profile.stack.databricksBundle ? 'Python (pip) + Databricks Asset Bundle' : 'Python (pip)')
+        : profile.buildSystem,
     MANIFEST_FILE: profile.manifestFile,
     LANGUAGE: profile.language,
     LANGUAGE_LABEL: languageLabel,
     JAVA_VERSION: profile.stack.java || '[CONFIRM]',
+    PYTHON_VERSION: profile.stack.python || '[CONFIRM]',
+    DATABRICKS_BUNDLE: profile.stack.databricksBundle ? 'yes (databricks.yml present)' : 'no',
     REACT_VERSION: profile.stack.react || '[CONFIRM]',
     MODULE_COUNT: profile.modules.length,
     UNIT_TEST_RUNNER: profile.testing.unit,
@@ -334,13 +405,15 @@ export function buildTemplateVars(profile) {
     BUNDLE_CMD_ALT: bundleAltCmd,
     DOCKER_UP_CMD: dockerUpCmd,
     DOCKER_DOWN_CMD: dockerDownCmd,
+    INSTALL_CMD: profile.commands?.install || 'N/A',
+    DEPLOY_CMD: profile.commands?.bundleDeploy || 'N/A',
     LINT_CMD: profile.commands?.lint || (profile.scripts?.includes('lint') ? `${runPrefix(profile.packageManager)} lint`.trim() : 'N/A'),
     TEST_IMPORT: testImport,
     SKILLS_SUGGESTED: profile.suggestedSkills.join(', ') || 'none (optional)',
     SKILLS_TABLE: buildSkillsTable(profile),
     STRUCTURE_TABLE_ROWS: structureRows,
     TESTING_LAYERS_TABLE: testingLayers.join('\n') || '| None detected | — | — | [CONFIRM] |',
-    GENERATE_E2E_COMMAND: (profile.testing.e2e !== 'none' && !staticProfile) ? '/generate-e2e-tests' : '(skip — no e2e runner)',
+    GENERATE_E2E_COMMAND: (profile.testing.e2e !== 'none' && !staticProfile && !pythonProfile) ? '/generate-e2e-tests' : '(skip — no e2e runner)',
     ROUTER_NOTE: staticProfile
       ? 'After JS changes under `scripts/common/`, rebuild the bundle before Docker.'
       : profile.stack.tanstackRouter ? 'Run `yarn generate-routes` after route changes.' : '',
@@ -362,6 +435,7 @@ export function planGeneration(scaffoldRoot, profile) {
 export function formatProfileYaml(profile) {
   const jvm = isJvmProfile(profile);
   const staticProfile = isStaticProfile(profile);
+  const pythonProfile = isPythonProfile(profile);
   return [
     `# Repo profile — ${profile.repoName}`,
     `repoType: ${profile.repoType}`,
@@ -373,10 +447,11 @@ export function formatProfileYaml(profile) {
     `packageManager: ${profile.packageManager}`,
     ...(staticProfile ? [`bundleTool: ${profile.stack.bundleTool || 'none'}`, `webServer: ${profile.stack.webServer || 'none'}`] : []),
     ...(jvm ? [`java: ${profile.stack.java || '[CONFIRM]'}`, `springBoot: ${profile.stack.springBoot ? 'yes' : 'no'}`] : []),
+    ...(pythonProfile ? [`python: ${profile.stack.python || '[CONFIRM]'}`, `databricksBundle: ${profile.stack.databricksBundle ? 'yes' : 'no'}`] : []),
     `unitTest: ${profile.testing.unit}`,
-    ...(jvm ? [`integrationTest: ${profile.testing.integration}`] : []),
+    ...(jvm || pythonProfile ? [`integrationTest: ${profile.testing.integration}`] : []),
     `e2eTest: ${profile.testing.e2e}`,
-    ...(jvm
+    ...(jvm || pythonProfile
       ? [`lintTool: ${profile.qualityGate?.lintTool || 'none'}`]
       : [`formatScript: ${profile.qualityGate?.formatScript || 'none'}`]),
     `hasSonar: ${profile.qualityGate?.hasSonar ? 'yes' : 'no'}`,
