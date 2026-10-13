@@ -54,6 +54,7 @@ ai-kit scaffold
   Node   (package.json)  — Vitest/Jest/Mocha, Playwright/Cypress/Selenium, DC vs SPA
   Maven  (pom.xml)       — JUnit, Testcontainers, multi-module reactor
   Gradle (build.gradle)  — JUnit, Testcontainers, module scripts
+  Python (requirements.txt/setup.py/pyproject.toml) + Databricks Asset Bundle (databricks.yml) — pytest
   Static (Makefile+Docker) — legacy HTML/JS admin tools (Closure Compiler, nginx)
 
 Options:
