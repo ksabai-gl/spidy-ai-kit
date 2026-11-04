@@ -7,6 +7,7 @@ All notable changes to this kit are recorded here. Versions track the scaffold t
 
 ### Changed
 
+- **`docs/command-rules.md` slimmed (~half the tokens).** Same policy: scope 0.A–0.H, preview gate, next-step chain, slash-command discipline. Long Wrong/Right catalog moved to `docs/examples/good-vs-bad.md`. Benchmark kept as one short table (command footers still have the full paste steps). Commands still follow this file.
 - Generated `/create-pr` and `/create-sdr` packs no longer hardcode an iCIMS Bitbucket host or Confluence page. Host comes from `git remote` or `BITBUCKET_HOST`. Org names stay in `examples/icims/`.
 
 ### Added
