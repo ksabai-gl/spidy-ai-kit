@@ -71,7 +71,7 @@ Use the footer already in the command file. Rules:
 | Tokens (this command) | <n from summarize --latest> |
 ```
 
-**Per-command minimums** (add to the table when that command runs):
+**Per-command minimums** (only the row for the command that is running — one command per turn):
 
 | Command | Must include |
 |---|---|
@@ -79,13 +79,17 @@ Use the footer already in the command file. Rules:
 | `/analyze-repo` | Files read · Searches · Jira fetched (always no) |
 | `/refine-analysis` | Files read · Changes vs v1 |
 | `/generate-code` | Files changed · Files read |
-| `/generate-unit-tests` / integration / e2e | Tests generated · Files under test / Specs added |
+| `/generate-unit-tests` | Tests generated · Files under test (from diff) |
+| `/generate-integration-tests` | Tests generated · Files under test (from diff) |
+| `/generate-e2e-tests` | Tests generated · Specs added |
 | `/verify-ui` | URLs/stories · Cycles (max 3) |
 | `/quality-gate` | Scripts run · Pass/fail (from exit codes) |
 | `/code-review` | Findings · Coverage of changed files |
 | `/final-report` | Chat roll-up (model, duration, tokens, commands) |
-| `/commit` / `/push-code` / `/create-pr` | Files committed / Commits+files pushed / PR URL + base |
-| `/update-context` | Files edited · Rule added |
+| `/commit` | Files committed |
+| `/push-code` | Commits pushed · Files pushed |
+| `/create-pr` | PR URL · Base branch |
+| `/update-context` | Files edited · Rule added (one line) |
 
 Prefer a **fresh chat** after `docs/reports/<TICKET>-plan.md` is saved — long threads re-send history every turn.
 
