@@ -8,6 +8,7 @@ export const BACKEND_PACKS = new Set([
   'node-service',
   'node-library',
   'python',
+  'python-pytest',
   'dotnet',
   'go',
   'php',
@@ -19,6 +20,7 @@ export const SHARED_ONLY_PACKS = new Set(['generic-frontend', 'spa-vitest-only']
 const PACK_BUILDS = {
   'java-junit': ['maven', 'gradle'],
   python: ['python'],
+  'python-pytest': ['python'],
   php: ['php'],
   dotnet: ['dotnet'],
   go: ['go'],
@@ -46,7 +48,11 @@ export function describeStack(profile) {
     stack = `Java (${profile.buildSystem})`;
   } else if (profile.buildSystem === 'node') {
     stack = backend ? (profile.repoType === 'node-library' ? 'Node library' : 'Node API') : 'frontend';
-  } else if (profile.buildSystem === 'python') stack = profile.stack?.databricks ? 'Python (Databricks)' : 'Python';
+  } else if (profile.buildSystem === 'python') {
+    stack = profile.stack?.databricksBundle || profile.stack?.pyspark || profile.stack?.databricks
+      ? 'Python (Databricks)'
+      : 'Python';
+  }
   else if (profile.buildSystem === 'php') stack = 'PHP';
   else if (profile.buildSystem === 'dotnet') stack = '.NET';
   else if (profile.buildSystem === 'go') stack = 'Go';

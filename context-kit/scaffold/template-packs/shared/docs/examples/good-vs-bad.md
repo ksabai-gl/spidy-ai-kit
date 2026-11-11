@@ -113,6 +113,47 @@ Select-String -Path src\util\selectors.ts -Pattern "featureFlags\?\.\[" -List
 
 ---
 
+## Quick wrong / right checklist (from command-rules)
+
+Moved here so `docs/command-rules.md` stays short. Agents: skim when unsure; do not re-open the long catalog mid-command unless needed.
+
+| Wrong | Right |
+|---|---|
+| Long essays / recap of command-rules | Tables and bullets only |
+| Invent Playwright because “every app needs e2e” | Cite `{{MANIFEST_FILE}}`; stop if no runner |
+| `/quality-gate` fail → edit or `/code-review` same turn | Stop; fix after yes, or explicit waive |
+| Treat “yes” or `/code-review` as a waive | Waive only if they say so explicitly |
+| Invent Prettier / sonar-scanner / Veracode | Only tools in `{{MANIFEST_FILE}}` |
+| Lint/test/build inside `/code-review` | That belongs to `/quality-gate` |
+| N/A or `/generate-e2e-tests` before opening the manifest | Search first; cite evidence |
+| Rewrite production so a new test passes | Keep the failing test; report it |
+| `/address-review` classify + edit same turn | Classify → stop → yes → one pass |
+| Scope + plan in `/analyze-ticket` Turn 1 | Turn 1 reading only; plan after yes |
+| `/cross-repo-ticket` edits any folder or plans a closed repo | Plans only; open folders only |
+| `/analyze-ticket` starts `/cross-repo-ticket` alone | Offer it; user runs it |
+| Next command after failed gate / Ready: No / preview stop | Say what you need |
+| Three “you could also run…” commands | One `Next: /<command>` when finished |
+| Invent Confluence / PRD when search found nothing | Ask; stop |
+| Extra ticket types beyond Bug / Support / Story | Story covers new feature / enhancement |
+| Confluence search on every bug with clear AC | Skip when Jira is enough |
+| Crawl a Confluence space with no Jira link | Linked page only, or ask |
+| Plan/code while a must-ask is unanswered | Ask with suggested answer; stop |
+| Ready: No without searching repo / comments / linked page | Search first |
+| Blocking question with no suggested answer | Offer A/B + your pick |
+| Internal labels (`P0`, `[ASSUMED]`) in the user question | Plain English |
+| Extra files / duplicate helpers | Extend the existing path |
+| `/update-context` without asking | Ask permission first |
+| Mixed code for two remotes in one checkout | One plan / PR per remote |
+| Apply Bitbucket suggested patch unchecked | Classify vs this repo first |
+| Commit / push / PR in the Preview turn | Preview → stop → yes |
+| `/create-pr` merges base or the PR | Open PR only |
+| `/create-pr` before branch is on origin | `/push-code` first |
+| `/push-code` or `/create-pr` on `{{PR_BASE}}` | Feature branch only |
+| `/push-code` of unasked kit/md/reports | Refuse; ticket-only |
+| Scaffold `--force` without confirm / `--overwrite-agents` on rich AGENTS | Confirm overwrite; keep AGENTS |
+
+---
+
 ## How to add a new case
 
 Keep each case ≤ 30 lines. Include:

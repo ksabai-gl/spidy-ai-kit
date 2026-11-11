@@ -61,7 +61,7 @@ ai-kit scaffold
   Backend   pom.xml / Gradle          — java-junit only (no React instruction files)
             go.mod                    — go
             *.csproj / *.sln          — dotnet
-            pyproject.toml / requirements.txt / setup.py / databricks.yml — python
+            databricks.yml / requirements.txt / setup.py / pyproject.toml — python-pytest (Databricks Asset Bundle / PySpark)
             composer.json                 — php
             package.json + server framework, no React — node-service
   Static    Makefile + Docker         — static-make-docker

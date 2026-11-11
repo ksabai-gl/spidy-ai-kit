@@ -179,12 +179,22 @@ function hasDocker(root) {
     || fileExists(root, 'docker-compose.yaml');
 }
 
+/** Python / PySpark / Databricks Asset Bundle manifests — no package.json, pom.xml, or Gradle build. */
+function hasPythonAtRoot(root) {
+  return fileExists(root, 'databricks.yml')
+    || fileExists(root, 'databricks.yaml')
+    || fileExists(root, 'requirements.txt')
+    || fileExists(root, 'setup.py')
+    || fileExists(root, 'pyproject.toml')
+    || fileExists(root, 'manage.py');
+}
+
 /**
  * Legacy static admin / internal HTML+JS tools: Makefile bundles sources, Docker serves them.
- * Ignored when a Node or JVM manifest is present (polyglot repos keep their primary stack).
+ * Ignored when a Node, JVM, or Python manifest is present (polyglot repos keep their primary stack).
  */
 function hasStaticBuildSignals(root) {
-  if (fileExists(root, 'package.json') || fileExists(root, 'pom.xml') || hasGradleAtRoot(root)) {
+  if (fileExists(root, 'package.json') || fileExists(root, 'pom.xml') || hasGradleAtRoot(root) || hasPythonAtRoot(root)) {
     return false;
   }
   const makefile = hasMakefile(root);
@@ -251,12 +261,10 @@ export function detectBuildSystem(root) {
   const node = fileExists(root, 'package.json');
   const maven = fileExists(root, 'pom.xml');
   const gradle = hasGradleAtRoot(root);
+  const python = hasPythonAtRoot(root);
   const makeDocker = hasStaticBuildSignals(root);
 
   const present = [];
-  const pythonCore = fileExists(root, 'pyproject.toml') || fileExists(root, 'requirements.txt') || fileExists(root, 'manage.py');
-  const pythonExtra = fileExists(root, 'setup.py') || fileExists(root, 'databricks.yml');
-  const python = pythonCore || pythonExtra;
   const dotnet = hasDotnet(root);
   const golang = fileExists(root, 'go.mod');
   const php = hasPhp(root);
@@ -265,7 +273,7 @@ export function detectBuildSystem(root) {
   if (maven) present.push('maven');
   if (gradle) present.push('gradle');
   if (node) present.push('node');
-  if (pythonCore || (pythonExtra && !node && !jvm)) present.push('python');
+  if (python) present.push('python');
   if (dotnet) present.push('dotnet');
   if (golang) present.push('go');
   if (php && !node && !jvm) present.push('php');
@@ -558,6 +566,153 @@ function detectJvmProfile(root, buildSystem) {
 }
 
 /* ------------------------------------------------------------------ *
+ * Python / Databricks profile
+ * ------------------------------------------------------------------ */
+
+function parseRequirementsList(root) {
+  const content = readText(path.join(root, 'requirements.txt'));
+  if (!content) return [];
+  return content
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'))
+    .map((l) => l.split(/[=<>~!\[;]/)[0].trim().toLowerCase());
+}
+
+function detectPythonTestRunner(root, reqs) {
+  const hasPytestIni = fileExists(root, 'pytest.ini');
+  const hasPytestCfg = fileContains(root, 'setup.cfg', '[tool:pytest]') || fileContains(root, 'pyproject.toml', '[tool.pytest');
+  const hasPytestInSetup = fileContains(root, 'setup.py', 'pytest');
+  if (hasPytestIni || hasPytestCfg || reqs.includes('pytest') || hasPytestInSetup) return 'pytest';
+  return 'none';
+}
+
+function detectPythonLintTool(root) {
+  if (fileExists(root, 'ruff.toml') || fileExists(root, '.ruff.toml') || fileContains(root, 'pyproject.toml', '[tool.ruff]')) return 'ruff';
+  if (fileExists(root, '.flake8') || fileContains(root, 'tox.ini', '[flake8]') || fileContains(root, 'setup.cfg', '[flake8]')) return 'flake8';
+  if (fileContains(root, 'pyproject.toml', '[tool.black]')) return 'black';
+  if (fileExists(root, '.pylintrc')) return 'pylint';
+  return null;
+}
+
+/** Jenkins `pythonPipeline(... pythonVersion: '3.x' ...)` block \u2014 the only reliable version signal available. */
+function detectPythonVersion(root) {
+  const jenkins = readText(path.join(root, 'Jenkinsfile'));
+  return jenkins.match(/pythonVersion:\s*['"]([^'"]+)['"]/)?.[1] || null;
+}
+
+function detectPythonProfile(root, common) {
+  const hasDatabricks = fileExists(root, 'databricks.yml') || fileExists(root, 'databricks.yaml');
+  const reqs = parseRequirementsList(root);
+  const hasPyspark = reqs.includes('pyspark') || fileContains(root, 'databricks.yml', 'spark_version');
+  const unitTest = detectPythonTestRunner(root, reqs);
+  const lintTool = detectPythonLintTool(root);
+  const pythonVersion = detectPythonVersion(root);
+  const hasSonar = fileExists(root, 'sonar-project.properties')
+    || fileContains(root, 'Jenkinsfile', 'sonar')
+    || fileContains(root, 'bitbucket-pipelines.yml', 'sonar');
+
+  const hasSetupPy = fileExists(root, 'setup.py');
+  const hasPyproject = fileExists(root, 'pyproject.toml');
+  const manifestFile = hasDatabricks
+    ? (fileExists(root, 'databricks.yml') ? 'databricks.yml' : 'databricks.yaml')
+    : hasSetupPy ? 'setup.py' : hasPyproject ? 'pyproject.toml' : 'requirements.txt';
+
+  const nameMatch = readText(path.join(root, 'setup.py')).match(/name\s*=\s*['"]([^'"]+)['"]/);
+  const repoName = nameMatch?.[1] || path.basename(root);
+
+  const repoType = hasDatabricks ? 'databricks-bundle' : 'python-service';
+  const referenceRepo = hasDatabricks
+    ? '[CONFIRM \u2014 similar Databricks Asset Bundle / PySpark ETL repo in your org]'
+    : '[CONFIRM \u2014 similar Python service in your org]';
+
+  const installCmd = fileExists(root, 'requirements.txt')
+    ? 'pip install -r requirements.txt'
+    : hasSetupPy ? 'pip install -e .[dev]' : '[CONFIRM install command]';
+  const unitCmd = unitTest === 'pytest' ? 'pytest' : '[CONFIRM test command]';
+  const lintCmd = lintTool === 'ruff' ? 'ruff check .'
+    : lintTool === 'flake8' ? 'flake8 .'
+      : lintTool === 'black' ? 'black --check .'
+        : lintTool === 'pylint' ? 'pylint src'
+          : null;
+  const buildCmd = hasDatabricks ? 'databricks bundle validate' : hasSetupPy ? 'python setup.py build' : '[CONFIRM build command]';
+  const deployCmd = hasDatabricks ? 'databricks bundle deploy -t <target>' : null;
+
+  const hasIntegrationFolder = dirExists(root, 'tests/integration');
+
+  const profile = {
+    ...common,
+    repoName,
+    repoType,
+    referenceRepo,
+    language: 'python',
+    manifestFile,
+    packageManager: 'pip',
+    stack: {
+      python: pythonVersion || '[CONFIRM]',
+      databricksBundle: hasDatabricks,
+      pyspark: hasPyspark,
+      react: null,
+      mui: false,
+      tanstackRouter: false,
+      tanstackQuery: false,
+      storybook: false,
+    },
+    testing: {
+      unit: unitTest,
+      unitRunners: unitTest === 'pytest' ? ['pytest'] : [],
+      integration: hasIntegrationFolder ? 'pytest' : 'none',
+      integrationTools: [],
+      e2e: 'none',
+      e2eTools: [],
+      vitestConfig: false,
+      playwrightConfig: false,
+    },
+    folders: {
+      src: dirExists(root, 'src'),
+      routes: false,
+      stories: false,
+      components: false,
+      api: false,
+      testUtils: false,
+      playwrightFolder: false,
+      cypressFolder: false,
+    },
+    srcTopLevel: listTopLevelDirs(root, 'src'),
+    modules: [],
+    scripts: [],
+    commands: {
+      install: installCmd,
+      unit: unitCmd,
+      build: buildCmd,
+      lint: lintCmd,
+      bundleDeploy: deployCmd,
+    },
+    qualityGate: {
+      formatScript: null,
+      lintTool,
+      hasSonar,
+    },
+    suggestedSkills: [],
+  };
+
+  if (unitTest === 'none') {
+    profile.confirm.push('No pytest detected \u2014 confirm the test runner / command manually');
+  }
+  if (!lintTool) {
+    profile.confirm.push('No ruff/flake8/black/pylint config detected \u2014 confirm the lint step or mark N/A');
+  }
+  if (!pythonVersion) {
+    profile.confirm.push('Python version not found in Jenkinsfile \u2014 confirm the runtime version manually');
+  }
+  if (hasDatabricks) {
+    profile.confirm.push('Databricks Asset Bundle detected \u2014 confirm bundle targets/jobs in databricks.yml before deploying');
+  }
+
+  return profile;
+}
+
+/* ------------------------------------------------------------------ *
  * Public API
  * ------------------------------------------------------------------ */
 
@@ -573,9 +728,9 @@ export function detectProfile(repoPath, options = {}) {
   if (!build.primary && !forcedStatic) {
     throw new Error(
       `No supported build manifest at ${root}. Looked for package.json (Node), pom.xml (Maven), ` +
-      `build.gradle / settings.gradle / gradlew (Gradle), go.mod, *.csproj/*.sln, pyproject.toml/requirements.txt/setup.py/databricks.yml, composer.json, ` +
-      `or Makefile + Docker (static admin). ` +
-      `Force static: --profile static-make-docker`,
+      `build.gradle / settings.gradle / gradlew (Gradle), go.mod, *.csproj/*.sln, ` +
+      `databricks.yml / requirements.txt / setup.py / pyproject.toml / manage.py (Python), composer.json, ` +
+      `or Makefile + Docker (static admin). Force static: --profile static-make-docker`,
     );
   }
 
@@ -624,7 +779,8 @@ export function detectProfile(repoPath, options = {}) {
     return detectStaticProfile(root, common, { forced: forcedStatic && !build.primary });
   }
   if (primary === 'node') return detectNodeProfile(root, common);
-  if (primary === 'python' || primary === 'dotnet' || primary === 'go' || primary === 'php') {
+  if (primary === 'python') return detectPythonProfile(root, common);
+  if (primary === 'dotnet' || primary === 'go' || primary === 'php') {
     return detectOtherBackendProfile(root, common);
   }
   return buildJvmProfileObject(root, common);
@@ -1047,7 +1203,7 @@ export function resolveTemplatePack(profile) {
   // One JVM pack for both build tools: every Maven/Gradle difference is
   // carried by template vars (MANIFEST_FILE, UNIT_TEST_CMD, BUILD_CMD, ...).
   if (buildSystem === 'maven' || buildSystem === 'gradle') return 'java-junit';
-  if (buildSystem === 'python') return 'python';
+  if (buildSystem === 'python') return 'python-pytest';
   if (buildSystem === 'php') return 'php';
   if (buildSystem === 'dotnet') return 'dotnet';
   if (buildSystem === 'go') return 'go';
@@ -1088,7 +1244,8 @@ export function enrichProfileWithPack(profile) {
 
   const isStatic = profile.buildSystem === 'make-docker';
   const configuredBase = readConfiguredBase(profile.repoPath);
-  const prBase = configuredBase || (isJvm || isStatic || isOtherBackend || isNodeBackend
+  const isPython = profile.buildSystem === 'python';
+  const prBase = configuredBase || (isJvm || isStatic || isOtherBackend || isNodeBackend || isPython
     ? profile.git.defaultBranch || 'master'
     : profile.repoType === 'spa'
       ? (profile.git.defaultBranch === 'master' ? 'develop' : profile.git.defaultBranch) || 'develop'
@@ -1115,7 +1272,7 @@ export function enrichProfileWithPack(profile) {
 const BUILD_CHOICE = {
   maven: { side: 'backend', label: 'Backend — Java (Maven)', pack: 'java-junit' },
   gradle: { side: 'backend', label: 'Backend — Java (Gradle)', pack: 'java-junit' },
-  python: { side: 'backend', label: 'Backend — Python', pack: 'python' },
+  python: { side: 'backend', label: 'Backend — Python / Databricks', pack: 'python-pytest' },
   php: { side: 'backend', label: 'Backend — PHP', pack: 'php' },
   dotnet: { side: 'backend', label: 'Backend — .NET', pack: 'dotnet' },
   go: { side: 'backend', label: 'Backend — Go', pack: 'go' },

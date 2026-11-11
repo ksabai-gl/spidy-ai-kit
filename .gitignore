@@ -12,3 +12,20 @@ integrations.config.json
 mcp.json.bak.*
 **/mcp.json.bak.*
 # --- end ai-context-kit integration secrets ---
+# OS files
+.DS_Store
+Thumbs.db
+
+# Dependencies
+node_modules/
+venv/
+__pycache__/
+
+# Build artifacts
+dist/
+build/
+*.log
+
+# Environment
+.env
+.env.local

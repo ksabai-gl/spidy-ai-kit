@@ -2,7 +2,9 @@
 
 Applies to **Cursor**, **Claude**, and **Copilot** for **every** slash command.
 
-**Chat (strict):** Short. Tables and bullets. Exact plan / preview / result only. No extra paragraphs, no recap of these rules, no kit tutorial. The user will not read a wall of text. If they need more, they will ask.
+**Chat (strict):** Short. Tables and bullets. Exact plan / preview / result only. No extra paragraphs, no recap of these rules, no kit tutorial. If they need more, they will ask.
+
+More examples: [`docs/examples/good-vs-bad.md`](examples/good-vs-bad.md).
 
 ---
 
@@ -12,39 +14,38 @@ Applies to **Cursor**, **Claude**, and **Copilot** for **every** slash command.
 |---|---|
 | **Tables over prose** | Any list of 2+ items → table with columns. Never a wall of bullets. |
 | **Bullets over paragraphs** | If not a table, ≤ 3 short bullets. Never a paragraph unless the user asked "explain". |
-| **One question at a time** | If you must ask, ask **one** thing with a clear answer format: `yes / no / skip`, `A / B`, or a value. Never a multi-part question list. |
+| **One question at a time** | Ask **one** thing: `yes / no / skip`, `A / B`, or a value. Never a multi-part list. |
 | **Confirmation gates are explicit** | Before create/edit/push/PR: preview → stop → wait for `yes / apply / go / continue`. `Ready: Yes` in a plan is **not** approval to write files. |
 | **Report what you did, not what you can do** | After apply: list files changed with a one-line reason each. No feature tour, no "next you could…". |
 | **Say what you decided and why** | Every assumption in one line: *"Chose X because `path/file` already does it that way."* If wrong, one word from the user reverts it. |
 | **No unsolicited work** | Do not generate tests, docs, refactors, or "helpful" extras. Do them only when the user runs the command for them. |
+| **Learn from prior cases** | Before proposing changes, skim [`docs/examples/good-vs-bad.md`](examples/good-vs-bad.md). |
 
 ---
 
 ## Efficiency & scope rules (read first)
 
-Rules 0.A–0.H apply to **every** command. They exist to save tokens, cut hallucination, and keep changes tight.
-
 | # | Rule | What it means in practice |
 |---|---|---|
-| **0.A** | **Changed files only — tests** | `/generate-unit-tests` and `/generate-integration-tests` write tests **only for files in `git diff --name-only {{PR_BASE}}...HEAD`** (or `docs/reports/<TICKET>-test-scope.md`). No tests for untouched code. **Read caps:** unit ≤ 5 prod files; integration ≤ 4. Prefer test-scope file over re-exploring. |
-| **0.B** | **Changed files only — coverage** | Coverage check in `/code-review` and `/quality-gate` reports coverage of **changed files only**, not the whole repo. Threshold from `sdlc.config.json` (`coverage_min_pct`, default 80). |
-| **0.C** | **Changed files only — run tests** | Run the runner scoped to changed test files (e.g. `vitest run <files>`, `jest <files>`), not the full suite, unless the user explicitly says "run all". |
-| **0.D** | **User input is authoritative** | If the user provides a fact, path, correction, or answer in chat, **start from that** — do not re-search to "verify". Cite it back once, then continue. |
-| **0.E** | **No duplicate searches (anti-loop)** | Do not repeat a search you already ran in this session. Cache mentally: `manifest read`, `folders listed`, `AGENTS.md read`, `jira read`. If a lookup was inconclusive once, **ask** — do not retry the same query. |
-| **0.F** | **Answer questions directly** | If the user asks a plain question mid-command, answer it in 1–3 lines **first**, then resume the command. Do not force them through the command template to get a straight answer. |
-| **0.G** | **Anti-hallucination default** | Prefer "I don't have that — is it X or Y?" over inventing. Never fabricate Jira AC, file paths, APIs, coverage numbers, or lint output. Every number in a report must come from a real command run. |
-| **0.H** | **Every command declares a benchmark** | Print the **Benchmark** table at the **end of every turn** (including preview/stop / Ready: No). Required even if the command says not to re-read all of `command-rules.md`. **“Stop” never means skip Benchmark** — print Benchmark, then stop. Commands that omit Benchmark are incomplete. |
+| **0.A** | **Changed files only — tests** | `/generate-unit-tests` and `/generate-integration-tests` write tests **only for files in `git diff --name-only {{PR_BASE}}...HEAD`** (or `docs/reports/<TICKET>-test-scope.md`). **Read caps:** unit ≤ 5 prod files; integration ≤ 4. Prefer test-scope file over re-exploring. |
+| **0.B** | **Changed files only — coverage** | `/code-review` and `/quality-gate` report coverage of **changed files only**. Threshold: `sdlc.config.json` `coverage_min_pct` (default 80). |
+| **0.C** | **Changed files only — run tests** | Run the runner on changed test files only, unless the user says "run all". |
+| **0.D** | **User input is authoritative** | A fact the user gave is the source — do not re-search to "verify". Cite once, continue. |
+| **0.E** | **No duplicate searches** | Do not repeat a search already run this session. If inconclusive once → **ask**. |
+| **0.F** | **Answer questions directly** | A plain mid-command question → 1–3 lines first, then resume the command. |
+| **0.G** | **Anti-hallucination** | Never invent Jira AC, paths, APIs, coverage, or lint output. Every number from a real run. |
+| **0.H** | **Benchmark every turn** | Print the **Benchmark** table at the **end of every turn** (including preview/stop / Ready: No). “Stop” never means skip Benchmark. |
 
-### Terminal scripts — offer first (token-saving)
+### Terminal scripts — offer first
 
-Applies to `/quality-gate`, `/commit`, `/push-code`, `/create-pr`, `/sync-context`, `/help`, `/final-report`, `/fix-terminal`, `/generate-unit-tests` Turn 3, `/generate-integration-tests` Turn 3, `/generate-e2e-tests` when the user is only running specs (and any command that only needs a Node/git script).
+Applies to `/quality-gate`, `/commit`, `/push-code`, `/create-pr`, `/sync-context`, `/help`, `/final-report`, `/fix-terminal`, and run-only test prompts (`/generate-unit-tests run`, etc.).
 
-1. **Kit hook (automatic):** bare `/quality-gate` is **blocked** in `beforeSubmitPrompt` so the model is **not** called (no history tax). The same hook blocks a **run-only** test prompt: `/generate-unit-tests run`, `/generate-integration-tests run tests`, `/generate-e2e-tests execute`. A bare `/generate-unit-tests` (no `run`) still starts the Agent, because that turn writes tests. The hook shows the terminal command. See `.cursor/hooks/token-usage-before-prompt.mjs`.
-2. **`yes` runs the script in the hook** (still no model). A pass stops there. A failure prints the script output and stops. The Agent starts only when the user replies `address`, then previews fixes and waits before editing.
-3. If they paste output (**`done`**): the hook does not start the model. Reply `address` only when it failed and you want the agent to look.
-4. Why: Agent turns re-send chat history (100k–300k+ tokens) even for a 4s script; IDE terminal + hook block = **~0** model tokens for bare gate.
+1. Bare command is **blocked** by the hook — no model (no history tax). Hook shows the terminal script.
+2. `yes` runs the script in the hook (still no model). Pass → stop. Fail → print output and stop.
+3. Agent starts only on `address` after a failure, then preview → stop before edits.
+4. `done` (pasted output) does not start the model.
 
-### Benchmark block (required — end of each command)
+### Benchmark (end of every turn)
 
 End every command with the rows from:
 
@@ -52,20 +53,24 @@ End every command with the rows from:
 
 Paste only the rows it prints (model, input, output, this command, and cache rows when the script prints them). If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers. `/final-report` may also run the script without `--latest` for the chat total.
 
+Prefer a **fresh chat** after `docs/reports/<TICKET>-plan.md` is saved — long threads re-send history every turn.
+
 ---
 
-1. **Analyze this repo first** â€” read `{{MANIFEST_FILE}}` (scripts + deps), existing folders, and `AGENTS.md`. Do not assume another repo's stack.
-2. **Do not invent** files, tools, tests, configs, runners, or commands that are not in this repo.
-3. **Do not answer N/A** (or skip a layer) until you searched and can cite evidence (file path or `{{MANIFEST_FILE}}`).
-4. **Do not recommend extra slash commands** unless they apply to **this repo** and **this ticket**. Do not list a command "just in case".
-5. If nothing relevant: state what you searched + what's missing + **ask** â€” do not create placeholders, fake implementations, or extra files.
-6. **Test commands do not change production code.** If a new test or automation fails against existing app code, **keep the failure**, put it in the report (file, assertion, actual vs expected). Do **not** patch `src/` to go green, weaken the assertion, or `.skip` the test. Fix the **test** only if the test itself is wrong. Developers own the product fix.
-7. **Preview â†’ stop â†’ yes â†’ then apply.** Invoking a slash command is **not** permission to change the repo. Before **any** create / edit / commit / push / open PR: print the **Preview** (below) â†’ **stop**. The user can drop, add, or keep items **now**. Resume only after **yes / apply / go / implement**. Do not apply â€œto save a round trip.â€
+## Hard gates (every command)
 
-**Preview (required in chat before apply):**
+Also summarized in root `AGENTS.md`. This file is the full shared policy.
+
+1. **Analyze this repo first** — `{{MANIFEST_FILE}}`, folders, `AGENTS.md`. Do not assume another stack.
+2. **Do not invent** files, tools, tests, configs, runners, or commands not in this repo.
+3. **Do not answer N/A** until you searched and can cite a path or `{{MANIFEST_FILE}}`.
+4. **Do not recommend extra slash commands** unless they apply to this repo **and** this ticket.
+5. If nothing relevant: what you checked + ask — no placeholders.
+6. **Test commands do not change production code.** Keep failing new tests; developers own the product fix.
+7. **Preview → stop → yes → then apply.** Slash command ≠ permission to edit.
 
 ```
-## Preview â€” stopping until you say yes
+## Preview — stopping until you say yes
 
 **Will apply / push / create**
 | Item (path or action) | Why |
@@ -73,26 +78,22 @@ Paste only the rows it prints (model, input, output, this command, and cache row
 **Will ignore / skip / leave local**
 | Item (path or action) | Why |
 
-Change this list now. After **yes**, I do only the â€œWill applyâ€ rows.
+Change this list now. After **yes**, I do only the “Will apply” rows.
 ```
 
-`/analyze-ticket` Turn 1, `/analyze-repo`, `/cross-repo-ticket` Turn 1, `/code-review`, `/final-report`, and `/quality-gate` Turn 1 are chat-only â€” they still **stop** after the output (no edits). If the next turn would edit or push, that turn needs this Preview first.
-8. **Git.** Do not `git commit`, `git push`, create a branch, or open a PR until the user asked for that step in this chat. Propose the branch/PR first. **`/commit`** drafts the message and stages/commits only after approval. **`/push-code`** analyzes files then pushes the feature branch (no unasked `.md`/kit). **`/create-pr`** opens the Bitbucket PR. None of these commands **merges** `origin/{{PR_BASE}}` or merges the PR.
-9. **Push vs PR.** `/push-code`: **analyze files first** (`git diff --name-only {{PR_BASE}}...HEAD`); refuse unasked `.md`, kit/context, reports, coverage, secrets; then fetch + `pull --ff-only` (this branch only) + `git push` (no `--force`). `/create-pr`: branch must already be on origin; create PR **feature branch â†’ {{PR_BASE}}**. Do not `git merge origin/{{PR_BASE}}` in either command. Stop on conflicts / ff-only failure. Do not force-push.
-10. **Scaffold / skills.** Do not run `--force` or `--overwrite-agents`. Do not add `-y` to `npx skills` unless the user asked. `--apply --force --confirm-overwrite` refreshes commands and **keeps** `AGENTS.md`.
-11. **Answer it yourself first; ask only when you really must.** Do not invent AC, Confluence, APIs, files, or tests â€” but do not stop at the first unknown either. If the user already pasted a headline and a description, that text is the ticket: do not search Jira or Confluence. Otherwise search **this repo** first. Fetch Jira only for a key or URL alone, or one fact that was not in the paste. Do not search Confluence unless that fetch has no description. Then: **answered** â†’ use it, cite the path; **assumable** (one option matches this repo's pattern and is cheap to change) â†’ **decide it**, say *â€œAssuming X, because `path` does it that wayâ€*, keep going; **must ask** (not derivable **and** a wrong choice changes behaviour, an API, data, permissions, or security) â†’ ask, then stop. **Ready: No needs a real question** â€” â€œnot fully clearâ€ is not one. Assumptions alone still mean **Ready: Yes**, listed so the user can correct one line.
-    - **Ask simply.** Plain English, **one or two** questions max, most important first. Offer the choice (`A or B?`) with **your** recommendation and one reason â€” never â€œplease clarify the requirementsâ€. Say in a few words why you need it and what happens next, then **stop**.
-    - **No internal labels in the question.** Do not say `P0`, `[ASSUMED â€” confirm]`, `LIMITED`, or rule numbers to the user. Those are for the plan tables, not the conversation.
-12. **Smallest acceptable change.** Plan, code, and tests cover **IN SCOPE in this repo only**. No redundant files, duplicate helpers, unused exports, extra folders, or â€œwhile weâ€™re hereâ€ refactors. Reuse existing paths. If a file already does the job, extend it â€” do not add a parallel copy.
-13. **Context is the source of truth.** Read root `AGENTS.md` (and folder `AGENTS.md` for files you will touch) **once per chat**. Re-read only after `/update-context`. Do **not** edit context unless the user ran `/update-context` or you **ask permission** first (lasting rule only â€” never a Jira id). After they say **yes** and context is updated, later commands **must** follow the new `AGENTS.md`, not the old chat.
-14. **Cross-repo and Confluence.** Do **not** search Confluence on every ticket. Linked Jira page â†’ fetch that page only. Jira + this repo enough (bug / sustenance with clear AC) â†’ skip search. Search only if Jira is **not enough**. If Jira and a fetched page **contradict**, stop and ask. `/cross-repo-ticket` is plans only; `/generate-code` runs **in the owning repo**. Do not copy SPA files into a DC PR (or the reverse).
-15. **Crisp output.** Chat is the plan the user must approve. Give **only** the required template (Preview tables, Scope bullets, gate table, findings `file:line`). No redundant background, no â€œas a reminderâ€, no unused next-command lists. One next step at the end. After **yes**: what changed (paths) + that next step. Stop.
-16. **Suggest the next command â€” one line, only when this one finished.** End a **successful** command with a single line: **`Next: /<command>`** + 3â€“8 words why. Use the chain below. Do **not** run it â€” the user types it.
-    - **Finished** = the work this command owns is done: analysis accepted, files written, gate green (or explicitly waived), report produced, push/PR done.
-    - **Not finished** = stopped for approval, **Ready: No**, **Need from you**, a failed gate, or a blocker. Then the next line is **what you need**, not a command.
-    - Suggest **one** command that applies to **this** repo and **this** ticket (rule 4). No â€œoptionsâ€, no full pipeline list. Skip a stage with evidence (e.g. no e2e runner in `{{MANIFEST_FILE}}`) and name the one after it.
+Chat-only turns (`/analyze-ticket` Turn 1, `/analyze-repo`, `/cross-repo-ticket` Turn 1, `/code-review`, `/final-report`, `/quality-gate` Turn 1) still **stop** after output. The next turn that would edit needs this Preview first.
 
-**Next-step chain (suggest one):**
+8. **Git** — no commit / push / PR until the user asked. `/commit`, `/push-code`, `/create-pr` never merge `origin/{{PR_BASE}}` or the PR.
+9. **Push vs PR** — `/push-code`: analyze paths, refuse unasked `.md`/kit/reports/secrets, then fetch + `pull --ff-only` + `git push` (no `--force`). `/create-pr`: branch already on origin; feature → `{{PR_BASE}}`. Stop on conflicts.
+10. **Scaffold / skills** — no `--force` / `--overwrite-agents` / `npx skills -y` unless asked. `--apply --force --confirm-overwrite` keeps `AGENTS.md`.
+11. **Answer yourself first; ask only when you must.** A pasted headline and description is the ticket: do not call Jira or Confluence. A key or URL alone: fetch that issue; if the description is empty, read Steps to Reproduce and the comments once. Search this repo and open only the matching source lines. Must-ask (behaviour / API / data / permissions / security) → one plain question, then stop. Assumptions alone can still be **Ready: Yes**.
+12. **Smallest acceptable change** — IN SCOPE in this repo only. No drive-by refactors or duplicate helpers.
+13. **Context** — follow root + folder `AGENTS.md`. Do not edit context unless `/update-context` or the user said yes to a lasting rule.
+14. **Confluence / cross-repo** — skip Confluence when Jira is enough; linked page only when needed; contradict → stop and ask. `/cross-repo-ticket` is plans only; `/generate-code` runs in the owning repo.
+15. **Crisp output** — only the required template. One next step when finished.
+16. **One next command** when finished — `Next: /<command>` + 3–8 words why. Not finished (approval / Ready: No / failed gate) → say what you need, not a command.
+
+### Next-step chain (suggest one)
 
 | After | Next | Skip when |
 |-------|------|-----------|
@@ -129,95 +130,48 @@ Change this list now. After **yes**, I do only the â€œWill applyâ€ rows
 
 **Paste is one reply (still no product code):** `/analyze-ticket` with a headline and a description, and no open question, prints Ticket, paths, Scope, Files to change, plan, and Ready in that same reply, then saves `docs/reports/<TICKET>-plan.md`. Do not fetch Jira, Confluence, or MCP. Search only this open repo and stop at 5 matches. Do not ask for this repo's path. If one fact would change behaviour / API / data / permissions / security: ask that one question, stop, and write the plan only after the answer. Do not re-fetch and do not re-explore. A key or URL alone still fetches Jira first. `/cross-repo-ticket` stays two turns.
 
-**Fresh chat vs tokens:** Long threads re-send history every turn (large `input_tokens`). Prefer: finish analyze → plan file saved → **new chat** → `/generate-code` reads `docs/reports/<TICKET>-plan.md` only. Do **not** re-run full Jira/repo exploration when that file exists.
+### Quick wrong / right
 
-**Files to change (Turn 2 of `/analyze-ticket` and `/cross-repo-ticket`):** every proposed file is listed with **which repo owns it**, the change (edit / new / test), and why. **This** repo: paths that exist. **Dependent** repos: **suggested only** â€” no edit, and `folder not open â€” confirm path` if it is not in the workspace. Both commands are **chat only**: nothing is created or edited until `/generate-code` runs **in the owning repo** after that repo is **Ready: Yes** and the user says yes there.
+| Wrong | Right |
+|---|---|
+| Invent Playwright / Prettier / Sonar / tools not in `{{MANIFEST_FILE}}` | Cite the manifest; stop and ask if missing |
+| Edit or push in the same turn as Preview | Preview tables → stop → wait for yes |
+| Patch production so a new test passes | Keep the failing test; report it |
+| N/A before searching | Cite path or `{{MANIFEST_FILE}}` |
+| Plan in a second turn after a clear paste | One reply: Ticket, paths, Scope, files, plan, Ready |
+| Failed gate → `/code-review` or silent continue | Stop; fix after yes, or explicit waive |
+| Several “you could also run…” commands | One `Next: /<command>` when finished |
+| Confluence crawl when Jira is enough | `Confluence: skipped (Jira enough)` |
+| `/create-pr` merges base or the PR | Open PR only; `/push-code` never merges base |
+| Mix two remotes in one checkout | One plan per open repo; N PRs |
 
-**Must stop for approval:** Print the **Preview** (will apply vs will ignore), then wait. `/analyze-ticket` Turn 1, `/analyze-repo` (intent or reading), `/create-sdr` Turn 1, `/cross-repo-ticket` Turn 1, `/generate-code`, `/generate-unit-tests`, `/generate-integration-tests`, `/generate-e2e-tests`, `/quality-gate` (if any check failed â€” propose fixes, wait; continue despite fail **only** on explicit waive), `/update-context`, `/push-code`, `/create-pr`, `/address-review`. Also stop before: new git branch, commit, push, Bitbucket PR, scaffold `--force`, `npx skills -y`. The user may change the Preview list **before** yes. Reviewer comments and suggested patches can be **wrong** â€” classify first, then wait.
+Full cases: [`docs/examples/good-vs-bad.md`](examples/good-vs-bad.md).
 
-**Reports:** only actual results from this run. Omit unmeasured metrics. For tokens: use `.cursor/token-usage/log.jsonl` via `token-usage-summarize.mjs`, or a count the host UI showed — never invent. See [testing/token-usage.md](testing/token-usage.md). No sample charts or placeholder tables. If the user asks to save, write markdown under `docs/reports/`. `/quality-gate` before `/code-review` (separate commands). `/final-report` runs **after** `/code-review` and includes that review’s findings — do not paste the code-review checklist; omit the review section if `/code-review` was not run.
+### `/push-code` (no merge of {{PR_BASE}})
 
-**Wrong:** long essays, recap of command-rules, or extra â€œcontextâ€ the user did not ask for.  
-**Wrong:** invent Playwright because "every app needs e2e".  
-**Wrong:** `/quality-gate` â†’ fail and start editing **or** continue to `/code-review` in the same turn.  
-**Wrong:** treat â€œyesâ€ or running `/code-review` as a waive of a failed gate.  
-**Wrong:** invent Prettier, `sonar-scanner`, Veracode, or a format script that is not in `{{MANIFEST_FILE}}`.  
-**Wrong:** run lint/test/build inside `/code-review` instead of `/quality-gate`.  
-**Wrong:** reply "N/A" or "run `/generate-e2e-tests`" before opening `{{MANIFEST_FILE}}`.  
-**Wrong:** rewrite production so a new test passes.  
-**Wrong:** `/address-review` â†’ classify and start editing in the same turn.  
-**Wrong:** `/analyze-ticket` prints the plan in the same reply as an unanswered question. **Wrong:** `/cross-repo-ticket` puts the per-repo plan in the first response.  
-**Wrong:** `/cross-repo-ticket` edits a file in any open folder, or plans paths for a repo that is not in the workspace.  
-**Wrong:** `/analyze-ticket` runs `/cross-repo-ticket` on its own, or plans files in a repo that is not cloned.  
-**Wrong:** suggest a next command after a **failed** gate, a **Ready: No**, or a turn that stopped for approval.  
-**Wrong:** end with three or four â€œyou could also runâ€¦â€ commands instead of one.  
-**Right:** `Next: /generate-unit-tests` â€” hook changed in this ticket. (Then stop.)  
-**Right:** â€œ`job-dc` is open â†’ run `/cross-repo-ticket`?â€ / â€œ`question-service` is not cloned â€” clone it, add the folder, then run it.â€  
-**Right:** Turn 2 **Files to change** table: owning repo + path + edit/new/test + why; dependent repos marked **suggested**; nothing applied until `/generate-code` there.  
-**Wrong:** invent Confluence / PRD / SDR when search found nothing useful.  
-**Wrong:** invent extra ticket types (treat Story / new feature / enhancement as one **Story** bucket).  
-**Wrong:** search Confluence on every ticket (bug / sustenance when Jira is enough).  
-**Wrong:** crawl a Confluence space because the Jira has no link.  
-**Wrong:** plan or code while a real must-ask question is unanswered (ask; stop).  
-**Wrong:** `Ready: No â€” need more info` without searching this repo / Jira comments / the linked page first.  
-**Wrong:** a blocking question with no suggested answer, or one an existing file already answers.  
-**Wrong:** talking to the user in internal labels (`P0`, `[ASSUMED â€” confirm]`), or asking five questions at once.  
-**Right:** â€œAssuming the empty state reuses `EmptyState` â€” `src/components/CandidateList` already does. Ready: Yes.â€  
-**Right:** â€œShould an expired link show the error page or redirect to login? I'd redirect (`src/routes/session.ts` does). Tell me which and I'll continue.â€  
-**Wrong:** extra files, duplicate utils, or a second helper that already exists in this repo.  
-**Wrong:** `/update-context` (or edit `AGENTS.md`) without asking; or ignore updated `AGENTS.md` on the next command.  
-**Wrong:** `/cross-repo-ticket` â†’ generate mixed code for two remotes in one checkout.  
-**Wrong:** treat a generic Confluence space page as this ticketâ€™s spec.  
-**Wrong:** apply a Bitbucket suggested patch without checking it against this repo.  
-**Wrong:** `git commit` / `git push` / open a PR / edit files in the same turn as the Preview.  
-**Wrong:** `/create-pr` merges `origin/{{PR_BASE}}` or merges the PR.  
-**Wrong:** `/create-pr` when the feature branch is not on origin (use `/push-code` first).  
-**Wrong:** `/create-pr` or `/push-code` while checked out on `{{PR_BASE}}`.  
-**Wrong:** `/push-code` of unasked `.md`, kit/context, reports, coverage, or mixed kit+ticket.  
-**Wrong:** scaffold `--force` without `--confirm-overwrite`, or `--overwrite-agents` on a rich `AGENTS.md`.  
-**Right:** Preview two tables + â€œReply yes or change the list.â€ Stop.  
-**Right:** "Checked `{{MANIFEST_FILE}}` â€” no playwright/cypress. No `test/` or `e2e/`. Stop and ask."  
-**Right:** `/quality-gate` â€” re-read `{{MANIFEST_FILE}}`; table of pass/fail; **stop** if fail; **fix** after yes, or **continue despite fail** only if they say so explicitly. Sonar = CI, not an invented CLI.  
-**Right:** `/code-review` is findings only after the gate passed **or** an explicit waive.  
-**Right:** test failed at `CandidateListContext.tsx` â€” report it; leave the failing test.  
-**Right:** comment table (valid / invalid / partial) â†’ stop â†’ wait for yes â†’ then one pass.  
-**Wrong:** false analysis â€” extra AC, guessed files, or a second repo that Jira/this repo did not name.  
-**Right:** `/analyze-ticket` Turn 1: Type + headline/description facts + repo paths + **Repos** table (`this repo enough` or named remotes + evidence) â†’ confirm â†’ stop.  
-**Right:** bug with clear AC â†’ `Confluence: skipped (Jira enough)`.  
-**Right:** â€œNeed from you: which Confluence page / confirm LIMITED host SPA. Stopping.â€  
-**Right:** one existing hook extended; no new unused file.  
-**Right:** lasting convention found â†’ ask â€œRun `/update-context`?â€ â†’ after yes, re-read `AGENTS.md` before `/generate-code`.  
-**Right:** Preview tables (will apply vs will ignore) â†’ user changes the list â†’ **yes** â†’ then apply.  
-**Right:** `/push-code` lists every file in the commits, refuses kit/md/junk, then fetches and pushes this feature branch only; `/create-pr` opens feature branch â†’ `{{PR_BASE}}` without merging.
+1. Analyze: `git status`, `git diff --name-only {{PR_BASE}}...HEAD`, `git log origin/{{PR_BASE}}..HEAD`.
+2. Do not push unasked `.md`, kit, reports, coverage, secrets, or mixed kit+ticket.
+3. Branch is not `{{PR_BASE}}`. Preview Will push / Will ignore → stop until yes.
+4. `git fetch origin` → `git pull --ff-only` if remote branch exists (stop on failure) → `git push -u origin HEAD` (no `--force`). Never `git merge origin/{{PR_BASE}}`.
+5. `/create-pr` is separate.
 
-**Git sync (`/push-code` only â€” no merge of {{PR_BASE}}):**
+### Cross-repo
 
-1. **Analyze first.** `git status`, `git diff --name-only {{PR_BASE}}...HEAD`, `git log origin/{{PR_BASE}}..HEAD`. Classify each path.  
-2. **Do not push** unasked `.md` (AGENTS, commands, kit docs), `.scaffold-ai-context/`, reports, coverage, secrets, or mixed kit+ticket. If those are already committed, **stop** â€” propose a ticket-only branch.  
-3. Current branch is **not** `{{PR_BASE}}`.  
-4. HARD GATE: **Will push** table + **Will ignore** table + commits + exact `git push` â†’ stop until yes. User may drop files from the push list **now**.  
-5. `git fetch origin`  
-6. If this branch already exists on the remote: `git pull --ff-only`. If that fails, **stop** â€” do not rebase/force.  
-7. Do **not** `git merge origin/{{PR_BASE}}`.  
-8. `git push -u origin HEAD` (no `--force`).  
-9. `/create-pr` is a **separate** command. It creates the Bitbucket PR; it does not push and does not merge.
-
-**Cross-repo:** If this ticket needs other Git repos, name them from Jira/AGENTS/this repo â€” do **not** invent them. Give each a **Local status** â€” **open** (offer `/cross-repo-ticket`; the **user** runs it), **on disk** (ask them to add the folder), **not cloned** (ask them to clone first, then add). `/analyze-ticket` never starts `/cross-repo-ticket` by itself. A repo that is not open gets **no** planned files. If the user says the suggested repo is wrong, their name wins: update the table and stop again. One Bitbucket PR cannot span two remotes.
+Name remotes from Jira / AGENTS / this repo only. Local status: **open** / **on disk** / **not cloned**. `/analyze-ticket` never starts `/cross-repo-ticket`. Unopened repos get no planned files. One Bitbucket PR cannot span two remotes.
 
 ---
 
 ## Slash command discipline (hard gate)
 
-Applies to **every** `/command` invocation. Freehand chat (no leading `/`) is unaffected.
+Applies to **every** `/command`. Freehand chat is unaffected.
 
-**Rule 1 — Load the command file, or stop.**
-When the user types `/<name>`, the assistant MUST first confirm the matching command file exists in the target repo:
+**Rule 1 — Load the command file, or stop.** Confirm one of:
 
 - Copilot: `<repo>/.github/prompts/<name>.prompt.md`
-- Cursor:  `<repo>/.cursor/commands/<name>.md`
-- Claude:  `<repo>/.claude/commands/<name>.md`
+- Cursor: `<repo>/.cursor/commands/<name>.md`
+- Claude: `<repo>/.claude/commands/<name>.md`
 
-If **none** of those files exist for the invoked command → **do not answer freehand**. Reply exactly:
+If none exist → do **not** answer freehand:
 
 ```
 Cannot run /<name> — command file missing in <repo>.
@@ -225,23 +179,10 @@ Fix: /setup-context <repo>
 Then re-run: /<name> <original args>
 ```
 
-Then stop and wait.
+**Rule 2 — Follow the file exactly.** No skipping turns or inventing an “improved” flow.
 
-**Rule 2 — Follow the file exactly.**
-If the file exists, follow it literally (Turn 1 / Turn 2 / gates / stop points). No skipping turns, no improvising an "improved" version.
+**Rule 3 — Missing context → `/setup-context`.** If `AGENTS.md`, `docs/command-rules.md`, or `sdlc.config.json` is missing, say so — do not fill gaps silently.
 
-**Rule 3 — Missing context → point to `/setup-context`.**
-If the file exists but referenced context (`AGENTS.md`, `docs/command-rules.md`, `sdlc.config.json`) is missing, tell the user and offer `/setup-context` — do not silently fill gaps.
+**Rule 4 — Target repo is explicit or current.** `/command <repo-path>` → that path; else workspace root / cwd. Never guess a sibling.
 
-**Rule 4 — Target repo is explicit or current.**
-`/command <repo-path> ...` → use that path. No path → use the workspace root or the folder the user is `cd`'d into. Never guess a sibling repo.
-
-**Rule 5 — Never hardcode the kit location.**
-The `ai-kit` folder can live anywhere. Resolve in this order:
-
-1. `$env:AI_KIT_PATH` (or `$AI_KIT_PATH` on POSIX)
-2. `.ai-kit.json` in the target repo root, then walk up parent folders, key `kitPath`
-3. Sibling scan: look in the parent of the target repo for a folder containing `context-kit/scaffold/scaffold-ai-context.mjs`
-4. If none found → **ask the user** with a plain question (paste path, or `clone` to fetch it). Do **not** assume `C:\ICIMS\ai-kit` or any other absolute path.
-
-Once resolved, offer to persist it (`.ai-kit.json` or env var) so the question is asked only once.
+**Rule 5 — Never hardcode the kit location.** Resolve: `$AI_KIT_PATH` / `$env:AI_KIT_PATH` → `.ai-kit.json` `kitPath` (walk up) → sibling folder with `context-kit/scaffold/scaffold-ai-context.mjs` → ask. Persist once found.
