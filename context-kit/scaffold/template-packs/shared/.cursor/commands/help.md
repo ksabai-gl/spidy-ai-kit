@@ -4,7 +4,7 @@ Bare `/help` does not call the model. Copy `node .cursor/scripts/run-help.mjs`, 
 
 Read-only. Lists available slash commands or explains one. No gate, no state change, no follow-up command.
 
-Follow [`docs/command-rules.md`](../../docs/command-rules.md) → **Output style** (tables only).
+Follow this command file. Open [`docs/command-rules.md`](../../docs/command-rules.md) only if a rule here is unclear.
 
 ## Input
 

@@ -254,16 +254,54 @@ export function detectBuildSystem(root) {
   const makeDocker = hasStaticBuildSignals(root);
 
   const present = [];
+  const pythonCore = fileExists(root, 'pyproject.toml') || fileExists(root, 'requirements.txt') || fileExists(root, 'manage.py');
+  const pythonExtra = fileExists(root, 'setup.py') || fileExists(root, 'databricks.yml');
+  const python = pythonCore || pythonExtra;
+  const dotnet = hasDotnet(root);
+  const golang = fileExists(root, 'go.mod');
+  const php = hasPhp(root);
+  const jvm = maven || gradle;
+
   if (maven) present.push('maven');
   if (gradle) present.push('gradle');
   if (node) present.push('node');
+  if (pythonCore || (pythonExtra && !node && !jvm)) present.push('python');
+  if (dotnet) present.push('dotnet');
+  if (golang) present.push('go');
+  if (php && !node && !jvm) present.push('php');
   if (makeDocker) present.push('make-docker');
 
   if (!present.length) return { primary: null, present };
   if (maven) return { primary: 'maven', present };
   if (gradle) return { primary: 'gradle', present };
+  // A package.json is the Node/UI signal. Other languages win only when it is absent,
+  // so a React repo that vendors a tool manifest is not treated as that backend.
   if (node) return { primary: 'node', present };
+  if (golang) return { primary: 'go', present };
+  if (dotnet) return { primary: 'dotnet', present };
+  if (python) return { primary: 'python', present };
+  if (php) return { primary: 'php', present };
   return { primary: 'make-docker', present };
+}
+
+function hasPhp(root) {
+  return fileExists(root, 'composer.json');
+}
+
+function hasDotnet(root) {
+  try {
+    return fs.readdirSync(root).some((name) => name.endsWith('.sln') || name.endsWith('.csproj'));
+  } catch {
+    return false;
+  }
+}
+
+function firstRootFile(root, test) {
+  try {
+    return fs.readdirSync(root).find(test) || null;
+  } catch {
+    return null;
+  }
 }
 
 /* ------------------------------------------------------------------ *
@@ -535,7 +573,8 @@ export function detectProfile(repoPath, options = {}) {
   if (!build.primary && !forcedStatic) {
     throw new Error(
       `No supported build manifest at ${root}. Looked for package.json (Node), pom.xml (Maven), ` +
-      `build.gradle / settings.gradle / gradlew (Gradle), or Makefile + Docker (static admin). ` +
+      `build.gradle / settings.gradle / gradlew (Gradle), go.mod, *.csproj/*.sln, pyproject.toml/requirements.txt/setup.py/databricks.yml, composer.json, ` +
+      `or Makefile + Docker (static admin). ` +
       `Force static: --profile static-make-docker`,
     );
   }
@@ -561,6 +600,16 @@ export function detectProfile(repoPath, options = {}) {
     defaultBranch,
   };
 
+  if (options.buildSystem) {
+    const wanted = options.buildSystem;
+    if (!build.present.includes(wanted)) {
+      throw new Error(
+        `This repo has no ${wanted} manifest. Found: ${build.present.join(', ') || 'nothing'}.`,
+      );
+    }
+    build.primary = wanted;
+  }
+
   const primary = build.primary || (forcedStatic ? 'make-docker' : null);
   const common = {
     repoPath: root,
@@ -575,6 +624,9 @@ export function detectProfile(repoPath, options = {}) {
     return detectStaticProfile(root, common, { forced: forcedStatic && !build.primary });
   }
   if (primary === 'node') return detectNodeProfile(root, common);
+  if (primary === 'python' || primary === 'dotnet' || primary === 'go' || primary === 'php') {
+    return detectOtherBackendProfile(root, common);
+  }
   return buildJvmProfileObject(root, common);
 }
 
@@ -707,7 +759,7 @@ function detectNodeProfile(root, common) {
   let repoType = 'unknown';
   if (hasStorybook && !hasRouter && folders.components) repoType = 'dc-library';
   else if (hasRouter && (folders.routes || hasBrowserEntry)) repoType = 'spa';
-  else if (hasServerFramework && !hasBrowserEntry) repoType = 'node-service';
+  else if (hasServerFramework && !hasReact) repoType = 'node-service';
   else if (Boolean(pkg.bin) && !hasBrowserEntry) repoType = 'node-library';
   else if (hasReact && folders.components) repoType = 'frontend';
   else if (hasBrowserEntry) repoType = 'frontend';
@@ -750,6 +802,13 @@ function detectNodeProfile(root, common) {
       tanstackRouter: hasTanstackRouter,
       tanstackQuery: hasTanstackQuery,
       storybook: hasStorybook,
+      signals: {
+        hasReact,
+        hasServerFramework,
+        hasRouter,
+        hasStorybook,
+        hasBrowserEntry,
+      },
     },
     testing: {
       unit: unitTest,
@@ -867,6 +926,119 @@ function buildJvmProfileObject(root, common) {
   return profile;
 }
 
+function detectOtherBackendProfile(root, common) {
+  const kind = common.buildSystem;
+  const repoName = path.basename(root);
+  const hasSonar =
+    fileExists(root, 'sonar-project.properties') ||
+    fileContains(root, 'bitbucket-pipelines.yml', 'sonar') ||
+    fileContains(root, 'Jenkinsfile', 'sonar');
+
+  let manifestFile = '[CONFIRM manifest]';
+  let unit = '[CONFIRM]';
+  let build = '[CONFIRM]';
+  let version = null;
+  let where = 'the source tree';
+
+  if (kind === 'go') {
+    manifestFile = 'go.mod';
+    unit = 'go test ./...';
+    build = 'go build ./...';
+    const mod = readText(path.join(root, 'go.mod'));
+    version = (mod.match(/^go\s+(\S+)/m) || [])[1] || null;
+    where = 'Go packages (`*.go`). Not a `src/components` tree.';
+  } else if (kind === 'php') {
+    manifestFile = 'composer.json';
+    const composer = readText(path.join(root, 'composer.json'));
+    unit = /phpunit/i.test(composer) ? 'vendor/bin/phpunit' : '[CONFIRM — no phpunit in composer.json]';
+    build = 'composer dump-autoload';
+    where = 'PHP files next to `composer.json`. Not a React tree.';
+  } else if (kind === 'dotnet') {
+    const sln = firstRootFile(root, (n) => n.endsWith('.sln'));
+    const csproj = firstRootFile(root, (n) => n.endsWith('.csproj'));
+    manifestFile = sln || csproj || '[CONFIRM .csproj]';
+    unit = 'dotnet test';
+    build = 'dotnet build';
+    where = 'C# projects (`*.csproj`). Not a React `src/components` tree.';
+  } else {
+    const databricks = fileExists(root, 'databricks.yml');
+    manifestFile = databricks
+      ? 'databricks.yml'
+      : fileExists(root, 'pyproject.toml')
+        ? 'pyproject.toml'
+        : fileExists(root, 'requirements.txt')
+          ? 'requirements.txt'
+          : fileExists(root, 'setup.py')
+            ? 'setup.py'
+            : 'manage.py';
+    const py = fileExists(root, 'pyproject.toml') ? readText(path.join(root, 'pyproject.toml')) : '';
+    const pytest = /pytest/.test(py) || dirExists(root, 'tests') || dirExists(root, 'test');
+    unit = pytest ? 'pytest' : '[CONFIRM — no pytest config found]';
+    build = 'python -m build';
+    version = (py.match(/requires-python\s*=\s*"([^"]+)"/) || [])[1] || null;
+    where = databricks
+      ? 'Databricks bundle (`databricks.yml`) and the Python or notebook files it names. Not a React tree.'
+      : fileExists(root, 'manage.py')
+        ? 'Django project (`manage.py` and apps). Not React templates unless the plan named them.'
+        : 'Python modules (`src/` or the package next to the manifest).';
+  }
+
+  return {
+    ...common,
+    repoName,
+    repoType: `${kind}-service`,
+    referenceRepo: `[CONFIRM — similar ${kind} service in your org]`,
+    language: kind === 'dotnet' ? 'csharp' : kind,
+    manifestFile,
+    packageManager: kind === 'php' ? 'composer' : kind === 'python' ? 'pip' : kind,
+    stack: {
+      python: kind === 'python' ? version : null,
+      databricks: kind === 'python' && fileExists(root, 'databricks.yml'),
+      dotnet: kind === 'dotnet' ? version : null,
+      go: kind === 'go' ? version : null,
+      sourceHint: where,
+      react: null,
+      mui: false,
+      tanstackRouter: false,
+      tanstackQuery: false,
+      storybook: false,
+      springBoot: false,
+    },
+    testing: {
+      unit: kind === 'python' ? 'pytest' : kind === 'php' ? 'phpunit' : kind === 'go' ? 'go-test' : 'dotnet-test',
+      unitRunners: [],
+      integration: 'none',
+      integrationTools: [],
+      e2e: 'none',
+      e2eTools: [],
+      vitestConfig: false,
+      playwrightConfig: false,
+    },
+    folders: {
+      src: dirExists(root, 'src'),
+      routes: false,
+      stories: false,
+      components: false,
+      api: false,
+      testUtils: false,
+      playwrightFolder: false,
+      cypressFolder: false,
+    },
+    srcTopLevel: dirExists(root, 'src') ? listTopLevelDirs(root, 'src') : ['.'],
+    modules: [],
+    scripts: [],
+    commands: {
+      unit,
+      integration: 'N/A',
+      build,
+      testImport: 'the test style already in this repo — do not add a frontend test helper',
+    },
+    qualityGate: { formatScript: null, hasSonar },
+    suggestedSkills: [],
+    confirm: [`Backend stack: ${kind}. Source: ${where}`],
+  };
+}
+
 export function resolveTemplatePack(profile) {
   const { repoType, testing, buildSystem } = profile;
 
@@ -875,6 +1047,10 @@ export function resolveTemplatePack(profile) {
   // One JVM pack for both build tools: every Maven/Gradle difference is
   // carried by template vars (MANIFEST_FILE, UNIT_TEST_CMD, BUILD_CMD, ...).
   if (buildSystem === 'maven' || buildSystem === 'gradle') return 'java-junit';
+  if (buildSystem === 'python') return 'python';
+  if (buildSystem === 'php') return 'php';
+  if (buildSystem === 'dotnet') return 'dotnet';
+  if (buildSystem === 'go') return 'go';
 
   if (repoType === 'dc-library') {
     return testing.unit === 'vitest' ? 'dc-vitest' : 'generic-frontend';
@@ -891,16 +1067,32 @@ export function resolveTemplatePack(profile) {
   return 'generic-frontend';
 }
 
+function readConfiguredBase(root) {
+  if (!root) return null;
+  try {
+    const file = path.join(root, '.ai-kit.json');
+    if (!fs.existsSync(file)) return null;
+    const json = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const value = String(json.prBase || json.baseBranch || '').trim();
+    return value || null;
+  } catch {
+    return null;
+  }
+}
+
 export function enrichProfileWithPack(profile) {
   const templatePack = resolveTemplatePack(profile);
   const isJvm = profile.buildSystem === 'maven' || profile.buildSystem === 'gradle';
+  const isOtherBackend = profile.buildSystem === 'python' || profile.buildSystem === 'dotnet' || profile.buildSystem === 'go' || profile.buildSystem === 'php';
+  const isNodeBackend = profile.repoType === 'node-service' || profile.repoType === 'node-library';
 
   const isStatic = profile.buildSystem === 'make-docker';
-  const prBase = isJvm || isStatic
+  const configuredBase = readConfiguredBase(profile.repoPath);
+  const prBase = configuredBase || (isJvm || isStatic || isOtherBackend || isNodeBackend
     ? profile.git.defaultBranch || 'master'
     : profile.repoType === 'spa'
       ? (profile.git.defaultBranch === 'master' ? 'develop' : profile.git.defaultBranch) || 'develop'
-      : 'master';
+      : 'master');
 
   if (profile.testing.unit === 'none' && profile.testing.e2e === 'none' && profile.testing.integration === 'none') {
     profile.confirm.push('No test runner detected — add testing section manually');
@@ -918,4 +1110,77 @@ export function enrichProfileWithPack(profile) {
     prBase,
     generatedAt: new Date().toISOString(),
   };
+}
+
+const BUILD_CHOICE = {
+  maven: { side: 'backend', label: 'Backend — Java (Maven)', pack: 'java-junit' },
+  gradle: { side: 'backend', label: 'Backend — Java (Gradle)', pack: 'java-junit' },
+  python: { side: 'backend', label: 'Backend — Python', pack: 'python' },
+  php: { side: 'backend', label: 'Backend — PHP', pack: 'php' },
+  dotnet: { side: 'backend', label: 'Backend — .NET', pack: 'dotnet' },
+  go: { side: 'backend', label: 'Backend — Go', pack: 'go' },
+  node: { side: 'node', label: 'Node — frontend or API, confirmed from package.json', pack: null },
+};
+
+/**
+ * Whether the script must ask before writing files.
+ * A single clear manifest does not ask. Mixed manifests, React+API in one
+ * package.json, or a Node repo that is not clearly a UI do ask.
+ * @param {{ ignoreOtherManifests?: boolean }} [options]
+ */
+export function stackDecision(profile, options = {}) {
+  const reasons = [];
+  const present = (profile.buildSystemsPresent || []).filter((id) => id !== 'make-docker');
+  if (present.length > 1 && !options.ignoreOtherManifests) {
+    reasons.push(`Found more than one stack: ${present.join(', ')}.`);
+  }
+
+  const signals = profile.stack?.signals || {};
+  const nodeUnclear = profile.buildSystem === 'node' && (
+    (signals.hasReact && signals.hasServerFramework)
+    || profile.repoType === 'unknown'
+    || (profile.repoType === 'frontend' && !profile.stack?.react)
+  );
+  if (nodeUnclear && (present.length < 2 || options.ignoreOtherManifests)) {
+    if (signals.hasReact && signals.hasServerFramework) {
+      reasons.push('package.json has React and a server framework.');
+    } else if (profile.repoType === 'unknown') {
+      reasons.push('package.json does not show a UI or an API.');
+    } else {
+      reasons.push('No React dependency. This is not clearly a UI.');
+    }
+  }
+
+  const choices = [];
+  if (present.length > 1 && !options.ignoreOtherManifests) {
+    for (const id of present) {
+      const row = BUILD_CHOICE[id];
+      if (!row) continue;
+      choices.push({ buildSystem: id, side: row.side, label: row.label, pack: row.pack, repoType: null });
+    }
+  } else if (nodeUnclear) {
+    const frontendPack = ['dc-vitest', 'spa-vitest-playwright', 'spa-vitest-cypress', 'spa-vitest-selenium'].includes(profile.templatePack)
+      ? profile.templatePack
+      : 'generic-frontend';
+    const frontendType = profile.repoType === 'spa' || profile.repoType === 'dc-library' ? profile.repoType : 'frontend';
+    if (signals.hasReact) {
+      choices.push({
+        buildSystem: 'node', side: 'frontend', label: 'Frontend — React', pack: frontendPack, repoType: frontendType,
+      });
+    } else {
+      choices.push({
+        buildSystem: 'node', side: 'frontend', label: 'Frontend', pack: 'generic-frontend', repoType: 'frontend',
+      });
+    }
+    choices.push({
+      buildSystem: 'node', side: 'backend', label: 'Backend — Node API', pack: 'node-service', repoType: 'node-service',
+    });
+    if (!signals.hasReact) {
+      choices.push({
+        buildSystem: 'node', side: 'backend', label: 'Backend — Node library or CLI', pack: 'node-library', repoType: 'node-library',
+      });
+    }
+  }
+
+  return { confident: reasons.length === 0, reasons, choices };
 }

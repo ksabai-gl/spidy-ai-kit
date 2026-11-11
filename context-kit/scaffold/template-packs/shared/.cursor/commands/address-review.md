@@ -2,7 +2,7 @@
 
 Use **after `/create-pr`** when reviewers comment. Same command to **re-verify** after you push a fix.
 
-Follow [docs/command-rules.md](../../docs/command-rules.md). Same command in Claude and Copilot.
+Follow this command file. Open [`docs/command-rules.md`](../../docs/command-rules.md) only if a rule here is unclear. Same command in Claude and Copilot.
 
 ## HARD GATE (required)
 

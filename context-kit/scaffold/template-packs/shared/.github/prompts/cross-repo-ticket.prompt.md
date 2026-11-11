@@ -9,13 +9,13 @@ Use when **one Jira** needs **two or more Git repos** (2, 3, 5 â€" as many as
 
 **HARD GATE:** This command is **plans only**. Do not generate code, commit, push, or open a PR here â€" even if a repo looks Ready: Yes. After the user approves the per-repo plans, they run `/generate-code` **in that repo** (workspace root = that folder). Re-read **that** repoâ€™s `AGENTS.md` there.
 
-**Two turns (same as `/analyze-ticket`).** Do not invent `/jira-analysis`.
+**Two turns for this command.** Do not use the one-reply `/analyze-ticket` shortcut. Do not invent `/jira-analysis`.
 
 **Turn 1 â€" reading only.** This Jira + this repo first. Confluence: **linked page only**, or **search only if Jira is not enough**. **Repos table** (same evidence rules as `/analyze-ticket`): this checkout + **named** remotes from Jira / AGENTS â€" not every ATS folder. Restate AC / gaps. If a fetched page **contradicts** Jira: **ask**, **stop**. No per-repo plans in Turn 1.
 
 **Turn 2 â€" after yes / looks good / go** (or accepted corrections). Then one plan per repo + numbered merge order. Still no code.
 
-Follow [docs/command-rules.md](../../docs/command-rules.md). Same command in Claude and Copilot.
+Follow this command file. Open [`docs/command-rules.md`](../../docs/command-rules.md) only if a rule here is unclear. Same command in Claude and Copilot.
 
 ## When to use
 

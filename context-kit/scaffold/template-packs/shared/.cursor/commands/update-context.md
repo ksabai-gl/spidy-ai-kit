@@ -8,7 +8,7 @@ If you are in another command and notice a lasting convention: **ask** “May I 
 
 **After yes:** update `AGENTS.md` first, then Copilot mirrors. Then say: later `/generate-code` / tests / review **must re-read** this `AGENTS.md`.
 
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md) — lasting rule only; no Jira id; do not invent files.
+**Before you act:** Follow this command file. Open [docs/command-rules.md](../../docs/command-rules.md) only if a rule here is unclear. — lasting rule only; no Jira id; do not invent files.
 
 ## What changed
 

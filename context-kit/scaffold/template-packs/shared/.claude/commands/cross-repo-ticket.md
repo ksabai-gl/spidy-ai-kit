@@ -8,4 +8,4 @@ Turn 1 = **Repos** table with **Local status** (open / on disk / not cloned). No
 
 Turn 2 = per repo: Scope + **Files to change** table (Repo | File | Change | Why | Depends on) + merge order. Folder not open → no rows; ask for it.
 
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md) — every involved repo must be in the workspace; do not invent missing remotes; N remotes that change → N PRs.
+**Before you act:** Follow this command file. Open [docs/command-rules.md](../../docs/command-rules.md) only if a rule here is unclear. — every involved repo must be in the workspace; do not invent missing remotes; N remotes that change → N PRs.

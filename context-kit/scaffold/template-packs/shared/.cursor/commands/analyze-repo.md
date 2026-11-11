@@ -1,6 +1,6 @@
 # Analyze repo — {{REPO_NAME}}
 
-Follow [`docs/command-rules.md`](../../docs/command-rules.md) → **Output style** and **Slash command discipline**.
+Follow this command file. Open [`docs/command-rules.md`](../../docs/command-rules.md) only if a rule here is unclear.
 
 **No Jira. No code. Chat only.** Ticket work stays on `/analyze-ticket`.
 
@@ -117,18 +117,6 @@ If the other path is not open: one line — add folder (clone first if needed). 
 
 ## End every turn (required)
 
-```
-## Benchmark — /analyze-repo [Turn N]
-| Metric | Value |
-|--------|-------|
-| Files read | |
-| Files changed | 0 |
-| Searches run | |
-| Jira fetched | no |
-| Started | yyyy-MM-dd HH:mm:ss |
-| Ended | yyyy-MM-dd HH:mm:ss |
-| Duration | Xm Ys |
-| Model / mode | |
-| Tokens (this command) | <n from log — omit if no row yet> |
-| Tokens (chat total) | <sum of measured turns> |
-```
+## Benchmark
+
+Run `node .cursor/hooks/token-usage-summarize.mjs --command /analyze-repo --latest`. Paste only the rows it prints. If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers.

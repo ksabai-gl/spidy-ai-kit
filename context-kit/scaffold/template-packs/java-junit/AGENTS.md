@@ -20,8 +20,6 @@ suggest `yarn`, `npm`, Vitest, Jest, or any Node tooling.
 | Build | `{{BUILD_CMD}}` |
 | Static analysis | `{{LINT_CMD}}` |
 
-Full: [docs/commands.md](docs/commands.md)
-
 ## Code structure
 
 | Path | Role |
@@ -63,9 +61,7 @@ duplicate SPA or BFF tests.
 
 ## AI commands — analyze first (Cursor, Claude, Copilot)
 
-Full: [docs/command-rules.md](docs/command-rules.md)
-
-1. Read **this** repo first (`{{MANIFEST_FILE}}`, modules, folders, `AGENTS.md`).
+1. A pasted repo path is where to search. From the headline and description, open only the matching source lines. Do not open `docs/`, command files, or other `.md` files unless the ticket names that file. Do not read a class end to end. Do not open it again while planning. After yes, `/generate-code` reads those lines once.
 2. Do **not** invent files, tools, tests, goals, or Gradle/Maven tasks that are not here.
 3. Do **not** say **N/A** until you searched and can cite a path or `{{MANIFEST_FILE}}`.
 4. Do **not** suggest extra slash commands unless they apply to this repo **and** this ticket.
@@ -73,7 +69,7 @@ Full: [docs/command-rules.md](docs/command-rules.md)
 6. **Test commands do not change production code.** Keep failing tests in the report; developers own the product fix.
 7. **Human approval before create / edit.** Slash command ≠ permission to change files. Propose in chat, **stop**, wait for **yes / apply / go**.
 8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. **`/push-code`** analyzes files then pushes this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`). **`/create-pr`** opens the Bitbucket PR (does not merge).
-9. **Answer it yourself first; ask only when you really must.** Search this repo, Jira (incl. comments), then the linked page. Ask (**stop**) only when a wrong choice would hit behaviour / API / data / permissions / security.
+9. **Paste is the ticket.** A headline and description: do not call Jira or Confluence. A key or URL alone: fetch that issue. Search only this repo. If the class already does what the ticket asks, say `already done` and do not plan a change. Ask **one** question and stop only when a wrong choice would change behaviour, an API, data, permissions, or security.
 10. **Crisp chat.** Tables and bullets only. Exact plan / preview / result.
 11. **One next step.** A command that **finished** ends with `Next: /<command>` + why.
 
@@ -93,7 +89,7 @@ Detected for this stack: {{SKILLS_SUGGESTED}}
 
 | Command | Purpose |
 |---------|---------|
-| `/analyze-ticket` | Two turns: Jira + this repo + **Repos** table; confirm; then Scope + plan after yes |
+| `/analyze-ticket` | This service only. Pasted headline + description → plan in one reply. UI work in the same paste → ask for the backend part only. No React, no MSW. |
 | `/analyze-repo` | No Jira. Stack / find class / deps / compare **open** folders. Path-only → ask intent first |
 | `/cross-repo-ticket` | Same two turns; 2+ repos: one plan per repo, N PRs (producers first) |
 | `/update-context` | Lasting repo rules |
@@ -110,7 +106,7 @@ Detected for this stack: {{SKILLS_SUGGESTED}}
 | `/create-pr` | Open Bitbucket PR: feature branch → **{{PR_BASE}}** (does **not** merge) |
 | `/address-review` | Reviewer comments → **analyze first, stop**; fix only after approval |
 
-Same commands in **Cursor** (`.cursor/commands/`), **Claude** (`.claude/commands/`), **Copilot** (`.github/prompts/`).
+Same commands in **Cursor** (`.cursor/commands/`), **Claude** (`.claude/commands/`), **Copilot** (`.github/prompts/`). Do not open the links below.
 
 - **AI guide:** [docs/ai-assisted-development.md](docs/ai-assisted-development.md)
 - **Commands (do / don’t):** [docs/commands.md](docs/commands.md)

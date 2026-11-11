@@ -1,6 +1,6 @@
 # Generate code — {{REPO_NAME}}
 
-Follow [`.cursor/commands/generate-code.md`](../../.cursor/commands/generate-code.md) and [`docs/command-rules.md`](../../docs/command-rules.md).
+Follow [`.cursor/commands/generate-code.md`](../../.cursor/commands/generate-code.md). Open [`docs/command-rules.md`](../../docs/command-rules.md) only if a rule here is unclear.
 
 **Plan source:** this chat’s approved analyze plan, else `docs/reports/<TICKET>-plan.md` (fresh chat). Do not re-explore the whole ticket when the plan file exists.
 

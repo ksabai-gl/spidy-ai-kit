@@ -39,25 +39,10 @@ Script includes committed + staged + unstaged + untracked vs `{{PR_BASE}}`.
 
 {{QUALITY_GATE_CHECKLIST}}
 
-The script reads whatever manifest this repo has (`package.json`, `pom.xml`, Gradle, `go.mod`, `Cargo.toml`, `pyproject.toml`, a `.csproj`, `composer.json`, `Gemfile`, or `Makefile`) and runs that language's lint, format, and typecheck. A missing check prints a copy-paste install command for that language, or the user skips. The script does not install anything, and it does not assume TypeScript or Java. A check that exists and fails makes the gate fail. Test and build stay on this gate.
+The script reads whatever manifest this repo has (`package.json`, `pom.xml`, Gradle, `go.mod`, `Cargo.toml`, `pyproject.toml`, a `.csproj`, `composer.json`, `Gemfile`, or `Makefile`) and runs that language's lint, format, and typecheck. For Node, lint runs only the `lint` script. Format runs only a check script (`format:check`, `prettier:check`, or a `format` / `prettier` script that already contains `--check`). It does not run `prettier --write`, `lint:fix`, or its own ESLint or Prettier file list. A missing script is skipped, not a failure. The script does not install anything. A script that exists and fails makes the gate fail. Test and build stay on this gate.
 
 ## End every turn (required)
 
-```
-## Benchmark — /quality-gate
-| Metric | Value |
-|--------|-------|
-| Files read | |
-| Files changed | |
-| Searches run | |
-| Scripts run / pass-fail | hook-blocked / user-terminal / agent-ran + exit |
-| Started | yyyy-MM-dd HH:mm:ss |
-| Ended | yyyy-MM-dd HH:mm:ss |
-| Duration | Xm Ys (e.g. 0m 12s — never <1m) |
-| Model / mode | <from summarize / picker — never Agent> |
-| Tokens (input) | <n from summarize --latest> |
-| Tokens (output) | <n from summarize --latest> |
-| Tokens (this command) | <n from summarize --latest> |
-```
+## Benchmark
 
-Before Tokens rows: run `node .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest` in Shell. Paste Model (if printed) + Tokens (input/output/this command). Duration must be exact `Xm Ys` (never `<1m`). Model must be the real id/picker name (never `Agent`). No chat total in Benchmark. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.
+Run `node .cursor/hooks/token-usage-summarize.mjs --command /quality-gate --latest`. Paste only the rows it prints. If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers.

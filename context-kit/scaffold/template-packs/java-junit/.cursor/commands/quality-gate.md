@@ -105,4 +105,4 @@ No file edits unless they also approved a fix. State in chat (and later in `/fin
 - Exact user words that waived them
 - Remaining risk
 
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md) — do not invent tools; do not N/A without evidence; do not mix this command with `/code-review`.
+**Before you act:** Follow this command file. Open [docs/command-rules.md](../../docs/command-rules.md) only if a rule here is unclear. — do not invent tools; do not N/A without evidence; do not mix this command with `/code-review`.

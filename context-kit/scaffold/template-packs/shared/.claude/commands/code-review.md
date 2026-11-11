@@ -13,4 +13,4 @@ Convention · Tests · i18n · Accessibility · Security · Performance · Depen
 
 Read `sdlc.config.json` thresholds if present (else defaults: coverage 80, Lighthouse 90). Output DoD as a table: `# | Category | Status | Evidence`. Any ❌ → verdict = request changes.
 
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md) — do not invent missing tests/tools; do not mark N/A without evidence; do not recommend extra commands unless they apply.
+**Before you act:** Follow this command file. Open [docs/command-rules.md](../../docs/command-rules.md) only if a rule here is unclear. — do not invent missing tests/tools; do not mark N/A without evidence; do not recommend extra commands unless they apply.

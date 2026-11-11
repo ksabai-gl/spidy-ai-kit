@@ -2,7 +2,7 @@
 
 Undo the file changes from the **most recent `/generate-code` apply** in this session. Chat-only until user says yes.
 
-Follow [`docs/command-rules.md`](../../docs/command-rules.md) → **Output style** and hard-gate rules.
+Follow this command file. Open [`docs/command-rules.md`](../../docs/command-rules.md) only if a rule here is unclear.
 
 ## Turn 1 — Preview (stop)
 

@@ -112,9 +112,14 @@ export function isStaticProfile(profile) {
   return profile.buildSystem === 'make-docker';
 }
 
+export function isOtherBackendProfile(profile) {
+  return profile.buildSystem === 'python' || profile.buildSystem === 'dotnet' || profile.buildSystem === 'go' || profile.buildSystem === 'php';
+}
+
 /** Checkboxes from this repo's build manifest — do not invent tools. */
 export function buildQualityGateChecklist(profile) {
   if (isStaticProfile(profile)) return buildStaticQualityGateChecklist(profile);
+  if (isOtherBackendProfile(profile)) return buildOtherBackendQualityGateChecklist(profile);
   return isJvmProfile(profile)
     ? buildJvmQualityGateChecklist(profile)
     : buildNodeQualityGateChecklist(profile);
@@ -231,9 +236,44 @@ function buildJvmQualityGateChecklist(profile) {
   return lines.join('\n');
 }
 
+function buildOtherBackendQualityGateChecklist(profile) {
+  const c = profile.commands || {};
+  const manifest = profile.manifestFile || '[CONFIRM manifest]';
+  const prBase = profile.prBase || profile.git?.defaultBranch || 'master';
+  const lines = [
+    `**Diff scope:** run only checks affected by files in \`git diff --name-only ${prBase}...HEAD\`. Do not fail or fix outside the diff.`,
+    `Commands from \`${manifest}\`. Do **not** invent npm, Yarn, Vitest, Jest, Maven, or a browser runner.`,
+  ];
+  if (c.unit && !String(c.unit).startsWith('[CONFIRM')) lines.push(`- [ ] \`${c.unit}\``);
+  else lines.push('- [ ] Unit tests — [CONFIRM] (no runner detected; cite the manifest)');
+  if (c.build && !String(c.build).startsWith('[CONFIRM')) lines.push(`- [ ] \`${c.build}\``);
+  lines.push('- [ ] E2e — **N/A** (no UI runner in this service)');
+  lines.push(profile.qualityGate?.hasSonar
+    ? '- [ ] **CI quality gate (SonarQube)** — after push, paste the pipeline result'
+    : '- [ ] SonarQube — **N/A** (no sonar config in this repo; cite evidence)');
+  return lines.join('\n');
+}
+
+function otherBackendTestCommands(profile) {
+  const c = profile.commands || {};
+  return {
+    testImport: c.testImport || 'the test style already in this repo',
+    unitCmd: c.unit || '[CONFIRM]',
+    integrationCmd: c.integration || 'N/A',
+    e2eCmd: 'N/A',
+    buildCmd: c.build || '[CONFIRM]',
+  };
+}
+
 function nodeTestCommands(profile) {
-  const testImport = profile.testing.unit === 'vitest' ? "'test-utils'" : '[CONFIRM test helper path]';
-  const unitCmd = profile.scripts.includes('test') ? 'yarn test' : '[CONFIRM]';
+  const nodeBackend = profile.repoType === 'node-service' || profile.repoType === 'node-library';
+  const run = runPrefix(profile.packageManager);
+  const testImport = nodeBackend
+    ? 'the test style already in this repo — do not invent test-utils'
+    : profile.testing.unit === 'vitest' ? "'test-utils'" : '[CONFIRM test helper path]';
+  const unitCmd = profile.scripts.includes('test')
+    ? `${run} test`.trim()
+    : '[CONFIRM]';
   let e2eCmd = 'N/A';
   if (profile.testing.e2e === 'playwright') {
     e2eCmd = profile.scripts.includes('test:subsystem') ? 'yarn test:subsystem' : 'yarn test:playwright';
@@ -242,7 +282,8 @@ function nodeTestCommands(profile) {
   } else if (profile.testing.e2e === 'selenium') {
     e2eCmd = '[CONFIRM selenium/wdio command]';
   }
-  return { testImport, unitCmd, e2eCmd, integrationCmd: unitCmd, buildCmd: profile.scripts.includes('build') ? 'yarn build' : '[CONFIRM]' };
+  const buildCmd = profile.scripts.includes('build') ? `${run} build`.trim() : '[CONFIRM]';
+  return { testImport, unitCmd, e2eCmd, integrationCmd: unitCmd, buildCmd };
 }
 
 function jvmTestCommands(profile) {
@@ -277,6 +318,7 @@ export function buildTemplateVars(profile) {
   const { testImport, unitCmd, e2eCmd, integrationCmd, buildCmd, bundleCmd, bundleAltCmd, dockerUpCmd, dockerDownCmd } =
     staticProfile ? staticTestCommands(profile)
     : jvm ? jvmTestCommands(profile)
+    : isOtherBackendProfile(profile) ? otherBackendTestCommands(profile)
     : nodeTestCommands(profile);
 
   const structureSource = profile.srcTopLevel.length
@@ -305,7 +347,17 @@ export function buildTemplateVars(profile) {
     ? 'JavaScript (static HTML/JS admin tool)'
     : jvm
       ? `Java ${profile.stack.java || '[CONFIRM]'}${profile.stack.springBoot ? ' + Spring Boot' : ''}`
-      : `React ${profile.stack.react || '[CONFIRM]'}, TypeScript`;
+      : profile.buildSystem === 'python'
+        ? (profile.stack.databricks ? 'Python (Databricks)' : `Python${profile.stack.python ? ` ${profile.stack.python}` : ''}`)
+        : profile.buildSystem === 'php'
+          ? 'PHP'
+        : profile.buildSystem === 'dotnet'
+          ? '.NET'
+          : profile.buildSystem === 'go'
+            ? `Go${profile.stack.go ? ` ${profile.stack.go}` : ''}`
+            : profile.repoType === 'node-service' || profile.repoType === 'node-library'
+              ? (profile.language === 'typescript' ? 'Node.js + TypeScript' : 'Node.js')
+              : `React ${profile.stack.react || '[CONFIRM]'}, TypeScript`;
 
   return {
     REPO_NAME: profile.repoName,

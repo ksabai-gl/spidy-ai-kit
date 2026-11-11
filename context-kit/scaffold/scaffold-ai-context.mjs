@@ -10,12 +10,12 @@
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { detectProfile, enrichProfileWithPack } from './lib/detect-profile.mjs';
 import {
   formatProfileYaml,
   planGeneration,
 } from './lib/generate.mjs';
 import { applyGeneration } from './lib/apply.mjs';
+import { confirmStack, describeStack, promptOnTerminal, SHARED_ONLY_PACKS, BACKEND_PACKS } from './lib/confirm-stack.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCAFFOLD_ROOT = __dirname;
@@ -29,6 +29,9 @@ function parseArgs(argv) {
     confirmOverwrite: false,
     overwriteAgents: false,
     json: false,
+    yes: false,
+    buildSystem: null,
+    base: null,
   };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
@@ -37,8 +40,11 @@ function parseArgs(argv) {
     else if (a === '--confirm-overwrite') opts.confirmOverwrite = true;
     else if (a === '--overwrite-agents') opts.overwriteAgents = true;
     else if (a === '--json') opts.json = true;
+    else if (a === '--yes' || a === '-y') opts.yes = true;
     else if (a === '--repo' || a === '-r') opts.repo = argv[++i];
     else if (a === '--profile' || a === '-p') opts.profile = argv[++i];
+    else if (a === '--build-system') opts.buildSystem = argv[++i];
+    else if (a === '--base') opts.base = argv[++i];
     else if (a === '--help' || a === '-h') opts.help = true;
   }
   return opts;
@@ -51,14 +57,24 @@ ai-kit scaffold
   Detect the build system and stack, then generate AI context files for dev
   + QA validation.
 
-  Node   (package.json)  — Vitest/Jest/Mocha, Playwright/Cypress/Selenium, DC vs SPA
-  Maven  (pom.xml)       — JUnit, Testcontainers, multi-module reactor
-  Gradle (build.gradle)  — JUnit, Testcontainers, module scripts
-  Static (Makefile+Docker) — legacy HTML/JS admin tools (Closure Compiler, nginx)
+  Frontend  package.json + React     — shared UI files, plus Playwright/Cypress/Selenium only when that runner is present
+  Backend   pom.xml / Gradle          — java-junit only (no React instruction files)
+            go.mod                    — go
+            *.csproj / *.sln          — dotnet
+            pyproject.toml / requirements.txt / setup.py / databricks.yml — python
+            composer.json                 — php
+            package.json + server framework, no React — node-service
+  Static    Makefile + Docker         — static-make-docker
+
+  A mixed repo (two manifests, or React and an API in one package.json) asks in the terminal
+  before anything is written. The script copies context files only. It does not install packages.
 
 Options:
   --repo, -r <path>      Target repo root (required)
-  --profile, -p <id>     Force template pack (e.g. static-make-docker)
+  --profile, -p <id>     Use this pack. Refused when the repo has no matching manifest.
+  --build-system <id>    maven | gradle | node | python | dotnet | go | php | make-docker
+  --base <branch>        PR base, set once here. Also read from .ai-kit.json "prBase"
+  --yes, -y              Accept the detected stack without asking (clear repos never ask)
   --apply                Write missing files only (default: dry-run plan)
   --force                Allow replacing existing scaffold files (not AGENTS.md)
   --confirm-overwrite    Required with --force (second human yes)
@@ -85,12 +101,37 @@ if (opts.help || !opts.repo) {
 }
 
 let profile;
+let pending = false;
 try {
-  profile = enrichProfileWithPack(detectProfile(opts.repo, { profile: opts.profile }));
+  const confirmed = await confirmStack(opts.repo, SCAFFOLD_ROOT, opts, promptOnTerminal);
+  profile = confirmed.profile;
+  pending = confirmed.pending;
 } catch (err) {
   console.error(`Error: ${err.message}`);
   process.exit(1);
 }
+
+if (!profile) {
+  console.log('Nothing written.');
+  process.exit(0);
+}
+
+if (opts.base) profile.prBase = opts.base;
+
+const identity = describeStack(profile);
+if (pending) console.log('Not confirmed. The list below is only the detected default.');
+console.log(`Side: ${identity.side}`);
+console.log(`Stack: ${identity.stack}`);
+console.log(`Pack: ${identity.pack}`);
+if (BACKEND_PACKS.has(identity.pack)) {
+  console.log('Writes this backend pack only. React, Storybook, MSW, and component instruction files are not included.');
+} else if (SHARED_ONLY_PACKS.has(identity.pack)) {
+  console.log('Writes the shared frontend files only. No Playwright, Cypress, or Selenium pack.');
+} else {
+  console.log('Writes this pack only. Other stacks are not copied.');
+}
+console.log('Does not install npm, Maven, pip, Go, or test tools.');
+console.log('');
 
 if (opts.json) {
   console.log(JSON.stringify(profile, null, 2));
@@ -108,10 +149,11 @@ for (const target of files.keys()) {
   console.log(`  - ${target}`);
 }
 
-if (!opts.apply) {
-  console.log('\nDry-run only. Re-run with --apply to write missing files.');
+if (!opts.apply || pending) {
+  console.log('\nDry-run only. Nothing written.');
+  if (pending) console.log('Answer the stack question with --apply, or pass --profile <pack>.');
+  else console.log('Re-run with --apply to write the files listed above.');
   console.log('Refresh commands without wiping AGENTS.md: --apply --force --confirm-overwrite');
-  console.log('Then: review AGENTS.md, fill [CONFIRM], paste bootstrap prompt in Cursor.');
   process.exit(0);
 }
 
@@ -151,8 +193,7 @@ if (result.protectedSkipped?.length) {
 }
 console.log(`\nReport: ${path.join(profile.repoPath, '.scaffold-ai-context', 'report.md')}`);
 if (opts.apply) {
-  console.log('\nNext — integrations (once per machine, from the target repo root):');
+  console.log('\nIntegrations are not run by this script. To set them up yourself:');
   console.log(`  cd ${profile.repoPath}`);
   console.log('  node tools/ai-kit/setup-integrations.mjs --all --interactive --verify');
-  console.log('  (IDE-neutral — same ~/.ai-kit/ for Cursor, Copilot, Claude Code.)');
 }

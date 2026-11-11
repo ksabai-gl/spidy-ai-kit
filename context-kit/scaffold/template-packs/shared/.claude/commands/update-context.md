@@ -4,4 +4,4 @@
 
 **HARD GATE:** list files → **stop** → edit after **yes / apply / go**.
 
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md) — do not invent files or tools that are not in this repo.
+**Before you act:** Follow this command file. Open [docs/command-rules.md](../../docs/command-rules.md) only if a rule here is unclear. — do not invent files or tools that are not in this repo.

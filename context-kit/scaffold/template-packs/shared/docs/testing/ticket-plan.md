@@ -2,7 +2,7 @@
 
 **Problem:** A long chat burns input tokens every turn. A **fresh chat** drops history — but `/generate-code` still needs the analyze plan.
 
-**Fix:** After `/analyze-ticket` Turn 2 (**Ready: Yes**), save a **thin plan file**. Later commands (same or new chat) read that file instead of replaying Jira + repo exploration.
+**Fix:** When `/analyze-ticket` prints **Ready: Yes**, save a **thin plan file**. Later commands (same or new chat) read that file instead of replaying Jira + repo exploration.
 
 ## File
 
@@ -12,7 +12,7 @@ docs/reports/<TICKET>-plan.md
 
 Example: `docs/reports/ATS-123-plan.md`
 
-- Tables only (same sections as analyze Turn 2).
+- Tables only: Scope, Files to change, Plan, Ready. Same sections as `/analyze-ticket`.
 - No Jira dump, no Confluence paste, no file contents.
 - If the plan is wrong, stay on `/analyze-ticket` and overwrite the same path.
 
@@ -20,11 +20,11 @@ Example: `docs/reports/ATS-123-plan.md`
 
 | Moment | Action |
 |--------|--------|
-| `/analyze-ticket` Turn 2, **Ready: Yes** | Write (or Preview → write after user `yes` to save — default: **write** once Ready: Yes is shown and user already said yes to proceed to Turn 2) |
+| `/analyze-ticket` plan reply, **Ready: Yes** | Write the plan file. Do not wait for another turn |
 | Plan corrected on `/analyze-ticket` | Overwrite the plan file |
 | User says not to save | Skip; stay chat-only |
 
-Default: **write the plan file** at the end of Turn 2 when Ready: Yes (chat already approved the reading). One line in chat: `Saved docs/reports/<TICKET>-plan.md`.
+Default: **write the plan file** in the plan reply when Ready: Yes. One line in chat: `Saved docs/reports/<TICKET>-plan.md`.
 
 ## Template
 
@@ -41,8 +41,6 @@ Branch:
 |--------|-------|
 | IN | ... |
 | OUT | ... |
-| LIMITED | ... |
-| IRRELEVANT | ... |
 
 ## Files to change
 
@@ -56,11 +54,9 @@ Branch:
 |---|------|------|
 | 1 | ... | ... |
 
-## Assumptions
+## Assumption
 
-| # | Assumption | Impact if wrong |
-|---|-----------|-----------------|
-| 1 | ... | ... |
+Leave empty when nothing was assumed. Otherwise one line: Assuming X, because `path`.
 
 ## Ready
 

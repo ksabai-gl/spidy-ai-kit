@@ -12,7 +12,7 @@ Run: `{{UNIT_TEST_CMD}}`. Tests live under `src/test/java/**`.
 
 **HARD GATE:** Print the Preview (which test files / assertions **Will apply** vs **Will ignore**) → **stop**. Write only the “Will apply” rows after **yes / apply / go**.
 
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md). Re-read `AGENTS.md`. Read
+**Before you act:** Follow this command file. Open [docs/command-rules.md](../../docs/command-rules.md) only if a rule here is unclear. Read `AGENTS.md` once per chat; re-read only after `/update-context`. Read
 `{{MANIFEST_FILE}}` to confirm the test dependencies that are actually declared — do not assume Mockito,
 AssertJ, or Hamcrest is available.
 

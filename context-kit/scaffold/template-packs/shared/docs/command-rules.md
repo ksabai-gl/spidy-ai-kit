@@ -17,7 +17,6 @@ Applies to **Cursor**, **Claude**, and **Copilot** for **every** slash command.
 | **Report what you did, not what you can do** | After apply: list files changed with a one-line reason each. No feature tour, no "next you could…". |
 | **Say what you decided and why** | Every assumption in one line: *"Chose X because `path/file` already does it that way."* If wrong, one word from the user reverts it. |
 | **No unsolicited work** | Do not generate tests, docs, refactors, or "helpful" extras. Do them only when the user runs the command for them. |
-| **Learn from prior cases** | Before proposing changes, skim [`docs/examples/good-vs-bad.md`](examples/good-vs-bad.md) for a similar situation. |
 
 ---
 
@@ -47,109 +46,13 @@ Applies to `/quality-gate`, `/commit`, `/push-code`, `/create-pr`, `/sync-contex
 
 ### Benchmark block (required — end of each command)
 
-Print at the very end of every command output. Keep it to these fields only. Do **not** invent token counts or durations (rule 0.G).
+End every command with the rows from:
 
-Every slash command (including `/analyze-ticket` Turn 1 / Turn 2) uses this **per-command** block. `/final-report` **also** prints a **per-chat** rollup (whole Agent thread). See that command.
+`node .cursor/hooks/token-usage-summarize.mjs --command /<name> --latest`
 
-**Duration — exact wall clock, never vague.** First action of every command/turn, **before** Jira/files/search:
-
-1. Stamp **Started** with the machine clock **including seconds**. PowerShell: `Get-Date -Format 'yyyy-MM-dd HH:mm:ss'`. POSIX: `date '+%Y-%m-%d %H:%M:%S'`.
-2. At Benchmark, stamp **Ended** the same way (seconds required).
-3. **Duration** = Ended − Started. Format **`Xm Ys`** with both parts always (examples: `0m 12s`, `1m 05s`, `4m 02s`).
-4. Waiting for the user (preview / yes) is **not** included: if you stopped for approval, Duration is only the work **this turn** (stamp Started when that turn begins).
-5. **Forbidden Duration values:** `<1m`, `~1m`, `~2 min`, `less than a minute`, round guesses, or blank. If Started was missed → `not measured` (do not invent).
-6. If Started and Ended show the **same second**, Duration is `0m 0s` only when that is true — do not round clocks to the minute.
-
-**Model / mode — real model id, never the chat mode word “Agent”.**
-
-1. Prefer the **`model`** field from the token log for this command (printed by `token-usage-summarize --latest`, e.g. `composer-2.5-fast`).
-2. Else the **Cursor model picker** label for this turn (e.g. `Composer`, `Claude Sonnet`, `GPT-5`, `Grok`, `Auto`).
-3. **Forbidden:** `Agent`, `Chat`, `Ask`, `Edit`, blank, or inventing a name.
-4. If neither log nor picker is available → `not shown — check model picker`. Never guess.
-5. If the user switched models mid-chat, print the one **this command** used.
-
-**Tokens — three required rows in each command Benchmark (input / output / this command), plus cache rows when printed. Chat total only in `/final-report`.**
-
-| Row | Meaning | Where |
-|-----|---------|--------|
-| **Tokens (input)** | Prompt / context tokens read for that turn | Per-command Benchmark |
-| **Tokens (output)** | Model reply tokens for that turn | Per-command Benchmark |
-| **Tokens (this command)** | That turn’s total (`input + output`) | Per-command Benchmark |
-| **Tokens (cache read)** | Optional — only when `--latest` prints it (Cursor/Claude). Cache-priced (~10% of fresh price), not fresh. Already included in Input (confirmed: Cursor's `input_tokens` is cache-inclusive) | Per-command Benchmark, right after Tokens rows |
-| **Tokens (cache write)** | Optional — only when `--latest` prints it. Costs *more* than fresh (125–200%) the first time. Already included in Input | Per-command Benchmark |
-| **— of which never cached** | Optional — `Input − cache read − cache write`. Only this portion was billed at full fresh price | Per-command Benchmark |
-| **Tokens (chat total)** | Sum of every measured turn total in the log | **`/final-report` only** (not each Benchmark) |
-
-Paste **every line** `token-usage-summarize.mjs --latest` prints — not just three fixed rows. If it printed cache rows, include them; if it didn't, don't invent them.
-
-**Required before printing Benchmark Tokens rows (do not skip):**
-
-```powershell
-node .cursor/hooks/token-usage-summarize.mjs --command /<command-name> --latest
-```
-
-1. **MANDATORY, every single turn — no exceptions for turn 2+.** Actually invoke the Shell tool with that exact command at the end of **every** turn (after Ended is stamped), including turn 2, 3, … of a multi-turn command (`/analyze-ticket`, `/cross-repo-ticket`, `/create-sdr`, `/generate-unit-tests`, etc.). Do **not** skip this because "it's probably the same as last turn" or "the log is probably still empty" — that is a guess, not a check. Run it, then look at what it printed.
-2. Paste **`| Model / mode |`** (if summarize printed it) and the three **`| Tokens … |`** lines into the Benchmark (**do not** add chat total here).
-3. **Never** write `—`, `pending`, `omit`, `omitted`, or invent a number. If summarize printed no `| Tokens … |` lines, leave those rows out of the table entirely.
-4. **Never** show raw `TOKEN_USAGE_REPORT` JSON or rely on a blocked-hook banner for Benchmark.
-5. If summarize says the log is empty: **omit all Tokens rows** — but this is expected **only on turn 1 of a brand-new chat**. From **turn 2 onward** in the same command, a prior turn's row is almost always already in `log.jsonl` (its `stop` hook fired before this turn began), so an "empty" result on turn 2+ is a **red flag**, not confirmation to omit: re-run the command from the **repo root** (not a subfolder) before accepting that there is nothing to paste. Model still follows the Model rules above. If summarize prints a Copilot enable / hooks note, paste that under Benchmark (still **do not invent** token numbers).
-6. Do **not** paste Cursor Usage Summary chat totals as “this command.”
-7. **Never** put `Agent` in Model / mode or `<1m` in Duration.
-
-**Important — why a 5s `/quality-gate` can still show ~200k+ Tokens (input):**  
-Model tokens ≠ wall-clock work. Even with **0 files read** and “nothing to gate”, Cursor still sends **this chat’s history + rules** as **input** for that turn. The terminal script uses **0** model tokens; the big **input** number is almost always **history tax**. To lower it: shorter chat / plan-file handoff / fresh chat for gate.
-
-**Sanity checks (if either fails, re-run summarize — do not keep the number):**
-
-1. **Tokens (this command)** = **Tokens (input)** + **Tokens (output)** (within rounding)  
-2. Numbers must match the log JSON — not a guessed Usage panel figure  
-3. For **chat total**, run full summarize only in `/final-report`:
-   ```powershell
-   node .cursor/hooks/token-usage-summarize.mjs
-   ```
-
-```
-## Benchmark — /<command-name> [Turn N if multi-turn]
-| Metric              | Value |
-|---------------------|-------|
-| Files read          | <count> |
-| Files changed       | <count> (0 if chat-only) |
-| Searches run        | <count> |
-| Tests generated     | <count> (test commands only) |
-| Coverage of changes | <pct> (code-review/gate only) |
-| Started             | yyyy-MM-dd HH:mm:ss |
-| Ended               | yyyy-MM-dd HH:mm:ss |
-| Duration            | Xm Ys  (Ended − Started; e.g. `0m 12s` — never `<1m`) |
-| Model / mode        | e.g. `composer-2.5-fast` from summarize / picker — never `Agent` |
-| Tokens (input)      | <n from summarize --latest> |
-| Tokens (output)     | <n from summarize --latest> |
-| Tokens (this command) | <n from summarize --latest> |
-```
-
-**Model / mode:** Prefer summarize’s `| Model / mode |` line (from the stop-hook log). Else the Cursor model picker name. **Never** write `Agent`. If unknown: `not shown — check model picker`.
-
-**Per-command minimums:**
-
-| Command | Must include in Benchmark |
-|---|---|
-| `/analyze-ticket` | Files read · Searches run · Jira/Confluence fetched (yes/no) |
-| `/analyze-repo` | Files read · Searches run · Jira fetched (always no) |
-| `/refine-analysis` | Files read · Changes vs v1 (count) |
-| `/generate-code` | Files changed · Files read |
-| `/generate-unit-tests` | Tests generated · Files under test (from diff) |
-| `/generate-integration-tests` | Tests generated · Files under test (from diff) |
-| `/generate-e2e-tests` | Tests generated · Specs added |
-| `/verify-ui` | URLs/stories checked · Cycles run (max 3) |
-| `/quality-gate` | Scripts run · Pass/fail count (**from terminal exit codes**; offer script first) |
-| `/code-review` | Findings count · Coverage of changed files |
-| `/final-report` | Per-chat model/mode · duration · MCP · files changed · commands · token roll-up (hook log and/or Usage paste) |
-| `/commit` | Files committed |
-| `/push-code` | Commits pushed · Files pushed |
-| `/create-pr` | PR URL · Base branch |
-| `/update-context` | Files edited · Rule added (one line) |
+Paste only the rows it prints (model, input, output, this command, and cache rows when the script prints them). If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers. `/final-report` may also run the script without `--latest` for the chat total.
 
 ---
-
 
 1. **Analyze this repo first** â€” read `{{MANIFEST_FILE}}` (scripts + deps), existing folders, and `AGENTS.md`. Do not assume another repo's stack.
 2. **Do not invent** files, tools, tests, configs, runners, or commands that are not in this repo.
@@ -177,11 +80,11 @@ Change this list now. After **yes**, I do only the â€œWill applyâ€ rows
 8. **Git.** Do not `git commit`, `git push`, create a branch, or open a PR until the user asked for that step in this chat. Propose the branch/PR first. **`/commit`** drafts the message and stages/commits only after approval. **`/push-code`** analyzes files then pushes the feature branch (no unasked `.md`/kit). **`/create-pr`** opens the Bitbucket PR. None of these commands **merges** `origin/{{PR_BASE}}` or merges the PR.
 9. **Push vs PR.** `/push-code`: **analyze files first** (`git diff --name-only {{PR_BASE}}...HEAD`); refuse unasked `.md`, kit/context, reports, coverage, secrets; then fetch + `pull --ff-only` (this branch only) + `git push` (no `--force`). `/create-pr`: branch must already be on origin; create PR **feature branch â†’ {{PR_BASE}}**. Do not `git merge origin/{{PR_BASE}}` in either command. Stop on conflicts / ff-only failure. Do not force-push.
 10. **Scaffold / skills.** Do not run `--force` or `--overwrite-agents`. Do not add `-y` to `npx skills` unless the user asked. `--apply --force --confirm-overwrite` refreshes commands and **keeps** `AGENTS.md`.
-11. **Answer it yourself first; ask only when you really must.** Do not invent AC, Confluence, APIs, files, or tests â€” but do not stop at the first unknown either. Search **this repo** (similar feature, conventions, tests), **Jira** (description, AC, comments, links), then the **linked** Confluence page. Then: **answered** â†’ use it, cite the path; **assumable** (one option matches this repo's pattern and is cheap to change) â†’ **decide it**, say *â€œAssuming X, because `path` does it that wayâ€*, keep going; **must ask** (not derivable **and** a wrong choice changes behaviour, an API, data, permissions, or security) â†’ ask, then stop. **Ready: No needs a real question** â€” â€œnot fully clearâ€ is not one. Assumptions alone still mean **Ready: Yes**, listed so the user can correct one line.
+11. **Answer it yourself first; ask only when you really must.** Do not invent AC, Confluence, APIs, files, or tests â€” but do not stop at the first unknown either. If the user already pasted a headline and a description, that text is the ticket: do not search Jira or Confluence. Otherwise search **this repo** first. Fetch Jira only for a key or URL alone, or one fact that was not in the paste. Do not search Confluence unless that fetch has no description. Then: **answered** â†’ use it, cite the path; **assumable** (one option matches this repo's pattern and is cheap to change) â†’ **decide it**, say *â€œAssuming X, because `path` does it that wayâ€*, keep going; **must ask** (not derivable **and** a wrong choice changes behaviour, an API, data, permissions, or security) â†’ ask, then stop. **Ready: No needs a real question** â€” â€œnot fully clearâ€ is not one. Assumptions alone still mean **Ready: Yes**, listed so the user can correct one line.
     - **Ask simply.** Plain English, **one or two** questions max, most important first. Offer the choice (`A or B?`) with **your** recommendation and one reason â€” never â€œplease clarify the requirementsâ€. Say in a few words why you need it and what happens next, then **stop**.
     - **No internal labels in the question.** Do not say `P0`, `[ASSUMED â€” confirm]`, `LIMITED`, or rule numbers to the user. Those are for the plan tables, not the conversation.
 12. **Smallest acceptable change.** Plan, code, and tests cover **IN SCOPE in this repo only**. No redundant files, duplicate helpers, unused exports, extra folders, or â€œwhile weâ€™re hereâ€ refactors. Reuse existing paths. If a file already does the job, extend it â€” do not add a parallel copy.
-13. **Context is the source of truth.** Re-read root `AGENTS.md` (and folder `AGENTS.md`) at the **start of every command**. Do **not** edit context unless the user ran `/update-context` or you **ask permission** first (lasting rule only â€” never a Jira id). After they say **yes** and context is updated, later commands **must** follow the new `AGENTS.md`, not the old chat.
+13. **Context is the source of truth.** Read root `AGENTS.md` (and folder `AGENTS.md` for files you will touch) **once per chat**. Re-read only after `/update-context`. Do **not** edit context unless the user ran `/update-context` or you **ask permission** first (lasting rule only â€” never a Jira id). After they say **yes** and context is updated, later commands **must** follow the new `AGENTS.md`, not the old chat.
 14. **Cross-repo and Confluence.** Do **not** search Confluence on every ticket. Linked Jira page â†’ fetch that page only. Jira + this repo enough (bug / sustenance with clear AC) â†’ skip search. Search only if Jira is **not enough**. If Jira and a fetched page **contradict**, stop and ask. `/cross-repo-ticket` is plans only; `/generate-code` runs **in the owning repo**. Do not copy SPA files into a DC PR (or the reverse).
 15. **Crisp output.** Chat is the plan the user must approve. Give **only** the required template (Preview tables, Scope bullets, gate table, findings `file:line`). No redundant background, no â€œas a reminderâ€, no unused next-command lists. One next step at the end. After **yes**: what changed (paths) + that next step. Stop.
 16. **Suggest the next command â€” one line, only when this one finished.** End a **successful** command with a single line: **`Next: /<command>`** + 3â€“8 words why. Use the chain below. Do **not** run it â€” the user types it.
@@ -193,11 +96,11 @@ Change this list now. After **yes**, I do only the â€œWill applyâ€ rows
 
 | After | Next | Skip when |
 |-------|------|-----------|
-| `/analyze-ticket` Turn 1 | (none â€” wait for **yes**) | â€” |
+| `/analyze-ticket` question | (none â€” wait for **yes**) | â€” |
 | `/analyze-repo` path-only | (none — wait for A/B/C) | They pasted a Jira key → `/analyze-ticket` |
 | `/analyze-repo` reading done | `/create-sdr` if they want a design doc | Ticket now → `/analyze-ticket`; else none |
-| `/analyze-ticket` Turn 2, **Ready: Yes** | `/generate-code` | Other repos needed â†’ `/cross-repo-ticket` first; architecture needed â†’ `/create-sdr` first |
-| `/analyze-ticket` Turn 2, plan wrong | `/refine-analysis` | â€” |
+| `/analyze-ticket` plan, **Ready: Yes** | `/generate-code` | Other repos needed â†’ `/cross-repo-ticket` first; architecture needed â†’ `/create-sdr` first |
+| `/analyze-ticket` plan wrong | `/refine-analysis` | â€” |
 | `/create-sdr` Turn 1 | (none â€” wait for **yes**) | â€” |
 | `/create-sdr` Turn 2 | `/analyze-ticket` or `/generate-code` | Architecture not ready â†’ say what is needed |
 | `/cross-repo-ticket` Turn 2 | `/generate-code` **in the owning repo** | â€” |
@@ -222,9 +125,9 @@ Change this list now. After **yes**, I do only the â€œWill applyâ€ rows
 | Kit templates out of date (fleet) | `/sync-context-all` | â€” |
 | Lost / need overview | `/help` (read-only, no gate, no follow-up) | â€” |
 
-**Analysis-only (chat is the output â€” still no product code):** `/analyze-ticket`, `/analyze-repo`, `/cross-repo-ticket`, `/refine-analysis`, `/code-review`, `/final-report` (write `docs/reports/` only if the user asks to save, except as noted). **Exceptions that must write docs:** `/analyze-ticket` Turn 2 **Ready: Yes** → `docs/reports/<TICKET>-plan.md`; `/create-sdr` Turn 2 → `docs/architecture/<TICKET>-sdr.md` **and** `.pdf` (via `md-to-pdf.mjs`). `/quality-gate` Turn 1 runs scripts and reports â€” still **no product file edits**.
+**Analysis-only (chat is the output â€” still no product code):** `/analyze-ticket`, `/analyze-repo`, `/cross-repo-ticket`, `/refine-analysis`, `/code-review`, `/final-report` (write `docs/reports/` only if the user asks to save, except as noted). **Exceptions that must write docs:** `/analyze-ticket` when **Ready: Yes** → `docs/reports/<TICKET>-plan.md`; `/create-sdr` Turn 2 → `docs/architecture/<TICKET>-sdr.md` **and** `.pdf` (via `md-to-pdf.mjs`). `/quality-gate` Turn 1 runs scripts and reports â€” still **no product file edits**.
 
-**Two-turn reading (still no product code):** `/analyze-ticket` Turn 1 = Jira **headline + description** + **this repo** (real paths) + **type** + **Repos** table (`this repo enough` or **named** remotes + evidence from Jira/AGENTS). Confluence only if Jira is not enough. A pasted headline and description is enough: do not fetch Jira again. If still blocked: **ask**, **stop**. **Confirm** before Turn 2. No false AC, no invented files or remotes. **Turn 2** = Scope + **Files to change** table (Repo | File | Change | Why) + plan after **yes**, then save the plan file. `/refine-analysis` if the plan is wrong (overwrite the same plan file).
+**Paste is one reply (still no product code):** `/analyze-ticket` with a headline and a description, and no open question, prints Ticket, paths, Scope, Files to change, plan, and Ready in that same reply, then saves `docs/reports/<TICKET>-plan.md`. Do not fetch Jira, Confluence, or MCP. Search only this open repo and stop at 5 matches. Do not ask for this repo's path. If one fact would change behaviour / API / data / permissions / security: ask that one question, stop, and write the plan only after the answer. Do not re-fetch and do not re-explore. A key or URL alone still fetches Jira first. `/cross-repo-ticket` stays two turns.
 
 **Fresh chat vs tokens:** Long threads re-send history every turn (large `input_tokens`). Prefer: finish analyze → plan file saved → **new chat** → `/generate-code` reads `docs/reports/<TICKET>-plan.md` only. Do **not** re-run full Jira/repo exploration when that file exists.
 
@@ -243,7 +146,7 @@ Change this list now. After **yes**, I do only the â€œWill applyâ€ rows
 **Wrong:** reply "N/A" or "run `/generate-e2e-tests`" before opening `{{MANIFEST_FILE}}`.  
 **Wrong:** rewrite production so a new test passes.  
 **Wrong:** `/address-review` â†’ classify and start editing in the same turn.  
-**Wrong:** `/analyze-ticket` or `/cross-repo-ticket` â†’ Scope contract + implementation plan in the first response.  
+**Wrong:** `/analyze-ticket` prints the plan in the same reply as an unanswered question. **Wrong:** `/cross-repo-ticket` puts the per-repo plan in the first response.  
 **Wrong:** `/cross-repo-ticket` edits a file in any open folder, or plans paths for a repo that is not in the workspace.  
 **Wrong:** `/analyze-ticket` runs `/cross-repo-ticket` on its own, or plans files in a repo that is not cloned.  
 **Wrong:** suggest a next command after a **failed** gate, a **Ready: No**, or a turn that stopped for approval.  

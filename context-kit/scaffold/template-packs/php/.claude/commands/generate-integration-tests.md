@@ -1,0 +1,5 @@
+# generate-integration-tests — {{REPO_NAME}}
+
+Follow [`.cursor/commands/generate-integration-tests.md`](../../.cursor/commands/generate-integration-tests.md).
+
+Backend repo only. No React, MSW, or Storybook steps.

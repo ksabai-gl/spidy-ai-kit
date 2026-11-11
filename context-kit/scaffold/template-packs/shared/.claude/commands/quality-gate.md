@@ -10,4 +10,4 @@
 
 If anything fails: show the table + proposed fixes → **stop**. **Fix** only after **yes / apply / go**. **Continue despite fail** only if they say so **explicitly** (“continue anyway”). `yes` alone = fix, not waive. Do not invent Prettier, `sonar-scanner`, or Veracode. Audit timeout = skipped, not fail.
 
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md)
+**Before you act:** Follow this command file. Open [docs/command-rules.md](../../docs/command-rules.md) only if a rule here is unclear.

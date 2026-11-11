@@ -7,7 +7,7 @@ description: 'Two-turn SDR; always save docs/architecture/<TICKET>-sdr.md and .p
 
 Produce a **Solution Design Record (SDR)**. **No production code.** Architecture + design doc only.
 
-Follow [`docs/command-rules.md`](../../docs/command-rules.md) -> **Output style** and **Slash command discipline**.
+Follow this command file. Open [`docs/command-rules.md`](../../docs/command-rules.md) only if a rule here is unclear.
 
 **Template:** [docs/architecture/sdr.template.md](../../docs/architecture/sdr.template.md) - section order: TOC, Agenda, Goal, Overview, Open Questions, NFRs, C4 diagrams, Dependencies, Database, Interaction Patterns (journeys, sequences, APIs, privacy, analytics, data mgmt, test strategy, cloud).
 
@@ -116,21 +116,9 @@ Steps:
 
 Print **Benchmark** last (rule **0.H**).
 
-```
-## Benchmark - /create-sdr [Turn N]
-| Metric | Value |
-|--------|-------|
-| Files read | |
-| Files changed | |
-| Searches run | |
-| Started | yyyy-MM-dd HH:mm:ss |
-| Ended | yyyy-MM-dd HH:mm:ss |
-| Duration | Xm Ys (e.g. 0m 12s — never <1m) |
-| Model / mode | <from summarize / picker — never Agent> |
-| Tokens (input) | <n from summarize --latest> |
-| Tokens (output) | <n from summarize --latest> |
-| Tokens (this command) | <n from summarize --latest> |
-```
+## Benchmark
+
+Run `node .cursor/hooks/token-usage-summarize.mjs --command /create-sdr --latest`. Paste only the rows it prints. If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers.
 
 ## Inputs
 
@@ -138,4 +126,3 @@ Print **Benchmark** last (rule **0.H**).
 
 <!-- paste below -->
 
-Before Tokens rows: run `node .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest` in Shell. Paste Model (if printed) + Tokens (input/output/this command). Duration must be exact `Xm Ys` (never `<1m`). Model must be the real id/picker name (never `Agent`). No chat total in Benchmark. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.
