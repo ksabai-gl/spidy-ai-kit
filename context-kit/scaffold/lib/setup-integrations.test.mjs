@@ -10,7 +10,7 @@ import {
   shouldWriteGithubMcp,
   usesRest,
   usesMcp,
-} from './integration-lib.mjs';
+} from '../template-packs/shared/tools/ai-kit/integration-lib.mjs';
 
 test('parseTransport accepts rest mcp both', () => {
   assert.equal(parseTransport('REST'), 'rest');

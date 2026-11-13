@@ -1,9 +1,16 @@
 # Setup integrations (Jira / Confluence / Bitbucket / GitHub)
 
+**Source of truth:** `context-kit/scaffold/template-packs/shared/tools/ai-kit/`.  
+Scripts in this folder are **thin forwarders** so the ai-kit clone path still works.
+
 One interactive script stores **PATs on your machine** and records **REST vs MCP** per service. Slash commands follow that config.
 
 ```powershell
 cd C:\aiCk
+# Preferred in product repos (after scaffold):
+node tools/ai-kit/setup-integrations.mjs --all --interactive --verify
+
+# Equivalent in the ai-kit clone (forwards to tools/ai-kit):
 node context-kit/scripts/setup-integrations.mjs --all --interactive --verify
 ```
 
@@ -37,7 +44,7 @@ Pressing Enter on **`both`** does not enable MCP on Server/DC; verify **200 OK**
 
 | Service | REST (scripts) | MCP |
 |---------|----------------|-----|
-| Jira | `tools/ai-kit/fetch-jira-issue.mjs` in product repos; `context-kit/scripts/` in ai-kit clone | Atlassian Rovo |
+| Jira | `tools/ai-kit/fetch-jira-issue.mjs` in product repos; `context-kit/scripts/` forwards in ai-kit clone | Atlassian Rovo |
 | Confluence | `fetch-confluence-page.mjs` | Atlassian Rovo |
 | Bitbucket Server | `run-create-pr.mjs`, `fetch-bitbucket-pr.mjs` | Not available — forced `rest` |
 | GitHub | env / `gh` | GitHub MCP when transport allows |
@@ -48,34 +55,15 @@ Scaffolded repos: [integrations-transport.md](../scaffold/template-packs/shared/
 
 ```powershell
 node context-kit/scripts/setup-integrations.mjs --all --verify `
-  --jira-transport both --confluence-transport both --bitbucket-transport rest --github-transport both `
-  --bitbucket-host https://bb.example.net `
-  --bitbucket-token $env:BITBUCKET_TOKEN `
-  --jira-host https://yoursite.atlassian.net `
-  --jira-email you@company.com `
-  --jira-token $env:JIRA_TOKEN `
-  --confluence-host https://confluence.example.net `
-  --github-token $env:GITHUB_TOKEN
+  # (forwards to tools/ai-kit — same behavior)
 ```
 
-Then:
+## Gitignore helper
 
 ```powershell
-. $HOME\.ai-kit\load-integrations.ps1
+node context-kit/scripts/ensure-integration-gitignore.mjs --repo C:\your\app-repo
 ```
 
-Restart Cursor after MCP changes.
+## Phase A note
 
-## Safety
-
-- PATs belong in **`~/.ai-kit/`** and user **`~/.cursor/mcp.json`** (outside git).
-- **`setup-integrations.mjs`** appends ignore patterns to the **current repo’s `.gitignore`** so accidental copies (e.g. `integrations.env` in the project root) are not committed. Bitbucket uses the same `.gitignore` as git.
-- Run manually in any product repo:
-
-  ```powershell
-  node path/to/context-kit/scripts/ensure-integration-gitignore.mjs --repo C:\your\app-repo
-  ```
-
-- Skip auto-update: `setup-integrations.mjs --no-gitignore`
-- Do not put `BITBUCKET_TOKEN` into the Atlassian MCP block.
-- Prefer `--interactive` so PATs are not passed on the command line.
+Do not reintroduce full script copies under `context-kit/scripts/`. Edit only `scaffold/template-packs/shared/tools/ai-kit/`. Golden hashes: `scaffold/lib/tools-ai-kit-golden-hashes.json` (enforced by `scaffold/lib/tools-ai-kit-golden.test.mjs`).
