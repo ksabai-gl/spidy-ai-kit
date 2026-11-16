@@ -29,17 +29,91 @@ function readPackExcludes(scaffoldRoot, packId) {
   );
 }
 
-/** Merge shared + pack templates; pack overrides shared on same relative path */
+/** Optional pack-meta.json: fragment family + stack-only template vars. */
+export function readPackMeta(scaffoldRoot, packId) {
+  const file = path.join(scaffoldRoot, 'template-packs', packId, 'pack-meta.json');
+  if (!fs.existsSync(file)) return null;
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+/**
+ * Map a file under fragments/<id>/{cursor|claude|github}/ to the target relative path
+ * written into a product repo. `.tpl` suffixes are stripped (content still rendered).
+ */
+function fragmentTargetPath(relFromFragmentRoot) {
+  const norm = relFromFragmentRoot.replace(/\\/g, '/');
+  if (norm === 'README.md' || norm.endsWith('/README.md')) return null;
+
+  let toolDir = null;
+  let rest = null;
+  if (norm.startsWith('cursor/')) {
+    toolDir = '.cursor/commands';
+    rest = norm.slice('cursor/'.length);
+  } else if (norm.startsWith('claude/')) {
+    toolDir = '.claude/commands';
+    rest = norm.slice('claude/'.length);
+  } else if (norm.startsWith('github/')) {
+    toolDir = '.github/prompts';
+    rest = norm.slice('github/'.length);
+  } else {
+    return null;
+  }
+
+  if (rest.endsWith('.md.tpl')) rest = rest.slice(0, -'.tpl'.length);
+  else if (rest.endsWith('.prompt.md.tpl')) rest = rest.slice(0, -'.tpl'.length);
+
+  return `${toolDir}/${rest}`;
+}
+
+/** Overlay fragment files into the merge map (pack overrides win later). */
+function walkFragmentFiles(scaffoldRoot, fragmentId, result) {
+  const root = path.join(scaffoldRoot, 'fragments', fragmentId);
+  if (!fs.existsSync(root)) {
+    throw new Error(`Pack requests fragments "${fragmentId}" but ${root} is missing`);
+  }
+  const discovered = new Map();
+  walkDir(root, root, discovered);
+  for (const [rel, full] of discovered.entries()) {
+    const target = fragmentTargetPath(rel);
+    if (!target) continue;
+    result.set(target, full);
+  }
+}
+
+/**
+ * Merge shared + optional fragments + pack templates; pack overrides on same relative path.
+ * Drop pack-exclude.txt and pack-meta.json from emit.
+ */
 export function listPackFiles(scaffoldRoot, packId) {
   const result = new Map();
   const shared = path.join(scaffoldRoot, 'template-packs', 'shared');
   const pack = path.join(scaffoldRoot, 'template-packs', packId);
   walkDir(shared, shared, result);
+
+  const meta = readPackMeta(scaffoldRoot, packId);
+  if (meta?.fragments) walkFragmentFiles(scaffoldRoot, meta.fragments, result);
+
   walkDir(pack, pack, result);
 
   for (const excluded of readPackExcludes(scaffoldRoot, packId)) result.delete(excluded);
   result.delete('pack-exclude.txt');
+  result.delete('pack-meta.json');
   return result;
+}
+
+/**
+ * Profile template vars plus pack-meta stack blurbs.
+ * Meta values may themselves contain {{MANIFEST_FILE}} etc. — expand those first.
+ */
+export function buildPackTemplateVars(scaffoldRoot, profile) {
+  const profileVars = buildTemplateVars(profile);
+  const meta = readPackMeta(scaffoldRoot, profile.templatePack);
+  if (!meta?.vars) return profileVars;
+  const expanded = {};
+  for (const [key, value] of Object.entries(meta.vars)) {
+    expanded[key] = renderTemplate(String(value ?? ''), profileVars);
+  }
+  return { ...profileVars, ...expanded };
 }
 
 /**
@@ -479,7 +553,7 @@ export function planGeneration(scaffoldRoot, profile) {
     files.set(target, src);
   }
   const plan = [...files.keys()].map((target) => ({ target, action: 'create' }));
-  return { packId, plan, vars: buildTemplateVars(profile), files };
+  return { packId, plan, vars: buildPackTemplateVars(scaffoldRoot, profile), files };
 }
 
 export function formatProfileYaml(profile) {

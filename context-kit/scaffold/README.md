@@ -151,11 +151,14 @@ context-kit/scaffold/
     generate.mjs
     apply.mjs
     validate-kit.mjs
+  fragments/
+    backend/                   # Shared Cursor/Claude/Copilot commands for short backend packs
   skills/                      # verify-ui, tanstack-query/router/integration-best-practices, i18n-extraction
   template-packs/
     shared/                    # All repos
     spa-vitest-playwright/     # E2e extras
     dc-vitest/
+    dotnet/ go/ php/ ...       # pack-meta.json + deltas; commands from fragments/backend
     ...
 ```
 

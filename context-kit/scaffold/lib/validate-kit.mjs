@@ -16,7 +16,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { listPackFiles, listSkillFiles, renderTemplate, buildTemplateVars, KNOWN_SKILLS } from './generate.mjs';
+import {
+  listPackFiles,
+  listSkillFiles,
+  renderTemplate,
+  buildPackTemplateVars,
+  readPackMeta,
+  KNOWN_SKILLS,
+} from './generate.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCAFFOLD_ROOT = path.dirname(__dirname);
@@ -158,6 +165,9 @@ function checkMirroredSkills(packId, files) {
   }
   const failures = [];
   for (const [id, has] of Object.entries(bySkill)) {
+    // Shared Copilot instruction files (e.g. components.instructions.md) are not skills.
+    // Only enforce the Cursor/Claude/Copilot trio when a real skill folder or Cursor rule is present.
+    if (!has.claude && !has.cursor) continue;
     const missing = ['claude', 'cursor', 'copilot'].filter((k) => !has[k]);
     if (missing.length) failures.push(`${packId}: skill "${id}" missing from ${missing.join(', ')}`);
   }
@@ -171,7 +181,17 @@ function main() {
 
   for (const packId of packs) {
     const profile = syntheticProfile(packId);
-    const vars = buildTemplateVars(profile);
+    const meta = readPackMeta(SCAFFOLD_ROOT, packId);
+    if (meta?.fragments) {
+      const fragRoot = path.join(SCAFFOLD_ROOT, 'fragments', meta.fragments);
+      if (!fs.existsSync(fragRoot)) {
+        allFailures.push(`${packId}: pack-meta fragments "${meta.fragments}" missing at ${fragRoot}`);
+        summary.push({ packId, fileCount: 0, failures: 1 });
+        continue;
+      }
+    }
+
+    const vars = buildPackTemplateVars(SCAFFOLD_ROOT, profile);
     const files = listPackFiles(SCAFFOLD_ROOT, packId);
     for (const [target, src] of listSkillFiles(SCAFFOLD_ROOT, profile.suggestedSkills)) {
       files.set(target, src);

@@ -1,0 +1,9 @@
+{
+  "fragments": "backend",
+  "vars": {
+    "BACKEND_LABEL": "go",
+    "BACKEND_SCOPE_LINE": "Go packages (`*.go`) in this module. Not a `src/components` tree.",
+    "UNIT_TEST_INTRO": "Run `{{UNIT_TEST_CMD}}`. Do not add Node tooling.",
+    "COPILOT_STACK_LABEL": "go"
+  }
+}

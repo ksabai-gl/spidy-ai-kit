@@ -1,0 +1,9 @@
+{
+  "fragments": "backend",
+  "vars": {
+    "BACKEND_LABEL": "dotnet",
+    "BACKEND_SCOPE_LINE": "the C# project in `{{MANIFEST_FILE}}`. Controllers, services, and repositories. Not a React tree.",
+    "UNIT_TEST_INTRO": "Run `{{UNIT_TEST_CMD}}`. Do not add a frontend test project.",
+    "COPILOT_STACK_LABEL": "dotnet"
+  }
+}
