@@ -1,0 +1,10 @@
+---
+description: Saved ticket plans. Follow the plan. Do not re-fetch Jira.
+globs: docs/reports/**/*-plan.md
+alwaysApply: false
+---
+
+# Ticket plan — {{REPO_NAME}}
+
+Follow the plan in this file. Do not re-fetch Jira. Do not add files the plan did not name.
+Claude Code uses `.claude/skills/ticket/SKILL.md` and `.claude/commands/`.

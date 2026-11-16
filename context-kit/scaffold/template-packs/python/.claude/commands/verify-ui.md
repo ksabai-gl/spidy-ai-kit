@@ -1,5 +1,9 @@
-# verify-ui — {{REPO_NAME}}
+---
+description: Verify UI
+---
 
-Follow [`.cursor/commands/verify-ui.md`](../../.cursor/commands/verify-ui.md).
+# Verify UI — {{REPO_NAME}}
 
-Backend repo only. No React, MSW, or Storybook steps.
+**N/A.** This is a **{{REPO_TYPE}}** with no UI. Do not start a dev server, browser, or Storybook.
+
+Cite `{{MANIFEST_FILE}}`, then stop. A live UI check belongs to the SPA repo.

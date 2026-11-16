@@ -1,5 +1,11 @@
-# generate-integration-tests — {{REPO_NAME}}
+---
+description: Generate integration tests
+---
 
-Follow [`.cursor/commands/generate-integration-tests.md`](../../.cursor/commands/generate-integration-tests.md).
+# Generate integration tests — {{REPO_NAME}}
 
-Backend repo only. No React, MSW, or Storybook steps.
+No separate integration runner in this pack.
+
+If the plan named a test against a real dependency, put it next to the existing tests and run `{{UNIT_TEST_CMD}}`.
+
+Do not add MSW, React Testing Library, or a browser. Do not change production code to make a test pass. Preview, then wait for yes.

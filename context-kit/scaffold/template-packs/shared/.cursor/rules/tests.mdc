@@ -1,0 +1,9 @@
+---
+description: Test and spec files. Follow the Claude skill.
+globs: "**/*.{test,spec}.{ts,tsx,js,jsx}"
+alwaysApply: false
+---
+
+# Tests — {{REPO_NAME}}
+
+Follow `.claude/skills/tests/SKILL.md`. Import from **{{TEST_IMPORT}}**. Do not change production code to make a test pass.

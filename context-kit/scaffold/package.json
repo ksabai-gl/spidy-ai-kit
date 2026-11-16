@@ -10,7 +10,7 @@
   "scripts": {
     "scaffold": "node ./scaffold-ai-context.mjs",
     "validate": "node ./lib/validate-kit.mjs",
-    "test": "node --test --test-concurrency=1 template-packs/shared/.cursor/hooks/token-usage-before-prompt.test.mjs template-packs/shared/.cursor/scripts/terminal-scripts.test.mjs"
+    "test": "node --test --test-concurrency=1 lib/detect-profile.test.mjs template-packs/shared/.cursor/hooks/token-usage-before-prompt.test.mjs template-packs/shared/.cursor/scripts/terminal-scripts.test.mjs"
   },
   "engines": {
     "node": ">=18"

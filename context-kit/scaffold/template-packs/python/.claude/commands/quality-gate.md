@@ -1,5 +1,11 @@
-# quality-gate — {{REPO_NAME}}
+---
+description: Quality gate
+---
 
-Follow [`.cursor/commands/quality-gate.md`](../../.cursor/commands/quality-gate.md).
+# Quality gate — {{REPO_NAME}}
 
-Backend repo only. No React, MSW, or Storybook steps.
+Run only checks for files in `git diff --name-only {{PR_BASE}}...HEAD`. Do not fix files outside the diff.
+
+{{QUALITY_GATE_CHECKLIST}}
+
+One pass/fail table. No browser and no Storybook.

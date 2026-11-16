@@ -2,12 +2,15 @@
 
 @AGENTS.md
 
-Engineering context lives in **`AGENTS.md`** — do not duplicate here.
+Setup for **Claude Code CLI** (`claude` in the terminal) and the **Claude Code extension** in the IDE. Both read this file.
 
-Slash commands: [`.claude/commands/`](.claude/commands/) (mirrors Cursor). Copilot: [`.github/prompts/`](.github/prompts/).
+| File | What it is |
+|---|---|
+| `CLAUDE.md` | These rules. `@AGENTS.md` is included. |
+| `.claude/settings.json` | Hooks for both the CLI and the IDE extension. |
+| `.claude/commands/` | Slash commands. This is the procedure. |
+| `.claude/skills/` | Loaded only when the task matches, same role as Cursor rules and Copilot instructions. |
 
-Every command: [docs/command-rules.md](docs/command-rules.md) — analyze first; no invented files; no N/A without evidence; **human approval before create / edit**.
+Do not open `.cursor/` or `.github/prompts/`. Do not open `docs/` or other markdown unless the ticket names that file.
 
-- **Testing:** [docs/testing.md](docs/testing.md)
-- **Validation gate:** [docs/testing/validation-gate.md](docs/testing/validation-gate.md)
-- **Quality report:** [docs/testing/quality-report.md](docs/testing/quality-report.md)
+A pasted headline and description is the ticket. Use the `ticket` skill, or `/analyze-ticket`.
