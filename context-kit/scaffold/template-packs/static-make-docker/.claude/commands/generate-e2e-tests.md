@@ -1,5 +1,13 @@
+---
+description: Generate e2e tests
+---
+
 # Generate e2e tests — {{REPO_NAME}}
 
-**Follow** [`.cursor/commands/generate-e2e-tests.md`](../../.cursor/commands/generate-e2e-tests.md).
+**N/A here** — no Playwright, Cypress, or Selenium in this repo.
 
-**N/A here** — manual browser verify only unless a runner exists (cite evidence).
+**Before you act:** Search for `playwright.config.*`, `cypress.config.*`, or e2e folders.
+If none exist, **stop** with evidence. Do **not** invent a browser runner.
+
+For admin UI changes, use **manual browser verify** after `{{BUNDLE_CMD}}` and `{{DOCKER_UP_CMD}}`.
+Full journey e2e belongs in the **host SPA** if one exists.

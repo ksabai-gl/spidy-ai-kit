@@ -1,8 +1,127 @@
-# Create SDR — {{REPO_NAME}}
+---
+description: Create SDR â€”
+---
 
-Follow [`.cursor/commands/create-sdr.md`](../../.cursor/commands/create-sdr.md). Open [`docs/command-rules.md`](../../docs/command-rules.md) only if a rule here is unclear.
+# Create SDR â€” {{REPO_NAME}}
 
-- **Turn 1:** ticket + repos analyzed + what exists today + gaps. Tables only. Stop.
-- **Turn 2:** full SDR from [docs/architecture/sdr.template.md](../../docs/architecture/sdr.template.md) after **yes**. **Always save** `docs/architecture/<TICKET>-sdr.md` and generate `.pdf` via `node .cursor/scripts/md-to-pdf.mjs`. No product code.
-- Analyze this repo and any **open** linked workspace roots; cite paths; do not invent.
-- Mermaid for architecture + sequence diagrams grounded in real call paths when found.
+Produce a **Solution Design Record (SDR)**. **No production code.** Architecture + design doc only.
+
+Follow this command file. Open [`docs/command-rules.md`](../../docs/command-rules.md) only if a rule here is unclear.
+
+**Template:** [docs/architecture/sdr.template.md](../../docs/architecture/sdr.template.md) — section order: TOC, Agenda, Goal, Overview, Open Questions, NFRs, C4 diagrams, Dependencies, Database, Interaction Patterns (journeys, sequences, APIs, privacy, analytics, data mgmt, test strategy, cloud).
+
+**Two turns.** Turn 1 = codebase + ticket reading only. Turn 2 = full SDR after **yes**. Never both in one turn. Never write product code.
+
+## When to use
+
+- New capability / PRD / epic needs an architecture write-up before `/generate-code`
+- Multi-service change where Ingredients, C4, DB, and APIs must be agreed
+- After `/analyze-ticket` or `/cross-repo-ticket` when design sign-off is required
+
+**Do not use** for a tiny bugfix with no architecture change â€” use `/analyze-ticket` only.
+
+## Analyze first (mandatory)
+
+Before Turn 1 output, inspect **real codebases** in this workspace:
+
+1. Read root `AGENTS.md`, `{{MANIFEST_FILE}}`, folder layout for **this** repo.
+2. Search routes, components, BFF/API clients, hooks, services, migrations, tests related to the ticket/PRD.
+3. If other folders are **open** (SPA / BFF / monolith / libs), analyze those too â€” cite which root each finding came from.
+4. Use **{{REFERENCE_REPO}}** only as a *pattern* reference â€” never copy its feature facts as if they exist here.
+5. Every concrete name (service, table, path, endpoint) needs evidence: cite `path` / symbol, or mark `[INFERRED â€” CONFIRM]`.
+
+**Do not invent** services, tables, columns, or APIs. Proposed-new items go under Ingredients / Open Questions as *proposed*, not as existing.
+
+## Turn 1 â€” Reading (chat only, then stop)
+
+Print **exactly these sections**, tables/bullets only:
+
+### 1. Ticket / PRD
+
+| Field | Value |
+|---|---|
+| Key | e.g. `ATS-123` |
+| Headline | one line |
+| Description says | 2â€“3 bullets |
+| PRD / Confluence | link or `not linked` |
+
+### 2. Repos analyzed
+
+| Repo | Role | Local status | Evidence paths (examples) |
+|---|---|---|---|
+| {{REPO_NAME}} | this checkout | open | `src/...` |
+| *(named remote)* | producer / consumer | open / on disk / not cloned | path or `folder not open` |
+
+Only name remotes cited in Jira / AGENTS / {{MANIFEST_FILE}}. Never invent.
+
+### 3. What exists today
+
+| Concern | Repo | File / symbol | How it works today |
+|---|---|---|---|
+| â€¦ | â€¦ | `path` | one line |
+
+If nothing matches: `none found` â€” one line why.
+
+### 4. Gaps for SDR
+
+| Gap | Blocker? | Need from you |
+|---|---|---|
+| â€¦ | yes / no | â€¦ |
+
+### 5. Confirm
+
+> Reply `yes` to produce the full SDR (Turn 2), or send corrections.
+
+Print **Benchmark** (footer) → **Stop.** Do not write the SDR body in the same reply.
+
+## Turn 2 â€” Full SDR (after `yes`)
+
+1. Emit the **full SDR markdown** in chat following [docs/architecture/sdr.template.md](../../docs/architecture/sdr.template.md) section order.
+2. Mermaid for C4/overview + sequence diagrams grounded in evidence from Turn 1.
+3. Fill governance checklists from evidence, or Unknown + question.
+4. End with:
+
+| Field | Value |
+|---|---|
+| Codebase evidence | repos + key paths searched |
+| Ready for architecture review | Yes / No + one-line reason |
+| Next | `/analyze-ticket` or `/cross-repo-ticket` or `/generate-code` (one only) |
+
+5. **Always save both files** under `docs/architecture/` (create the folder if missing):
+
+| File | Path |
+|------|------|
+| Markdown | `docs/architecture/<TICKET>-sdr.md` |
+| PDF | `docs/architecture/<TICKET>-sdr.pdf` |
+
+Steps:
+1. Write the **same** SDR body to `docs/architecture/<TICKET>-sdr.md` (no chat-only copy left unsaved).
+2. Generate PDF:
+   ```powershell
+   node .cursor/scripts/md-to-pdf.mjs docs/architecture/<TICKET>-sdr.md
+   ```
+   (uses `npx md-to-pdf` on demand). If PDF generation fails: keep the `.md`, report the error, and tell the user they can print the `.md` to PDF â€” do not invent a PDF.
+3. Chat one-liner: `Saved docs/architecture/<TICKET>-sdr.md` (+ `.pdf` if written).
+
+## Do not
+
+- Combine Turn 1 and Turn 2.
+- Invent files, repos, tables, or APIs.
+- Write product code or plan tests here.
+- Crawl Confluence spaces â€” use linked page or Jira text only (same as `/analyze-ticket`).
+- Skip saving the `.md` after Turn 2.
+
+## End every turn (required)
+
+Print **Benchmark** last (rule **0.H**).
+
+## Benchmark
+
+Run `node .cursor/hooks/token-usage-summarize.mjs --command /create-sdr --latest`. Paste only the rows it prints. If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers.
+
+## Inputs
+
+### Jira / PRD / notes
+
+<!-- paste below -->
+

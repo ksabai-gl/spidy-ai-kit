@@ -1,3 +1,7 @@
+---
+description: Fix terminal error
+---
+
 # Fix terminal error — {{REPO_NAME}}
 
 Fixes a **failure from the last terminal run** of `run-tests.mjs` or `run-quality-gate.mjs` — without the user re-pasting output, even in a fresh chat. Not a substitute for `/quality-gate` (that decides pass/fail); this command only reads what a prior run already recorded and proposes a fix.

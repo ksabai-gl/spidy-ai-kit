@@ -1,5 +1,11 @@
-# generate-unit-tests — {{REPO_NAME}}
+---
+description: Generate unit tests
+---
 
-Follow [`.cursor/commands/generate-unit-tests.md`](../../.cursor/commands/generate-unit-tests.md).
+# Generate unit tests — {{REPO_NAME}}
 
-Backend repo only. Do not use React, MSW, or Storybook steps.
+{{UNIT_TEST_INTRO}}
+
+Preview the test files → stop → write only after yes. Do not change production code to make a test pass.
+
+Tests for files in `git diff --name-only {{PR_BASE}}...HEAD` only. Read at most 5 production files.

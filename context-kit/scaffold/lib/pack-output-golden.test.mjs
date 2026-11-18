@@ -23,7 +23,7 @@ const UPDATE_GOLDEN =
   process.env.UPDATE_GOLDEN === '1' || process.argv.includes('--update-golden');
 
 function sha256(text) {
-  return crypto.createHash('sha256').update(text).digest('hex');
+  return crypto.createHash('sha256').update(String(text).replace(/\r\n/g, '\n')).digest('hex');
 }
 
 function renderedPackHashes(packId) {

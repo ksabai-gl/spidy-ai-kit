@@ -22,16 +22,17 @@ Bump the `version` in `context-kit/scaffold/package.json` and add a `CHANGELOG.m
 2. **Backend short packs use fragments.** `dotnet`, `go`, `php`, `python`, `node-service`, and
    `node-library` compose commands from `fragments/backend/` via `pack-meta.json`
    (`"fragments": "backend"`). Edit shared backend command text under `fragments/backend/`; put
-   stack-only blurbs    (`BACKEND_SCOPE_LINE`, `UNIT_TEST_INTRO`; override `BACKEND_LABEL` / `COPILOT_STACK_LABEL` only when
+   stack-only blurbs (`BACKEND_SCOPE_LINE`, `UNIT_TEST_INTRO`; override `BACKEND_LABEL` / `COPILOT_STACK_LABEL` only when
    they differ from the pack id) in that pack’s `pack-meta.json`. Do not copy the same Cursor/Claude/Copilot
    bodies into each pack.
    See `fragments/backend/README.md`.
 3. **Mirror across all three tools.** Every command needs `.cursor/commands/<name>.md`,
-   `.claude/commands/<name>.md`, and `.github/prompts/<name>.prompt.md` with equivalent content — the
-   `.prompt.md` file carries YAML frontmatter (`mode`, `description`); the other two do not. A mismatch
-   here (wrong filename in one of the three) silently orphans that tool's version — it will not override
-   the shared file and the tool will see stale/duplicate content. `npm run validate` (see below) catches
-   this. For backend short packs, the three tool mirrors live under `fragments/backend/{cursor,claude,github}/`.
+   `.claude/commands/<name>.md`, and `.github/prompts/<name>.prompt.md`.
+   Copilot's `.prompt.md` has YAML frontmatter (`mode`, `description`). Claude's command has
+   `description` frontmatter and the procedure, so the CLI and the IDE extension do not open
+   `.cursor/commands/`. Cursor's command file has no frontmatter. A wrong filename in one of the three
+   silently orphans that tool's version. `npm run validate` (see below) catches this. For backend short
+   packs, the three tool mirrors live under `fragments/backend/{cursor,claude,github}/`.
 4. **Use existing template variables** (`{{REPO_NAME}}`, `{{PR_BASE}}`, `{{MANIFEST_FILE}}`, …) from
    `lib/generate.mjs` → `buildTemplateVars()` (plus pack-meta vars via `buildPackTemplateVars()`). Do not
    invent a new `{{VAR}}` without registering it — an unregistered variable renders literally as
@@ -76,6 +77,9 @@ slash-command name normally would.
 5. A skill is generated (not just suggested) once its id is in `KNOWN_SKILLS` **and** a profile's
    `suggestedSkills` includes it — same "skip if it already exists" behavior as commands, no `--force`
    needed to add a new one later.
+6. The `ticket` skill applies to every stack, so it stays in `template-packs/shared`
+   (`.claude/skills/ticket/`, `.cursor/rules/ticket.mdc`, `.github/instructions/ticket.instructions.md`).
+   Do not move it into `scaffold/skills/`. That folder is only for skills a profile detects.
 
 ## Style
 

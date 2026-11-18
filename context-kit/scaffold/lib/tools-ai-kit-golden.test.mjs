@@ -31,7 +31,8 @@ const RUNTIME_SCRIPTS = [
 ];
 
 function sha256File(filePath) {
-  return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+  const text = fs.readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n');
+  return crypto.createHash('sha256').update(text).digest('hex');
 }
 
 test('tools/ai-kit SoT matches committed golden hashes (product output unchanged)', () => {
