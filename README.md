@@ -24,7 +24,8 @@ Then: fill `[CONFIRM]` in `AGENTS.md`, run bootstrap prompt, [checklist-new-repo
 |------|---------|
 | [context-kit/scaffold/](./context-kit/scaffold/) | Auto-detect stack + generate context |
 | [context-kit/prompts/](./context-kit/prompts/) | Bootstrap + update prompts |
-| [context-kit/templates/](./context-kit/templates/) | File templates |
+| [context-kit/scaffold/template-packs/](./context-kit/scaffold/template-packs/) | Scaffold template packs (SoT) |
+| [context-kit/_archive/templates/](./context-kit/_archive/templates/) | Archived legacy templates (unused) |
 | [ai-assisted-development-guide.md](./ai-assisted-development-guide.md) | Team usage guide |
 | [examples/](./examples/) | Org-specific reference (optional) |
 | [CONTRIBUTING.md](./CONTRIBUTING.md) | Versioning policy + how to add/change a template pack |

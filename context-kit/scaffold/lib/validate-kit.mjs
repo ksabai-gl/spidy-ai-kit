@@ -16,17 +16,32 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { listPackFiles, listSkillFiles, renderTemplate, buildTemplateVars, KNOWN_SKILLS } from './generate.mjs';
+import {
+  listPackFiles,
+  listSkillFiles,
+  renderTemplate,
+  buildPackTemplateVars,
+  KNOWN_SKILLS,
+} from './generate.mjs';
+import {
+  BACKEND_DRY_PACKS,
+  fixtureProfile,
+  isGeneratedPackFile,
+} from './pack-output-fixtures.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCAFFOLD_ROOT = path.dirname(__dirname);
 const PACKS_ROOT = path.join(SCAFFOLD_ROOT, 'template-packs');
 
 const PLACEHOLDER_RE = /\{\{[A-Z0-9_]+\}\}/g;
-const GENERATED_ONLY = (rel) => !(rel.endsWith('.pack.md') || rel === 'README.pack.md');
+
+/** Shared Copilot instruction files that are not three-tool skills. */
+const COPILOT_ONLY_INSTRUCTIONS = new Set(['api', 'components', 'hooks', 'stories', 'tests']);
 
 /** One synthetic profile per pack family — enough fields for buildTemplateVars() to render fully. */
 function syntheticProfile(packId) {
+  if (BACKEND_DRY_PACKS.includes(packId)) return fixtureProfile(packId);
+
   const isJvm = packId === 'java-junit';
   const isStatic = packId === 'static-make-docker';
   const e2eByPack = {
@@ -89,7 +104,7 @@ function listPacks() {
 function checkPlaceholders(packId, files, vars) {
   const failures = [];
   for (const [relTarget, srcPath] of files.entries()) {
-    if (!GENERATED_ONLY(relTarget)) continue;
+    if (!isGeneratedPackFile(relTarget)) continue;
     const raw = fs.readFileSync(srcPath, 'utf8');
     const rendered = renderTemplate(raw, vars);
     const leftover = rendered.match(PLACEHOLDER_RE);
@@ -120,7 +135,7 @@ function checkMirroredCommands(packId, files) {
     '.github/prompts': new Set(),
   };
   for (const relTarget of files.keys()) {
-    if (!GENERATED_ONLY(relTarget)) continue;
+    if (!isGeneratedPackFile(relTarget)) continue;
     const norm = relTarget.replace(/\\/g, '/');
     for (const dir of Object.keys(dirs)) {
       if (norm.startsWith(`${dir}/`)) {
@@ -158,6 +173,8 @@ function checkMirroredSkills(packId, files) {
   }
   const failures = [];
   for (const [id, has] of Object.entries(bySkill)) {
+    // Shared Copilot-only instruction files are not skills — skip by allowlist.
+    if (COPILOT_ONLY_INSTRUCTIONS.has(id)) continue;
     const missing = ['claude', 'cursor', 'copilot'].filter((k) => !has[k]);
     if (missing.length) failures.push(`${packId}: skill "${id}" missing from ${missing.join(', ')}`);
   }
@@ -171,10 +188,18 @@ function main() {
 
   for (const packId of packs) {
     const profile = syntheticProfile(packId);
-    const vars = buildTemplateVars(profile);
-    const files = listPackFiles(SCAFFOLD_ROOT, packId);
-    for (const [target, src] of listSkillFiles(SCAFFOLD_ROOT, profile.suggestedSkills)) {
-      files.set(target, src);
+    let vars;
+    let files;
+    try {
+      vars = buildPackTemplateVars(SCAFFOLD_ROOT, profile);
+      files = listPackFiles(SCAFFOLD_ROOT, packId);
+      for (const [target, src] of listSkillFiles(SCAFFOLD_ROOT, profile.suggestedSkills)) {
+        files.set(target, src);
+      }
+    } catch (err) {
+      allFailures.push(`${packId}: ${err.message}`);
+      summary.push({ packId, fileCount: 0, failures: 1 });
+      continue;
     }
 
     const placeholderFailures = checkPlaceholders(packId, files, vars);
@@ -182,7 +207,11 @@ function main() {
     const skillFailures = checkMirroredSkills(packId, files);
     const failures = [...placeholderFailures, ...mirrorFailures, ...skillFailures];
 
-    summary.push({ packId, fileCount: [...files.keys()].filter(GENERATED_ONLY).length, failures: failures.length });
+    summary.push({
+      packId,
+      fileCount: [...files.keys()].filter(isGeneratedPackFile).length,
+      failures: failures.length,
+    });
     allFailures.push(...failures);
   }
 

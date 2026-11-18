@@ -5,14 +5,31 @@ All notable changes to this kit are recorded here. Versions track the scaffold t
 
 ## [Unreleased]
 
+## [1.3.0]
+
 ### Changed
 
+- **Backend short packs are DRY via `fragments/backend/`.** `dotnet`, `go`, `php`, `python`,
+  `node-service`, and `node-library` no longer ship duplicate Cursor/Claude/Copilot command bodies.
+  `listPackFiles` composes `shared` → `fragments/<id>` → pack overrides; `AGENTS.md` and
+  `pack-exclude.txt` for those packs come from `fragments/backend/`; stack blurbs live in
+  `pack-meta.json`. `BACKEND_LABEL` and `COPILOT_STACK_LABEL` default to the pack id when omitted.
+  Scaffolded product output is unchanged (guarded by `lib/pack-output-golden.test.mjs`).
+- **`validate-kit` skill mirror check** skips only the allowlisted Copilot-only instruction ids
+  `api`, `components`, `hooks`, `stories`, and `tests`. Every other skill id must have all three
+  tool files (Claude / Cursor / Copilot).
+- **`pack-meta.json` errors fail validate.** Invalid JSON, a `vars` key that clashes with a profile
+  template var, or a missing `fragments/<id>` directory are reported as `npm run validate` failures.
+- **Phase A (DRY): integration scripts SoT is `tools/ai-kit/` only.** `context-kit/scripts/*.mjs` are thin forwarders/re-exports so ai-kit clone paths still work. Legacy `context-kit/templates/` moved to `context-kit/_archive/templates/` (unused by scaffold). Golden hashes + tests guard that scaffolded `tools/ai-kit` bytes stay unchanged (`lib/tools-ai-kit-golden.test.mjs`).
 - **`docs/command-rules.md` slimmed (~half the tokens).** Same policy: scope 0.A–0.H, preview gate, next-step chain, slash-command discipline. Long Wrong/Right catalog moved to `docs/examples/good-vs-bad.md`. Benchmark kept as one short table (command footers still have the full paste steps). Commands still follow this file.
 - Generated `/create-pr` and `/create-sdr` packs no longer hardcode an iCIMS Bitbucket host or Confluence page. Host comes from `git remote` or `BITBUCKET_HOST`. Org names stay in `examples/icims/`.
 
 ### Added
 
-- **Claude Code CLI and the IDE extension use the same procedures as Cursor.** `.claude/commands/` holds the steps, with a `description` frontmatter. The `ticket` skill ships from the shared pack for every stack. Cursor and Copilot keep their own copies. Do not point Claude at `.cursor/commands/`.
+- **`npm run golden:update`** in `context-kit/scaffold` refreshes `lib/pack-output-golden-hashes.json`
+  after an intentional emit change (`node lib/pack-output-golden.test.mjs --update-golden`; works on
+  Windows cmd and PowerShell).
+- **Claude Code CLI and the IDE extension use the same procedures as Cursor.** `.claude/commands/` holds the steps, with a `description` frontmatter. The `ticket` skill ships from the shared pack for every stack. Backend short packs keep that procedure in `fragments/backend/claude/`, with `{{BACKEND_LABEL}}` and `{{BACKEND_SCOPE_LINE}}` for the stack line. Do not point Claude at `.cursor/commands/`.
 - **Detection tests** lock the stack choice: a React repo stays Node, a Java repo stays Java, PHP is selected only when `composer.json` is the stack, and Python or Databricks uses `python-pytest` and asks when Node is also present.
 - **`/commit` prechecks before the file list.** Calling `/commit` runs lint, `format:check` / `prettier:check`, and `typecheck` / `type-check` / `check-types` from `package.json`, then lists Will commit and Will leave out. Nothing is committed until `/commit yes`. A failed check does not commit. If lint, format, or typecheck is missing, the output prints a copy-paste install command (`npm install -D eslint prettier` or `npm install -D typescript`, or the yarn/pnpm form) and the user can run it or skip. The kit does not install them.
 - **`/setup-context` / `/sync-context` / `/sync-context-all` are scripts.** Bare command prints the copy-paste line. `yes` runs it. No model unless `address` after a failure. `/setup-context` lists child repos under the root and installs only repos with no kit. `/sync-context` refreshes **one** repo. `/sync-context-all` refreshes every child that already has kit. None overwrite `AGENTS.md`.

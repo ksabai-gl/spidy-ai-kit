@@ -608,7 +608,7 @@ To **bootstrap a new repo** or **update** existing AI context, use the shared ki
 | Bootstrap prompt (library) | `ai-kit/context-kit/prompts/bootstrap-new-dc-repo.md` |
 | Bootstrap prompt (SPA) | `ai-kit/context-kit/prompts/bootstrap-new-spa-repo.md` |
 | Update prompt | `ai-kit/context-kit/prompts/update-existing-context.md` |
-| Templates | `ai-kit/context-kit/templates/` |
+| Template packs (SoT) | `ai-kit/context-kit/scaffold/template-packs/` |
 | New repo checklist | `ai-kit/context-kit/checklist-new-repo.md` |
 
 **Full command set:** copy from a **similar reference repo in your org** (see `ai-kit/examples/`).

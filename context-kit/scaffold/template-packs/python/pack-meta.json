@@ -1,0 +1,7 @@
+{
+  "fragments": "backend",
+  "vars": {
+    "BACKEND_SCOPE_LINE": "Python modules next to `{{MANIFEST_FILE}}` (`src/` or the app package). Not a React tree.",
+    "UNIT_TEST_INTRO": "Run `{{UNIT_TEST_CMD}}`. Do not add Jest, Vitest, or `package.json`."
+  }
+}

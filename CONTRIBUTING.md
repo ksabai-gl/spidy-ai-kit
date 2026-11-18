@@ -19,28 +19,43 @@ Bump the `version` in `context-kit/scaffold/package.json` and add a `CHANGELOG.m
    Only add a pack-specific override when the content genuinely differs — see
    `template-packs/java-junit/.cursor/commands/quality-gate.md` for an example override, and
    `template-packs/dc-vitest/.cursor/commands/generate-e2e-tests.md` for an example N/A override.
-2. **Mirror across all three tools.** Every command needs `.cursor/commands/<name>.md`,
-   `.claude/commands/<name>.md`, and `.github/prompts/<name>.prompt.md` with the same procedure.
+2. **Backend short packs use fragments.** `dotnet`, `go`, `php`, `python`, `node-service`, and
+   `node-library` compose commands from `fragments/backend/` via `pack-meta.json`
+   (`"fragments": "backend"`). Edit shared backend command text under `fragments/backend/`; put
+   stack-only blurbs (`BACKEND_SCOPE_LINE`, `UNIT_TEST_INTRO`; override `BACKEND_LABEL` / `COPILOT_STACK_LABEL` only when
+   they differ from the pack id) in that pack’s `pack-meta.json`. Do not copy the same Cursor/Claude/Copilot
+   bodies into each pack.
+   See `fragments/backend/README.md`.
+3. **Mirror across all three tools.** Every command needs `.cursor/commands/<name>.md`,
+   `.claude/commands/<name>.md`, and `.github/prompts/<name>.prompt.md`.
    Copilot's `.prompt.md` has YAML frontmatter (`mode`, `description`). Claude's command has
-   `description` frontmatter so the CLI and the IDE extension load it. Cursor's command file has no
-   frontmatter. Do not replace a Claude command with a pointer to `.cursor/commands/`. A wrong filename
-   in one of the three silently orphans that tool's version. `npm run validate` (see below) catches this.
-3. **Use existing template variables** (`{{REPO_NAME}}`, `{{PR_BASE}}`, `{{MANIFEST_FILE}}`, …) from
-   `lib/generate.mjs` → `buildTemplateVars()`. Do not invent a new `{{VAR}}` without adding it there — an
-   unregistered variable renders literally as `{{VAR}}` in the generated file and fails validation.
-4. **`pack-exclude.txt`** removes a shared file from a pack (one relative path per line) — use it for docs
-   that don't apply (e.g. a JVM repo doesn't need `docs/testing/vitest.md`).
-5. **Register the command** in that pack's `AGENTS.md` slash-command table (or `shared/AGENTS.md` if the
-   pack inherits it), in `docs/command-rules.md`'s next-step chain and benchmark-minimums table, and in
-   `help.md` / `help.prompt.md`'s printed command list.
-6. **Run the validator** before opening a PR:
+   `description` frontmatter and the procedure, so the CLI and the IDE extension do not open
+   `.cursor/commands/`. Cursor's command file has no frontmatter. A wrong filename in one of the three
+   silently orphans that tool's version. `npm run validate` (see below) catches this. For backend short
+   packs, the three tool mirrors live under `fragments/backend/{cursor,claude,github}/`.
+4. **Use existing template variables** (`{{REPO_NAME}}`, `{{PR_BASE}}`, `{{MANIFEST_FILE}}`, …) from
+   `lib/generate.mjs` → `buildTemplateVars()` (plus pack-meta vars via `buildPackTemplateVars()`). Do not
+   invent a new `{{VAR}}` without registering it — an unregistered variable renders literally as
+   `{{VAR}}` in the generated file and fails validation.
+5. **`pack-exclude.txt`** removes a shared file from a pack (one relative path per line) — use it for docs
+   that don't apply (e.g. a JVM repo doesn't need `docs/testing/vitest.md`). Backend short packs inherit
+   shared UI excludes from `fragments/backend/pack-exclude.txt`; add pack-local lines only for extras.
+6. **Register the command** in that pack's `AGENTS.md` slash-command table (or `shared/AGENTS.md` /
+   `fragments/backend/AGENTS.md.tpl` if the pack inherits it), in `docs/command-rules.md`'s next-step
+   chain and benchmark-minimums table, and in `help.md` / `help.prompt.md`'s printed command list.
+7. **Run the validator and golden tests** before opening a PR:
 
    ```powershell
    cd context-kit/scaffold
    npm run validate
+   npm test
    ```
 
-7. **Do not hardcode org-specific values** (URLs, internal registries, repo names). Use `{{VAR}}` or
+   Backend DRY packs are guarded by `lib/pack-output-golden.test.mjs` — rendered product output must stay
+   byte-identical to the committed golden hashes unless you intentionally change emit. After an intentional
+   change, refresh hashes with `npm run golden:update`.
+
+8. **Do not hardcode org-specific values** (URLs, internal registries, repo names). Use `{{VAR}}` or
    `[CONFIRM]`; put org examples under `examples/<org>/` instead.
 
 ## Adding a skill
