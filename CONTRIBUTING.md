@@ -52,7 +52,7 @@ Bump the `version` in `context-kit/scaffold/package.json` and add a `CHANGELOG.m
 
    Backend DRY packs are guarded by `lib/pack-output-golden.test.mjs` — rendered product output must stay
    byte-identical to the committed golden hashes unless you intentionally change emit. After an intentional
-   change, refresh hashes with `npm run golden:update` (or `UPDATE_GOLDEN=1 npm test` scoped to that file).
+   change, refresh hashes with `npm run golden:update`.
 
 8. **Do not hardcode org-specific values** (URLs, internal registries, repo names). Use `{{VAR}}` or
    `[CONFIRM]`; put org examples under `examples/<org>/` instead.

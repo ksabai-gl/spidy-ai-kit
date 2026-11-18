@@ -5,7 +5,7 @@
  *
  * Refresh after an intentional emit change:
  *   npm run golden:update
- *   # or: UPDATE_GOLDEN=1 node --test lib/pack-output-golden.test.mjs
+ *   # or: node lib/pack-output-golden.test.mjs --update-golden
  */
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -19,7 +19,8 @@ import { BACKEND_DRY_PACKS, fixtureProfile, isGeneratedPackFile } from './pack-o
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCAFFOLD_ROOT = path.dirname(__dirname);
 const GOLDEN_PATH = path.join(__dirname, 'pack-output-golden-hashes.json');
-const UPDATE_GOLDEN = process.env.UPDATE_GOLDEN === '1';
+const UPDATE_GOLDEN =
+  process.env.UPDATE_GOLDEN === '1' || process.argv.includes('--update-golden');
 
 function sha256(text) {
   return crypto.createHash('sha256').update(text).digest('hex');
@@ -59,6 +60,13 @@ function writeGolden() {
   };
   fs.writeFileSync(GOLDEN_PATH, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
   return packs;
+}
+
+// npm script path (all shells): node lib/pack-output-golden.test.mjs --update-golden
+if (process.argv.includes('--update-golden')) {
+  writeGolden();
+  console.log(`Updated ${GOLDEN_PATH}`);
+  process.exit(0);
 }
 
 test('backend DRY packs: rendered output matches committed golden hashes', async (t) => {
