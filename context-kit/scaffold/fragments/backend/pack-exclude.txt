@@ -1,4 +1,5 @@
-# UI files that do not apply to this backend repo.
+# UI files that do not apply to backend short packs (dotnet, go, php, python, node-*).
+# Merged with any pack-local pack-exclude.txt via readPackExcludes().
 docs/testing/vitest.md
 .github/instructions/components.instructions.md
 .github/instructions/hooks.instructions.md

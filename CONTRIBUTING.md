@@ -22,8 +22,9 @@ Bump the `version` in `context-kit/scaffold/package.json` and add a `CHANGELOG.m
 2. **Backend short packs use fragments.** `dotnet`, `go`, `php`, `python`, `node-service`, and
    `node-library` compose commands from `fragments/backend/` via `pack-meta.json`
    (`"fragments": "backend"`). Edit shared backend command text under `fragments/backend/`; put
-   stack-only blurbs (`BACKEND_LABEL`, `BACKEND_SCOPE_LINE`, `UNIT_TEST_INTRO`, `COPILOT_STACK_LABEL`)
-   in that pack’s `pack-meta.json`. Do not copy the same Cursor/Claude/Copilot bodies into each pack.
+   stack-only blurbs    (`BACKEND_SCOPE_LINE`, `UNIT_TEST_INTRO`; override `BACKEND_LABEL` / `COPILOT_STACK_LABEL` only when
+   they differ from the pack id) in that pack’s `pack-meta.json`. Do not copy the same Cursor/Claude/Copilot
+   bodies into each pack.
    See `fragments/backend/README.md`.
 3. **Mirror across all three tools.** Every command needs `.cursor/commands/<name>.md`,
    `.claude/commands/<name>.md`, and `.github/prompts/<name>.prompt.md` with equivalent content — the
@@ -36,10 +37,11 @@ Bump the `version` in `context-kit/scaffold/package.json` and add a `CHANGELOG.m
    invent a new `{{VAR}}` without registering it — an unregistered variable renders literally as
    `{{VAR}}` in the generated file and fails validation.
 5. **`pack-exclude.txt`** removes a shared file from a pack (one relative path per line) — use it for docs
-   that don't apply (e.g. a JVM repo doesn't need `docs/testing/vitest.md`).
-6. **Register the command** in that pack's `AGENTS.md` slash-command table (or `shared/AGENTS.md` if the
-   pack inherits it), in `docs/command-rules.md`'s next-step chain and benchmark-minimums table, and in
-   `help.md` / `help.prompt.md`'s printed command list.
+   that don't apply (e.g. a JVM repo doesn't need `docs/testing/vitest.md`). Backend short packs inherit
+   shared UI excludes from `fragments/backend/pack-exclude.txt`; add pack-local lines only for extras.
+6. **Register the command** in that pack's `AGENTS.md` slash-command table (or `shared/AGENTS.md` /
+   `fragments/backend/AGENTS.md.tpl` if the pack inherits it), in `docs/command-rules.md`'s next-step
+   chain and benchmark-minimums table, and in `help.md` / `help.prompt.md`'s printed command list.
 7. **Run the validator and golden tests** before opening a PR:
 
    ```powershell
@@ -49,7 +51,8 @@ Bump the `version` in `context-kit/scaffold/package.json` and add a `CHANGELOG.m
    ```
 
    Backend DRY packs are guarded by `lib/pack-output-golden.test.mjs` — rendered product output must stay
-   byte-identical to the committed golden hashes unless you intentionally change emit and update the golden.
+   byte-identical to the committed golden hashes unless you intentionally change emit. After an intentional
+   change, refresh hashes with `npm run golden:update` (or `UPDATE_GOLDEN=1 npm test` scoped to that file).
 
 8. **Do not hardcode org-specific values** (URLs, internal registries, repo names). Use `{{VAR}}` or
    `[CONFIRM]`; put org examples under `examples/<org>/` instead.

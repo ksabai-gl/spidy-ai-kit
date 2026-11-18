@@ -14,35 +14,59 @@ function walkDir(dir, baseDir, result) {
   }
 }
 
+/** Parse exclude paths from a pack-exclude.txt (comments and blanks ignored). */
+function parseExcludeFile(file) {
+  if (!fs.existsSync(file)) return [];
+  return fs.readFileSync(file, 'utf8')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'));
+}
+
 /**
  * Relative paths a pack drops from `shared`, one per line in `pack-exclude.txt`.
+ * When the pack uses fragments, also merges `fragments/<id>/pack-exclude.txt`.
  * Lets a JVM pack skip Node-only docs instead of shipping a Vitest guide to a Maven repo.
  */
 function readPackExcludes(scaffoldRoot, packId) {
-  const file = path.join(scaffoldRoot, 'template-packs', packId, 'pack-exclude.txt');
-  if (!fs.existsSync(file)) return new Set();
-  return new Set(
-    fs.readFileSync(file, 'utf8')
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter((l) => l && !l.startsWith('#')),
-  );
+  const excluded = new Set();
+  const meta = readPackMeta(scaffoldRoot, packId);
+  if (meta?.fragments) {
+    for (const rel of parseExcludeFile(
+      path.join(scaffoldRoot, 'fragments', meta.fragments, 'pack-exclude.txt'),
+    )) {
+      excluded.add(rel);
+    }
+  }
+  for (const rel of parseExcludeFile(
+    path.join(scaffoldRoot, 'template-packs', packId, 'pack-exclude.txt'),
+  )) {
+    excluded.add(rel);
+  }
+  return excluded;
 }
 
 /** Optional pack-meta.json: fragment family + stack-only template vars. */
 export function readPackMeta(scaffoldRoot, packId) {
   const file = path.join(scaffoldRoot, 'template-packs', packId, 'pack-meta.json');
   if (!fs.existsSync(file)) return null;
-  return JSON.parse(fs.readFileSync(file, 'utf8'));
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (err) {
+    throw new Error(`${file}: invalid JSON (${err.message})`);
+  }
 }
 
 /**
- * Map a file under fragments/<id>/{cursor|claude|github}/ to the target relative path
- * written into a product repo. `.tpl` suffixes are stripped (content still rendered).
+ * Map a file under fragments/<id>/ to the target relative path written into a product repo.
+ * Tool dirs: cursor/ → .cursor/commands/, claude/ → .claude/commands/, github/ → .github/prompts/.
+ * Root files (e.g. AGENTS.md.tpl) emit at repo root. `.tpl` suffixes are stripped (content still rendered).
+ * README.md and pack-exclude.txt are never emitted.
  */
 function fragmentTargetPath(relFromFragmentRoot) {
   const norm = relFromFragmentRoot.replace(/\\/g, '/');
   if (norm === 'README.md' || norm.endsWith('/README.md')) return null;
+  if (norm === 'pack-exclude.txt') return null;
 
   let toolDir = null;
   let rest = null;
@@ -55,14 +79,15 @@ function fragmentTargetPath(relFromFragmentRoot) {
   } else if (norm.startsWith('github/')) {
     toolDir = '.github/prompts';
     rest = norm.slice('github/'.length);
+  } else if (!norm.includes('/')) {
+    rest = norm;
   } else {
     return null;
   }
 
-  if (rest.endsWith('.md.tpl')) rest = rest.slice(0, -'.tpl'.length);
-  else if (rest.endsWith('.prompt.md.tpl')) rest = rest.slice(0, -'.tpl'.length);
+  if (rest.endsWith('.tpl')) rest = rest.slice(0, -'.tpl'.length);
 
-  return `${toolDir}/${rest}`;
+  return toolDir ? `${toolDir}/${rest}` : rest;
 }
 
 /** Overlay fragment files into the merge map (pack overrides win later). */
@@ -73,9 +98,16 @@ function walkFragmentFiles(scaffoldRoot, fragmentId, result) {
   }
   const discovered = new Map();
   walkDir(root, root, discovered);
+  const seen = new Map();
   for (const [rel, full] of discovered.entries()) {
     const target = fragmentTargetPath(rel);
     if (!target) continue;
+    if (seen.has(target)) {
+      throw new Error(
+        `fragments/${fragmentId}: ${rel} and ${seen.get(target)} both emit ${target}`,
+      );
+    }
+    seen.set(target, rel);
     result.set(target, full);
   }
 }
@@ -104,16 +136,27 @@ export function listPackFiles(scaffoldRoot, packId) {
 /**
  * Profile template vars plus pack-meta stack blurbs.
  * Meta values may themselves contain {{MANIFEST_FILE}} etc. — expand those first.
+ * COPILOT_STACK_LABEL and BACKEND_LABEL default to the pack id when omitted from pack-meta.
  */
 export function buildPackTemplateVars(scaffoldRoot, profile) {
   const profileVars = buildTemplateVars(profile);
-  const meta = readPackMeta(scaffoldRoot, profile.templatePack);
-  if (!meta?.vars) return profileVars;
+  const packId = profile.templatePack;
+  const meta = readPackMeta(scaffoldRoot, packId);
   const expanded = {};
-  for (const [key, value] of Object.entries(meta.vars)) {
-    expanded[key] = renderTemplate(String(value ?? ''), profileVars);
+  if (meta?.vars) {
+    for (const [key, value] of Object.entries(meta.vars)) {
+      if (Object.prototype.hasOwnProperty.call(profileVars, key)) {
+        throw new Error(
+          `template-packs/${packId}/pack-meta.json: vars.${key} overrides profile template var`,
+        );
+      }
+      expanded[key] = renderTemplate(String(value ?? ''), profileVars);
+    }
   }
-  return { ...profileVars, ...expanded };
+  const merged = { ...profileVars, ...expanded };
+  if (merged.COPILOT_STACK_LABEL === undefined) merged.COPILOT_STACK_LABEL = packId;
+  if (merged.BACKEND_LABEL === undefined) merged.BACKEND_LABEL = packId;
+  return merged;
 }
 
 /**

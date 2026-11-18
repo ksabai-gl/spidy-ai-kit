@@ -3,7 +3,6 @@
   "vars": {
     "BACKEND_LABEL": "PHP",
     "BACKEND_SCOPE_LINE": "PHP files next to `{{MANIFEST_FILE}}`. Not a React tree.",
-    "UNIT_TEST_INTRO": "Run `{{UNIT_TEST_CMD}}`. Do not add Jest, Vitest, or `package.json`.",
-    "COPILOT_STACK_LABEL": "php"
+    "UNIT_TEST_INTRO": "Run `{{UNIT_TEST_CMD}}`. Do not add Jest, Vitest, or `package.json`."
   }
 }

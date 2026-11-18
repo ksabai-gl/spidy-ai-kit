@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "_comment": "SHA-256 of rendered scaffold output for backend DRY packs. Update with: npm run golden:update",
   "packs": {
     "dotnet": {
       ".claude/commands/address-review.md": "4860e20ddf7102a4177f2f63dbc56cec68bbccf85be88c674a4b55b6c6b96905",

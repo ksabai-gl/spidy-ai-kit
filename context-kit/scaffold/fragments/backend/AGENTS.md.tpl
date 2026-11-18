@@ -6,7 +6,7 @@ This is a **backend** repo. Do not apply React, Storybook, MSW, or `src/componen
 
 ## Where code lives
 
-PHP files next to `{{MANIFEST_FILE}}`. Not a React tree.
+{{BACKEND_SCOPE_LINE}}
 
 | Path | Role |
 |------|------|

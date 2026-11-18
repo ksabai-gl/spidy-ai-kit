@@ -1,9 +1,7 @@
 {
   "fragments": "backend",
   "vars": {
-    "BACKEND_LABEL": "node-library",
     "BACKEND_SCOPE_LINE": "the library entry in `{{MANIFEST_FILE}}` (`bin` or `main`). Not a UI tree.",
-    "UNIT_TEST_INTRO": "Run `{{UNIT_TEST_CMD}}`. Do not add a browser runner.",
-    "COPILOT_STACK_LABEL": "node-library"
+    "UNIT_TEST_INTRO": "Run `{{UNIT_TEST_CMD}}`. Do not add a browser runner."
   }
 }
