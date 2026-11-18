@@ -88,4 +88,4 @@ $pr.links.self[0].href
 
 6. Return the PR URL. Do **not** click Merge.
 
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md). N/A in the PR body only with evidence. Do not invent CI jobs. Do not `gh pr create` for Bitbucket.
+**Before you act:** Follow this command file. Open [docs/command-rules.md](../../docs/command-rules.md) only if a rule here is unclear. N/A in the PR body only with evidence. Do not invent CI jobs. Do not `gh pr create` for Bitbucket.

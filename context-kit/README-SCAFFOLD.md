@@ -9,7 +9,8 @@ cd ai-kit\context-kit\scaffold
 # First time
 node scaffold-ai-context.mjs --repo C:\path\to\any-repo --apply
 
-# Refresh commands (keeps AGENTS.md)
+# Refresh commands (keeps AGENTS.md). A clear repo does not ask.
+# A mixed repo asks in the terminal; answer before any files are written.
 node scaffold-ai-context.mjs --repo C:\ICIMS\job-dc --apply --force --confirm-overwrite
 node scaffold-ai-context.mjs --repo C:\ICIMS\application-spa --apply --force --confirm-overwrite
 ```

@@ -20,11 +20,11 @@ Bump the `version` in `context-kit/scaffold/package.json` and add a `CHANGELOG.m
    `template-packs/java-junit/.cursor/commands/quality-gate.md` for an example override, and
    `template-packs/dc-vitest/.cursor/commands/generate-e2e-tests.md` for an example N/A override.
 2. **Mirror across all three tools.** Every command needs `.cursor/commands/<name>.md`,
-   `.claude/commands/<name>.md`, and `.github/prompts/<name>.prompt.md` with equivalent content — the
-   `.prompt.md` file carries YAML frontmatter (`mode`, `description`); the other two do not. A mismatch
-   here (wrong filename in one of the three) silently orphans that tool's version — it will not override
-   the shared file and the tool will see stale/duplicate content. `npm run validate` (see below) catches
-   this.
+   `.claude/commands/<name>.md`, and `.github/prompts/<name>.prompt.md` with the same procedure.
+   Copilot's `.prompt.md` has YAML frontmatter (`mode`, `description`). Claude's command has
+   `description` frontmatter so the CLI and the IDE extension load it. Cursor's command file has no
+   frontmatter. Do not replace a Claude command with a pointer to `.cursor/commands/`. A wrong filename
+   in one of the three silently orphans that tool's version. `npm run validate` (see below) catches this.
 3. **Use existing template variables** (`{{REPO_NAME}}`, `{{PR_BASE}}`, `{{MANIFEST_FILE}}`, …) from
    `lib/generate.mjs` → `buildTemplateVars()`. Do not invent a new `{{VAR}}` without adding it there — an
    unregistered variable renders literally as `{{VAR}}` in the generated file and fails validation.
@@ -62,6 +62,9 @@ slash-command name normally would.
 5. A skill is generated (not just suggested) once its id is in `KNOWN_SKILLS` **and** a profile's
    `suggestedSkills` includes it — same "skip if it already exists" behavior as commands, no `--force`
    needed to add a new one later.
+6. The `ticket` skill applies to every stack, so it stays in `template-packs/shared`
+   (`.claude/skills/ticket/`, `.cursor/rules/ticket.mdc`, `.github/instructions/ticket.instructions.md`).
+   Do not move it into `scaffold/skills/`. That folder is only for skills a profile detects.
 
 ## Style
 

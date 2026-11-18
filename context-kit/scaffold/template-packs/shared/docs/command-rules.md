@@ -16,9 +16,9 @@ More examples: [`docs/examples/good-vs-bad.md`](examples/good-vs-bad.md).
 | **Bullets over paragraphs** | If not a table, ≤ 3 short bullets. Never a paragraph unless the user asked "explain". |
 | **One question at a time** | Ask **one** thing: `yes / no / skip`, `A / B`, or a value. Never a multi-part list. |
 | **Confirmation gates are explicit** | Before create/edit/push/PR: preview → stop → wait for `yes / apply / go / continue`. `Ready: Yes` in a plan is **not** approval to write files. |
-| **Report what you did, not what you can do** | After apply: files changed + one-line reason each. No feature tour. |
-| **Say what you decided and why** | One line: *"Chose X because `path/file` already does it that way."* |
-| **No unsolicited work** | Tests, docs, refactors only when the user ran that command. |
+| **Report what you did, not what you can do** | After apply: list files changed with a one-line reason each. No feature tour, no "next you could…". |
+| **Say what you decided and why** | Every assumption in one line: *"Chose X because `path/file` already does it that way."* If wrong, one word from the user reverts it. |
+| **No unsolicited work** | Do not generate tests, docs, refactors, or "helpful" extras. Do them only when the user runs the command for them. |
 | **Learn from prior cases** | Before proposing changes, skim [`docs/examples/good-vs-bad.md`](examples/good-vs-bad.md). |
 
 ---
@@ -47,49 +47,11 @@ Applies to `/quality-gate`, `/commit`, `/push-code`, `/create-pr`, `/sync-contex
 
 ### Benchmark (end of every turn)
 
-Use the footer already in the command file. Rules:
+End every command with the rows from:
 
-| Field | Rule |
-|---|---|
-| **Duration** | Stamp Started (with seconds) before work; Ended at Benchmark; format `Xm Ys` (never `<1m`). Waiting for yes is not included. Missed clock → `not measured`. |
-| **Model / mode** | From `token-usage-summarize --latest` or the model picker. Never `Agent`. Unknown → `not shown — check model picker`. |
-| **Tokens** | Run `node .cursor/hooks/token-usage-summarize.mjs --command /<name> --latest` every turn. Paste every `| Tokens … |` / Model line it prints. Never invent. Empty log on turn 1 of a new chat → omit Tokens rows; on turn 2+ re-check from repo root. Chat total only in `/final-report`. |
+`node .cursor/hooks/token-usage-summarize.mjs --command /<name> --latest`
 
-```
-## Benchmark — /<command-name> [Turn N if multi-turn]
-| Metric | Value |
-|--------|-------|
-| Files read | |
-| Files changed | |
-| Searches run | |
-| Started | yyyy-MM-dd HH:mm:ss |
-| Ended | yyyy-MM-dd HH:mm:ss |
-| Duration | Xm Ys |
-| Model / mode | <from summarize / picker — never Agent> |
-| Tokens (input) | <n from summarize --latest> |
-| Tokens (output) | <n from summarize --latest> |
-| Tokens (this command) | <n from summarize --latest> |
-```
-
-**Per-command minimums** (only the row for the command that is running — one command per turn):
-
-| Command | Must include |
-|---|---|
-| `/analyze-ticket` | Files read · Searches · Jira/Confluence fetched (yes/no) |
-| `/analyze-repo` | Files read · Searches · Jira fetched (always no) |
-| `/refine-analysis` | Files read · Changes vs v1 |
-| `/generate-code` | Files changed · Files read |
-| `/generate-unit-tests` | Tests generated · Files under test (from diff) |
-| `/generate-integration-tests` | Tests generated · Files under test (from diff) |
-| `/generate-e2e-tests` | Tests generated · Specs added |
-| `/verify-ui` | URLs/stories · Cycles (max 3) |
-| `/quality-gate` | Scripts run · Pass/fail (from exit codes) |
-| `/code-review` | Findings · Coverage of changed files |
-| `/final-report` | Chat roll-up (model, duration, tokens, commands) |
-| `/commit` | Files committed |
-| `/push-code` | Commits pushed · Files pushed |
-| `/create-pr` | PR URL · Base branch |
-| `/update-context` | Files edited · Rule added (one line) |
+Paste only the rows it prints (model, input, output, this command, and cache rows when the script prints them). If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers. `/final-report` may also run the script without `--latest` for the chat total.
 
 Prefer a **fresh chat** after `docs/reports/<TICKET>-plan.md` is saved — long threads re-send history every turn.
 
@@ -124,7 +86,7 @@ Chat-only turns (`/analyze-ticket` Turn 1, `/analyze-repo`, `/cross-repo-ticket`
 8. **Git** — no commit / push / PR until the user asked. `/commit`, `/push-code`, `/create-pr` never merge `origin/{{PR_BASE}}` or the PR.
 9. **Push vs PR** — `/push-code`: analyze paths, refuse unasked `.md`/kit/reports/secrets, then fetch + `pull --ff-only` + `git push` (no `--force`). `/create-pr`: branch already on origin; feature → `{{PR_BASE}}`. Stop on conflicts.
 10. **Scaffold / skills** — no `--force` / `--overwrite-agents` / `npx skills -y` unless asked. `--apply --force --confirm-overwrite` keeps `AGENTS.md`.
-11. **Answer yourself first; ask only when you must.** Search this repo → Jira (incl. comments) → linked Confluence. Assumable → decide + cite path. Must-ask (behaviour / API / data / permissions / security) → one plain question with your suggestion, then stop. Assumptions alone can still be **Ready: Yes**.
+11. **Answer yourself first; ask only when you must.** A pasted headline and description is the ticket: do not call Jira or Confluence. A key or URL alone: fetch that issue; if the description is empty, read Steps to Reproduce and the comments once. Search this repo and open only the matching source lines. Must-ask (behaviour / API / data / permissions / security) → one plain question, then stop. Assumptions alone can still be **Ready: Yes**.
 12. **Smallest acceptable change** — IN SCOPE in this repo only. No drive-by refactors or duplicate helpers.
 13. **Context** — follow root + folder `AGENTS.md`. Do not edit context unless `/update-context` or the user said yes to a lasting rule.
 14. **Confluence / cross-repo** — skip Confluence when Jira is enough; linked page only when needed; contradict → stop and ask. `/cross-repo-ticket` is plans only; `/generate-code` runs in the owning repo.
@@ -135,38 +97,38 @@ Chat-only turns (`/analyze-ticket` Turn 1, `/analyze-repo`, `/cross-repo-ticket`
 
 | After | Next | Skip when |
 |-------|------|-----------|
-| `/analyze-ticket` Turn 1 | (none — wait for **yes**) | — |
+| `/analyze-ticket` question | (none â€” wait for **yes**) | â€” |
 | `/analyze-repo` path-only | (none — wait for A/B/C) | They pasted a Jira key → `/analyze-ticket` |
 | `/analyze-repo` reading done | `/create-sdr` if they want a design doc | Ticket now → `/analyze-ticket`; else none |
-| `/analyze-ticket` Turn 2, **Ready: Yes** | `/generate-code` | Other repos → `/cross-repo-ticket` first; architecture → `/create-sdr` first |
-| `/analyze-ticket` Turn 2, plan wrong | `/refine-analysis` | — |
-| `/create-sdr` Turn 1 | (none — wait for **yes**) | — |
-| `/create-sdr` Turn 2 | `/analyze-ticket` or `/generate-code` | Architecture not ready → say what is needed |
-| `/cross-repo-ticket` Turn 2 | `/generate-code` **in the owning repo** | — |
-| `/refine-analysis` | `/generate-code` | Still Ready: No → say what is needed |
-| `/generate-code` | `/generate-unit-tests` | No hooks/utils changed → `/generate-integration-tests` |
-| `/generate-unit-tests` | `/generate-integration-tests` | No component/provider changed → `/quality-gate` |
-| `/generate-integration-tests` | `/generate-e2e-tests` | No e2e runner in `{{MANIFEST_FILE}}` → `/quality-gate` |
-| `/generate-e2e-tests` | `/verify-ui` | No UI in this repo → `/quality-gate` |
-| `/verify-ui` | `/quality-gate` | — |
-| `/quality-gate` **fail** | `/fix-terminal` | User will edit directly |
-| `/fix-terminal` Turn 2 | Re-run `/quality-gate yes` or the test command | — |
-| `/quality-gate` **pass** (or waived) | `/code-review` | — |
-| `/code-review` | `/final-report` | — |
-| `/final-report` | `/commit` | Already committed → `/push-code` |
-| `/commit` | `/push-code` | — |
-| `/push-code` | `/create-pr` | — |
-| `/create-pr` | `/address-review` when reviewers comment | — |
-| `/address-review` fixes applied | `/push-code` | — |
-| `/update-context` | the command they were running | — |
-| `/generate-code` over-scoped / wrong | `/rollback-last` | — |
-| Kit out of date (this repo) | `/sync-context` | — |
-| Kit out of date (fleet) | `/sync-context-all` | — |
-| Lost / need overview | `/help` | — |
+| `/analyze-ticket` plan, **Ready: Yes** | `/generate-code` | Other repos needed â†’ `/cross-repo-ticket` first; architecture needed â†’ `/create-sdr` first |
+| `/analyze-ticket` plan wrong | `/refine-analysis` | â€” |
+| `/create-sdr` Turn 1 | (none â€” wait for **yes**) | â€” |
+| `/create-sdr` Turn 2 | `/analyze-ticket` or `/generate-code` | Architecture not ready â†’ say what is needed |
+| `/cross-repo-ticket` Turn 2 | `/generate-code` **in the owning repo** | â€” |
+| `/refine-analysis` | `/generate-code` | Still Ready: No â†’ say what is needed |
+| `/generate-code` | `/generate-unit-tests` | No hooks/utils changed â†’ `/generate-integration-tests` |
+| `/generate-unit-tests` | `/generate-integration-tests` | No component/provider changed â†’ `/quality-gate` |
+| `/generate-integration-tests` | `/generate-e2e-tests` | No e2e runner in `{{MANIFEST_FILE}}` â†’ `/quality-gate` |
+| `/generate-e2e-tests` | `/verify-ui` | No UI in this repo â†’ `/quality-gate` |
+| `/verify-ui` | `/quality-gate` | â€” |
+| `/quality-gate` **fail** (or a test run fails) | `/fix-terminal` | User already knows the fix and will edit directly |
+| `/fix-terminal` Turn 2 (fix applied) | Re-run the original script (`/quality-gate yes` or the test command) | â€” |
+| `/quality-gate` **pass** (or waived) | `/code-review` | â€” |
+| `/code-review` | `/final-report` | â€” |
+| `/final-report` | `/commit` | Already committed â†’ `/push-code` |
+| `/commit` | `/push-code` | â€” |
+| `/push-code` | `/create-pr` | â€” |
+| `/create-pr` | `/address-review` when reviewers comment | â€” |
+| `/address-review` fixes applied | `/push-code` | â€” |
+| `/update-context` | the command they were running | â€” |
+| `/generate-code` result over-scoped / wrong | `/rollback-last` | â€” |
+| Kit templates out of date (this repo) | `/sync-context` | â€” |
+| Kit templates out of date (fleet) | `/sync-context-all` | â€” |
+| Lost / need overview | `/help` (read-only, no gate, no follow-up) | â€” |
 
-**Analysis-only (no product code):** `/analyze-ticket`, `/analyze-repo`, `/cross-repo-ticket`, `/refine-analysis`, `/code-review`, `/final-report`. **Must write docs:** `/analyze-ticket` Turn 2 Ready: Yes → `docs/reports/<TICKET>-plan.md`; `/create-sdr` Turn 2 → `docs/architecture/<TICKET>-sdr.md` (+ `.pdf` via `md-to-pdf.mjs`).
+**Analysis-only (chat is the output â€” still no product code):** `/analyze-ticket`, `/analyze-repo`, `/cross-repo-ticket`, `/refine-analysis`, `/code-review`, `/final-report` (write `docs/reports/` only if the user asks to save, except as noted). **Exceptions that must write docs:** `/analyze-ticket` when **Ready: Yes** → `docs/reports/<TICKET>-plan.md`; `/create-sdr` Turn 2 → `docs/architecture/<TICKET>-sdr.md` **and** `.pdf` (via `md-to-pdf.mjs`). `/quality-gate` Turn 1 runs scripts and reports â€” still **no product file edits**.
 
-**Must stop for approval:** Preview first on `/analyze-ticket` Turn 1, `/analyze-repo`, `/create-sdr` Turn 1, `/cross-repo-ticket` Turn 1, `/generate-code`, test generators, failed `/quality-gate`, `/update-context`, `/push-code`, `/create-pr`, `/address-review`, and before branch/commit/push/PR/scaffold `--force`/`npx skills -y`.
+**Paste is one reply (still no product code):** `/analyze-ticket` with a headline and a description, and no open question, prints Ticket, paths, Scope, Files to change, plan, and Ready in that same reply, then saves `docs/reports/<TICKET>-plan.md`. Do not fetch Jira, Confluence, or MCP. Search only this open repo and stop at 5 matches. Do not ask for this repo's path. If one fact would change behaviour / API / data / permissions / security: ask that one question, stop, and write the plan only after the answer. Do not re-fetch and do not re-explore. A key or URL alone still fetches Jira first. `/cross-repo-ticket` stays two turns.
 
 ### Quick wrong / right
 
@@ -176,7 +138,7 @@ Chat-only turns (`/analyze-ticket` Turn 1, `/analyze-repo`, `/cross-repo-ticket`
 | Edit or push in the same turn as Preview | Preview tables → stop → wait for yes |
 | Patch production so a new test passes | Keep the failing test; report it |
 | N/A before searching | Cite path or `{{MANIFEST_FILE}}` |
-| Scope + plan in `/analyze-ticket` Turn 1 | Turn 1 reading only; plan after yes |
+| Plan in a second turn after a clear paste | One reply: Ticket, paths, Scope, files, plan, Ready |
 | Failed gate → `/code-review` or silent continue | Stop; fix after yes, or explicit waive |
 | Several “you could also run…” commands | One `Next: /<command>` when finished |
 | Confluence crawl when Jira is enough | `Confluence: skipped (Jira enough)` |

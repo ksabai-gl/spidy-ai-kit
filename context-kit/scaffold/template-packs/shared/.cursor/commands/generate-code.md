@@ -1,8 +1,8 @@
 # Generate code — {{REPO_NAME}}
 
-Follow [`docs/command-rules.md`](../../docs/command-rules.md) → **Output style** and **Slash command discipline**. Same command in Claude and Copilot.
+Follow this command file. Open [`docs/command-rules.md`](../../docs/command-rules.md) only if a rule here is unclear. Same command in Claude and Copilot.
 
-Follow **{{REFERENCE_REPO}}** patterns and [docs/testing/validation-gate.md](../../docs/testing/validation-gate.md).
+Follow **{{REFERENCE_REPO}}** patterns. Validation gate stays on `/quality-gate` and `/code-review`.
 
 **Chat:** Preview tables only, then **Benchmark**, then stop. After yes: file list that changed + next command + **Benchmark**. No essays. No recap of these rules.
 
@@ -14,11 +14,11 @@ Follow **{{REFERENCE_REPO}}** patterns and [docs/testing/validation-gate.md](../
 
 Resolve the ticket plan in this order (stop at first hit):
 
-1. **This chat** — approved `/analyze-ticket` Turn 2 already present.
-2. **Plan file** — `docs/reports/<TICKET>-plan.md` (written at end of analyze Turn 2). Prefer this when the user starts a **fresh chat**.
-3. **Missing** — tell them to run `/analyze-ticket` (or point at the plan path). Do **not** re-fetch all of Jira/Confluence and re-explore the repo from scratch unless they ask.
+1. **This chat** — the `/analyze-ticket` plan already in this chat.
+2. **Plan file** — `docs/reports/<TICKET>-plan.md`. Prefer this when the user starts a **fresh chat**.
+3. **Missing** — tell them to run `/analyze-ticket`. Do **not** re-fetch Jira or Confluence and do **not** re-explore the repo unless they ask.
 
-Read **only** the plan tables + the files listed under **Files to change**. Do not re-read the whole ticket thread.
+Read **only** the plan tables and the matching lines in the files under **Files to change**. Do not read a file end to end. Do not re-read the whole ticket thread. If a listed path does not exist and the plan did not say `new`, stop. Do not invent the file or the edit. Do not add work the plan did not name. If the plan says `already done` or lists no file to change, stop and do not edit.
 
 See [docs/testing/ticket-plan.md](../../docs/testing/ticket-plan.md).
 
@@ -36,7 +36,7 @@ See [docs/testing/ticket-plan.md](../../docs/testing/ticket-plan.md).
 
 ## Before you act
 
-1. Re-read **this** repo’s `AGENTS.md` (and folder `AGENTS.md` for files you will touch).
+1. Read **this** repo’s `AGENTS.md` once per chat (and folder `AGENTS.md` for files you will touch). Re-read only after `/update-context`.
 2. Load the **plan source** above — do not invent scope.
 3. Real unanswered question → ask, **stop**. Assumption already in the plan → build it; repeat in Preview.
 4. Propose **only** IN SCOPE paths from the plan (or one new file the plan named).
@@ -139,20 +139,6 @@ Later `/generate-*-tests` must prefer this file over re-exploring the repo.
 
 Print **Benchmark** last — always (rule **0.H**). Preview stop and post-apply both end with it.
 
-```
-## Benchmark — /generate-code
-| Metric | Value |
-|--------|-------|
-| Files read | |
-| Files changed | |
-| Searches run | |
-| Started | yyyy-MM-dd HH:mm:ss |
-| Ended | yyyy-MM-dd HH:mm:ss |
-| Duration | Xm Ys (e.g. 0m 12s — never <1m) |
-| Model / mode | <from summarize / picker — never Agent> |
-| Tokens (input) | <n from summarize --latest> |
-| Tokens (output) | <n from summarize --latest> |
-| Tokens (this command) | <n from summarize --latest> |
-```
+## Benchmark
 
-Before Tokens rows: run `node .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest` in Shell. Paste Model (if printed) + Tokens (input/output/this command). Duration must be exact `Xm Ys` (never `<1m`). Model must be the real id/picker name (never `Agent`). No chat total in Benchmark. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.
+Run `node .cursor/hooks/token-usage-summarize.mjs --command /generate-code --latest`. Paste only the rows it prints. If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers.

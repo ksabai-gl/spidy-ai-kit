@@ -1,0 +1,9 @@
+---
+description: API clients and handlers under src/api. Follow the Claude skill.
+globs: src/api/**
+alwaysApply: false
+---
+
+# API area — {{REPO_NAME}}
+
+Follow `.claude/skills/api/SKILL.md`. Do not invent endpoints, clients, or MSW handlers.

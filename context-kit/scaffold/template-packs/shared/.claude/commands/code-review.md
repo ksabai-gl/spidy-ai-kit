@@ -1,16 +1,43 @@
+---
+description: Code review
+---
+
 # Code review — {{REPO_NAME}}
 
-**Follow** [`.cursor/commands/code-review.md`](../../.cursor/commands/code-review.md).
+Follow **{{REFERENCE_REPO}}** + [validation-gate.md](../../docs/testing/validation-gate.md).
 
-**Separate from `/quality-gate`.** Do not run lint/test/build here. If the gate has not run this session, tell the user to run `/quality-gate` first. If it failed: **stop** unless they **explicitly** waived (“continue anyway”). `/code-review` is not a waive.
+**Separate from `/quality-gate`.** Do **not** run lint/test/build here. If `/quality-gate` has not run this session, tell the user to run it first and **stop**. If the last gate **failed**: **stop**, unless the user **explicitly** waived (“continue anyway” / “proceed with failures”). A later `/code-review` is **not** a waive. Record waived failures in the review.
 
-Findings only. Do not patch files in this turn.
+Check tests use **{{TEST_IMPORT}}** and Test scope is covered.
+
+Findings in chat only: a **table** (`file:line` | issue | severity). No essay. **Do not** edit to “fix” findings unless the user approved after this review (then `/generate-code` or `/address-review`).
 
 ## DoD validation (Definition of Done)
 
-Also run the DoD checklist from [`.cursor/commands/code-review.md`](../../.cursor/commands/code-review.md#dod-validation-definition-of-done):
-Convention · Tests · i18n · Accessibility · Security · Performance · Dependencies · Scope.
+Run these checks **against the diff only** — never invent findings, never mark N/A without evidence. If a category truly doesn't apply to this diff, write `N/A — <one-line reason from the diff>`.
 
-Read `sdlc.config.json` thresholds if present (else defaults: coverage 80, Lighthouse 90). Output DoD as a table: `# | Category | Status | Evidence`. Any ❌ → verdict = request changes.
+If `sdlc.config.json` exists at repo root, read its `thresholds` and use those numbers; otherwise use the defaults in brackets.
 
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md) — do not invent missing tests/tools; do not mark N/A without evidence; do not recommend extra commands unless they apply.
+| # | Category | What to check | Threshold (default) |
+|---|---|---|---|
+| 1 | **Convention** | Matches `AGENTS.md`: exports, folder rules, naming | — |
+| 2 | **Tests** | Imports from **{{TEST_IMPORT}}**; Test scope from `/analyze-ticket` covered; no skipped tests without a linked ticket | coverage ≥ **80%** on **changed files only** (rule 0.B) |
+| 3 | **i18n / localization** | Zero hardcoded user-facing strings in changed files; keys added to correct bundle/namespace | — |
+| 4 | **Accessibility (a11y)** | Interactive elements have roles/labels; keyboard nav preserved; no removed `aria-*` | — |
+| 5 | **Security** | No secrets/tokens in diff; input from user rendered safely; new deps from allow-listed registry | — |
+| 6 | **Performance** | No obvious N+1 fetch, no synchronous heavy work on render, memoization where existing pattern uses it | Lighthouse ≥ **90** (if repo runs LH) |
+| 7 | **Dependencies** | New/upgraded packages justified; no downgrades; lockfile updated | — |
+| 8 | **Scope** | Diff matches IN-SCOPE from `/analyze-ticket`; no unrelated refactors | — |
+
+Output DoD as a compact table: `# | Category | Status (✅ / ⚠️ / ❌ / N/A) | Evidence (file:line)`.
+If any row is ❌ → overall verdict = **request changes**.
+
+**Before you act:** Follow this command file. Open [docs/command-rules.md](../../docs/command-rules.md) only if a rule here is unclear. — do not invent missing tests/tools; do not mark N/A without evidence; do not recommend extra commands unless they apply.
+
+## End every turn (required)
+
+Print **Benchmark** last — always (rule **0.H**).
+
+## Benchmark
+
+Run `node .cursor/hooks/token-usage-summarize.mjs --command /code-review --latest`. Paste only the rows it prints. If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers.

@@ -1,9 +1,28 @@
+---
+description: Generate e2e tests
+---
+
 # Generate e2e tests — {{REPO_NAME}}
 
-**Follow** [`.cursor/commands/generate-e2e-tests.md`](../../.cursor/commands/generate-e2e-tests.md).
+**N/A in this repo.** This is a **{{REPO_TYPE}}** with no UI, so there is no user journey to drive here.
 
-**N/A in this repo** — a **{{REPO_TYPE}}** has no UI journey. Do not add Playwright, Cypress, Selenium, or a
-`package.json` to host one. Do not rename an integration test an "e2e" test.
+**Do not:**
 
-**Before you answer N/A:** cite evidence from `{{MANIFEST_FILE}}`. E2E belongs to the SPA / host app — name
-that repo and stop. Use `/generate-integration-tests` for API-level coverage instead.
+- add Playwright, Cypress, Selenium, or any browser runner to this repo
+- add a `package.json` to host a browser runner
+- rename an integration test an "e2e" test to fill the layer
+
+E2E belongs to the **SPA / host application** that renders the journey. If the ticket needs end-to-end
+coverage, say which repo owns it and stop — if that repo is open in the workspace, use
+[`/cross-repo-ticket`](cross-repo-ticket.md); if it is not, ask for the folder to be added.
+
+**Before you answer N/A:** cite evidence — `{{MANIFEST_FILE}}` has no browser-automation dependency, and
+there is no e2e module. Do not answer N/A without checking.
+
+This repo typically uses:
+
+- `/generate-unit-tests` — services / validators / mappers (`{{UNIT_TEST_CMD}}`)
+- `/generate-integration-tests` — repository ↔ real database (`{{INTEGRATION_TEST_CMD}}`)
+
+The closest thing to end-to-end here is an **API-level test** against a running application context. That
+is still `/generate-integration-tests` — say so plainly rather than inventing an e2e layer.

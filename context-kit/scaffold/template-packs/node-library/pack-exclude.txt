@@ -4,3 +4,15 @@ docs/testing/vitest.md
 .github/instructions/components.instructions.md
 .github/instructions/hooks.instructions.md
 .github/instructions/stories.instructions.md
+.github/instructions/tests.instructions.md
+.github/instructions/api.instructions.md
+.claude/skills/api/SKILL.md
+.claude/skills/components/SKILL.md
+.claude/skills/hooks/SKILL.md
+.claude/skills/stories/SKILL.md
+.claude/skills/tests/SKILL.md
+.cursor/rules/api.mdc
+.cursor/rules/components.mdc
+.cursor/rules/hooks.mdc
+.cursor/rules/stories.mdc
+.cursor/rules/tests.mdc

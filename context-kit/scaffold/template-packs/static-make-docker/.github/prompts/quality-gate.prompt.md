@@ -62,4 +62,4 @@ If **all checks pass:** say ready for `/code-review`. **Stop.** Do not edit file
 
 If **any check fails:** show the table + Preview. **Stop.** Do **not** fix in this turn.
 
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md) - do not invent tools; do not N/A without evidence.
+**Before you act:** Follow this command file. Open [docs/command-rules.md](../../docs/command-rules.md) only if a rule here is unclear. - do not invent tools; do not N/A without evidence.

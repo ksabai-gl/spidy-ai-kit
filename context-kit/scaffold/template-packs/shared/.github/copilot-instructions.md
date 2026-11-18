@@ -19,7 +19,7 @@
 | Unit tests | `{{UNIT_TEST_CMD}}` |
 | E2e | `{{E2E_TEST_CMD}}` |
 
-Full: [docs/commands.md](../docs/commands.md) · Rules: [docs/command-rules.md](../docs/command-rules.md)
+Do not open `docs/` or other `.md` files unless the ticket names that file.
 
 ## Code structure
 
@@ -37,7 +37,7 @@ Full: [docs/commands.md](../docs/commands.md) · Rules: [docs/command-rules.md](
 
 ## AI commands — analyze first (same as Cursor / Claude)
 
-1. Read **this** repo first (`{{MANIFEST_FILE}}`, folders, `AGENTS.md`).
+1. A pasted repo path is where to search. From the headline and description, open only the matching source lines. Do not open `docs/`, command files, or other `.md` files unless the ticket names that file. Do not read a file end to end. Do not open it again while planning. After yes, `/generate-code` reads those lines once.
 2. Do **not** invent files, tools, or tests that are not here.
 3. Do **not** say **N/A** until you searched and can cite evidence.
 4. Do **not** suggest extra slash commands unless they apply here **and** this ticket.
@@ -45,14 +45,14 @@ Full: [docs/commands.md](../docs/commands.md) · Rules: [docs/command-rules.md](
 6. **Test commands do not change production code.** Keep failing tests in the report; developers own the product fix.
 7. **Preview -> stop -> yes -> then apply.** Print will-apply vs will-ignore, **stop**, wait for **yes / apply / go**.
 8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. `/push-code` pushes this feature branch (no merge of `{{PR_BASE}}`). `/create-pr` opens the Bitbucket PR (does not merge).
-9. **Not enough info -> ask and stop.** Re-read `AGENTS.md` every command. Ask permission before `/update-context`.
+9. **Not enough info -> ask and stop.** Read `AGENTS.md` once per chat; re-read only after `/update-context`. Ask permission before `/update-context`.
 10. **Crisp chat.** Tables and bullets only. Exact plan / preview / result.
 
 ## Slash commands (Copilot prompt = Cursor command name)
 
 | Prompt (`.github/prompts/`) | Purpose |
 |-----------------------------|---------|
-| `analyze-ticket.prompt.md` | Two turns: reading then Scope + plan |
+| `analyze-ticket.prompt.md` | Paste enough → plan in one reply; one question only when blocked |
 | `analyze-repo.prompt.md` | No Jira. Stack / component / deps / compare open folders |
 | `create-sdr.prompt.md` | Two turns: linked codebases then Solution Design Record |
 | `cross-repo-ticket.prompt.md` | 2+ repos: one plan per repo |

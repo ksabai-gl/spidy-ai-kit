@@ -54,8 +54,22 @@ function git(args) {
   return r.code === 0 ? (r.out || '') : '';
 }
 
+function savedBase() {
+  const root = process.cwd();
+  for (const rel of ['.ai-kit.json', path.join('.scaffold-ai-context', 'profile.json')]) {
+    try {
+      const json = JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
+      const value = String(json.prBase || json.baseBranch || '').trim();
+      if (value && !value.includes('CONFIRM')) return value;
+    } catch { /* try the next file */ }
+  }
+  return null;
+}
+
 function detectBase(explicit) {
   if (explicit) return explicit;
+  const saved = savedBase();
+  if (saved) return saved;
   for (const b of ['origin/master', 'origin/main', 'origin/develop', 'master', 'main', 'develop']) {
     const r = run('git', ['rev-parse', '--verify', b], { timeoutMs: 10_000 });
     if (r.code === 0) return b.replace(/^origin\//, '');
@@ -103,6 +117,17 @@ function typecheckHint(pm) {
 
 function typecheckName(scripts) {
   return ['typecheck', 'type-check', 'check-types'].find((name) => scripts[name]) || null;
+}
+
+/** Check-only script the repo already defined. A write script is not the gate. */
+function formatCheckScript(scripts) {
+  const named = ['format:check', 'prettier:check', 'check-format', 'lint:prettier'].find((name) => scripts[name]);
+  if (named) return named;
+  for (const name of ['format', 'prettier']) {
+    const body = String(scripts[name] || '');
+    if (body && /--check\b/.test(body) && !/--write\b/.test(body)) return name;
+  }
+  return null;
 }
 
 function isTypeScript(f) {
@@ -255,7 +280,7 @@ function main() {
   const needBuild = files.some(isBuildInput);
   const needAudit = !opts.skipAudit && files.some(isLockfile);
 
-  // lint
+  // lint — only the repo's own script. A missing script is a skip, not a failure.
   if (!needLint) push('lint', '—', 'skipped', 'no lintable files in diff');
   else if (!scripts.lint) push('lint', '—', 'skipped', `no lint script in package.json. ${missingToolHint(pm)}`);
   else {
@@ -265,13 +290,12 @@ function main() {
     rows[rows.length - 1].output = r.out;
   }
 
-  // format (optional)
-  const formatScript = ['format', 'prettier', 'lint:fix'].find((s) => scripts[s]);
+  // format — only a check script the repo defined. Do not invent eslint or prettier --check.
+  const formatScript = formatCheckScript(scripts);
   if (!needLint) push('format', '—', 'skipped', 'no lintable files in diff');
-  else if (!formatScript) push('format', '—', 'skipped', `no format script in package.json. ${missingToolHint(pm)}`);
+  else if (!formatScript) push('format', '—', 'skipped', `no format check script in package.json. ${missingToolHint(pm)}`);
   else {
     const { cmd, args } = pmRun(pm, formatScript);
-    // Prefer check-only if script name suggests write — still run what exists
     const r = run(cmd, args, { timeoutMs: opts.timeoutMs });
     push('format', r.cmd, r.code === 0 ? 'pass' : 'fail', `exit ${r.code} · ${r.ms}ms`);
     rows[rows.length - 1].output = r.out;

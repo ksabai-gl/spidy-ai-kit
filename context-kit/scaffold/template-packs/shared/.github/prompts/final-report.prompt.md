@@ -96,4 +96,4 @@ Yes | No - blockers: … (use the code-review verdict)
 
 Ground in git diff + test output + the review that already ran. Mark guesses `[INFERRED - CONFIRM]`.
 
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md) - only mark a test layer N/A if you checked this repo and this ticket (cite path or "no e2e in package.json"). Do not list leftover commands that do not apply.
+**Before you act:** Follow this command file. Open [docs/command-rules.md](../../docs/command-rules.md) only if a rule here is unclear. - only mark a test layer N/A if you checked this repo and this ticket (cite path or "no e2e in package.json"). Do not list leftover commands that do not apply.

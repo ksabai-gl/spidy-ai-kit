@@ -12,7 +12,7 @@ Run: `{{INTEGRATION_TEST_CMD}}`
 
 **HARD GATE:** Print the Preview (which test files / assertions **Will apply** vs **Will ignore**) → **stop**. Write only the “Will apply” rows after **yes / apply / go**.
 
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md). Re-read `AGENTS.md`. Read
+**Before you act:** Follow this command file. Open [docs/command-rules.md](../../docs/command-rules.md) only if a rule here is unclear. Read `AGENTS.md` once per chat; re-read only after `/update-context`. Read
 `{{MANIFEST_FILE}}` and confirm what is declared. Detected integration support: **{{INTEGRATION_TEST_RUNNER}}**.
 If that is `none`, say so, cite the manifest, and **stop** — do not add Testcontainers or an in-memory
 database on your own.

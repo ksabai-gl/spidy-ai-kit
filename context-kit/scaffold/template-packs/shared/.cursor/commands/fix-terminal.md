@@ -2,7 +2,7 @@
 
 Fixes a **failure from the last terminal run** of `run-tests.mjs` or `run-quality-gate.mjs` — without the user re-pasting output, even in a fresh chat. Not a substitute for `/quality-gate` (that decides pass/fail); this command only reads what a prior run already recorded and proposes a fix.
 
-Follow [docs/command-rules.md](../../docs/command-rules.md). Same command in Claude and Copilot.
+Follow this command file. Open [`docs/command-rules.md`](../../docs/command-rules.md) only if a rule here is unclear. Same command in Claude and Copilot.
 
 ## Token-saving (automatic)
 
@@ -42,21 +42,6 @@ Then **stop**. Do not edit yet.
 
 ## End every turn (required)
 
-```
-## Benchmark — /fix-terminal
-| Metric | Value |
-|--------|-------|
-| Files read | |
-| Files changed | |
-| Searches run | |
-| Scripts run / pass-fail | hook-blocked / user-terminal / agent-ran + exit |
-| Started | yyyy-MM-dd HH:mm:ss |
-| Ended | yyyy-MM-dd HH:mm:ss |
-| Duration | Xm Ys (e.g. 0m 12s — never <1m) |
-| Model / mode | <from summarize / picker — never Agent> |
-| Tokens (input) | <n from summarize --latest> |
-| Tokens (output) | <n from summarize --latest> |
-| Tokens (this command) | <n from summarize --latest> |
-```
+## Benchmark
 
-Before Tokens rows: run `node .cursor/hooks/token-usage-summarize.mjs --command /fix-terminal --latest` in Shell. Paste Model (if printed) + Tokens (input/output/this command). Duration must be exact `Xm Ys` (never `<1m`). Model must be the real id/picker name (never `Agent`). No chat total in Benchmark. See [docs/command-rules.md](../../docs/command-rules.md) → Benchmark block.
+Run `node .cursor/hooks/token-usage-summarize.mjs --command /fix-terminal --latest`. Paste only the rows it prints. If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers.

@@ -81,5 +81,5 @@ The user can drop a path from â€œWill pushâ€, keep something local, or 
 
 SSH timeout / permission error â†’ stop. Do not invent GitHub (`gh`). This org is Bitbucket.
 
-**Before you act:** [docs/command-rules.md](../../docs/command-rules.md)
+**Before you act:** Follow this command file. Open [docs/command-rules.md](../../docs/command-rules.md) only if a rule here is unclear.
 

@@ -68,21 +68,6 @@ After output: exit code = result.
 
 Print **Benchmark** last â€” always (rule **0.H**). Even on preview/stop turns.
 
-```
-## Benchmark â€” /generate-integration-tests
-| Metric | Value |
-|--------|-------|
-| Files read | |
-| Files changed | |
-| Searches run | |
-| Tests generated | |
-| Started | yyyy-MM-dd HH:mm:ss |
-| Ended | yyyy-MM-dd HH:mm:ss |
-| Duration | Xm Ys (e.g. 0m 12s â€” never <1m) |
-| Model / mode | <from summarize / picker â€” never Agent> |
-| Tokens (input) | <n from summarize --latest> |
-| Tokens (output) | <n from summarize --latest> |
-| Tokens (this command) | <n from summarize --latest> |
-```
+## Benchmark
 
-Before Tokens rows: run `node .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest` in Shell. Paste Model (if printed) + Tokens (input/output/this command). Duration must be exact `Xm Ys` (never `<1m`). Model must be the real id/picker name (never `Agent`). No chat total in Benchmark. See [docs/command-rules.md](../../docs/command-rules.md) â†’ Benchmark block.
+Run `node .cursor/hooks/token-usage-summarize.mjs --command /generate-integration-tests --latest`. Paste only the rows it prints. If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers.

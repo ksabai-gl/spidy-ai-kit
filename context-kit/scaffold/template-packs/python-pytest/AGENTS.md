@@ -62,7 +62,7 @@ similar) folder — do not add a live Databricks cluster run or a real database 
 
 Full: [docs/command-rules.md](docs/command-rules.md)
 
-1. Read **this** repo first (`{{MANIFEST_FILE}}`, folders, `AGENTS.md`).
+1. A pasted repo path is where to search. From the headline and description, open only the matching source lines. Do not open `docs/` or other `.md` files unless the ticket names that file. Do not read a file end to end. Do not open it again while planning. After yes, `/generate-code` reads those lines once.
 2. Do **not** invent files, tools, tests, or pip packages that are not here.
 3. Do **not** say **N/A** until you searched and can cite a path or `{{MANIFEST_FILE}}`.
 4. Do **not** suggest extra slash commands unless they apply to this repo **and** this ticket.
