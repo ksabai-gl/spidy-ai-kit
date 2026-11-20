@@ -16,25 +16,50 @@ If the paste also describes UI work: ask once — "Paste only the backend part f
 
 A pasted repo path is where to search. From the headline and description, stop at 5 source matches. Open only the matching source lines. Do not open `docs/` or other `.md` files. Do not read a file end to end. Do not open a file again in this plan. After yes, `/generate-code` reads those lines once. {{BACKEND_SCOPE_LINE}}
 
-No question if the code already shows the pattern. One question only if a wrong choice would change behaviour, an API, data, permissions, or security.
+## Blocked
 
-## Plan — same reply when there is no question
+One question only if a wrong choice would change behaviour, an API, data, permissions, or security. Skip it when an open file already shows the pattern.
 
-| Section | What |
+```
+<KEY> | Blocked
+Gaps: <what is missing>
+Context: <one path>
+Question: <one question>
+```
+
+Omit Context when Gaps already names the path. Stop. No plan. No plan file. No `/generate-code` line. After the answer, write the plan from the paste, that answer, and files already opened. Do not search again.
+
+## Plan
+
+Same reply when nothing is blocked. `/generate-code` edits only these rows.
+
+Facts from the paste only. A file must be one you opened, or a new file in a folder you opened. No test files. UI stays OUT unless this repo owns it. ≤ 6 steps. One ticket fact per step. `already done` means no change. Assume only when a file shows it. A guess that would change behaviour, an API, data, permissions, or security is Blocked instead. Omit empty lines. Do not invent files, repos, or acceptance criteria.
+
+```
+Plan: <one line>
+Status: Ready
+
+| Scope | Items |
 |---|---|
-| Ticket | 2–3 facts from the paste |
-| Paths | file → one line |
-| Scope | IN / OUT. UI = OUT unless this repo owns it |
-| Files | paths in this repo only. No test files |
-| Steps | ≤ 6 |
-| Assumption | One line `Assuming X, because <path>.` only when you actually assumed it. Otherwise leave empty. Ask instead if a wrong guess would change behaviour, an API, data, permissions, or security |
-| Next | `/generate-code` |
+| IN | ... |
+| OUT | ... |
 
-A question → stop with no plan. After the answer, write the plan from the paste, that answer, and files you opened. Do not search again.
+| File | Action | Change |
+|---|---|---|
+| path | new or edit | change |
 
-`/generate-code` follows this plan. Ticket facts come from the paste only. Every file was opened, or is a new file in a folder you opened. Each step is one ticket fact and one of those files. If that file already does what the ticket asks, say `already done` and do not plan a change. No redundant edits. Ready: Yes only when that is true. Otherwise ask or do not save the plan. Assumption stays empty unless that file shows the choice. An assumption is not a new requirement.
+Steps:
+1. ...
 
-Ready: Yes → write `docs/reports/<TICKET>-plan.md`.
+Assume:
+- X, because path
+
+Next: /generate-code
+```
+
+Omit Assume when nothing was assumed. Omit an `already done` row when nothing is done.
+
+Status: Ready → write `docs/reports/<TICKET>-plan.md` with this same text. One line: `Saved docs/reports/<TICKET>-plan.md`.
 
 ## Benchmark
 

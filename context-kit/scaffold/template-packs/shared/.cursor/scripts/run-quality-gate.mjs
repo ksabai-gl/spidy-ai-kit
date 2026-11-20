@@ -101,8 +101,47 @@ function installCommand(pm) {
   return 'npm install -D eslint prettier';
 }
 
-function missingToolHint(pm) {
-  return `Install yourself, or skip: ${installCommand(pm)}. Then add package.json scripts named lint and format:check. This script does not install them.`;
+function modulesFromOutput(text) {
+  const names = new Set();
+  for (const match of String(text || '').matchAll(/Cannot find (?:module|package) ['"]([^'"]+)['"]/g)) {
+    if (/^[@a-z0-9/_.-]+$/i.test(match[1])) names.add(match[1]);
+  }
+  for (const match of String(text || '').matchAll(/(?:eslint|prettier|tsc|vitest|jest)(?=: not found|\s+is not recognized)/g)) {
+    names.add(match[0].startsWith('tsc') ? 'typescript' : match[0].split(/[:\s]/)[0]);
+  }
+  return [...names];
+}
+
+function addCommand(pm, names, dev) {
+  if (!names.length) return '';
+  const list = names.join(' ');
+  if (pm === 'yarn') return `yarn add ${dev ? '-D ' : ''}${list}`;
+  if (pm === 'pnpm') return `pnpm add ${dev ? '-D ' : ''}${list}`;
+  return `npm install ${dev ? '--save-dev ' : ''}${list}`;
+}
+
+function auditPackages(text) {
+  const names = new Set();
+  for (const match of String(text || '').matchAll(/Package\s+(?:│\s*)?([@a-z0-9/_.-]+)/gi)) {
+    if (!/^(name|version|severity|high|critical|moderate|low)$/i.test(match[1])) names.add(match[1]);
+  }
+  return [...names];
+}
+
+function upgradeCommand(pm, names, root) {
+  if (!names.length) return '';
+  const list = names.join(' ');
+  if (pm === 'pnpm') return `pnpm update ${list}`;
+  if (pm === 'npm') return `npm update ${list}`;
+  let classic = false;
+  try {
+    const fd = fs.openSync(path.join(root, 'yarn.lock'), 'r');
+    const buf = Buffer.alloc(64);
+    fs.readSync(fd, buf, 0, 64, 0);
+    fs.closeSync(fd);
+    classic = buf.toString('utf8').includes('lockfile v1');
+  } catch { /* yarn up is the current default */ }
+  return classic ? `yarn upgrade ${list}` : `yarn up ${list}`;
 }
 
 function typecheckInstallCommand(pm) {
@@ -111,9 +150,6 @@ function typecheckInstallCommand(pm) {
   return 'npm install -D typescript';
 }
 
-function typecheckHint(pm) {
-  return `Install yourself, or skip: ${typecheckInstallCommand(pm)}. Then add a package.json script named typecheck, for example "typecheck": "tsc --noEmit". This script does not install it.`;
-}
 
 function typecheckName(scripts) {
   return ['typecheck', 'type-check', 'check-types'].find((name) => scripts[name]) || null;
@@ -191,7 +227,7 @@ function clip(text, max = 2500) {
   return `${text.slice(0, max)}\n… (truncated ${text.length - max} chars)`;
 }
 
-/** Best-effort persist so /fix-terminal can read this run without a chat re-paste. */
+/** Best-effort persist so `/quality-gate address` can read this run without a chat re-paste. */
 function persistLastRun(entry) {
   try {
     const dir = path.join(process.cwd(), '.cursor', 'last-run');
@@ -222,8 +258,8 @@ function main() {
   const rows = [];
   let failed = false;
 
-  const push = (check, command, result, evidence) => {
-    rows.push({ check, command, result, evidence });
+  const push = (check, command, result, evidence, install) => {
+    rows.push({ check, command, result, evidence, install: install || '' });
     if (result === 'fail') failed = true;
   };
 
@@ -247,16 +283,16 @@ function main() {
         continue;
       }
       if (item.skip) {
-        push(label, '—', 'skipped', item.install ? `${item.detail}. Install yourself, or skip: ${item.install}` : item.detail);
+        push(label, '—', 'skipped', item.detail, item.install || '');
         continue;
       }
       const ran = executeTask(item, opts.timeoutMs);
       if (ran.planned) {
-        push(label, ran.cmd, 'skipped', 'planned');
+        push(label, ran.cmd, 'skipped', `planned: ${ran.cmd}`);
         continue;
       }
       if (ran.missing) {
-        push(label, ran.cmd, 'skipped', `${item.cmd} is not on PATH. Install yourself, or skip: ${item.display}`);
+        push(label, ran.cmd, 'skipped', `${item.cmd} is not on PATH`, item.install || '');
         continue;
       }
       push(label, ran.cmd, ran.code === 0 ? 'pass' : 'fail', `exit ${ran.code} · ${ran.ms}ms`);
@@ -282,7 +318,7 @@ function main() {
 
   // lint — only the repo's own script. A missing script is a skip, not a failure.
   if (!needLint) push('lint', '—', 'skipped', 'no lintable files in diff');
-  else if (!scripts.lint) push('lint', '—', 'skipped', `no lint script in package.json. ${missingToolHint(pm)}`);
+  else if (!scripts.lint) push('lint', '—', 'skipped', 'no lint script in package.json', installCommand(pm));
   else {
     const { cmd, args } = pmRun(pm, 'lint');
     const r = run(cmd, args, { timeoutMs: opts.timeoutMs });
@@ -293,7 +329,7 @@ function main() {
   // format — only a check script the repo defined. Do not invent eslint or prettier --check.
   const formatScript = formatCheckScript(scripts);
   if (!needLint) push('format', '—', 'skipped', 'no lintable files in diff');
-  else if (!formatScript) push('format', '—', 'skipped', `no format check script in package.json. ${missingToolHint(pm)}`);
+  else if (!formatScript) push('format', '—', 'skipped', 'no format check script in package.json', installCommand(pm));
   else {
     const { cmd, args } = pmRun(pm, formatScript);
     const r = run(cmd, args, { timeoutMs: opts.timeoutMs });
@@ -310,9 +346,8 @@ function main() {
       'typecheck',
       '—',
       'skipped',
-      typeScriptRepo
-        ? `no typecheck script in package.json. ${typecheckHint(pm)}`
-        : 'no typecheck script in package.json',
+      'no typecheck script in package.json',
+      typeScriptRepo ? typecheckInstallCommand(pm) : '',
     );
   } else {
     const { cmd, args } = pmRun(pm, typeName);
@@ -352,11 +387,13 @@ function main() {
     if (r.timedOut || r.code === 124) {
       push('dependency advisories', r.cmd, 'skipped', 'timeout / registry (60s) — not fail');
     } else {
+      const names = auditPackages(r.out);
       push(
         'dependency advisories',
         r.cmd,
         r.code === 0 ? 'pass' : 'fail',
-        `exit ${r.code} · ${r.ms}ms · high/critical`,
+        names.length ? `high/critical: ${names.join(', ')}` : `exit ${r.code} · high/critical`,
+        r.code === 0 ? '' : upgradeCommand(pm, names, root),
       );
       rows[rows.length - 1].output = r.out;
     }
@@ -364,7 +401,16 @@ function main() {
 
   }
 
-  push('Sonar', 'CI', 'skipped', 'local N/A — paste pipeline after push if repo has Sonar');
+  push('Sonar', 'CI', 'skipped', 'not pushed yet');
+
+  const devTools = new Set(['eslint', 'prettier', 'typescript', 'vitest', 'jest']);
+  for (const row of rows) {
+    if (row.install || row.result !== 'fail') continue;
+    const names = modulesFromOutput(row.output);
+    const dev = names.filter((name) => devTools.has(name));
+    const prod = names.filter((name) => !devTools.has(name));
+    row.install = [addCommand(pm, dev, true), addCommand(pm, prod, false)].filter(Boolean).join('\n');
+  }
 
   persistLastRun({
     check: 'quality-gate',
@@ -402,48 +448,30 @@ function main() {
       ),
     );
   } else {
-    console.log(`# Quality gate`);
+    console.log('# Quality gate');
     console.log('');
-    console.log(`| Field | Value |`);
-    console.log(`|-------|-------|`);
-    console.log(`| Base | \`${base}\` |`);
-    console.log(`| Changed files | ${files.length} |`);
-    console.log(`| Package manager | ${pm} |`);
-    console.log('');
-    console.log(`## Changed files`);
+    console.log('## Changed files');
     console.log('');
     for (const f of files) console.log(`- \`${f}\``);
     console.log('');
-    console.log(`| Check | Command | Result | Evidence |`);
-    console.log(`|-------|---------|--------|----------|`);
+    console.log('| Check | Result | Why |');
+    console.log('|---|---|---|');
     for (const r of rows) {
-      console.log(`| ${r.check} | \`${r.command}\` | **${r.result}** | ${r.evidence} |`);
+      console.log(`| ${r.check} | **${r.result}** | ${r.evidence} |`);
     }
-    console.log('');
-    console.log(`## Command output (truncated)`);
-    console.log('');
-    for (const r of rows) {
-      if (!r.output) continue;
-      console.log(`### ${r.check}`);
+    const installs = [...new Set(rows.map((r) => r.install).filter(Boolean))];
+    if (installs.length) {
+      console.log('');
+      console.log('## Install');
+      console.log('');
+      console.log('Copy and run only if you want to. This script does not install them.');
       console.log('');
       console.log('```');
-      console.log(clip(r.output));
+      console.log(installs.join('\n'));
       console.log('```');
-      console.log('');
     }
-    console.log(`## Failures`);
     console.log('');
-    const fails = rows.filter((r) => r.result === 'fail');
-    if (fails.length === 0) console.log('- (none)');
-    else for (const f of fails) console.log(`- **${f.check}** — \`${f.command}\` (${f.evidence})`);
-    console.log('');
-    console.log(
-      failed
-        ? '**Gate: FAIL** — fix after yes, or explicit continue-despite-fail. Do not treat /code-review as a waive.'
-        : '**Gate: PASS** — Next: `/code-review`',
-    );
-    console.log('');
-    console.log('_Source: terminal `node .cursor/scripts/run-quality-gate.mjs` (exit codes, not AI judgment)._');
+    console.log('Next: /quality-gate address or /code-review');
   }
 
   process.exit(failed ? 1 : 0);

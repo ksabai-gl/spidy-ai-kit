@@ -165,7 +165,6 @@ export function buildPackTemplateVars(scaffoldRoot, profile) {
  * not in this set (e.g. an org-specific `[CONFIRM ...]` placeholder) is simply not generated.
  */
 export const KNOWN_SKILLS = [
-  'verify-ui',
   'tanstack-query-best-practices',
   'tanstack-router-best-practices',
   'tanstack-integration-best-practices',
@@ -247,12 +246,21 @@ export function buildQualityGateChecklist(profile) {
     : buildNodeQualityGateChecklist(profile);
 }
 
+function diffScopeLine(prBase) {
+  return (
+    '**Diff scope:** changed files only. Union of staged (`git diff --name-only --cached`), ' +
+    'unstaged (`git diff --name-only`), untracked (`git ls-files --others --exclude-standard`), ' +
+    `and commits (\`git diff --name-only ${prBase}...HEAD\`). Staged-only is not enough. ` +
+    'Do not check unchanged files. Skip a check with no matching changed files and say why.'
+  );
+}
+
 function buildStaticQualityGateChecklist(profile) {
   const c = profile.commands || {};
   const manifest = profile.manifestFile || 'Makefile';
   const prBase = profile.prBase || profile.git?.defaultBranch || 'master';
   const lines = [
-    `**Diff scope:** run only checks affected by files in \`git diff --name-only ${prBase}...HEAD\` (and \`@{u}..HEAD\` if upstream). Skip checks with no changed inputs. Do not fail or fix outside the diff.`,
+    diffScopeLine(prBase),
     `Commands from this repo's \`${manifest}\`, \`Dockerfile\`, and \`docker-compose.yml\` (re-read each run). ` +
     'Do **not** invent `npm`, `yarn`, Vitest, Jest, or Maven/Gradle tasks.',
   ];
@@ -282,7 +290,7 @@ function buildPythonQualityGateChecklist(profile) {
   const manifest = profile.manifestFile || 'requirements.txt';
   const prBase = profile.prBase || profile.git?.defaultBranch || 'master';
   const lines = [
-    `**Diff scope:** run only checks affected by files in \`git diff --name-only ${prBase}...HEAD\` (and \`@{u}..HEAD\` if upstream). Skip checks with no changed inputs. Do not fail or fix outside the diff.`,
+    diffScopeLine(prBase),
     `Commands from this repo's \`${manifest}\`${profile.stack?.databricksBundle ? ', `databricks.yml`,' : ''} and \`Jenkinsfile\` (re-read each run). ` +
     'Do **not** invent `npm`, `yarn`, Maven, or Gradle tasks.',
   ];
@@ -321,7 +329,7 @@ function buildNodeQualityGateChecklist(profile) {
   const run = runPrefix(profile.packageManager);
   const prBase = profile.prBase || profile.git?.defaultBranch || 'develop';
   const lines = [
-    `**Diff scope:** run only checks affected by files in \`git diff --name-only ${prBase}...HEAD\` (and \`@{u}..HEAD\` if upstream). Skip checks with no changed inputs. Do not fail or fix outside the diff.`,
+    diffScopeLine(prBase),
     'Scripts from this repo’s `package.json` (re-read each run — they can change). Do **not** invent a tool that is not here.',
   ];
   if (scripts.includes('lint')) lines.push(`- [ ] \`${run} lint\``);
@@ -361,7 +369,7 @@ function buildJvmQualityGateChecklist(profile) {
   const isMaven = profile.buildSystem === 'maven';
   const prBase = profile.prBase || profile.git?.defaultBranch || 'master';
   const lines = [
-    `**Diff scope:** run only checks affected by files in \`git diff --name-only ${prBase}...HEAD\` (and \`@{u}..HEAD\` if upstream). Skip checks with no changed inputs. Do not fail or fix outside the diff.`,
+    diffScopeLine(prBase),
     `Goals/tasks from this repo’s \`${manifest}\` (re-read each run — they can change). Do **not** invent a tool that is not here.`,
   ];
 
@@ -402,7 +410,7 @@ function buildOtherBackendQualityGateChecklist(profile) {
   const manifest = profile.manifestFile || '[CONFIRM manifest]';
   const prBase = profile.prBase || profile.git?.defaultBranch || 'master';
   const lines = [
-    `**Diff scope:** run only checks affected by files in \`git diff --name-only ${prBase}...HEAD\`. Do not fail or fix outside the diff.`,
+    diffScopeLine(prBase),
     `Commands from \`${manifest}\`. Do **not** invent npm, Yarn, Vitest, Jest, Maven, or a browser runner.`,
   ];
   if (c.unit && !String(c.unit).startsWith('[CONFIRM')) lines.push(`- [ ] \`${c.unit}\``);

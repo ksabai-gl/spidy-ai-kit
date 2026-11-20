@@ -933,9 +933,6 @@ function detectNodeProfile(root, common) {
   }
 
   const suggestedSkills = [];
-  if (hasReact && (unitTest === 'vitest' || e2eTest === 'playwright')) {
-    suggestedSkills.push('verify-ui');
-  }
   if (hasTanstackQuery) suggestedSkills.push('tanstack-query-best-practices');
   if (hasTanstackRouter) suggestedSkills.push('tanstack-router-best-practices');
   if (hasTanstackRouter && hasTanstackQuery) suggestedSkills.push('tanstack-integration-best-practices');
@@ -1258,7 +1255,7 @@ export function enrichProfileWithPack(profile) {
     profile.confirm.push('Repo type unclear — confirm dc-library vs spa vs node-service vs node-library vs frontend');
   }
   if (profile.git.bitbucketHost === '[CONFIRM]' || profile.git.bitbucketProject === '[CONFIRM]') {
-    profile.confirm.push('Bitbucket host/project/repo — fill in create-pr or set BITBUCKET_HOST');
+    profile.confirm.push('Bitbucket host/project/repo — fill in /commit pr or set BITBUCKET_HOST');
   }
 
   return {

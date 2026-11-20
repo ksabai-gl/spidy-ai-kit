@@ -65,7 +65,7 @@ Transport (rest | mcp | both — both = REST first in slash commands):
   --bitbucket-transport  default: rest (Server/DC has no MCP)
   --github-transport
 
-Bitbucket (Server/DC REST — /create-pr always REST):
+Bitbucket (Server/DC REST — /commit pr always REST):
   --bitbucket-host URL
   --bitbucket-token PAT
 
@@ -249,11 +249,11 @@ async function promptMissing(cfg) {
     cfg.bitbucketHost = await ask('Bitbucket host (Server/DC URL)', cfg.bitbucketHost);
     cfg.bitbucketToken = await ask('Bitbucket PAT', cfg.bitbucketToken, { secret: true });
     cfg.bitbucketProject = await ask(
-      'Bitbucket project key (optional — /create-pr uses git remote)',
+      'Bitbucket project key (optional — /commit pr uses git remote)',
       cfg.bitbucketProject,
     );
     cfg.bitbucketRepo = await ask(
-      'Bitbucket repo slug (optional — /create-pr uses git remote)',
+      'Bitbucket repo slug (optional — /commit pr uses git remote)',
       cfg.bitbucketRepo,
     );
     cfg.jiraHost = await ask('Jira host (Cloud or Server URL)', cfg.jiraHost);
@@ -465,7 +465,7 @@ function mergeMcp(cfg, transport, dryRun) {
     !isBitbucketCloudHost(cfg.bitbucketHost) &&
     transport.bitbucket === 'mcp'
   ) {
-    console.log('MCP: Bitbucket Server has no MCP entry — use BITBUCKET_TRANSPORT=rest (/create-pr REST).');
+    console.log('MCP: Bitbucket Server has no MCP entry — use BITBUCKET_TRANSPORT=rest (/commit pr REST).');
   }
 
   console.log(`MCP file → ${CURSOR_MCP}`);

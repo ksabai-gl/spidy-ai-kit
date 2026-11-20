@@ -11,7 +11,7 @@ Follow **{{REFERENCE_REPO}}** patterns. Validation gate stays on `/quality-gate`
 
 **Chat:** Preview tables only, then **Benchmark**, then stop. After yes: file list that changed + next command. No essays. No recap of these rules.
 
-**HARD GATE:** Calling this command is **not** approval to edit. Print the Preview (**Will apply** vs **Will skip**) → print **Benchmark** (footer) → **stop**. Implement only the "Will apply" rows after **yes / apply / go**. Ready: Yes on the plan is not enough by itself.
+**HARD GATE:** Calling this command is **not** approval to edit. Print the Preview (**Will apply** vs **Will skip**) → print **Benchmark** (footer) → **stop**. Implement only the "Will apply" rows after **yes / apply / go**. Status: Ready on the plan is not enough by itself.
 
 **Every turn ends with Benchmark** (rule **0.H**) — preview stop and post-apply. Omitting it is incomplete.
 
@@ -23,7 +23,7 @@ Resolve the ticket plan in this order (stop at first hit):
 2. **Plan file** - `docs/reports/<TICKET>-plan.md`. Prefer this when the user starts a **fresh chat**.
 3. **Missing** - tell them to run `/analyze-ticket`. Do **not** re-fetch Jira or Confluence and do **not** re-explore the repo unless they ask.
 
-Read **only** the plan tables and the matching lines in the files under **Files to change**. Do not read a file end to end. Do not re-read the whole ticket thread. If a listed path does not exist and the plan did not say `new`, stop. Do not invent the file or the edit. Do not add work the plan did not name. If the plan says `already done` or lists no file to change, stop and do not edit.
+Read **only** the plan text and the matching lines in the files under **Files**. Do not read a file end to end. Do not re-read the whole ticket thread. If a listed path does not exist and the plan did not say `new`, stop. Do not invent the file or the edit. Do not add work the plan did not name. If the plan says `already done` or lists no file to change, stop and do not edit.
 
 See [docs/testing/ticket-plan.md](../../docs/testing/ticket-plan.md).
 

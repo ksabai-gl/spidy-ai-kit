@@ -6,11 +6,15 @@ Follow **{{REFERENCE_REPO}}** + [validation-gate.md](../../docs/testing/validati
 
 Check tests use **{{TEST_IMPORT}}** and Test scope is covered.
 
-Findings in chat only: a **table** (`file:line` | issue | severity). No essay. **Do not** edit to “fix” findings unless the user approved after this review (then `/generate-code` or `/address-review`).
+Findings in chat only: a **table** (`file:line` | issue | severity). No essay. **Do not** edit to “fix” findings unless the user approved after this review (then `/generate-code`).
+
+Review changed files only. Do not open the rest of the repo or unchanged existing files.
+
+Changed files are the union of staged (`git diff --name-only --cached`), unstaged (`git diff --name-only`), untracked (`git ls-files --others --exclude-standard`), and commits (`git diff --name-only {{PR_BASE}}...HEAD`). Staged-only is not enough.
 
 ## DoD validation (Definition of Done)
 
-Run these checks **against the diff only** — never invent findings, never mark N/A without evidence. If a category truly doesn't apply to this diff, write `N/A — <one-line reason from the diff>`.
+Run these checks **against those changed files only** — never invent findings, never mark N/A without evidence. If a category truly doesn't apply to this change, write `N/A — <one-line reason from those files>`.
 
 If `sdlc.config.json` exists at repo root, read its `thresholds` and use those numbers; otherwise use the defaults in brackets.
 
@@ -27,6 +31,8 @@ If `sdlc.config.json` exists at repo root, read its `thresholds` and use those n
 
 Output DoD as a compact table: `# | Category | Status (✅ / ⚠️ / ❌ / N/A) | Evidence (file:line)`.
 If any row is ❌ → overall verdict = **request changes**.
+
+End every reply with Next. Review finished → `Next: /final-report`.
 
 **Before you act:** Follow this command file. Open [docs/command-rules.md](../../docs/command-rules.md) only if a rule here is unclear. — do not invent missing tests/tools; do not mark N/A without evidence; do not recommend extra commands unless they apply.
 

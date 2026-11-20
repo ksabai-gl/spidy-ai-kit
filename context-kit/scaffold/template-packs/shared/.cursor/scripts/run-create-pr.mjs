@@ -76,7 +76,7 @@ async function main() {
   console.log(`Branch: ${branch || '(detached)'}`);
   console.log(`Base: ${base}`);
   console.log(`Title: ${title}`);
-  console.log(`On origin: ${onOrigin ? 'yes' : 'no — run /push-code first'}`);
+  console.log(`On origin: ${onOrigin ? 'yes' : 'no — reply /commit push first'}`);
   console.log(`Host: ${host || '(set BITBUCKET_HOST or use a Bitbucket origin remote)'}`);
   console.log(`Project / repo: ${project || '?'} / ${repo || '?'} (env or git remote)`);
   console.log('Does not merge.');

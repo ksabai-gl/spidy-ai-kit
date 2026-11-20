@@ -127,7 +127,6 @@ Moved here so `docs/command-rules.md` stays short. Agents: skim when unsure; do 
 | Lint/test/build inside `/code-review` | That belongs to `/quality-gate` |
 | N/A or `/generate-e2e-tests` before opening the manifest | Search first; cite evidence |
 | Rewrite production so a new test passes | Keep the failing test; report it |
-| `/address-review` classify + edit same turn | Classify → stop → yes → one pass |
 | Scope + plan in `/analyze-ticket` Turn 1 | Turn 1 reading only; plan after yes |
 | `/cross-repo-ticket` edits any folder or plans a closed repo | Plans only; open folders only |
 | `/analyze-ticket` starts `/cross-repo-ticket` alone | Offer it; user runs it |
@@ -146,10 +145,10 @@ Moved here so `docs/command-rules.md` stays short. Agents: skim when unsure; do 
 | Mixed code for two remotes in one checkout | One plan / PR per remote |
 | Apply Bitbucket suggested patch unchecked | Classify vs this repo first |
 | Commit / push / PR in the Preview turn | Preview → stop → yes |
-| `/create-pr` merges base or the PR | Open PR only |
-| `/create-pr` before branch is on origin | `/push-code` first |
-| `/push-code` or `/create-pr` on `{{PR_BASE}}` | Feature branch only |
-| `/push-code` of unasked kit/md/reports | Refuse; ticket-only |
+| `/commit pr` merges base or the PR | Open PR only |
+| `/commit pr` before branch is on origin | `/commit push` first |
+| `/commit push` or `/commit pr` on `{{PR_BASE}}` | Feature branch only |
+| `/commit push` of unasked kit/md/reports | Refuse; ticket-only |
 | Scaffold `--force` without confirm / `--overwrite-agents` on rich AGENTS | Confirm overwrite; keep AGENTS |
 
 ---

@@ -17,7 +17,6 @@ Python manifests above. A Python repo with a stray `Makefile` + `Dockerfile` sti
 | `.cursor/commands/generate-unit-tests.md` | pytest, mock Spark/boto3/db collaborators — not hooks/utils or JVM classes |
 | `.cursor/commands/generate-integration-tests.md` | N/A unless a `tests/integration` folder exists — real dependency, never mocked |
 | `.cursor/commands/generate-e2e-tests.md` | Hard N/A — ETL/Databricks job repo has no UI journey |
-| `.cursor/commands/verify-ui.md` | Hard N/A — no UI layer |
 | `.cursor/commands/quality-gate.md` | pytest + lint + Databricks bundle validate; no `yarn`/`npm audit`/Maven/Gradle |
 | `docs/testing/python.md` | pytest + Databricks Asset Bundle notes, replacing the Vitest guide |
 

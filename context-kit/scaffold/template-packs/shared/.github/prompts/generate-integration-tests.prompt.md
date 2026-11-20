@@ -56,7 +56,7 @@ Do **not** auto-run. A prompt that is only `/generate-integration-tests run` (or
 node .cursor/scripts/run-tests.mjs --files <new-spec-paths...>
 ```
 
-`/generate-integration-tests` with no `run` still starts this command (preview and write). `/generate-integration-tests run yes` runs `run-tests.mjs` in the hook. `/generate-integration-tests address` reaches the Agent only to look at a failure.
+`/generate-integration-tests` with no `run` still starts this command (preview and write). `/generate-integration-tests run yes` runs `run-tests.mjs` in the hook. `/generate-integration-tests address` reaches the Agent only to look at a failure. Read `.cursor/last-run/tests.json`. Do not re-run the script.
 
 After output: exit code = result.
 

@@ -4,7 +4,7 @@ Follow this file. Do not open `docs/` or other markdown, except the plan file an
 
 Follow **{{REFERENCE_REPO}}** patterns. Validation stays in `/quality-gate` and `/code-review`.
 
-**Two replies only.** Reply 1: Preview, then Benchmark, then stop. Reply 2 (after `yes / apply / go`): apply, summary, test-scope handoff, then Benchmark. No essays, no recap of these rules. Calling this command is not approval to edit, and `Ready: Yes` on the plan is not approval either.
+**Two replies only.** Reply 1: Preview, then Benchmark, then stop. Reply 2 (after `yes / apply / go`): apply, summary, test-scope handoff, then Benchmark. No essays, no recap of these rules. Calling this command is not approval to edit, and `Status: Ready` on the plan is not approval either.
 
 ## Plan source
 
@@ -14,7 +14,7 @@ First hit wins:
 2. `docs/reports/<TICKET>-plan.md` (use this in a fresh chat).
 3. Neither: tell them to run `/analyze-ticket`. Do not fetch Jira or Confluence, and do not re-explore the repo unless asked.
 
-Read only the plan tables and the matching lines in the files under Files to change. Do not read a file end to end or re-read the ticket thread.
+Read only the plan text and the matching lines in the files under Files. Do not read a file end to end or re-read the ticket thread.
 
 Stop and edit nothing when the plan says `already done`, lists no file to change, or lists a path that does not exist and is not marked `new`. Do not invent a file or an edit. Do not add work the plan did not name.
 

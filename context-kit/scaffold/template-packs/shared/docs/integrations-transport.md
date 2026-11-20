@@ -64,7 +64,6 @@ Read `JIRA_TRANSPORT` / `CONFLUENCE_TRANSPORT` / `BITBUCKET_TRANSPORT` from the 
 |---------|-------------------|-----------|
 | `/analyze-ticket` | REST or MCP per transport; paste still skips fetch | Not used |
 | `/cross-repo-ticket`, `/create-sdr` | Same as analyze-ticket | Not used |
-| `/create-pr` | — | Always REST (`run-create-pr.mjs`) |
-| `/address-review` | — | REST (`fetch-bitbucket-pr.mjs`) or MCP per `BITBUCKET_TRANSPORT` |
+| `/commit pr` | — | Always REST (`run-create-pr.mjs`) |
 
 Do not commit tokens or `mcp.json` into the product repo.

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * REST fetch for /address-review when BITBUCKET_TRANSPORT is rest or both.
+ * REST fetch for a Bitbucket pull request when BITBUCKET_TRANSPORT is rest or both.
  * Usage: node fetch-bitbucket-pr.mjs <prId> [--project KEY --repo slug]
  * Project/repo default from BITBUCKET_* env or git origin.
  */

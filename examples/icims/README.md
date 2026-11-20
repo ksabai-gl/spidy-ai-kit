@@ -17,13 +17,12 @@ Install only what the repo uses:
 ```powershell
 # If internal registry times out, add: npx --registry=https://registry.npmjs.org/
 npx skills add ssh://git@bb.icimslabs.net:7999/ign/icims-agent-skills.git `
-  -s tanstack-query-best-practices -s icims-i18n-translations -s verify-ui `
+  -s tanstack-query-best-practices -s icims-i18n-translations `
   --agent cursor -y
 ```
 
 | Skill | When |
 |-------|------|
-| `verify-ui` | UI browser checks |
 | `tanstack-query-best-practices` | TanStack Query in `src/api/` |
 | `icims-i18n-translations` | i18n namespaces |
 

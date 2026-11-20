@@ -2,7 +2,7 @@
 
 **Problem:** A long chat burns input tokens every turn. A **fresh chat** drops history — but `/generate-code` still needs the analyze plan.
 
-**Fix:** When `/analyze-ticket` prints **Ready: Yes**, save a **thin plan file**. Later commands (same or new chat) read that file instead of replaying Jira + repo exploration.
+**Fix:** When `/analyze-ticket` prints **Status: Ready**, save a **thin plan file**. Later commands (same or new chat) read that file instead of replaying Jira + repo exploration.
 
 ## File
 
@@ -12,66 +12,52 @@ docs/reports/<TICKET>-plan.md
 
 Example: `docs/reports/ATS-123-plan.md`
 
-- Tables only: Scope, Files to change, Plan, Ready. Same sections as `/analyze-ticket`.
-- No Jira dump, no Confluence paste, no file contents.
+- Same short text as `/analyze-ticket`: Plan, Status, Scope, Files, Steps, Assume, Next.
+- No Jira dump, no Confluence paste, no file contents, no empty sections.
 - If the plan is wrong, stay on `/analyze-ticket` and overwrite the same path.
 
 ## When to write
 
 | Moment | Action |
 |--------|--------|
-| `/analyze-ticket` plan reply, **Ready: Yes** | Write the plan file. Do not wait for another turn |
+| `/analyze-ticket` plan reply, **Status: Ready** | Write the plan file. Do not wait for another turn |
 | Plan corrected on `/analyze-ticket` | Overwrite the plan file |
 | User says not to save | Skip; stay chat-only |
 
-Default: **write the plan file** in the plan reply when Ready: Yes. One line in chat: `Saved docs/reports/<TICKET>-plan.md`.
+Default: **write the plan file** in the plan reply when Status: Ready. One line in chat: `Saved docs/reports/<TICKET>-plan.md`.
 
 ## Template
 
-```markdown
-# Plan — <TICKET>
+```
+Plan: <one line>
+Status: Ready
 
-Date:
-Repo: {{REPO_NAME}}
-Branch:
-
-## Scope
-
-| Bucket | Items |
-|--------|-------|
+| Scope | Items |
+|---|---|
 | IN | ... |
 | OUT | ... |
 
-## Files to change
+| File | Action | Change |
+|---|---|---|
+| path | new or edit | change |
 
-| Repo | File | Change | Why |
-|------|------|--------|-----|
-| {{REPO_NAME}} | `src/...` | edit / new | ... |
+Steps:
+1. ...
 
-## Plan (≤ 6 steps)
+Assume:
+- X, because path
 
-| # | Step | File |
-|---|------|------|
-| 1 | ... | ... |
-
-## Assumption
-
-Leave empty when nothing was assumed. Otherwise one line: Assuming X, because `path`.
-
-## Ready
-
-| Field | Value |
-|-------|-------|
-| Ready | Yes |
-| Next | `/generate-code` |
+Next: /generate-code
 ```
+
+Omit Assume when nothing was assumed.
 
 ## Consumers
 
 | Command | How to use the plan / scope files |
 |---------|--------------------------|
 | `/generate-code` | Prefer plan file; after apply write `docs/reports/<TICKET>-test-scope.md` |
-| `/generate-unit-tests` | Prefer **test-scope** file → else git diff paths only; **≤ 5** prod reads |
+| `/generate-unit-tests` | Uncommitted files, branch commits, plan **Files**, and test-scope; **≤ 5** prod reads. After write, print the run command and **Next**. |
 | `/generate-integration-tests` | Prefer **test-scope** Integration rows; **≤ 4** prod reads |
 | `/final-report` | Optional: cite plan path under Scope |
 | `/quality-gate` | Terminal script only — no plan required |

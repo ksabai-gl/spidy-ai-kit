@@ -68,7 +68,7 @@ duplicate SPA or BFF tests.
 5. If nothing relevant: say what you checked + ask — do not hallucinate or create placeholders.
 6. **Test commands do not change production code.** Keep failing tests in the report; developers own the product fix.
 7. **Human approval before create / edit.** Slash command ≠ permission to change files. Propose in chat, **stop**, wait for **yes / apply / go**.
-8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. **`/push-code`** analyzes files then pushes this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`). **`/create-pr`** opens the Bitbucket PR (does not merge).
+8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. **`/commit push`** pushes this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`). **`/commit pr`** opens the Bitbucket PR (does not merge).
 9. **Paste is the ticket.** A headline and description: do not call Jira or Confluence. A key or URL alone: fetch that issue. Search only this repo. If the class already does what the ticket asks, say `already done` and do not plan a change. Ask **one** question and stop only when a wrong choice would change behaviour, an API, data, permissions, or security.
 10. **Crisp chat.** Tables and bullets only. Exact plan / preview / result.
 11. **One next step.** A command that **finished** ends with `Next: /<command>` + why.
@@ -90,21 +90,16 @@ Detected for this stack: {{SKILLS_SUGGESTED}}
 | Command | Purpose |
 |---------|---------|
 | `/analyze-ticket` | This service only. Pasted headline + description → plan in one reply. UI work in the same paste → ask for the backend part only. No React, no MSW. |
-| `/analyze-repo` | No Jira. Stack / find class / deps / compare **open** folders. Path-only → ask intent first |
 | `/cross-repo-ticket` | Same two turns; 2+ repos: one plan per repo, N PRs (producers first) |
 | `/update-context` | Lasting repo rules |
 | `/generate-code` | Implement |
 | `/generate-unit-tests` | Unit — services / validators / mappers |
 | `/generate-integration-tests` | Integration — repository ↔ real database |
 | `/generate-e2e-tests` | **N/A here** — redirects to the SPA / host app |
-| `/verify-ui` | **N/A here** — no UI layer in this backend repo |
 | `/quality-gate` | Live `{{MANIFEST_FILE}}` goals/tasks; report; **stop** if fail |
 | `/code-review` | Review ticket files vs base (not lint/test) |
 | `/final-report` | Final ticket report after `/code-review` |
-| `/commit` | Draft + create a Conventional Commit (ticket key from branch name) |
-| `/push-code` | Analyze files, then push this feature branch |
-| `/create-pr` | Open Bitbucket PR: feature branch → **{{PR_BASE}}** (does **not** merge) |
-| `/address-review` | Reviewer comments → **analyze first, stop**; fix only after approval |
+| `/commit` | Commit, push, or open the PR (`/commit commit`, `/commit push`, `/commit pr`) |
 
 Same commands in **Cursor** (`.cursor/commands/`), **Claude** (`.claude/commands/`), **Copilot** (`.github/prompts/`). Do not open the links below.
 

@@ -42,7 +42,7 @@ test('help prints the command list', () => {
   const result = runNode('run-help.mjs', [], os.tmpdir());
   assert.equal(result.status, 0);
   assert.match(result.stdout, /\/analyze-ticket/);
-  assert.match(result.stdout, /\/push-code/);
+  assert.match(result.stdout, /\/commit/);
 });
 
 test('help exits 1 for an unknown command', () => {
@@ -52,11 +52,27 @@ test('help exits 1 for an unknown command', () => {
   assert.match(result.stderr, /No command file/);
 });
 
-test('final report omits tokens when the log script is absent', () => {
+test('final report chat is short and yes writes markdown without a model', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'report-'));
-  const result = runNode('run-final-report.mjs', [], cwd);
-  assert.equal(result.status, 0);
-  assert.match(result.stdout, /Token log script is not in this repo/);
+  fs.mkdirSync(path.join(cwd, 'docs', 'reports'), { recursive: true });
+  fs.writeFileSync(
+    path.join(cwd, 'docs', 'reports', 'FLAI-1-plan.md'),
+    'Plan: Add the import response.\n\n| File | Action | Change |\n|---|---|---|\n| src/util.ts | new | Map the rows |\n',
+  );
+  const chat = runNode('run-final-report.mjs', [], cwd);
+  assert.equal(chat.status, 0);
+  assert.match(chat.stdout, /FLAI-1/);
+  assert.match(chat.stdout, /Reply yes to create the PDF/);
+  assert.match(chat.stdout, /Next: \/commit/);
+  assert.equal(fs.existsSync(path.join(cwd, 'docs', 'reports', 'FLAI-1-final-report.md')), false);
+
+  const saved = runNode('run-final-report.mjs', ['--markdown-only'], cwd);
+  assert.equal(saved.status, 0, saved.stderr || saved.stdout);
+  const md = fs.readFileSync(path.join(cwd, 'docs', 'reports', 'FLAI-1-final-report.md'), 'utf8');
+  assert.match(md, /## Quality gate/);
+  assert.match(md, /## Tokens/);
+  assert.match(md, /src\/util\.ts/);
+  assert.equal(fs.existsSync(path.join(cwd, 'docs', 'reports', 'FLAI-1-final-report.pdf')), false);
 });
 
 test('commit preview leaves secrets unstaged and --apply commits the safe file', () => {
@@ -474,7 +490,7 @@ test('quality gate names the install command when lint and format scripts are mi
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.match(result.stdout, /skipped/);
   assert.match(result.stdout, /npm install -D eslint prettier/);
-  assert.match(result.stdout, /or skip/i);
+  assert.match(result.stdout, /does not install/);
 });
 
 test('quality gate fails when typecheck fails', () => {
@@ -509,7 +525,7 @@ test('quality gate names the typescript install command when typecheck is missin
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.match(result.stdout, /typecheck[\s\S]*skipped/);
   assert.match(result.stdout, /npm install -D typescript/);
-  assert.match(result.stdout, /or skip/i);
+  assert.match(result.stdout, /does not install/);
 });
 
 test('commit does not ask for typescript when the repo has no TypeScript', () => {

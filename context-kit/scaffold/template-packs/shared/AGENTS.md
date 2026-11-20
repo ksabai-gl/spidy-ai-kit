@@ -39,8 +39,8 @@ Use **{{PACKAGE_MANAGER}}** only.
 4. Do **not** suggest extra slash commands unless they apply to this repo **and** this ticket.
 5. If nothing relevant: say what you checked + ask — do not hallucinate or create placeholders.
 6. **Test commands do not change production code.** Keep failing tests in the report; developers own the product fix.
-7. **Human approval before create / edit.** Slash command ≠ permission to change files. Propose in chat, **stop**, wait for **yes / apply / go**. `/quality-gate` and `/address-review`: report first — they can be wrong to auto-fix.
-8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. **`/push-code`** analyzes files then pushes this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`). **`/create-pr`** opens the Bitbucket PR (does not merge).
+7. **Human approval before create / edit.** Slash command ≠ permission to change files. Propose in chat, **stop**, wait for **yes / apply / go**. `/quality-gate`: report first — it can be wrong to auto-fix.
+8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. **`/commit push`** pushes this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`). **`/commit pr`** opens the Bitbucket PR (does not merge).
 9. **Paste is the ticket.** A headline and description: do not call Jira or Confluence. A key or URL alone: fetch that issue. Search only this repo. If the opened file already does what the ticket asks, say `already done` and do not plan a change. No redundant edits. Ask **one** question and stop only when a wrong choice would change behaviour, an API, data, permissions, or security. An assumption is one line, `Assuming X, because <path>`, or leave it empty. Read `AGENTS.md` once per chat; re-read only after `/update-context`.
 10. **Crisp chat.** Tables and bullets only. Exact plan / preview / result. No extra paragraphs or recap of these rules.
 11. **One next step.** A command that **finished** ends with `Next: /<command>` + why. Do not run it. Do not open `docs/command-rules.md`. If it stopped for approval, failed a gate, or is Ready: No, say **what you need** instead.
@@ -61,7 +61,6 @@ other two to match.
 | Command | Purpose |
 |---------|---------|
 | `/analyze-ticket` | Paste headline + description → plan in one reply. One question only if a fact would change behaviour / API / data / permissions / security; the plan follows the answer. Key only → fetch Jira first. No code. |
-| `/analyze-repo` | No Jira. Stack / find component / deps / compare **open** folders. Path-only → ask intent first |
 | `/create-sdr` | Two turns: analyze linked codebases; then Solution Design Record (TOC, C4, tables) |
 | `/cross-repo-ticket` | Same two turns; 2+ repos: one plan per repo, N PRs (producers first) |
 | `/update-context` | Lasting repo rules |
@@ -69,14 +68,10 @@ other two to match.
 | `/generate-unit-tests` | Unit (hooks / utils) |
 | `/generate-integration-tests` | Integration (component + MSW) |
 | {{GENERATE_E2E_COMMAND}} | E2e / browser automation |
-| `/verify-ui` | Live browser check that a UI change renders (bounded to 3 fix cycles) |
 | `/quality-gate` | Offer terminal script first; run only after `run it`; paste output; **stop** if fail |
 | `/code-review` | Review ticket files vs base (not lint/test) |
 | `/final-report` | Final ticket report after `/code-review` (includes review findings) |
-| `/commit` | Draft + create a Conventional Commit (ticket key from branch name) |
-| `/push-code` | Analyze files, then push this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`) |
-| `/create-pr` | Open Bitbucket PR: feature branch → **{{PR_BASE}}** (does **not** merge) |
-| `/address-review` | Reviewer comments → **analyze first, stop**; fix only after approval. Re-run to re-verify |
+| `/commit` | Commit, push, or open the PR (`/commit commit`, `/commit push`, `/commit pr`) |
 
 Same commands in **Cursor** (`.cursor/commands/`), **Claude** (`.claude/commands/`), **Copilot** (`.github/prompts/<name>.prompt.md`). Do not open the links below.
 

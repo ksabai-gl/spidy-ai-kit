@@ -51,7 +51,7 @@ function clip(text, max = 4000) {
   return `${text.slice(0, max)}\n… (truncated ${text.length - max} chars)`;
 }
 
-/** Best-effort persist so /fix-terminal can read this run without a chat re-paste. */
+/** Best-effort persist so `address` can read this run without a chat re-paste. */
 function persistLastRun(entry) {
   try {
     const dir = path.join(process.cwd(), '.cursor', 'last-run');
