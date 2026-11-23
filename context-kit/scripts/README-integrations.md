@@ -46,8 +46,8 @@ Pressing Enter on **`both`** does not enable MCP on Server/DC; verify **200 OK**
 |---------|----------------|-----|
 | Jira | `tools/ai-kit/fetch-jira-issue.mjs` in product repos; `context-kit/scripts/` forwards in ai-kit clone | Atlassian Rovo |
 | Confluence | `fetch-confluence-page.mjs` | Atlassian Rovo |
-| Bitbucket Server | `run-create-pr.mjs`, `fetch-bitbucket-pr.mjs` | Not available — forced `rest` |
-| GitHub | env / `gh` | GitHub MCP when transport allows |
+| Bitbucket Server | `run-create-pr.mjs` when origin is Bitbucket, `fetch-bitbucket-pr.mjs` | Not available — forced `rest` |
+| GitHub | `run-create-pr.mjs` when origin is GitHub (`GITHUB_TOKEN`) | GitHub MCP when transport allows |
 
 Scaffolded repos: [integrations-transport.md](../scaffold/template-packs/shared/docs/integrations-transport.md).
 

@@ -85,28 +85,56 @@ test('/generate-code is not blocked', () => {
   assert.equal(classifyPrompt('/generate-code').continue, true);
 });
 
-test('/commit runs the preview script and does not call the model', () => {
+test('/commit asks which step and does not call the model', () => {
   const result = classifyPrompt('/commit');
+  assert.equal(result.continue, false);
+  assert.equal(result.action, 'ask');
+  assert.match(result.user_message, /\/commit push/);
+});
+
+test('/commit yes asks again instead of committing', () => {
+  const result = classifyPrompt('/commit yes');
+  assert.equal(result.continue, false);
+  assert.equal(result.action, 'ask');
+});
+
+test('/commit commit previews and does not call the model', () => {
+  const result = classifyPrompt('/commit commit');
   assert.equal(result.continue, false);
   assert.equal(result.action, 'run');
   assert.deepEqual(result.scriptArgs, ['.cursor/scripts/run-commit.mjs']);
+  assert.match(result.next, /\/commit commit yes/);
 });
 
-test('/commit yes runs the apply script and does not call the model', () => {
-  const result = classifyPrompt('/commit yes');
+test('/commit commit yes runs the apply script and does not call the model', () => {
+  const result = classifyPrompt('/commit commit yes');
   assert.equal(result.continue, false);
   assert.equal(result.action, 'run');
   assert.deepEqual(result.scriptArgs, ['.cursor/scripts/run-commit.mjs', '--apply']);
 });
 
-test('/push-code yes runs the apply script', () => {
-  assert.deepEqual(classifyPrompt('/push-code yes').scriptArgs, ['.cursor/scripts/run-push.mjs', '--apply']);
+test('/commit push yes runs the push script', () => {
+  assert.deepEqual(classifyPrompt('/commit push yes').scriptArgs, ['.cursor/scripts/run-push.mjs', '--apply']);
 });
 
-test('/create-pr prints the preview command', () => {
-  const result = classifyPrompt('/create-pr');
+test('/commit pr previews the pull request script', () => {
+  const result = classifyPrompt('/commit pr');
   assert.equal(result.continue, false);
-  assert.match(result.user_message, /node \.cursor\/scripts\/run-create-pr\.mjs$/m);
+  assert.deepEqual(result.scriptArgs, ['.cursor/scripts/run-create-pr.mjs']);
+});
+
+test('/commit all yes runs commit, then push, then the PR', () => {
+  const result = classifyPrompt('/commit all yes');
+  assert.equal(result.action, 'sequence');
+  assert.deepEqual(result.scriptArgsList, [
+    ['.cursor/scripts/run-commit.mjs', '--apply'],
+    ['.cursor/scripts/run-push.mjs', '--apply'],
+    ['.cursor/scripts/run-create-pr.mjs', '--apply'],
+  ]);
+});
+
+test('/commit address calls the model', () => {
+  assert.equal(classifyPrompt('/commit address').continue, true);
 });
 
 test('/sync-context address calls the model', () => {
@@ -153,35 +181,27 @@ test('/help yes runs the help script', () => {
   assert.deepEqual(classifyPrompt('/help yes').scriptArgs, ['.cursor/scripts/run-help.mjs']);
 });
 
-test('bare /fix-terminal does not call the model', () => {
-  const result = classifyPrompt('/fix-terminal');
-  assert.equal(result.continue, false);
-  assert.match(result.user_message, /run-fix-terminal\.mjs/);
+test('/code-review runs the common scan and yes writes the PDF', () => {
+  const shown = classifyPrompt('/code-review');
+  assert.equal(shown.continue, false);
+  assert.equal(shown.action, 'run');
+  assert.deepEqual(shown.scriptArgs, ['.cursor/scripts/code-review-scan.mjs']);
+  const pdf = classifyPrompt('/code-review yes');
+  assert.equal(pdf.continue, false);
+  assert.deepEqual(pdf.scriptArgs, ['.cursor/scripts/code-review-report.mjs', '--pdf']);
+  const address = classifyPrompt('/code-review address');
+  assert.equal(address.continue, true);
+  assert.equal(address.action, 'address');
 });
 
-test('/fix-terminal yes runs the fix-terminal script (still no model)', () => {
-  const result = classifyPrompt('/fix-terminal yes');
-  assert.equal(result.continue, false);
-  assert.deepEqual(result.scriptArgs, ['.cursor/scripts/run-fix-terminal.mjs']);
-});
-
-test('/fix-terminal quality-gate scopes to that recorded run', () => {
-  assert.deepEqual(classifyPrompt('/fix-terminal quality-gate yes').scriptArgs, [
-    '.cursor/scripts/run-fix-terminal.mjs',
-    '--which',
-    'quality-gate',
-  ]);
-});
-
-test('/fix-terminal address starts the Agent (does not block)', () => {
-  const result = classifyPrompt('/fix-terminal address');
-  assert.equal(result.continue, true);
-});
-
-test('/final-report prints the report command', () => {
-  const result = classifyPrompt('/final-report');
-  assert.equal(result.continue, false);
-  assert.match(result.user_message, /run-final-report\.mjs/);
+test('/final-report prints the report command and yes writes the PDF', () => {
+  const shown = classifyPrompt('/final-report');
+  assert.equal(shown.continue, false);
+  assert.equal(shown.action, 'run');
+  assert.deepEqual(shown.scriptArgs, ['.cursor/scripts/run-final-report.mjs']);
+  const pdf = classifyPrompt('/final-report yes');
+  assert.equal(pdf.continue, false);
+  assert.deepEqual(pdf.scriptArgs, ['.cursor/scripts/run-final-report.mjs', '--pdf']);
 });
 
 test('hook process runs the quality-gate script on yes and skips the model', () => {
@@ -202,6 +222,7 @@ test('hook process runs the quality-gate script on yes and skips the model', () 
   assert.equal(out.continue, false);
   assert.match(out.user_message, /GATE_OK/);
   assert.match(out.user_message, /Passed/);
+  assert.match(out.user_message, /Next: \/quality-gate address or \/code-review/);
 });
 
 test('hook process on a failed script tells the user to say address', () => {
@@ -221,7 +242,7 @@ test('hook process on a failed script tells the user to say address', () => {
   const out = JSON.parse(result.stdout);
   assert.equal(out.continue, false);
   assert.match(out.user_message, /GATE_FAIL/);
-  assert.match(out.user_message, /address/);
+  assert.match(out.user_message, /Next: \/quality-gate address or \/code-review/);
 });
 test('hook process blocks a run-only test prompt', () => {
   const script = fileURLToPath(new URL('./token-usage-before-prompt.mjs', import.meta.url));

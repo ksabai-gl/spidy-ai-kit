@@ -60,7 +60,7 @@ See [docs/testing/static-admin.md](docs/testing/static-admin.md).
 5. If nothing relevant: say what you checked + ask — do not hallucinate or create placeholders.
 6. **Test commands do not change production code.** Keep failing manual checks in the report; developers own the product fix.
 7. **Human approval before create / edit.** Slash command ≠ permission to change files. Propose in chat, **stop**, wait for **yes / apply / go**.
-8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. **`/push-code`** analyzes files then pushes this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`). **`/create-pr`** opens the Bitbucket PR (does not merge).
+8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. **`/commit push`** pushes this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`). **`/commit pr`** opens the pull request on GitHub, or on Bitbucket when that is the origin (does not merge).
 9. **Paste is the ticket.** A headline and description: do not call Jira or Confluence. A key or URL alone: fetch that issue. Search only this repo. If the file already does what the ticket asks, say `already done` and do not plan a change. Ask **one** question and stop only when a wrong choice would change behaviour, an API, data, permissions, or security.
 10. **Crisp chat.** Tables and bullets only. Exact plan / preview / result.
 11. **One next step.** A command that **finished** ends with `Next: /<command>` + why.
@@ -76,7 +76,6 @@ Detected for this stack: {{SKILLS_SUGGESTED}}
 | Command | Purpose |
 |---------|---------|
 | `/analyze-ticket` | Two turns: Jira + this repo + **Repos** table; confirm; then Scope + plan after yes |
-| `/analyze-repo` | No Jira. Stack / find file / deps / compare **open** folders. Path-only → ask intent first |
 | `/create-sdr` | Two turns: analyze linked codebases; then Solution Design Record (TOC, C4, tables) |
 | `/cross-repo-ticket` | Same two turns; 2+ repos: one plan per repo, N PRs (producers first) |
 | `/update-context` | Lasting repo rules |
@@ -84,14 +83,10 @@ Detected for this stack: {{SKILLS_SUGGESTED}}
 | `/generate-unit-tests` | **N/A here** — no test runner |
 | `/generate-integration-tests` | **N/A here** — no test runner |
 | `/generate-e2e-tests` | **N/A here** — manual browser verify only |
-| `/verify-ui` | Manual/MCP browser check that a UI change renders (bounded to 3 fix cycles) |
 | `/quality-gate` | Bundle + Docker for **diff only**; report; **stop** if fail |
 | `/code-review` | Review ticket files vs base (not lint/test) |
 | `/final-report` | Final ticket report after `/code-review` |
-| `/commit` | Draft + create a Conventional Commit (ticket key from branch name) |
-| `/push-code` | Analyze files, then push this feature branch |
-| `/create-pr` | Open Bitbucket PR: feature branch → **{{PR_BASE}}** (does **not** merge) |
-| `/address-review` | Reviewer comments → **analyze first, stop**; fix only after approval |
+| `/commit` | Commit, push, or open the PR (`/commit commit`, `/commit push`, `/commit pr`) |
 
 Same commands in **Cursor** (`.cursor/commands/`), **Claude** (`.claude/commands/`), **Copilot** (`.github/prompts/<name>.prompt.md`). Do not open the links below.
 

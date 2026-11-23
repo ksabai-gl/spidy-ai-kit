@@ -74,7 +74,7 @@ Every repo also gets a `/setup-context` command (`.github/prompts/setup-context.
 | React/Vite versions | package.json |
 | Bitbucket project/repo | `git remote` |
 | Default branch | `origin/HEAD` |
-| Skills to generate | `@tanstack/react-query` → `tanstack-query-best-practices`; i18n dep → `i18n-extraction`; Vitest/Playwright → `verify-ui` |
+| Skills to generate | `@tanstack/react-query` → `tanstack-query-best-practices`; i18n dep → `i18n-extraction` |
 
 ---
 
@@ -111,7 +111,7 @@ Every repo also gets a `/setup-context` command (`.github/prompts/setup-context.
 
 Every command follows [docs/command-rules.md](template-packs/shared/docs/command-rules.md): analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply; **do not create or edit until the user approves**.
 
-**Skills** (`.claude/skills/<name>/SKILL.md`, `.cursor/rules/<name>.mdc`, `.github/instructions/<name>.instructions.md`) are generated for whichever ids this repo's profile detects (see `skills/` — currently `verify-ui`, `tanstack-query-best-practices`, `tanstack-router-best-practices`, `tanstack-integration-best-practices`, `i18n-extraction`). The `ticket` skill is the exception: it ships from `template-packs/shared` for every stack. A skill loads when its `description` (Claude/Cursor) or `applyTo` glob (Copilot) matches. Add a detected skill by copying an existing folder under `skills/` and registering its id in `detect-profile.mjs`.
+**Skills** (`.claude/skills/<name>/SKILL.md`, `.cursor/rules/<name>.mdc`, `.github/instructions/<name>.instructions.md`) are generated for whichever ids this repo's profile detects (see `skills/` — currently `tanstack-query-best-practices`, `tanstack-router-best-practices`, `tanstack-integration-best-practices`, `i18n-extraction`). The `ticket` skill is the exception: it ships from `template-packs/shared` for every stack. A skill loads when its `description` (Claude/Cursor) or `applyTo` glob (Copilot) matches. Add a detected skill by copying an existing folder under `skills/` and registering its id in `detect-profile.mjs`.
 
 **Output in target repo:** `.scaffold-ai-context/profile.json` + `report.md`
 
@@ -153,7 +153,7 @@ context-kit/scaffold/
     validate-kit.mjs
   fragments/
     backend/                   # Shared Cursor/Claude/Copilot commands for short backend packs
-  skills/                      # verify-ui, tanstack-query/router/integration-best-practices, i18n-extraction
+  skills/                      # tanstack-query/router/integration-best-practices, i18n-extraction
   template-packs/
     shared/                    # All repos
     spa-vitest-playwright/     # E2e extras

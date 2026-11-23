@@ -21,7 +21,7 @@ node .cursor/scripts/run-quality-gate.mjs --base {{PR_BASE}}
 |----------|----------------|
 | `/quality-gate` | Hook prints the terminal command. No model turn. Copy it, or reply `yes` |
 | `/quality-gate yes` | Hook runs `run-quality-gate.mjs`. No model turn |
-| `/quality-gate address` | Agent looks at a failure only. Preview fixes, then wait |
+| `/quality-gate address` | Read `.cursor/last-run/quality-gate.json`. Preview fixes, then wait. Do not re-run the script. |
 
 Prefer the IDE terminal. The Agent starts only for `address`.
 
@@ -31,14 +31,24 @@ Prefer the IDE terminal. The Agent starts only for `address`.
 
 1. If output was pasted -> the hook already kept the model off. Failures wait for `/quality-gate address`
 2. If user said `yes` -> the hook already ran the script. Report that output. Do not run it again
-3. **PASS** -> `Next: /code-review`
+3. Pass or fail, end with `Next: /quality-gate address or /code-review`
 4. **FAIL** -> Proposed fixes Preview -> stop (fix only after `yes`; waive only on explicit "continue anyway")
 
 After fixes: tell the user to reply `/quality-gate yes` again (the hook re-runs the script).
 
 ## Diff scope
 
-Script includes committed + staged + unstaged + untracked vs `{{PR_BASE}}`.
+Changed files only: staged, unstaged, untracked, and commits vs `{{PR_BASE}}`. Staged-only is not enough. Do not check unchanged files.
+
+## Report
+
+Print this table. A skip must fill Why.
+
+| Check | Result | Why |
+|---|---|---|
+| name | pass, fail, or skipped | reason |
+
+Then one suggestion and `Next: /quality-gate address or /code-review`, on pass and on fail. No changed files is not a pass.
 
 ## Scripts - live `package.json`
 

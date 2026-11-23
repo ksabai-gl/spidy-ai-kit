@@ -1,6 +1,6 @@
 # Optional MCP tool integration — {{REPO_NAME}}
 
-Some commands (`/push-code`, `/create-pr`, `/verify-ui`) are more capable when the AI tool has an MCP
+Some commands (`/commit push`, `/commit pr`) are more capable when the AI tool has an MCP
 (Model Context Protocol) server connected — e.g. one that talks to this repo's Git host API, or one that
 drives a real browser. **None of this is required.** Every command in this kit also works with plain CLI
 commands (`git`, manual browser checks) when no MCP server is configured — see the fallback in each row
@@ -16,10 +16,8 @@ outside of what this scaffold generates.
 
 | Command | With an MCP server | Without one (fallback — always available) |
 |---|---|---|
-| `/push-code` | A Git-host MCP server can push and read PR status directly | Plain `git fetch` / `git pull --ff-only` / `git push` (see the command file) |
-| `/create-pr` | A Git-host MCP server can open the PR and return its URL | The Git host's own web UI / CLI (e.g. its `pr create` command), run by the user |
-| `/address-review` | A Git-host MCP server can fetch PR comments directly | The user pastes reviewer comments into chat |
-| `/verify-ui` | A browser-automation/devtools MCP server can open a URL and inspect the live DOM/console | The user checks the URL manually and describes/pastes what they see |
+| `/commit push` | A Git-host MCP server can push and read PR status directly | Plain `git fetch` / `git pull --ff-only` / `git push` (see the command file) |
+| `/commit pr` | A Git-host MCP server can open the PR and return its URL | The Git host's own web UI / CLI (e.g. its `pr create` command), run by the user |
 
 ## Adding an MCP server (example — adjust for your tool)
 
@@ -28,9 +26,9 @@ Most AI IDEs read MCP server config from a project or user-level JSON file, for 
 ```json
 {
   "mcpServers": {
-    "browser": {
+    "git-host": {
       "command": "npx",
-      "args": ["-y", "<your-browser-devtools-mcp-package>"]
+      "args": ["-y", "<your-git-host-mcp-package>"]
     }
   }
 }

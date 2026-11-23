@@ -10,4 +10,4 @@ Follow [`.cursor/commands/commit.md`](../../.cursor/commands/commit.md).
 Detect the ticket key from the branch name (ask once if not found). Review `git status` / `git diff` first.
 Message: `type(TICKET-KEY): description`. Preview message + files → **stop** → commit after **yes**. Allow a
 longer timeout if a commit hook is present (`.husky/`, `lefthook.yml`, `.pre-commit-config.yaml`). Does not
-push — that is `/push-code`.
+push — that is `/commit push`.

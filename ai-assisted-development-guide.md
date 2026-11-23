@@ -123,7 +123,7 @@ repo-root/
 │   ├── environment.md                 # Node, env vars (if needed)
 │   └── ai-assisted-development.md     # Copy of this guide + repo appendix
 ├── .agents/skills/                    # Installed skills only (not full skills repo clone)
-│   └── <your-org-skills>/             # e.g. verify-ui, query patterns, i18n
+│   └── <your-org-skills>/             # e.g. query patterns, i18n
 ├── .cursor/commands/
 │   ├── analyze-ticket.md
 │   └── code-review.md
@@ -174,7 +174,6 @@ Install **only** what the repo uses (0–3 typical). Use your organization's ski
 |-------|----------|
 | **query / data-fetch patterns** | Query keys, cache, mutations, invalidation |
 | **i18n / translations** | New/changed UI strings, translation namespaces |
-| **verify-ui** | Storybook / browser verification (when MCP available) |
 
 **Do not install** bulk sync or unrelated skills unless explicitly needed.
 
@@ -647,7 +646,6 @@ _List main exported components or domains for analyze-ticket grounding:_
 
 - [ ] _your-org query/data skill_
 - [ ] _your-org i18n skill_
-- [ ] verify-ui (if applicable)
 - [ ] _other: ___
 
 ### Repo-specific non-negotiables

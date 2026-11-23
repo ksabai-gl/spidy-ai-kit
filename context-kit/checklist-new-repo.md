@@ -20,7 +20,7 @@ Use after bootstrap prompt (human + AI) or manual setup.
 
 - [ ] Root `AGENTS.md` (include slash-command table)
 - [ ] `CLAUDE.md` → `@AGENTS.md`
-- [ ] `.cursor/commands/` — `analyze-ticket.md`, `analyze-repo.md`, `refine-analysis.md`, `create-sdr.md`, `cross-repo-ticket.md`, `update-context.md`, `generate-code.md`, `generate-unit-tests.md`, `generate-integration-tests.md`, `generate-e2e-tests.md` (if this repo has a runner), `verify-ui.md` (if this repo has a UI), `commit.md`, `quality-gate.md`, `code-review.md`, `final-report.md`, `push-code.md`, `create-pr.md`, `address-review.md`, `setup-context.md`, `sync-context.md`, `sync-context-all.md`, `rollback-last.md`, `help.md`
+- [ ] `.cursor/commands/` — `analyze-ticket.md`, `create-sdr.md`, `cross-repo-ticket.md`, `update-context.md`, `generate-code.md`, `generate-unit-tests.md`, `generate-integration-tests.md`, `generate-e2e-tests.md` (if this repo has a runner), `commit.md`, `quality-gate.md`, `code-review.md`, `final-report.md`, `setup-context.md`, `sync-context.md`, `sync-context-all.md`, `help.md`
 - [ ] `.claude/commands/` — same set, mirrored
 - [ ] `.github/prompts/` — same set, mirrored (`*.prompt.md`, with YAML frontmatter; **full body**, not stubs)
 - [ ] `.github/copilot-instructions.md`
@@ -55,7 +55,7 @@ Use after bootstrap prompt (human + AI) or manual setup.
 
 ## Skills
 
-- [ ] Detected skills generated: check `AGENTS.md` → **Skills** table for which of `verify-ui` /
+- [ ] Detected skills generated: check `AGENTS.md` → **Skills** table for which of
       `tanstack-query-best-practices` / `i18n-extraction` apply to this repo
 - [ ] For each: `.claude/skills/<name>/SKILL.md`, `.cursor/rules/<name>.mdc`, and
       `.github/instructions/<name>.instructions.md` all exist (three-way mirror)
@@ -66,7 +66,6 @@ Use after bootstrap prompt (human + AI) or manual setup.
 ## Verification
 
 - [ ] `npm run validate` (from `context-kit/scaffold/`) passes — no unresolved `{{VAR}}`, commands mirrored across Cursor/Claude/Copilot
-- [ ] `/refine-analysis` with v1 + corrections → updated Scope contract, no AGENTS.md edit
 - [ ] `/analyze-ticket` + sample Jira → real file paths, P0 questions
 - [ ] Ask AI for a test snippet → uses `'test-utils'` (or repo convention)
 - [ ] `yarn lint` passes

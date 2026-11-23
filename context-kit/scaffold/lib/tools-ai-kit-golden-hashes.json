@@ -3,11 +3,11 @@
   "files": {
     "README.md": "c28ec1138735bf2259d272e0ccaf23cfefbc124b153b2aaa1bc4e287f9ba9ca2",
     "ensure-integration-gitignore.mjs": "763231313db0117a396a49d39a938204bd97377cd100175cc5b6cd86f24c56c9",
-    "fetch-bitbucket-pr.mjs": "22a3dfb70b2e224af37a84cadcd878c5c2904052aa3ee3be3b7d9300806700be",
+    "fetch-bitbucket-pr.mjs": "308f2033f05b0990ab57b0d3d5bd28aa93d48f61e0760516b3e50b42f1f021f1",
     "fetch-confluence-page.mjs": "08dc7e438ceff7fdceee3682fa0480647d5c90a0e0b041414c339cfaf5588861",
     "fetch-jira-issue.mjs": "1a17dd17c38d815dbb8c5d9ec1ae583518701ce5c66f4339e9e701f50a2c3ce6",
     "forward-cli.mjs": "4cf4129c608176dd649ad07c132f0d74dd1d885f28309c7f2a0ac57345acd8fa",
     "integration-lib.mjs": "0e6427157515126761060208759f716829a0b103456c559723a083120b441fc2",
-    "setup-integrations.mjs": "2f64ff0aa5c2fe5b42fb5f80274b25a6819a04f82115b16dca76b474f06b5936"
+    "setup-integrations.mjs": "2e2b1495a693cce8daaee3f010adcd34bc88ab09796ca62375e747e98a09f794"
   }
 }

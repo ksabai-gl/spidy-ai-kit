@@ -1,6 +1,8 @@
 # Commit — {{REPO_NAME}}
 
-Bare `/commit` runs `node .cursor/scripts/run-commit.mjs` in the hook (lint, format, typecheck, and the file list). No model, and nothing is committed. Reply `/commit yes` and the hook runs it with `--apply`, committing only the Will commit files. `/commit address` starts the agent only after that script fails. The script does not run tests or build, and it does not push. It reads the repo manifest — `package.json`, `pom.xml`, Gradle, `go.mod`, `Cargo.toml`, `pyproject.toml`, a `.csproj`, `composer.json`, `Gemfile`, or `Makefile` — and runs the checks that language already has. A missing check prints a copy-paste install command for that language, or the user skips. The script does not install anything. It asks for TypeScript only when the repo already has TypeScript. A failed check does not commit.
+Bare `/commit` asks what to do and does not call the model. Reply `/commit commit`, `/commit push`, `/commit pr`, or `/commit all`. That reply previews. Add `yes` to apply (`/commit commit yes`). `all` commits, then pushes, then opens the PR, and stops if one fails. Push runs only when a commit is already there. The PR runs only when the branch is already on the remote. `/commit address` starts the agent only after a script fails.
+
+The commit script does not run tests or build, and it does not push by itself. It reads the repo manifest and runs the checks that language already has. A missing check prints a copy-paste install command, or the user skips. The script does not install anything. A failed check does not commit.
 
 Draft and create a Conventional Commit for the currently staged/unstaged changes in this repo.
 
@@ -58,7 +60,7 @@ script using `husky`), allow it a longer timeout (up to 5–10 minutes) before a
 `git status` / `git log -1` before retrying rather than committing twice. Use `--no-verify` **only** if the
 user explicitly asked to skip hooks.
 
-Report the commit hash and files committed. Do **not** `git push` here — that is `/push-code`.
+Report the commit hash and files committed. Do **not** `git push` here — that is `/commit push`.
 
 ## Benchmark
 
@@ -72,4 +74,4 @@ Report the commit hash and files committed. Do **not** `git push` here — that 
 | Duration         | Xm Ys |
 ```
 
-Next: `/push-code` — push this feature branch.
+Next: `/commit push` — push this feature branch.

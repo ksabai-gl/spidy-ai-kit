@@ -33,6 +33,32 @@ const TEST_RUN = new Set([
 const QUALITY_GATE_ARGS = ['.cursor/scripts/run-quality-gate.mjs', '--base', 'master'];
 const TEST_RUN_ARGS = ['.cursor/scripts/run-tests.mjs'];
 const RUN_CONFIRM = /^(yes|y|run it|yes run|go ahead and run)$/i;
+const COMMIT_CHOICES = {
+  commit: {
+    show: ['.cursor/scripts/run-commit.mjs'],
+    run: ['.cursor/scripts/run-commit.mjs', '--apply'],
+  },
+  push: {
+    show: ['.cursor/scripts/run-push.mjs'],
+    run: ['.cursor/scripts/run-push.mjs', '--apply'],
+  },
+  pr: {
+    show: ['.cursor/scripts/run-create-pr.mjs'],
+    run: ['.cursor/scripts/run-create-pr.mjs', '--apply'],
+  },
+};
+const COMMIT_MENU = [
+  'No model turn.',
+  '',
+  'What should /commit do?',
+  '  commit  — commit only',
+  '  push    — push only if a commit is already there',
+  '  pr      — open the PR only if the branch is already on the remote',
+  '  all     — commit, then push, then open the PR. Stop if one fails.',
+  '',
+  'Reply `/commit commit`, `/commit push`, `/commit pr`, or `/commit all`.',
+  'That reply previews. Add `yes` to apply: `/commit commit yes`.',
+].join('\n');
 
 /** Preview on the bare command. `yes` runs the apply args. Help and reports have no apply flag. */
 const SCRIPT_COMMANDS = {
@@ -40,14 +66,6 @@ const SCRIPT_COMMANDS = {
   '/commit': {
     show: ['.cursor/scripts/run-commit.mjs'],
     run: ['.cursor/scripts/run-commit.mjs', '--apply'],
-  },
-  '/push-code': {
-    show: ['.cursor/scripts/run-push.mjs'],
-    run: ['.cursor/scripts/run-push.mjs', '--apply'],
-  },
-  '/create-pr': {
-    show: ['.cursor/scripts/run-create-pr.mjs'],
-    run: ['.cursor/scripts/run-create-pr.mjs', '--apply'],
   },
   '/sync-context': {
     show: ['.cursor/scripts/run-sync-context.mjs'],
@@ -71,11 +89,11 @@ const SCRIPT_COMMANDS = {
   },
   '/final-report': {
     show: ['.cursor/scripts/run-final-report.mjs'],
-    run: ['.cursor/scripts/run-final-report.mjs'],
+    run: ['.cursor/scripts/run-final-report.mjs', '--pdf'],
   },
-  '/fix-terminal': {
-    show: ['.cursor/scripts/run-fix-terminal.mjs'],
-    run: ['.cursor/scripts/run-fix-terminal.mjs'],
+  '/code-review': {
+    show: ['.cursor/scripts/code-review-scan.mjs'],
+    run: ['.cursor/scripts/code-review-report.mjs', '--pdf'],
   },
 };
 
@@ -113,7 +131,6 @@ function scriptArgsFor(command, mode, prompt) {
   if (command === '/setup-context' && extra) args.push('--root', extra);
   if (command === '/sync-context' && extra) args.push('--repo', extra);
   if (command === '/sync-context-all' && extra) args.push('--root', extra);
-  if (command === '/fix-terminal' && extra) args.push('--which', extra);
   return args;
 }
 
@@ -125,8 +142,15 @@ function scriptCommandAction(prompt, command) {
     return 'run';
   }
   if (/^done\b/i.test(rest)) return 'paste';
-  if (command === '/commit') return 'preview';
   return 'show';
+}
+
+function commitRequest(rest) {
+  const parts = String(rest || '').trim().split(/\s+/).filter(Boolean);
+  const head = (parts[0] || '').toLowerCase();
+  if (!Object.prototype.hasOwnProperty.call(COMMIT_CHOICES, head) && head !== 'all') return null;
+  const apply = parts.some((part) => RUN_CONFIRM.test(part));
+  return { choice: head, apply };
 }
 
 function testRunAction(prompt, command) {
@@ -197,16 +221,39 @@ function pasteMessage(command) {
 /** Pure decision used by the hook and by tests. Does not read stdin or run scripts. */
 export function classifyPrompt(prompt) {
   const command = detectSlashCommand(prompt);
-  const action = scriptCommandAction(prompt, command) || testRunAction(prompt, command) || 'allow';
-  if (action === 'allow' || action === 'address') {
-    return { continue: true, command, action };
-  }
-  if (action === 'run' || action === 'preview') {
+  if (command === '/commit') {
+    const rest = remainder(prompt, command);
+    if (/^address\b/i.test(rest)) return { continue: true, command, action: 'address' };
+    const request = commitRequest(rest);
+    if (!request) return { continue: false, command, action: 'ask', user_message: COMMIT_MENU };
+    if (request.choice === 'all' && request.apply) {
+      return {
+        continue: false,
+        command,
+        action: 'sequence',
+        scriptArgsList: ['commit', 'push', 'pr'].map((step) => [...COMMIT_CHOICES[step].run]),
+      };
+    }
+    const step = request.choice === 'all' ? 'commit' : request.choice;
+    const mode = request.apply ? 'run' : 'show';
     return {
       continue: false,
       command,
       action: 'run',
-      scriptArgs: scriptArgsFor(command, action === 'preview' ? 'show' : 'run', prompt),
+      scriptArgs: [...COMMIT_CHOICES[step][mode]],
+      next: request.apply ? null : `Preview only. Reply \`/commit ${request.choice} yes\` to apply.`,
+    };
+  }
+  const action = scriptCommandAction(prompt, command) || testRunAction(prompt, command) || 'allow';
+  if (action === 'allow' || action === 'address') {
+    return { continue: true, command, action };
+  }
+  if (action === 'run' || action === 'preview' || ((command === '/final-report' || command === '/code-review') && action === 'show')) {
+    return {
+      continue: false,
+      command,
+      action: 'run',
+      scriptArgs: scriptArgsFor(command, action === 'run' ? 'run' : 'show', prompt),
       user_message: showMessage(command, prompt),
     };
   }
@@ -223,13 +270,22 @@ function clip(text, max = 6000) {
   return `${value.slice(0, max)}\n… (truncated ${value.length - max} chars)`;
 }
 
-export function formatScriptResult(command, scriptArgs, result) {
+export function formatScriptResult(command, scriptArgs, result, nextOverride) {
   const line = `node ${scriptArgs.join(' ')}`;
   const passed = result.code === 0;
-  const next = passed
-    ? 'Passed. No model turn.'
-    : `Failed. Reply \`${command} address\` if you want the agent to look. It will preview fixes and wait before editing.`;
-  return [`${passed ? 'Passed' : 'Failed'} — \`${line}\``, '', clip(result.out), '', next].join('\n');
+  const scriptHasNext = (command === '/quality-gate' && /Next: \/(?:code-review|quality-gate address)/.test(result.out))
+    || (command === '/final-report' && /Next: \/commit/.test(result.out))
+    || (command === '/code-review' && /Next: \/final-report/.test(result.out));
+  const next = scriptHasNext
+    ? ''
+    : (command === '/quality-gate'
+      ? 'Next: /quality-gate address or /code-review'
+      : (!passed
+        ? `Failed. Reply \`${command} address\` if you want the agent to look. It will preview fixes and wait before editing.`
+        : (nextOverride || 'Passed. No model turn.')));
+  const parts = [`${passed ? 'Passed' : 'Failed'} — \`${line}\``, '', clip(result.out)];
+  if (next) parts.push('', next);
+  return parts.join('\n');
 }
 
 function runScript(scriptArgs) {
@@ -270,9 +326,22 @@ function main() {
 
     if (!decision.continue) {
       let user_message = decision.user_message;
-      if (decision.action === 'run') {
+      if (decision.action === 'sequence') {
+        const chunks = [];
+        let failed = false;
+        for (const args of decision.scriptArgsList) {
+          const result = runScript(args);
+          chunks.push(formatScriptResult(decision.command, args, result));
+          if (result.code !== 0) {
+            failed = true;
+            break;
+          }
+        }
+        if (!failed) chunks.push('Commit, push, and PR finished.');
+        user_message = chunks.join('\n\n');
+      } else if (decision.action === 'run') {
         const result = runScript(decision.scriptArgs);
-        user_message = formatScriptResult(decision.command, decision.scriptArgs, result);
+        user_message = formatScriptResult(decision.command, decision.scriptArgs, result, decision.next);
       }
       writeStdoutJson({
         continue: false,
