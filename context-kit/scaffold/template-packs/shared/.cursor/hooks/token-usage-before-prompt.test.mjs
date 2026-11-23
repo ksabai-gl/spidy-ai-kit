@@ -181,6 +181,19 @@ test('/help yes runs the help script', () => {
   assert.deepEqual(classifyPrompt('/help yes').scriptArgs, ['.cursor/scripts/run-help.mjs']);
 });
 
+test('/code-review runs the common scan and yes writes the PDF', () => {
+  const shown = classifyPrompt('/code-review');
+  assert.equal(shown.continue, false);
+  assert.equal(shown.action, 'run');
+  assert.deepEqual(shown.scriptArgs, ['.cursor/scripts/code-review-scan.mjs']);
+  const pdf = classifyPrompt('/code-review yes');
+  assert.equal(pdf.continue, false);
+  assert.deepEqual(pdf.scriptArgs, ['.cursor/scripts/code-review-report.mjs', '--pdf']);
+  const address = classifyPrompt('/code-review address');
+  assert.equal(address.continue, true);
+  assert.equal(address.action, 'address');
+});
+
 test('/final-report prints the report command and yes writes the PDF', () => {
   const shown = classifyPrompt('/final-report');
   assert.equal(shown.continue, false);

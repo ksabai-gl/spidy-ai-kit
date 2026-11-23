@@ -1,5 +1,7 @@
 # Code review — {{REPO_NAME}}
 
+`/code-review` runs the scan script. No model. The checklist follows the files in the change: frontend, backend, automation, or API tests. Every run also checks secrets, weak or skipped tests, debugger, and shared/config/env/auth files. `/code-review yes` writes the review PDF. `/code-review address` is the only model step.
+
 Follow **{{REFERENCE_REPO}}** + [validation-gate.md](../../docs/testing/validation-gate.md).
 
 **Separate from `/quality-gate`.** Do **not** run lint/test/build here. If `/quality-gate` has not run this session, tell the user to run it first and **stop**. If the last gate **failed**: **stop**, unless the user **explicitly** waived (“continue anyway” / “proceed with failures”). A later `/code-review` is **not** a waive. Record waived failures in the review.

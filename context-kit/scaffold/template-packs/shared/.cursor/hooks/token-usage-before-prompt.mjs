@@ -91,6 +91,10 @@ const SCRIPT_COMMANDS = {
     show: ['.cursor/scripts/run-final-report.mjs'],
     run: ['.cursor/scripts/run-final-report.mjs', '--pdf'],
   },
+  '/code-review': {
+    show: ['.cursor/scripts/code-review-scan.mjs'],
+    run: ['.cursor/scripts/code-review-report.mjs', '--pdf'],
+  },
 };
 
 function remainder(prompt, command) {
@@ -244,7 +248,7 @@ export function classifyPrompt(prompt) {
   if (action === 'allow' || action === 'address') {
     return { continue: true, command, action };
   }
-  if (action === 'run' || action === 'preview' || (command === '/final-report' && action === 'show')) {
+  if (action === 'run' || action === 'preview' || ((command === '/final-report' || command === '/code-review') && action === 'show')) {
     return {
       continue: false,
       command,
@@ -270,7 +274,8 @@ export function formatScriptResult(command, scriptArgs, result, nextOverride) {
   const line = `node ${scriptArgs.join(' ')}`;
   const passed = result.code === 0;
   const scriptHasNext = (command === '/quality-gate' && /Next: \/(?:code-review|quality-gate address)/.test(result.out))
-    || (command === '/final-report' && /Next: \/commit/.test(result.out));
+    || (command === '/final-report' && /Next: \/commit/.test(result.out))
+    || (command === '/code-review' && /Next: \/final-report/.test(result.out));
   const next = scriptHasNext
     ? ''
     : (command === '/quality-gate'

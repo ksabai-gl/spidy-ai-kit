@@ -52,6 +52,38 @@ test('help exits 1 for an unknown command', () => {
   assert.match(result.stderr, /No command file/);
 });
 
+test('common code review scan flags a secret and a weak test', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'review-'));
+  initRepo(cwd, 'feature/ATS-30-review');
+  fs.writeFileSync(path.join(cwd, 'App.java'), 'class App { String password = "supersecretvalue"; }\n');
+  fs.writeFileSync(path.join(cwd, 'test_app.py'), 'def test_ok():\n    assert true\n');
+  fs.mkdirSync(path.join(cwd, 'src', 'components'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'src', 'components', 'Button.tsx'), 'export const View = () => <div dangerouslySetInnerHTML={{ __html: name }} />;\n');
+  fs.mkdirSync(path.join(cwd, 'e2e'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'e2e', 'login.spec.ts'), 'await page.waitForTimeout(1000);\n');
+  fs.mkdirSync(path.join(cwd, 'tests', 'api'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'tests', 'api', 'users.api.test.ts'), 'it.skip("live", () => {});\n');
+  fs.mkdirSync(path.join(cwd, 'shared'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'shared', 'auth.js'), 'export const name = "auth";\n');
+
+  const scan = runNode('code-review-scan.mjs', [], cwd);
+  assert.equal(scan.status, 0, scan.stderr || scan.stdout);
+  assert.match(scan.stdout, /Critical/);
+  assert.match(scan.stdout, /DO NOT MERGE/);
+  assert.match(scan.stdout, /weak-test/);
+  assert.match(scan.stdout, /shared\/auth\.js|shared\\auth\.js/);
+  assert.match(scan.stdout, /\| Frontend \| No unsafe HTML/);
+  assert.match(scan.stdout, /\| Backend \| No debug print/);
+  assert.match(scan.stdout, /\| Automation \| No fixed sleep/);
+  assert.match(scan.stdout, /\| API testing \| No skipped API test/);
+  assert.doesNotMatch(scan.stdout, /klearcom/i);
+  assert.match(fs.readFileSync(path.join(cwd, '.cursor', 'last-run', 'code-review-scan.json'), 'utf8'), /REDACTED/);
+
+  const report = runNode('code-review-report.mjs', ['--markdown-only'], cwd);
+  assert.equal(report.status, 0, report.stderr || report.stdout);
+  assert.match(fs.readFileSync(path.join(cwd, 'docs', 'reports', 'code-review.md'), 'utf8'), /## Checklist/);
+});
+
 test('final report chat is short and yes writes markdown without a model', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'report-'));
   fs.mkdirSync(path.join(cwd, 'docs', 'reports'), { recursive: true });
