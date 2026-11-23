@@ -69,7 +69,7 @@ Full: [docs/command-rules.md](docs/command-rules.md)
 5. If nothing relevant: say what you checked + ask — do not hallucinate or create placeholders.
 6. **Test commands do not change production code.** Keep failing tests in the report; developers own the product fix.
 7. **Human approval before create / edit.** Slash command ≠ permission to change files. Propose in chat, **stop**, wait for **yes / apply / go**.
-8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. **`/commit push`** pushes this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`). **`/commit pr`** opens the Bitbucket PR (does not merge).
+8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. **`/commit push`** pushes this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`). **`/commit pr`** opens the pull request on GitHub, or on Bitbucket when that is the origin (does not merge).
 9. **Answer it yourself first; ask only when you really must.** Search this repo, Jira (incl. comments), then the linked page. Ask (**stop**) only when a wrong choice would hit behaviour / data / permissions / security — this includes any `databricks bundle deploy` or live job run.
 10. **Crisp chat.** Tables and bullets only. Exact plan / preview / result.
 11. **One next step.** A command that **finished** ends with `Next: /<command>` + why.

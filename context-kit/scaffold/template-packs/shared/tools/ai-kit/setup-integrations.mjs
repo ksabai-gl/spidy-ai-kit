@@ -65,7 +65,7 @@ Transport (rest | mcp | both — both = REST first in slash commands):
   --bitbucket-transport  default: rest (Server/DC has no MCP)
   --github-transport
 
-Bitbucket (Server/DC REST — /commit pr always REST):
+Bitbucket (Server/DC REST — /commit pr when origin is Bitbucket):
   --bitbucket-host URL
   --bitbucket-token PAT
 
@@ -76,8 +76,8 @@ Jira / Confluence:
   --confluence-host URL
   --confluence-token TOK
 
-GitHub:
-  --github-token PAT
+GitHub (/commit pr when origin is GitHub):
+  --github-token PAT     stored as GITHUB_TOKEN
   --github-host URL      default https://api.github.com
 
 Kit commands read JIRA_TRANSPORT / integrations.config.json — see README-integrations.md.

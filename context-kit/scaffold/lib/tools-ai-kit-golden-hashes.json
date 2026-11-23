@@ -8,6 +8,6 @@
     "fetch-jira-issue.mjs": "1a17dd17c38d815dbb8c5d9ec1ae583518701ce5c66f4339e9e701f50a2c3ce6",
     "forward-cli.mjs": "4cf4129c608176dd649ad07c132f0d74dd1d885f28309c7f2a0ac57345acd8fa",
     "integration-lib.mjs": "0e6427157515126761060208759f716829a0b103456c559723a083120b441fc2",
-    "setup-integrations.mjs": "77ce313d47d39adecbe16b83d0a09b237cce02b87b4d677408f57821829478f7"
+    "setup-integrations.mjs": "2e2b1495a693cce8daaee3f010adcd34bc88ab09796ca62375e747e98a09f794"
   }
 }

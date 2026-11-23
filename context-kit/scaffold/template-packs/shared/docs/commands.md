@@ -35,7 +35,7 @@ Lasting repo rule (leads): `/update-context`.
 | `/code-review` | Diff vs base | Findings `file:line` vs `AGENTS.md`; gate passed **or** explicit waive | Run lint/test here; treat this command as a waive; patch files in the same turn |
 | `/final-report` | Measured test output + `token-usage-summarize.mjs` when log has counts | Named leftovers | Invent tokens / % |
 | `/commit push` | Current feature branch | File table + draft push, **stop**, then fetch + `pull --ff-only` + `git push` after yes | Merge `{{PR_BASE}}`; `--force`; push from `{{PR_BASE}}`; unasked `.md` / kit / reports |
-| `/commit pr` | Feature branch already on origin | Draft PR, **stop**, gate passed **or** explicit waive, then create Bitbucket PR after yes | Merge `{{PR_BASE}}` or the PR; invent CI jobs; mix kit files; `gh`; create while on `{{PR_BASE}}` |
+| `/commit pr` | Feature branch already on origin | Draft PR, **stop**, gate passed **or** explicit waive, then create the pull request after yes (GitHub when origin is GitHub, Bitbucket when origin is Bitbucket) | Merge `{{PR_BASE}}` or the PR; invent CI jobs; mix kit files; `gh`; create while on `{{PR_BASE}}` |
 | `/help` | none / `<command>` / `flow` | List commands, or one command's Purpose/Use-when/Example | Run other commands; print more than 25 lines |
 | `/setup-context` | `<repo-path>` | First-time install of kit files | Overwrite `AGENTS.md` without opt-in |
 | `/sync-context` | `<repo-path>` | Refresh kit files in this repo | Skip preview |

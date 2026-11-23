@@ -44,7 +44,7 @@ Do not open `docs/` or other `.md` files unless the ticket names that file.
 5. If nothing relevant: say what you checked + ask — do not hallucinate.
 6. **Test commands do not change production code.** Keep failing tests in the report; developers own the product fix.
 7. **Preview -> stop -> yes -> then apply.** Print will-apply vs will-ignore, **stop**, wait for **yes / apply / go**.
-8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. `/commit push` pushes this feature branch (no merge of `{{PR_BASE}}`). `/commit pr` opens the Bitbucket PR (does not merge).
+8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. `/commit push` pushes this feature branch (no merge of `{{PR_BASE}}`). `/commit pr` opens the pull request on GitHub, or on Bitbucket when that is the origin (does not merge).
 9. **Not enough info -> ask and stop.** Read `AGENTS.md` once per chat; re-read only after `/update-context`. Ask permission before `/update-context`.
 10. **Crisp chat.** Tables and bullets only. Exact plan / preview / result.
 

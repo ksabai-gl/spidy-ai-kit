@@ -42,7 +42,7 @@ Load env in each terminal (or restart Cursor after MCP changes):
 | `mcp` | Use **Cursor MCP** tools only |
 | `both` | **REST first**; if the script fails or returns nothing useful, use MCP |
 
-Bitbucket **Server/DC** is always **REST** for PRs (`run-create-pr.mjs`). Server Jira/Confluence use REST scripts; Cloud can use MCP when enabled.
+GitHub is the pull request host when `origin` is GitHub. `/commit pr` calls `run-create-pr.mjs` with `GITHUB_TOKEN`. Bitbucket **Server/DC** stays **REST** when `origin` is Bitbucket (`BITBUCKET_TOKEN`). Server Jira/Confluence use REST scripts; Cloud can use MCP when enabled.
 
 ## REST scripts (scaffolded repos)
 
@@ -52,6 +52,7 @@ After `load-integrations.ps1`:
 |------|---------|
 | Jira issue | `node tools/ai-kit/fetch-jira-issue.mjs KEY [--comments]` |
 | Confluence page | `node tools/ai-kit/fetch-confluence-page.mjs <url or pageId>` |
+| GitHub pull request | `node .cursor/scripts/run-create-pr.mjs` (`GITHUB_TOKEN`) |
 | Bitbucket PR comments | `node tools/ai-kit/fetch-bitbucket-pr.mjs <prId>` |
 
 Legacy: `.cursor/scripts/*.mjs` wrappers forward to the same `tools/ai-kit/` scripts.
@@ -60,10 +61,10 @@ Read `JIRA_TRANSPORT` / `CONFLUENCE_TRANSPORT` / `BITBUCKET_TRANSPORT` from the 
 
 ## Slash commands
 
-| Command | Jira / Confluence | Bitbucket |
-|---------|-------------------|-----------|
+| Command | Jira / Confluence | GitHub / Bitbucket |
+|---------|-------------------|---------------------|
 | `/analyze-ticket` | REST or MCP per transport; paste still skips fetch | Not used |
 | `/cross-repo-ticket`, `/create-sdr` | Same as analyze-ticket | Not used |
-| `/commit pr` | — | Always REST (`run-create-pr.mjs`) |
+| `/commit pr` | — | GitHub when origin is GitHub (`GITHUB_TOKEN`). Bitbucket when origin is Bitbucket (`BITBUCKET_TOKEN`). |
 
 Do not commit tokens or `mcp.json` into the product repo.

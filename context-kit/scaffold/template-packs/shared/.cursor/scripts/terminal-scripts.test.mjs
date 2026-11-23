@@ -310,6 +310,31 @@ test('create-pr preview does not call Bitbucket and --apply stops without a toke
   assert.match(`${applyBadRemote.stdout}${applyBadRemote.stderr}`, /host\/project\/repo|git remote/i);
 });
 
+test('create-pr preview uses GitHub when origin is GitHub', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-gh-'));
+  initRepo(cwd, 'feature/ATS-5-pr');
+  git(cwd, ['remote', 'add', 'origin', 'https://github.com/icims-product/ai-kit.git']);
+  git(cwd, ['update-ref', 'refs/remotes/origin/feature/ATS-5-pr', 'HEAD']);
+  git(cwd, ['branch', '--set-upstream-to', 'origin/feature/ATS-5-pr']);
+  const preview = runNode('run-create-pr.mjs', [], cwd, {
+    GITHUB_TOKEN: '',
+    GITHUB_PERSONAL_ACCESS_TOKEN: '',
+    BITBUCKET_TOKEN: 'unused',
+  });
+  assert.equal(preview.status, 0, preview.stderr || preview.stdout);
+  assert.match(preview.stdout, /Host: GitHub/);
+  assert.match(preview.stdout, /icims-product\/ai-kit/);
+  assert.match(preview.stdout, /Preview only/);
+
+  const apply = runNode('run-create-pr.mjs', ['--apply'], cwd, {
+    GITHUB_TOKEN: '',
+    GITHUB_PERSONAL_ACCESS_TOKEN: '',
+    BITBUCKET_TOKEN: 'unused',
+  });
+  assert.equal(apply.status, 1);
+  assert.match(`${apply.stdout}${apply.stderr}`, /GITHUB_TOKEN/);
+});
+
 test('create-pr resolves project/repo from Bitbucket origin when env omitted', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-remote-'));
   initRepo(cwd, 'feature/ATS-4-pr');
