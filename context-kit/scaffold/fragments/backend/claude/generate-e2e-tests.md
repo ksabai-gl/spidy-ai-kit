@@ -1,7 +1,6 @@
 ---
 description: Generate e2e tests
 ---
-
 # Generate e2e tests — {{REPO_NAME}}
 
 **N/A.** This is a **{{REPO_TYPE}}** with no UI. Do not add Playwright, Cypress, Selenium, or a browser runner.

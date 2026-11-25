@@ -4,7 +4,7 @@ Follow this file. Do not open `docs/` or other markdown, except the plan file an
 
 Follow **{{REFERENCE_REPO}}** patterns. Validation stays in `/quality-gate` and `/code-review`.
 
-**Two replies only.** Reply 1: Preview, then Benchmark, then stop. Reply 2 (after `yes / apply / go`): apply, summary, test-scope handoff, then Benchmark. No essays, no recap of these rules. Calling this command is not approval to edit, and `Status: Ready` on the plan is not approval either.
+**Two replies only.** Reply 1: Preview, then stop. Reply 2 (after `yes / apply / go`): apply, summary, test-scope handoff. No essays, no recap of these rules. Calling this command is not approval to edit, and `Status: Ready` on the plan is not approval either.
 
 ## Plan source
 
@@ -56,7 +56,7 @@ Print exactly these sections.
 
 > One plain question. Format: `yes / no`, `A / B`, or a value.
 
-Then print: **Reply `yes` to apply as-is, or edit the tables above.** Then Benchmark. Stop.
+Then print: **Reply `yes` to apply as-is, or edit the tables above.** Stop.
 
 ## Reply 2 — Apply
 
@@ -103,4 +103,4 @@ This file is required and is the one doc you may write. Write `docs/reports/<TIC
 |------|-----|
 ~~~
 
-Then print exactly these two lines, followed by Benchmark:
+Then print exactly these two lines:

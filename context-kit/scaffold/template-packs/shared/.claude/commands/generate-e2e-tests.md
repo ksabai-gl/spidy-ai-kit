@@ -1,7 +1,6 @@
 ---
-description: Generate e2e tests
+description: Generate e2e tests (not Vitest). Playwright/Cypress/Selenium per repo — confirm the runner before writing specs.
 ---
-
 # Generate e2e tests — {{REPO_NAME}}
 
 **E2e / automation only** — browser user flows. **Not** unit. **Not** integration.

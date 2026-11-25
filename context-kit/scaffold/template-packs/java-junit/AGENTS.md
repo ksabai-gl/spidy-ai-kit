@@ -85,17 +85,65 @@ Detected for this stack: {{SKILLS_SUGGESTED}}
 
 {{SKILLS_TABLE}}
 
+## UI tests
+
+Apply this section only when the change includes a Playwright spec in this repo.
+
+[CONFIRM] suite folder · its `package.json` · page-object path · login helper · run command.
+
+Playwright + TypeScript. One screen. Do not install Playwright.
+
+## API tests
+
+Apply this section only when the change includes an API test in this repo.
+
+[CONFIRM] test path · how auth and base URL are read · run command.
+
+Use the runner already here (REST Assured or JUnit unless this repo already uses another). One endpoint. Do not add Postman or a new framework.
+
+## Regression
+
+Apply this section only when this repo is the shared Playwright + TypeScript regression repo.
+
+[CONFIRM] team folders · page-object path · how a spec is named · run command.
+
+One critical path. The nightly Excel report stays in the pipeline.
+
+## Plain prompts
+
+A request without a slash command follows the same path. Say the mapping in one line, then wait for yes:
+
+| They say | Run |
+|---|---|
+| a ticket key, a pasted ticket, "work on / fix / implement …" | `/ticket` |
+| "plan only", "analyze this ticket" | `/analyze-ticket` |
+| "test this", "only API / UI / regression / CD tests" | `/qa <KEY> <layer>` |
+| "lint", "run the tests", "check my code", "review it" | `/check` — a script. Do not run lint or tests as a model turn |
+| "commit", "push", "raise the PR" | `/ship` — a script |
+| "set up Jira / GitHub", "refresh the kit" | `/setup` |
+| a question about the code | answer it — no command |
+
+A plain prompt never writes, commits, or pushes without the same preview and yes.
+
 ## Slash commands
 
 | Command | Purpose |
 |---------|---------|
+| `/ticket` | Agent mode: plan → code → tests in sub-agents, a yes before every write ([docs/agents.md](docs/agents.md)) |
+| `/check` | Gate → review → report in one script. No model |
+| `/ship` | Commit → push → PR in one script. Never merges |
+| `/qa` | All testing for a ticket, scoped by one word. `/qa affected` · `/qa cd` · `/qa report` are scripts ([docs/testing/cd-testing.md](docs/testing/cd-testing.md)) |
+| `/setup` | integrations · context · sync · sync-all |
 | `/analyze-ticket` | This service only. Pasted headline + description → plan in one reply. UI work in the same paste → ask for the backend part only. No React, no MSW. |
-| `/cross-repo-ticket` | Same two turns; 2+ repos: one plan per repo, N PRs (producers first) |
+| `/cross-repo-ticket` | Two turns; 2+ repos: one plan per repo, N PRs (producers first) |
 | `/update-context` | Lasting repo rules |
 | `/generate-code` | Implement |
 | `/generate-unit-tests` | Unit — services / validators / mappers |
 | `/generate-integration-tests` | Integration — repository ↔ real database |
-| `/generate-e2e-tests` | **N/A here** — redirects to the SPA / host app |
+| `/generate-e2e-tests` | **N/A here** — redirects to the host app |
+| `/generate-ui-tests` | One screen, only if this repo already has a Playwright + TypeScript suite |
+| `/generate-api-tests` | One endpoint, using the API runner already in this repo |
+| `/generate-regression` | **N/A here** — critical paths belong in the shared Playwright repo |
 | `/quality-gate` | Live `{{MANIFEST_FILE}}` goals/tasks; report; **stop** if fail |
 | `/code-review` | Review ticket files vs base (not lint/test) |
 | `/final-report` | Final ticket report after `/code-review` |

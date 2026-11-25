@@ -2,7 +2,6 @@
 mode: 'agent'
 description: 'N/A for static Makefile+Docker repos - no integration test runner unless declared.'
 ---
-
 # Generate integration tests - {{REPO_NAME}}
 
 **N/A here** - this repo has no integration test runner.

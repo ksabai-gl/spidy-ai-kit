@@ -1,7 +1,6 @@
 ---
-description: Commit
+description: Draft and create a Conventional Commit for the current changes, with ticket-key detection from the branch name and git-hook timeout handling.
 ---
-
 # Commit — {{REPO_NAME}}
 
 Bare `/commit` asks what to do and does not call the model. Reply `/commit commit`, `/commit push`, `/commit pr`, or `/commit all`. That reply previews. Add `yes` to apply (`/commit commit yes`). `all` commits, then pushes, then opens the PR, and stops if one fails. Push runs only when a commit is already there. The PR runs only when the branch is already on the remote. `/commit address` starts the agent only after a script fails.
@@ -65,17 +64,5 @@ script using `husky`), allow it a longer timeout (up to 5–10 minutes) before a
 user explicitly asked to skip hooks.
 
 Report the commit hash and files committed. Do **not** `git push` here — that is `/commit push`.
-
-## Benchmark
-
-```
-## Benchmark — /commit
-| Metric          | Value |
-|------------------|-------|
-| Files committed  | <count> |
-| Started          | yyyy-MM-dd HH:mm:ss |
-| Ended            | yyyy-MM-dd HH:mm:ss |
-| Duration         | Xm Ys |
-```
 
 Next: `/commit push` — push this feature branch.

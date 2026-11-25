@@ -1,7 +1,6 @@
 ---
 description: Generate e2e tests
 ---
-
 # Generate e2e tests — {{REPO_NAME}}
 
 **N/A in this repo.** This is a **{{REPO_TYPE}}** with no UI, so there is no user journey to drive here.

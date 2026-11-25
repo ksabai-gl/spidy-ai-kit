@@ -2,7 +2,6 @@
 mode: 'agent'
 description: 'Generate e2e tests (not Vitest). Playwright/Cypress/Selenium per repo.'
 ---
-
 # Generate e2e tests - {{REPO_NAME}}
 
 **E2e / automation only** - browser user flows. **Not** unit. **Not** integration.
@@ -12,7 +11,7 @@ description: 'Generate e2e tests (not Vitest). Playwright/Cypress/Selenium per r
 | `/generate-e2e-tests` | `/generate-unit-tests` (hooks / utils) |
 | **{{E2E_TEST_RUNNER}}** under `test/` | `/generate-integration-tests` (Vitest + MSW in `src/`) |
 
-Run: `{{E2E_TEST_CMD}}` ┬╖ Reference: **{{REFERENCE_REPO}}**
+Run: `{{E2E_TEST_CMD}}` · Reference: **{{REFERENCE_REPO}}**
 
 **HARD GATE:** If you would add or edit specs, print the Preview (**Will apply** vs **Will ignore**) -> **stop**. Write only the "Will apply" rows after **yes / apply / go**.
 

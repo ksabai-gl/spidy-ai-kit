@@ -13,7 +13,3 @@ Plan: this chat, else `docs/reports/<TICKET>-plan.md`. Read only the matching li
 No tests in this command. No React files. After yes, edit only the previewed rows.
 
 Next: `/generate-unit-tests`.
-
-## Benchmark
-
-`node .cursor/hooks/token-usage-summarize.mjs --command /generate-code --latest`

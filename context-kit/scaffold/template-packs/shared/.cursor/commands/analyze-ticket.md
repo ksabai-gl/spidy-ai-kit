@@ -58,7 +58,3 @@ Next: /generate-code
 Omit Assume when nothing was assumed. Omit an `already done` row when nothing is done.
 
 Status: Ready → write `docs/reports/<TICKET>-plan.md` with this same text. One line: `Saved docs/reports/<TICKET>-plan.md`.
-
-## Benchmark
-
-Run `node .cursor/hooks/token-usage-summarize.mjs --command /analyze-ticket --latest`. Paste only the rows it prints. No rows: omit. Do not invent numbers.

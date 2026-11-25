@@ -1,7 +1,6 @@
 ---
 description: Quality gate
 ---
-
 # Quality gate — {{REPO_NAME}}
 
 Check changed files only. Do not check the rest of the repo. Do not fix files outside that set.

@@ -1,7 +1,6 @@
 ---
 description: Generate e2e tests
 ---
-
 # Generate e2e tests — {{REPO_NAME}}
 
 **E2e / automation only** — browser user flows. **Not** unit. **Not** integration.

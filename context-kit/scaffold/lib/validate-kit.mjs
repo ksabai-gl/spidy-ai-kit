@@ -105,7 +105,7 @@ function checkPlaceholders(packId, files, vars) {
   const failures = [];
   for (const [relTarget, srcPath] of files.entries()) {
     if (!isGeneratedPackFile(relTarget)) continue;
-    const raw = fs.readFileSync(srcPath, 'utf8');
+    const raw = readText(srcPath);
     const rendered = renderTemplate(raw, vars);
     const leftover = rendered.match(PLACEHOLDER_RE);
     if (leftover) {
@@ -120,6 +120,13 @@ function checkPlaceholders(packId, files, vars) {
     }
   }
   return failures;
+}
+
+/** Shared files repeat across packs; read each source once. */
+const textCache = new Map();
+function readText(file) {
+  if (!textCache.has(file)) textCache.set(file, fs.readFileSync(file, 'utf8'));
+  return textCache.get(file);
 }
 
 function commandBasename(relTarget, toolDir) {
@@ -154,6 +161,81 @@ function checkMirroredCommands(packId, files) {
     if (missing.length) {
       failures.push(`${packId}: command "${name}" missing from ${missing.join(', ')}`);
     }
+  }
+  return failures;
+}
+
+/** Claude and Copilot carry the same body as the Cursor command (paths and Copilot ASCII punctuation aside). */
+function mirrorBody(text) {
+  let t = String(text).replace(/\r\n/g, '\n');
+  const fm = t.match(/^---\n[\s\S]*?\n---\n/);
+  if (fm) t = t.slice(fm[0].length);
+  return t
+    .replace(/[\u2014\u2013]/g, '-').replace(/\u2192/g, '->').replace(/[\u201c\u201d]/g, '"').replace(/[\u2018\u2019]/g, "'").replace(/\ufffd/g, '')
+    .replace(/\]\(([A-Za-z0-9_-]+)\.prompt\.md/g, ']($1.md')
+    .replace(/\.(cursor|claude)\/commands\/([A-Za-z0-9<>_-]+)\.md|\.github\/prompts\/([A-Za-z0-9<>_-]+)\.prompt\.md/g, (_, _d, a, b) => `CMD:${a || b}`)
+    .replace(/\.(cursor|claude)\/commands\/|\.github\/prompts\//g, 'DIR/')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function checkMirrorBodies(packId, files) {
+  const failures = [];
+  for (const [rel, src] of files) {
+    const m = rel.replace(/\\/g, '/').match(/^\.cursor\/commands\/(.+)\.md$/);
+    if (!m) continue;
+    const cursor = mirrorBody(readText(src));
+    for (const other of [`.claude/commands/${m[1]}.md`, `.github/prompts/${m[1]}.prompt.md`]) {
+      const o = files.get(other);
+      if (o && mirrorBody(readText(o)) !== cursor) failures.push(`${packId}: ${other} body differs from .cursor/commands/${m[1]}.md (run: npm run mirrors — Cursor is the source)`);
+    }
+  }
+  return failures;
+}
+
+/**
+ * Claude Code built-in slash commands win over a project command with the same name.
+ * A kit command must not use one. `help` is allowed only with its `kit-help` alias.
+ */
+const CLAUDE_BUILTINS = new Set([
+  'add-dir', 'agents', 'bashes', 'bug', 'clear', 'compact', 'config', 'context', 'cost', 'doctor', 'exit',
+  'export', 'help', 'hooks', 'ide', 'init', 'install-github-app', 'login', 'logout', 'mcp', 'memory', 'model',
+  'output-style', 'permissions', 'plugin', 'pr-comments', 'privacy-settings', 'release-notes', 'resume',
+  'review', 'rewind', 'sandbox', 'security-review', 'status', 'statusline', 'terminal-setup', 'todos',
+  'upgrade', 'usage', 'vim',
+]);
+
+function checkReservedNames(packId, files) {
+  const names = new Set();
+  for (const rel of files.keys()) {
+    const m = rel.replace(/\\/g, '/').match(/^\.claude\/commands\/(.+)\.md$/);
+    if (m) names.add(m[1]);
+  }
+  const failures = [];
+  for (const name of names) {
+    if (!CLAUDE_BUILTINS.has(name)) continue;
+    if (name === 'help' && names.has('kit-help')) continue;
+    failures.push(`${packId}: command "/${name}" is a Claude Code built-in — rename it, or add a kit- alias`);
+  }
+  return failures;
+}
+
+/** The same sub-agents in Claude Code, Cursor, and Copilot. */
+function checkMirroredAgents(packId, files) {
+  const dirs = { '.claude/agents': new Set(), '.cursor/agents': new Set(), '.github/agents': new Set() };
+  for (const relTarget of files.keys()) {
+    if (!isGeneratedPackFile(relTarget)) continue;
+    const norm = relTarget.replace(/\\/g, '/');
+    let m;
+    if ((m = norm.match(/^\.claude\/agents\/([^/]+)\.md$/))) dirs['.claude/agents'].add(m[1]);
+    else if ((m = norm.match(/^\.cursor\/agents\/([^/]+)\.md$/))) dirs['.cursor/agents'].add(m[1]);
+    else if ((m = norm.match(/^\.github\/agents\/([^/]+)\.agent\.md$/))) dirs['.github/agents'].add(m[1]);
+  }
+  const all = new Set(Object.values(dirs).flatMap((set) => [...set]));
+  const failures = [];
+  for (const name of all) {
+    const missing = Object.entries(dirs).filter(([, set]) => !set.has(name)).map(([dir]) => dir);
+    if (missing.length) failures.push(`${packId}: agent "${name}" missing from ${missing.join(', ')}`);
   }
   return failures;
 }
@@ -205,7 +287,10 @@ function main() {
     const placeholderFailures = checkPlaceholders(packId, files, vars);
     const mirrorFailures = checkMirroredCommands(packId, files);
     const skillFailures = checkMirroredSkills(packId, files);
-    const failures = [...placeholderFailures, ...mirrorFailures, ...skillFailures];
+    const agentFailures = checkMirroredAgents(packId, files);
+    const bodyFailures = checkMirrorBodies(packId, files);
+    const reservedFailures = checkReservedNames(packId, files);
+    const failures = [...placeholderFailures, ...mirrorFailures, ...skillFailures, ...agentFailures, ...bodyFailures, ...reservedFailures];
 
     summary.push({
       packId,
@@ -229,7 +314,7 @@ function main() {
     process.exit(1);
   }
 
-  console.log('\nAll packs valid: no unresolved placeholders, no invalid JSON, commands mirrored across Cursor/Claude/Copilot.');
+  console.log('\nAll packs valid: no unresolved placeholders, no invalid JSON, commands (same body, no Claude Code built-in names) and agents mirrored across Cursor/Claude/Copilot.');
   process.exit(0);
 }
 

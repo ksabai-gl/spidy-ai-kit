@@ -62,16 +62,4 @@ user explicitly asked to skip hooks.
 
 Report the commit hash and files committed. Do **not** `git push` here — that is `/commit push`.
 
-## Benchmark
-
-```
-## Benchmark — /commit
-| Metric          | Value |
-|------------------|-------|
-| Files committed  | <count> |
-| Started          | yyyy-MM-dd HH:mm:ss |
-| Ended            | yyyy-MM-dd HH:mm:ss |
-| Duration         | Xm Ys |
-```
-
 Next: `/commit push` — push this feature branch.

@@ -18,6 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   detectSlashCommand,
+  readCurrent,
   readStdinJson,
   writeCurrent,
   writeStdoutJson,
@@ -32,7 +33,7 @@ const TEST_RUN = new Set([
 
 const QUALITY_GATE_ARGS = ['.cursor/scripts/run-quality-gate.mjs', '--base', 'master'];
 const TEST_RUN_ARGS = ['.cursor/scripts/run-tests.mjs'];
-const RUN_CONFIRM = /^(yes|y|run it|yes run|go ahead and run)$/i;
+const RUN_CONFIRM = /^(yes|y|run it|yes run|go ahead and run|retry)$/i;
 const COMMIT_CHOICES = {
   commit: {
     show: ['.cursor/scripts/run-commit.mjs'],
@@ -87,6 +88,10 @@ const SCRIPT_COMMANDS = {
     show: ['.cursor/scripts/run-help.mjs'],
     run: ['.cursor/scripts/run-help.mjs'],
   },
+  '/kit-help': {
+    show: ['.cursor/scripts/run-help.mjs'],
+    run: ['.cursor/scripts/run-help.mjs'],
+  },
   '/final-report': {
     show: ['.cursor/scripts/run-final-report.mjs'],
     run: ['.cursor/scripts/run-final-report.mjs', '--pdf'],
@@ -95,7 +100,30 @@ const SCRIPT_COMMANDS = {
     show: ['.cursor/scripts/code-review-scan.mjs'],
     run: ['.cursor/scripts/code-review-report.mjs', '--pdf'],
   },
+  '/check': {
+    show: ['.cursor/scripts/run-check.mjs'],
+    run: ['.cursor/scripts/run-check.mjs', '--apply'],
+  },
 };
+
+/** `/setup <word>` is a short name for the setup and sync commands. */
+const SETUP_MAP = {
+  integrations: '/setup-integrations',
+  context: '/setup-context',
+  sync: '/sync-context',
+  'sync-all': '/sync-context-all',
+};
+const SETUP_MENU = [
+  'No model turn.',
+  '',
+  'What should /setup do?',
+  '  /setup integrations   Jira, Confluence, GitHub, Bitbucket tokens in ~/.ai-kit/',
+  '  /setup context        install the kit in child repos that have none',
+  '  /setup sync <repo>    refresh one repo',
+  '  /setup sync-all       refresh every repo that has the kit',
+  '',
+  'Add `yes` to run it: `/setup integrations yes`.',
+].join('\n');
 
 function remainder(prompt, command) {
   return String(prompt || '')
@@ -126,11 +154,12 @@ function scriptArgsFor(command, mode, prompt) {
   if (!spec) return null;
   const args = [...(mode === 'run' ? spec.run : spec.show)];
   const rest = remainder(prompt, command);
-  if (command === '/help') args.push(...helpTopic(rest));
+  if (command === '/help' || command === '/kit-help') args.push(...helpTopic(rest));
   const extra = leftoverPath(rest);
   if (command === '/setup-context' && extra) args.push('--root', extra);
   if (command === '/sync-context' && extra) args.push('--repo', extra);
   if (command === '/sync-context-all' && extra) args.push('--root', extra);
+  if (command === '/check' && mode === 'run' && /(continue anyway|waive)/i.test(rest)) args.push('--waive-gate');
   return args;
 }
 
@@ -138,7 +167,8 @@ function scriptCommandAction(prompt, command) {
   if (!command || !SCRIPT_COMMANDS[command]) return null;
   const rest = remainder(prompt, command);
   if (/^address\b/i.test(rest)) return 'address';
-  if (RUN_CONFIRM.test(rest) || /(?:^|\s)(yes|y|run it|yes run|go ahead and run)$/i.test(rest.trim())) {
+  if (command === '/check' && /(continue anyway|waive)/i.test(rest)) return 'run';
+  if (RUN_CONFIRM.test(rest) || /(?:^|\s)(yes|y|run it|yes run|go ahead and run|retry)$/i.test(rest.trim())) {
     return 'run';
   }
   if (/^done\b/i.test(rest)) return 'paste';
@@ -157,7 +187,7 @@ function testRunAction(prompt, command) {
   if (!command || !TEST_RUN.has(command)) return null;
   const rest = remainder(prompt, command);
   if (/^address\b/i.test(rest)) return 'address';
-  if (/^(run it|run yes|yes run|execute yes|execute it)$/i.test(rest)) return 'run';
+  if (/^(run it|run yes|yes run|execute yes|execute it|retry|run retry)$/i.test(rest)) return 'run';
   if (/^(run|execute)(\s+tests)?$/i.test(rest)) return 'show';
   return 'allow';
 }
@@ -218,9 +248,84 @@ function pasteMessage(command) {
   ].join('\n');
 }
 
+function words(rest) {
+  return String(rest || '').trim().split(/\s+/).filter(Boolean);
+}
+
+/** `/qa affected`, `/qa cd`, `/qa report` are scripts. Every other `/qa` (including `/qa <KEY> regression`) reaches the model. */
+function classifyQa(prompt, command) {
+  const parts = words(remainder(prompt, command));
+  const head = (parts[0] || '').toLowerCase();
+  const apply = parts.some((p) => RUN_CONFIRM.test(p));
+  if (parts.some((p) => /^address$/i.test(p))) return { continue: true, command, action: 'address' };
+  if (head === 'affected') {
+    const args = ['.cursor/scripts/select-affected-tests.mjs'];
+    if (parts.some((p) => /^full$/i.test(p))) args.push('--full');
+    const area = parts.find((p) => /^(api|ui|unit)$/i.test(p));
+    if (area) args.push('--area', area.toLowerCase());
+    if (apply) args.push('--apply');
+    return { continue: false, command, action: 'run', scriptArgs: args, next: apply ? null : 'Preview only. Reply `/qa affected yes` to run the selected tests.' };
+  }
+  if (head === 'cd') {
+    const args = ['.cursor/scripts/run-cd-tests.mjs'];
+    const url = parts.find((p) => /^https?:\/\//i.test(p));
+    if (/^stage$/i.test(parts[1] || '')) args.push('--stage');
+    else if (apply && url) {
+      args.push('--apply', '--env', url);
+      for (const p of parts.slice(1)) {
+        if (p === url || RUN_CONFIRM.test(p)) continue;
+        args.push('--suite', p);
+      }
+    }
+    const next = args.length === 1 ? 'Preview only. Reply `/qa cd <test-env-url> yes` to run the default suites against a test environment.' : null;
+    return { continue: false, command, action: 'run', scriptArgs: args, next };
+  }
+  if (head === 'report') {
+    const args = ['.cursor/scripts/run-qa-report.mjs'];
+    if (apply) args.push('--pdf');
+    return { continue: false, command, action: 'run', scriptArgs: args, next: apply ? null : 'Reply `/qa report yes` to write the PDF.' };
+  }
+  return { continue: true, command, action: 'allow' };
+}
+
 /** Pure decision used by the hook and by tests. Does not read stdin or run scripts. */
-export function classifyPrompt(prompt) {
+export function classifyPrompt(prompt, last = null) {
+  // Bare `retry`: rerun the last script command (no model). After a model command, the model handles it.
+  if (/^\s*retry\s*$/i.test(String(prompt || ''))) {
+    const prev = last?.command;
+    if (prev && (SCRIPT_COMMANDS[prev] || TEST_RUN.has(prev))) {
+      const again = classifyPrompt(TEST_RUN.has(prev) ? `${prev} run yes` : `${prev} yes`);
+      return { ...again, retry: true };
+    }
+    return { continue: true, command: prev || null, action: 'allow' };
+  }
   const command = detectSlashCommand(prompt);
+  if (command === '/qa') return classifyQa(prompt, command);
+  if (command === '/setup') {
+    const [sub, ...others] = words(remainder(prompt, command));
+    const target = SETUP_MAP[String(sub || '').toLowerCase()];
+    if (!target) return { continue: false, command, action: 'ask', user_message: SETUP_MENU };
+    return { ...classifyPrompt(`${target} ${others.join(' ')}`.trim()), command: target };
+  }
+  if (command === '/ship') {
+    const rest = remainder(prompt, command);
+    if (/^address\b/i.test(rest)) return { continue: true, command, action: 'address' };
+    if (words(rest).some((p) => RUN_CONFIRM.test(p))) {
+      return {
+        continue: false,
+        command,
+        action: 'sequence',
+        scriptArgsList: ['commit', 'push', 'pr'].map((step) => [...COMMIT_CHOICES[step].run]),
+      };
+    }
+    return {
+      continue: false,
+      command,
+      action: 'run',
+      scriptArgs: [...COMMIT_CHOICES.commit.show],
+      next: 'Preview only. Reply `/ship yes` to commit, push, and open the PR. It never merges.',
+    };
+  }
   if (command === '/commit') {
     const rest = remainder(prompt, command);
     if (/^address\b/i.test(rest)) return { continue: true, command, action: 'address' };
@@ -275,7 +380,8 @@ export function formatScriptResult(command, scriptArgs, result, nextOverride) {
   const passed = result.code === 0;
   const scriptHasNext = (command === '/quality-gate' && /Next: \/(?:code-review|quality-gate address)/.test(result.out))
     || (command === '/final-report' && /Next: \/commit/.test(result.out))
-    || (command === '/code-review' && /Next: \/final-report/.test(result.out));
+    || (command === '/code-review' && /Next: \/final-report/.test(result.out))
+    || ((command === '/check' || command === '/qa') && /(Next:|Reply `)/.test(result.out));
   const next = scriptHasNext
     ? ''
     : (command === '/quality-gate'
@@ -288,7 +394,7 @@ export function formatScriptResult(command, scriptArgs, result, nextOverride) {
   return parts.join('\n');
 }
 
-function runScript(scriptArgs) {
+export function runScript(scriptArgs) {
   const result = spawnSync(process.execPath, scriptArgs, {
     cwd: process.cwd(),
     encoding: 'utf8',
@@ -301,6 +407,29 @@ function runScript(scriptArgs) {
   };
 }
 
+/** Runs the scripts a blocked decision needs and returns the chat message. Shared with the Claude / Copilot hook. */
+export function resolveBlocked(decision, run = runScript) {
+  if (decision.action === 'sequence') {
+    const chunks = [];
+    let failed = false;
+    for (const args of decision.scriptArgsList) {
+      const result = run(args);
+      chunks.push(formatScriptResult(decision.command, args, result));
+      if (result.code !== 0) {
+        failed = true;
+        break;
+      }
+    }
+    if (!failed) chunks.push('Commit, push, and PR finished.');
+    return chunks.join('\n\n');
+  }
+  if (decision.action === 'run') {
+    const result = run(decision.scriptArgs);
+    return formatScriptResult(decision.command, decision.scriptArgs, result, decision.next);
+  }
+  return decision.user_message;
+}
+
 function runningAsScript() {
   const entry = process.argv[1];
   if (!entry) return false;
@@ -311,9 +440,9 @@ function main() {
   try {
     const payload = readStdinJson();
     const prompt = payload.prompt || '';
-    const decision = classifyPrompt(prompt);
+    const decision = classifyPrompt(prompt, readCurrent());
 
-    if (decision.command) {
+    if (decision.command && !decision.retry) {
       writeCurrent({
         command: decision.command,
         stamped_at: new Date().toISOString(),
@@ -325,24 +454,7 @@ function main() {
     }
 
     if (!decision.continue) {
-      let user_message = decision.user_message;
-      if (decision.action === 'sequence') {
-        const chunks = [];
-        let failed = false;
-        for (const args of decision.scriptArgsList) {
-          const result = runScript(args);
-          chunks.push(formatScriptResult(decision.command, args, result));
-          if (result.code !== 0) {
-            failed = true;
-            break;
-          }
-        }
-        if (!failed) chunks.push('Commit, push, and PR finished.');
-        user_message = chunks.join('\n\n');
-      } else if (decision.action === 'run') {
-        const result = runScript(decision.scriptArgs);
-        user_message = formatScriptResult(decision.command, decision.scriptArgs, result, decision.next);
-      }
+      const user_message = resolveBlocked(decision);
       writeStdoutJson({
         continue: false,
         user_message,

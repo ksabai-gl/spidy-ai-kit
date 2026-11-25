@@ -1,26 +1,25 @@
 ---
-description: Generate unit tests â€”
+description: Unit tests; offer run-tests script; confirm before agent run.
 ---
+# Generate unit tests — {{REPO_NAME}}
 
-# Generate unit tests â€” {{REPO_NAME}}
-
-**Unit tests only** â€” hooks, utils, pure functions. **Not** UI trees. **Not** e2e.
+**Unit tests only** — hooks, utils, pure functions. **Not** UI trees. **Not** e2e.
 
 Import: **{{TEST_IMPORT}}**. Run: `{{UNIT_TEST_CMD}}`
 
-**HARD GATE:** Preview â†’ **stop** â†’ write only after `yes / apply / go`.
+**HARD GATE:** Preview → **stop** → write only after `yes / apply / go`.
 
-## Token budget (hard â€” do not ignore)
+## Token budget (hard — do not ignore)
 
-Your last turns showed ~150kâ€“370k **input** mostly from **chat history + over-reading**. Follow this every run:
+Most input tokens come from **chat history + over-reading**. Follow this every run:
 
 | Rule | Limit |
 |------|------:|
-| Production files to **Read** | **â‰¤ 5** (only from the allowed inputs below) |
-| Sibling test files to Read (for pattern) | **â‰¤ 2** |
-| Do **not** re-read | Whole `command-rules.md` / Jira / Confluence / whole `src/` â€” **except** always print **Benchmark** at the end (footer below) |
-| Do **not** re-explore | Broad codebase search â€œfor ideasâ€ |
-| Pass/fail | **Terminal only** â€” never invent |
+| Production files to **Read** | **≤ 5** (only from the allowed inputs below) |
+| Sibling test files to Read (for pattern) | **≤ 2** |
+| Do **not** re-read | Whole `command-rules.md` / Jira / Confluence / whole `src/` |
+| Do **not** re-explore | Broad codebase search “for ideas” |
+| Pass/fail | **Terminal only** — never invent |
 
 **Allowed inputs (union):**
 
@@ -37,7 +36,7 @@ If none of those paths are unit-testable, say what you checked, print **Next**, 
 
 ## Turns
 
-### Turn 1 â€” Preview (chat only)
+### Turn 1 — Preview (chat only)
 
 Print only this table. Show each test file once. Leave the File cell empty on the rows under it. One case per row, at most 5. When the file changes, write the new path once. Do not paste test code, snippets, or the function body.
 
@@ -51,9 +50,9 @@ Next: /quality-gate
 
 Use `Next: /generate-integration-tests` when a component or provider changed. `yes` writes the test. Next is the step after that.
 
-Print **Benchmark** (footer) → **Stop.** Wait for `yes`.
+**Stop.** Wait for `yes`.
 
-### Turn 2 â€” Apply
+### Turn 2 — Apply
 
 Write **only** Will apply test files. No `src/` patches to go green.
 
@@ -86,11 +85,3 @@ Print the same **Run** and **Next** lines again after a real test run. Use `Next
 - Duplicate assertions already next to the same unit
 - Paste or re-summarize the whole ticket
 - Mix integration/e2e into this command
-
-## End every turn (required)
-
-Print **Benchmark** last â€” always (rule **0.H**). Even on preview/stop turns.
-
-## Benchmark
-
-Run `node .cursor/hooks/token-usage-summarize.mjs --command /generate-unit-tests --latest`. Paste only the rows it prints. If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers.

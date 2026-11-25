@@ -654,3 +654,94 @@ test('quality gate plans checks from a non-node manifest', () => {
   assert.doesNotMatch(result.stdout, /typescript/);
   assert.doesNotMatch(result.stdout, /Use Maven\/Gradle/);
 });
+
+test('help advanced prints the step commands', () => {
+  const result = runNode('run-help.mjs', ['advanced'], os.tmpdir());
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /\/generate-code/);
+});
+
+test('help lists the daily agent commands', () => {
+  const result = runNode('run-help.mjs', [], os.tmpdir());
+  assert.match(result.stdout, /\/ticket/);
+  assert.match(result.stdout, /\/check/);
+  assert.match(result.stdout, /\/ship/);
+  assert.match(result.stdout, /\/qa/);
+});
+
+test('regression selection picks the test that uses a changed file', async () => {
+  const { selectTests } = await import('./select-affected-tests.mjs');
+  const texts = {
+    'src/cart.test.ts': "import { total } from './cart';",
+    'src/user.test.ts': "import { name } from './user';",
+    'src/index.test.ts': "import x from './index';",
+  };
+  const { picked, uncovered } = selectTests(['src/cart.ts', 'src/orphan.ts'], Object.keys(texts), (f) => texts[f]);
+  assert.ok(picked.has('src/cart.test.ts'));
+  assert.ok(!picked.has('src/user.test.ts'));
+  assert.deepEqual(uncovered, ['src/orphan.ts']);
+});
+
+test('regression preview in a repo with no changes selects nothing', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'reg-'));
+  initRepo(cwd, 'feature/ATS-40-reg');
+  const result = runNode('select-affected-tests.mjs', [], cwd);
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /No changed files/);
+});
+
+test('cd tests list only post-deploy scripts by default and always refuse a non-test URL', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'cd-'));
+  fs.writeFileSync(path.join(cwd, 'package.json'), JSON.stringify({ scripts: { 'test:smoke': 'echo smoke', 'test:api': 'echo api', 'test:e2e': 'echo e2e', 'test:watch': 'x', build: 'x' } }));
+  const listed = runNode('run-cd-tests.mjs', [], cwd);
+  assert.equal(listed.status, 0);
+  assert.match(listed.stdout, /test:smoke/);
+  assert.doesNotMatch(listed.stdout, /test:api/);
+  assert.doesNotMatch(listed.stdout, /test:e2e/);
+  assert.doesNotMatch(listed.stdout, /test:watch/);
+  const refused = runNode('run-cd-tests.mjs', ['--apply', '--env', 'https://app.example.com'], cwd);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stdout, /Refused/);
+  const noOverride = runNode('run-cd-tests.mjs', ['--apply', '--env', 'https://app.example.com', '--allow-prod'], cwd);
+  assert.equal(noOverride.status, 1);
+  assert.match(noOverride.stdout, /Refused/);
+  const unknown = runNode('run-cd-tests.mjs', ['--apply', '--env', 'https://qa.example.test', '--suite', 'nope'], cwd);
+  assert.equal(unknown.status, 1);
+  assert.match(unknown.stdout, /Unknown suite/);
+});
+
+test('cd stage preview is N/A without a CI file and shown for a Jenkinsfile', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'cd-stage-'));
+  assert.match(runNode('run-cd-tests.mjs', ['--stage'], cwd).stdout, /N\/A/);
+  fs.writeFileSync(path.join(cwd, 'Jenkinsfile'), 'pipeline {}\n');
+  const shown = runNode('run-cd-tests.mjs', ['--stage'], cwd);
+  assert.match(shown.stdout, /stage\('CD tests'\)/);
+  assert.equal(fs.readFileSync(path.join(cwd, 'Jenkinsfile'), 'utf8'), 'pipeline {}\n');
+});
+
+test('qa report says not run when no script ran', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-report-'));
+  const result = runNode('run-qa-report.mjs', ['--ticket', 'ATS-9'], cwd);
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /not run/);
+  assert.match(result.stdout, /nothing run yet/);
+});
+
+test('check reads Critical counts from the last scan', async () => {
+  const { readScanCounts } = await import('./run-check.mjs');
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'check-'));
+  fs.mkdirSync(path.join(cwd, '.cursor', 'last-run'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, '.cursor', 'last-run', 'code-review-scan.json'), JSON.stringify({ findings: [{ severity: 'Critical' }, { severity: 'High' }], score: { total: 50, target: 85 }, merge: { mergeRecommendation: 'DO NOT MERGE' } }));
+  const r = readScanCounts(cwd);
+  assert.equal(r.counts.Critical, 1);
+  assert.equal(r.counts.High, 1);
+  assert.equal(r.score, 50);
+});
+
+test('cd env maps the URL to the names the repo reads', async () => {
+  const { cdEnv } = await import('./run-cd-tests.mjs');
+  const env = cdEnv('https://qa1.example.test:8443/', { cd: { env: { HOST: '{origin}', SERVER_PORT: '{port}' } } });
+  assert.equal(env.HOST, 'https://qa1.example.test');
+  assert.equal(env.SERVER_PORT, '8443');
+  assert.equal(env.BASE_URL, 'https://qa1.example.test:8443');
+});

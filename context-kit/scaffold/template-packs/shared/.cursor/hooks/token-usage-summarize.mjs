@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
- * Summarize .cursor/token-usage/log.jsonl for Benchmark / /final-report.
+ * Summarize .cursor/token-usage/log.jsonl for /final-report and on-demand checks.
  *
  * Usage:
  *   node .cursor/hooks/token-usage-summarize.mjs
  *   node .cursor/hooks/token-usage-summarize.mjs --command /generate-code --latest
  *
- * --latest prints Benchmark token rows (when the log has any measured turn):
+ * --latest prints one command's token rows (when the log has any measured turn):
  *   Tokens (input)         — input_tokens for that turn
  *   Tokens (output)        — output_tokens for that turn
  *   Tokens (this command)  — total for that turn (input+output)
  *
- * Chat total is NOT in per-command Benchmark — use full summarize / /final-report.
+ * Chat total: run without --latest (used by /final-report).
  */
 import {
   extractTokensFromCopilotChatSession,
@@ -176,7 +176,7 @@ function printLatest(entries, command) {
         'This slash-command turn is still open — the Stop hook logs tokens after the assistant finishes.',
       );
       console.log(
-        'For Benchmark now: omit all Tokens rows (do not invent). Optional after this message completes:',
+        'No measured tokens yet (do not invent). Optional after this message completes:',
       );
       console.log(`  node .cursor/hooks/token-usage-summarize.mjs --command ${needle} --latest`);
     } else {
@@ -205,7 +205,7 @@ function printLatest(entries, command) {
       console.log('');
       console.log(formatCopilotDebugEnableHint({ includeJson: true }));
     } else {
-      console.log('Omit Tokens rows from Benchmark — do not invent; do not paste Usage Summary.');
+      console.log('No token rows — do not invent; do not paste Usage Summary.');
       console.log('Cursor: confirm Settings → Hooks are on for this project.');
     }
     process.exit(0);
@@ -226,7 +226,7 @@ if (opts.help) {
   console.log(`Summarize Cursor token-usage log (.cursor/token-usage/log.jsonl)
 
   --command, -c <name>   Prefer last row for this command (fallback: last measured turn)
-  --latest               Benchmark rows: input, output, this command (no chat total)
+  --latest               One command: input, output, this command (no chat total)
   --since, -s <ISO>      Only entries at/after this time
   --json                 Machine-readable
 `);
@@ -285,7 +285,7 @@ if (opts.json) {
 
 if (summary.length === 0) {
   console.log('No measured token rows in .cursor/token-usage/log.jsonl');
-  console.log('Omit Tokens from Benchmark — do not invent numbers.');
+  console.log('No token rows — do not invent numbers.');
   process.exit(0);
 }
 
@@ -312,4 +312,4 @@ console.log(
   '"Input" is Cursor\'s own total, INCLUSIVE of cache read/write (confirmed: Cursor forum + independent third-party reverse-engineering — not Anthropic\'s raw API convention, which excludes cache). "Never cached" = Input - cache read - cache write; that portion alone paid full fresh price. Cache read is billed ~10% of fresh price on most Claude models; cache write costs ~125-200% of fresh (one-time, pays off once read back).',
 );
 console.log('Source: `.cursor/token-usage/log.jsonl` (not Usage Summary).');
-console.log('For Benchmark: --latest --command /<name>');
+console.log('One command: --latest --command /<name>');

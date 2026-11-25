@@ -9,8 +9,9 @@
 
 1. Open **Chat / Agent** in VS Code or Visual Studio.
 2. Run the matching prompt from [`.github/prompts/`](prompts/) (e.g. `/analyze-ticket` → `analyze-ticket.prompt.md`).
-3. Follow that prompt's **full body** (Turn 1 / Turn 2, Preview → stop → yes). Same discipline as Cursor.
-4. Path-scoped extras: [`.github/instructions/`](instructions/).
+3. Follow that prompt's **full body** (Preview → stop → yes). Same discipline as Cursor.
+4. Agent mode: `/ticket`, `/qa` hand each step to a custom agent in [`.github/agents/`](agents/).
+5. Path-scoped extras: [`.github/instructions/`](instructions/).
 
 ## Commands
 
@@ -31,7 +32,7 @@ Do not open `docs/` or other `.md` files unless the ticket names that file.
 
 - Tests: import from **{{TEST_IMPORT}}**
 - i18n: `useTranslation(['{{I18N_NAMESPACE}}'])` — no hard-coded UI strings
-- Quality gate: `/quality-gate` (this repo's lint / test / build; format only if that script exists; dependency advisories high/critical, **60s max**). **Stop** if fail; fix after yes **or** continue despite fail only on explicit waive. `/code-review` is separate.
+- Checks: `/check` (gate → review → report) is a script — it reports first and stops on a failure. Fix after yes, or continue only on an explicit waive.
 - {{ROUTER_NOTE}}
 - Commits: Conventional commits
 
@@ -48,25 +49,29 @@ Do not open `docs/` or other `.md` files unless the ticket names that file.
 9. **Not enough info -> ask and stop.** Read `AGENTS.md` once per chat; re-read only after `/update-context`. Ask permission before `/update-context`.
 10. **Crisp chat.** Tables and bullets only. Exact plan / preview / result.
 
+## Plain prompts
+
+A request without a slash command follows the same path. Say the mapping in one line, then wait for yes:
+
+| They say | Run |
+|---|---|
+| a ticket key, a pasted ticket, "work on / fix / implement …" | `/ticket` |
+| "plan only", "analyze this ticket" | `/analyze-ticket` |
+| "test this", "only API / UI / regression / CD tests" | `/qa <KEY> <layer>` |
+| "lint", "run the tests", "check my code", "review it" | `/check` — a script. Do not run lint or tests as a model turn |
+| "commit", "push", "raise the PR" | `/ship` — a script |
+| "set up Jira / GitHub", "refresh the kit" | `/setup` |
+| a question about the code | answer it — no command |
+
+A plain prompt never writes, commits, or pushes without the same preview and yes.
+
 ## Slash commands (Copilot prompt = Cursor command name)
 
-| Prompt (`.github/prompts/`) | Purpose |
-|-----------------------------|---------|
-| `analyze-ticket.prompt.md` | Paste enough → plan in one reply; one question only when blocked |
-| `create-sdr.prompt.md` | Two turns: linked codebases then Solution Design Record |
-| `cross-repo-ticket.prompt.md` | 2+ repos: one plan per repo |
-| `update-context.prompt.md` | Lasting repo rules |
-| `generate-code.prompt.md` | Implement after Ready: Yes |
-| `generate-unit-tests.prompt.md` | Unit (hooks / utils) |
-| `generate-integration-tests.prompt.md` | Integration (component + MSW) |
-| `generate-e2e-tests.prompt.md` | E2e when this pack has a runner |
-| `quality-gate.prompt.md` | Lint / test / build for diff; stop if fail |
-| `code-review.prompt.md` | Review ticket files vs base |
-| `final-report.prompt.md` | Final ticket report |
-| `help.prompt.md` | List or explain commands |
-| `setup-context.prompt.md` | First-time kit install |
-| `sync-context.prompt.md` | Refresh kit in this repo |
-| `sync-context-all.prompt.md` | Refresh kit under a root |
+| Daily | Prompt |
+|---|---|
+| `/ticket` · `/check` · `/ship` · `/qa` · `/setup` · `/help` | `ticket` · `check` · `ship` · `qa` · `setup` · `help` `.prompt.md` |
+
+Leads: `cross-repo-ticket`, `create-sdr`, `update-context`. Step prompts (`analyze-ticket`, `generate-*`, `quality-gate`, `code-review`, `final-report`, `commit`, `setup-*`, `sync-*`) stay in [`.github/prompts/`](prompts/) — `/help advanced` lists them.
 
 ## Path-specific instructions
 

@@ -39,12 +39,12 @@ Use **{{PACKAGE_MANAGER}}** only.
 4. Do **not** suggest extra slash commands unless they apply to this repo **and** this ticket.
 5. If nothing relevant: say what you checked + ask — do not hallucinate or create placeholders.
 6. **Test commands do not change production code.** Keep failing tests in the report; developers own the product fix.
-7. **Human approval before create / edit.** Slash command ≠ permission to change files. Propose in chat, **stop**, wait for **yes / apply / go**. `/quality-gate`: report first — it can be wrong to auto-fix.
+7. **Human approval before create / edit.** Slash command ≠ permission to change files. Propose in chat, **stop**, wait for **yes / apply / go**. `/check` and `/quality-gate` report first — never auto-fix.
 8. **Git / scaffold:** do not commit, push, or `--overwrite-agents` unless the user asked. **`/commit push`** pushes this feature branch (no unasked `.md`/kit; no merge of `{{PR_BASE}}`). **`/commit pr`** opens the pull request on GitHub, or on Bitbucket when that is the origin (does not merge).
 9. **Paste is the ticket.** A headline and description: do not call Jira or Confluence. A key or URL alone: fetch that issue. Search only this repo. If the opened file already does what the ticket asks, say `already done` and do not plan a change. No redundant edits. Ask **one** question and stop only when a wrong choice would change behaviour, an API, data, permissions, or security. An assumption is one line, `Assuming X, because <path>`, or leave it empty. Read `AGENTS.md` once per chat; re-read only after `/update-context`.
 10. **Crisp chat.** Tables and bullets only. Exact plan / preview / result. No extra paragraphs or recap of these rules.
 11. **One next step.** A command that **finished** ends with `Next: /<command>` + why. Do not run it. Do not open `docs/command-rules.md`. If it stopped for approval, failed a gate, or is Ready: No, say **what you need** instead.
-12. **Benchmark every turn.** Paste only the rows `token-usage-summarize.mjs --latest` prints. Do not invent numbers. Do not add Files read, Searches, Started, or Duration.
+12. **Tokens are logged by the hooks.** Do not print a token table after each command. `/final-report` shows the totals. Never invent numbers.
 
 ## Skills (auto-loaded capabilities, generated alongside this context)
 
@@ -56,29 +56,36 @@ Claude's `SKILL.md` is the source of truth for each skill; the Cursor `.mdc` and
 files point to it. Edit the Claude version first if a skill needs a repo-specific tweak, then update the
 other two to match.
 
+## QA context
+
+UI suite, API tests, regression repo, and CD env: [docs/testing/qa-context.md](docs/testing/qa-context.md). Fill its `[CONFIRM]` lines. Read it only for UI / API / regression / CD work.
+
+## Plain prompts
+
+A request without a slash command follows the same path. Say the mapping in one line, then wait for yes:
+
+| They say | Run |
+|---|---|
+| a ticket key, a pasted ticket, "work on / fix / implement …" | `/ticket` |
+| "plan only", "analyze this ticket" | `/analyze-ticket` |
+| "test this", "only API / UI / regression / CD tests" | `/qa <KEY> <layer>` |
+| "lint", "run the tests", "check my code", "review it" | `/check` — a script. Do not run lint or tests as a model turn |
+| "commit", "push", "raise the PR" | `/ship` — a script |
+| "set up Jira / GitHub", "refresh the kit" | `/setup` |
+| a question about the code | answer it — no command |
+
+A plain prompt never writes, commits, or pushes without the same preview and yes.
+
 ## Slash commands
 
-| Command | Purpose |
-|---------|---------|
-| `/analyze-ticket` | Paste headline + description → plan in one reply. One question only if a fact would change behaviour / API / data / permissions / security; the plan follows the answer. Key only → fetch Jira first. No code. |
-| `/create-sdr` | Two turns: analyze linked codebases; then Solution Design Record (TOC, C4, tables) |
-| `/cross-repo-ticket` | Same two turns; 2+ repos: one plan per repo, N PRs (producers first) |
-| `/update-context` | Lasting repo rules |
-| `/generate-code` | Implement |
-| `/generate-unit-tests` | Unit (hooks / utils) |
-| `/generate-integration-tests` | Integration (component + MSW) |
-| {{GENERATE_E2E_COMMAND}} | E2e / browser automation |
-| `/quality-gate` | Offer terminal script first; run only after `run it`; paste output; **stop** if fail |
-| `/code-review` | Review ticket files vs base (not lint/test) |
-| `/final-report` | Final ticket report after `/code-review` (includes review findings) |
-| `/commit` | Commit, push, or open the PR (`/commit commit`, `/commit push`, `/commit pr`) |
+| Daily | What it does |
+|---|---|
+| `/ticket <KEY or paste>` | Plan → code → tests in sub-agents, a yes before every write |
+| `/check` | Gate → review → report. Script, no model |
+| `/ship` | Commit → push → PR. Script, never merges |
+| `/qa <KEY> [unit · integration · e2e · ui · api · regression · cd · all]` | All testing. `/qa affected` · `/qa cd` · `/qa report` are scripts |
+| `/setup` · `/help` (Claude Code: `/kit-help`) | Install, connect, sync · command list |
 
-Same commands in **Cursor** (`.cursor/commands/`), **Claude** (`.claude/commands/`), **Copilot** (`.github/prompts/<name>.prompt.md`). Do not open the links below.
+Leads: `/cross-repo-ticket` · `/create-sdr` · `/update-context`. Step commands the agents use — `/analyze-ticket`, `/generate-code`, `/generate-unit-tests`, `/generate-integration-tests`, {{GENERATE_E2E_COMMAND}}, `/generate-ui-tests`, `/generate-api-tests`, `/generate-regression`, `/quality-gate`, `/code-review`, `/final-report`, `/commit` — are listed by `/help advanced`. Same names in Cursor, Claude Code, and Copilot.
 
-- **AI guide:** [docs/ai-assisted-development.md](docs/ai-assisted-development.md)
-- **Commands (do / don’t):** [docs/commands.md](docs/commands.md)
-- **Testing / QA:** [docs/testing.md](docs/testing.md)
-- **Token usage:** [docs/testing/token-usage.md](docs/testing/token-usage.md)
-- **Validation gate:** [docs/testing/validation-gate.md](docs/testing/validation-gate.md)
-- **Context authoring standards:** [docs/context-authoring-standards.md](docs/context-authoring-standards.md)
-- **Optional MCP tools:** [docs/mcp-tools.md](docs/mcp-tools.md)
+Open these only when asked: [docs/agents.md](docs/agents.md) · [docs/commands.md](docs/commands.md) · [docs/testing.md](docs/testing.md) · [docs/testing/cd-testing.md](docs/testing/cd-testing.md).

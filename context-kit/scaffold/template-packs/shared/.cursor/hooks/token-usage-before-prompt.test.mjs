@@ -256,3 +256,94 @@ test('hook process blocks a run-only test prompt', () => {
   assert.equal(out.continue, false);
   assert.match(out.user_message, /run-tests\.mjs/);
 });
+
+test('/check prints the script and yes runs gate, review and report', () => {
+  const shown = classifyPrompt('/check');
+  assert.equal(shown.continue, false);
+  assert.equal(shown.action, 'show');
+  assert.deepEqual(classifyPrompt('/check yes').scriptArgs, ['.cursor/scripts/run-check.mjs', '--apply']);
+  assert.deepEqual(classifyPrompt('/check continue anyway').scriptArgs, ['.cursor/scripts/run-check.mjs', '--apply', '--waive-gate']);
+  assert.equal(classifyPrompt('/check address').continue, true);
+});
+
+test('/ship previews the commit and yes runs commit, push and PR', () => {
+  const shown = classifyPrompt('/ship');
+  assert.equal(shown.continue, false);
+  assert.deepEqual(shown.scriptArgs, ['.cursor/scripts/run-commit.mjs']);
+  const yes = classifyPrompt('/ship yes');
+  assert.equal(yes.action, 'sequence');
+  assert.equal(yes.scriptArgsList.length, 3);
+  assert.deepEqual(yes.scriptArgsList[2], ['.cursor/scripts/run-create-pr.mjs', '--apply']);
+  assert.equal(classifyPrompt('/ship address').continue, true);
+});
+
+test('/setup shows a menu and maps words to the setup commands', () => {
+  const menu = classifyPrompt('/setup');
+  assert.equal(menu.continue, false);
+  assert.match(menu.user_message, /\/setup integrations/);
+  assert.deepEqual(classifyPrompt('/setup integrations yes').scriptArgs, ['tools/ai-kit/setup-integrations.mjs', '--all', '--interactive', '--verify']);
+  assert.deepEqual(classifyPrompt('/setup sync-all yes').scriptArgs, ['.cursor/scripts/run-sync-context-all.mjs', '--apply']);
+});
+
+test('/qa affected, cd and report are scripts; other /qa reaches the model', () => {
+  assert.deepEqual(classifyPrompt('/qa affected').scriptArgs, ['.cursor/scripts/select-affected-tests.mjs']);
+  assert.deepEqual(classifyPrompt('/qa affected full yes').scriptArgs, ['.cursor/scripts/select-affected-tests.mjs', '--full', '--apply']);
+  assert.deepEqual(classifyPrompt('/qa affected api').scriptArgs, ['.cursor/scripts/select-affected-tests.mjs', '--area', 'api']);
+  assert.deepEqual(classifyPrompt('/qa cd').scriptArgs, ['.cursor/scripts/run-cd-tests.mjs']);
+  assert.deepEqual(classifyPrompt('/qa cd stage').scriptArgs, ['.cursor/scripts/run-cd-tests.mjs', '--stage']);
+  assert.deepEqual(classifyPrompt('/qa cd https://qa1.example.test yes').scriptArgs, ['.cursor/scripts/run-cd-tests.mjs', '--apply', '--env', 'https://qa1.example.test']);
+  assert.deepEqual(classifyPrompt('/qa cd https://qa1.example.test e2e/suite:test yes').scriptArgs, ['.cursor/scripts/run-cd-tests.mjs', '--apply', '--env', 'https://qa1.example.test', '--suite', 'e2e/suite:test']);
+  assert.deepEqual(classifyPrompt('/qa report yes').scriptArgs, ['.cursor/scripts/run-qa-report.mjs', '--pdf']);
+  assert.equal(classifyPrompt('/qa ATS-1 api').continue, true);
+  assert.equal(classifyPrompt('/qa regression').continue, true);
+  assert.equal(classifyPrompt('/qa ATS-1 regression').continue, true);
+  assert.equal(classifyPrompt('/qa cd address').action, 'address');
+});
+
+test('/ticket reaches the model', () => {
+  const d = classifyPrompt('/ticket ATS-1');
+  assert.equal(d.continue, true);
+  assert.equal(d.command, '/ticket');
+});
+
+test('Claude / Copilot hook runs a script command and blocks the model', () => {
+  const script = fileURLToPath(new URL('./token-usage-host-prompt.mjs', import.meta.url));
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'host-hook-'));
+  const dir = path.join(cwd, '.cursor', 'scripts');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'run-check.mjs'), 'console.log("CHECK_OK"); console.log("Next: /ship"); process.exit(0);\n');
+  const result = spawnSync(process.execPath, [script], {
+    cwd,
+    input: JSON.stringify({ prompt: '/check yes', session_id: 's1' }),
+    encoding: 'utf8',
+  });
+  const out = JSON.parse(result.stdout);
+  assert.equal(out.decision, 'block');
+  assert.match(out.reason, /CHECK_OK/);
+});
+
+test('Claude / Copilot hook lets a model command through', () => {
+  const script = fileURLToPath(new URL('./token-usage-host-prompt.mjs', import.meta.url));
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'host-hook-'));
+  const result = spawnSync(process.execPath, [script], {
+    cwd,
+    input: JSON.stringify({ prompt: '/ticket ATS-1', session_id: 's1' }),
+    encoding: 'utf8',
+  });
+  const out = JSON.parse(result.stdout || '{}');
+  assert.notEqual(out.decision, 'block');
+});
+
+test('/kit-help is a script, like /help (Claude Code reserves /help)', () => {
+  assert.deepEqual(classifyPrompt('/kit-help').continue, false);
+  assert.deepEqual(classifyPrompt('/kit-help advanced yes').scriptArgs, ['.cursor/scripts/run-help.mjs', 'advanced']);
+});
+
+test('retry reruns the last script command without the model', () => {
+  assert.deepEqual(classifyPrompt('retry', { command: '/check' }).scriptArgs, ['.cursor/scripts/run-check.mjs', '--apply']);
+  assert.deepEqual(classifyPrompt('retry', { command: '/generate-unit-tests' }).scriptArgs, ['.cursor/scripts/run-tests.mjs']);
+  assert.deepEqual(classifyPrompt('/quality-gate retry').scriptArgs, ['.cursor/scripts/run-quality-gate.mjs', '--base', 'master']);
+  assert.equal(classifyPrompt('/generate-unit-tests retry').action, 'run');
+  assert.equal(classifyPrompt('retry', { command: '/ticket' }).continue, true);
+  assert.equal(classifyPrompt('retry', null).continue, true);
+});

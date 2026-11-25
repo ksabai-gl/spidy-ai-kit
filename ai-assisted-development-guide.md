@@ -5,6 +5,8 @@
 > **Copy this file** into any repo as `docs/ai-assisted-development.md` and fill in the **Repository customization** section at the bottom.
 >
 > **Org-specific examples (optional):** [examples/icims/](./examples/icims/)
+>
+> **Version 2:** daily work is `/ticket` → `/check` → `/ship`, and `/qa` for testing. Each thinking step runs as a sub-agent; checks are scripts. One page: [docs/QUICKSTART.md](./docs/QUICKSTART.md).
 
 ---
 
@@ -203,281 +205,73 @@ Use when onboarding a **new** DC or SPA repo to this pattern.
 - [ ] Mirror for Copilot: **`copilot-instructions.md`** + **`.github/instructions/`**
 - [ ] Add **`docs/common-tasks.md`**, **`docs/commands.md`**
 
-### 6.3 Add workflows (commands)
+### 6.3 Install the kit
 
-- [ ] **`.cursor/commands/analyze-ticket.md`** — two-turn reading then plan; no code
-- [ ] **`.cursor/commands/code-review.md`** — pre-PR checklist
-- [ ] Mirror in **`.claude/commands/`** and **`.github/prompts/`**
+- [ ] First repo: `node <kit>\context-kit\scaffold\scaffold-ai-context.mjs --repo <repo> --apply`
+- [ ] More repos: `/setup context yes` · refresh later: `/sync-context` or `/sync-context-all`
+- [ ] It writes the 25 commands for Cursor, Claude Code and Copilot, the agents (`.claude/agents`, `.cursor/agents`, `.github/agents`), scripts, hooks and docs. `AGENTS.md` is never overwritten
 
-### 6.4 Install skills
+### 6.4 Connect tools and skills
 
-- [ ] Run `npx skills add …` if using org skills (see `examples/` in ai-kit)
-- [ ] Verify **`skills-lock.json`** matches `.agents/skills/`
-- [ ] Remove any stale skills: `npx skills remove <name>`
+- [ ] `/setup integrations yes` — Jira, Confluence, GitHub or Bitbucket tokens in `~/.ai-kit/`
+- [ ] Skills are generated from the dependencies the scaffold finds (0–3). No bulk skill sync
 
 ### 6.5 Verify
 
-- [ ] Paste a sample Jira key into **`/analyze-ticket`** — Turn 1 restates the ticket and **stops** (no plan yet)
-- [ ] Ask AI to write a test — uses **`'test-utils'`**, not RTL directly
-- [ ] This repo’s quality gate from `package.json` still passes (lint / format if present / test / build — no accidental codegen)
+- [ ] `/help` lists `/ticket`, `/check`, `/ship`, `/qa`
+- [ ] Paste a closed ticket into `/ticket` — the plan names real files and **stops** for yes
+- [ ] `/check` prints the gate command; `/check yes` runs this repo's real scripts
 
 ---
 
 ## 7. Step-by-step: daily developer workflow
 
-### Workflow A — New Jira ticket
+### Workflow A — New ticket (developer)
 
 | Step | Action |
 |------|--------|
-| 1 | Open repo in **Cursor** (or VS Code with Copilot) — workspace root = the repo |
-| 2 | Optional: fill **developer prerequisite notes** (known files, assumptions, Figma links) |
-| 3 | Run **`/analyze-ticket`** and paste the Jira key. Turn 1 restates Jira — Confluence only if linked or Jira not enough — **stop**. |
-| 4 | Accept or correct the reading. Then Turn 2: FRs, **Scope contract**, edge cases, **`[INFERRED — CONFIRM]`** |
-| 5 | **Plan wrong?** Stay on **`/analyze-ticket`**. Rewrite the plan tables and overwrite the plan file. |
-| 6 | Answer **P0 questions** before coding |
-| 7 | Reproduce in **Storybook** or local app if possible |
-| 8 | **`/generate-code`** (or implement manually following plan) |
-| 9 | **`/generate-unit-tests`** then **`/generate-integration-tests`** |
-| 10 | Run **`/quality-gate`**. Re-read `package.json` (scripts can change). Report pass/fail. If fail: propose fixes → **stop**. **Fix** only after **yes**. **Continue despite fail** only if they say so **explicitly** (“continue anyway”). `yes` alone = fix, not waive. Do **not** invent Prettier or `sonar-scanner`. Sonar = CI after push if this repo has it. |
-| 11 | Run **`/code-review`** on the ticket-file diff (do not run lint/test here). If `/quality-gate` failed without an explicit waive, stop. |
-| 12 | Run **`/final-report`** (includes review findings) |
-| 13 | **`/push-code`** → analyze files first; refuse unasked `.md`/kit; push this feature branch (does **not** merge `master`) |
-| 14 | **`/create-pr`** → Bitbucket PR from this feature branch into **`master`** (does **not** merge) |
+| 1 | Open the repo as the workspace root (Cursor, Claude Code, or VS Code + Copilot) |
+| 2 | `/ticket ATS-123` — or paste the headline + description, or say "work on ATS-123" |
+| 3 | Plan (two tables: Scope IN / OUT, Files) → reply **yes**, or correct it in one line |
+| 4 | Code preview → **yes** → the coder edits only the plan's files |
+| 5 | Test preview (unit / integration / e2e as needed, in parallel) → **yes** → tests written and run by a script |
+| 6 | `/check yes` — gate → review score (target 85; Critical = do not merge) → report PDF |
+| 7 | `/ship yes` — commit → push → PR. It never merges; a reviewer does |
+| 8 | Reviewer comments → discuss in chat, then `/generate-code` (preview → yes), then `/commit push` |
 
-### Workflow B — Small fix / bug (skip full analyze if obvious)
+### Workflow B — QA
 
 | Step | Action |
 |------|--------|
-| 1 | Stay in repo workspace (context auto-loaded) |
-| 2 | Point AI at specific file: “Fix X in `src/...` following AGENTS.md” |
-| 3 | Run **`/quality-gate`** |
-| 4 | **`/code-review`** before PR |
+| 1 | `/qa ATS-123` (all) or `/qa ATS-123 api` · `ui` · `regression` · `cd` |
+| 2 | Approve the layers and test cases, then the test preview |
+| 3 | Scripts run the new tests, the existing tests the change affects (`/qa affected`), and CD suites against a test environment |
+| 4 | `/qa report yes` — the QA report PDF |
 
-### Workflow C — Copilot-only developer
+### Workflow C — Small fix
 
 | Step | Action |
 |------|--------|
-| 1 | Open repo in VS Code |
-| 2 | Use Copilot Chat with prompt from **`.github/prompts/analyze-ticket.prompt.md`** |
-| 3 | Copilot reads **`copilot-instructions.md`** automatically in many flows |
-| 4 | Same verify steps before PR |
+| 1 | `/ticket` with a one-line paste — the plan stays small |
+| 2 | `/check yes`, then `/ship yes` |
 
 ---
 
 ## 8. Commands reference
 
-**Playbook (input, steps, do / don’t, execution plan):** `context-kit/docs/slash-commands-playbook.md`  
-**Classroom:** `context-kit/docs/classroom-training-plan.md` · **Workflow:** `context-kit/docs/ai-workflow-phases.md`
-
-**Every command** (Cursor, Claude, Copilot) follows `docs/command-rules.md`:
-
-1. Analyze **this** repo first (`package.json`, folders, `AGENTS.md`).
-2. Do **not** invent files, tools, or tests that are not here.
-3. Do **not** say N/A until you searched and can cite evidence.
-4. Do **not** recommend extra slash commands unless they apply to this repo **and** this ticket.
-5. If nothing relevant: say what you checked + ask — do not hallucinate or create placeholders.
-6. Test commands do **not** rewrite production to go green.
-7. **Preview → stop → yes → then apply.** Print will-apply vs will-ignore, **stop**, wait for **yes / apply / go**. Slash command ≠ permission to change files. Reviewer comments can be wrong. `/analyze-ticket` Turn 1 also stops before the plan.
-8. **Git.** Do not commit, push, or open a PR until asked. **`/push-code`** analyzes files then pushes this feature branch (no unasked `.md`/kit; no merge of the PR base). **`/create-pr`** opens the Bitbucket PR (does not merge).
-9. **Scaffold.** Do not `--overwrite-agents` on a rich `AGENTS.md` (job-dc, application-spa, prime). `--force` needs `--confirm-overwrite`. That pair refreshes commands and **keeps** `AGENTS.md`.
-10. **Not enough information → stop and ask.** Do not invent AC, Confluence, or files.
-11. **Smallest acceptable change.** No redundant code. IN SCOPE in this repo only.
-12. **Context.** Re-read `AGENTS.md` every command. Ask permission before `/update-context`; after yes, follow the new context.
-13. **Cross-repo / Confluence.** This ticket’s pages only. Plans per repo; code only in the owning repo.
-14. **Crisp chat.** Tables and bullets. Exact plan / result only. No extra paragraphs.
-
-### `/analyze-ticket`
-
-**Purpose:** Two-turn requirement analysis. **Turn 1:** Jira headline + description + this repo + type + **Repos** table (`this repo enough` or named remotes + evidence). Confirm. Confluence only if Jira not enough. **Turn 2 (after yes):** Scope + plan. **No code.**
-
-**Input:** Jira key. Confluence: linked page, or search **only if Jira is not enough**. Do **not** crawl a space or invent PRD/SDR.
-
-**Turn 1 output:** Type, Jira facts, repo paths, **Repos** table, gaps. **Confirm.** Stop.
-
-**Turn 2 output:**
-
-- Summary and functional requirements (FR-1, FR-2, …)
-- Business rules and edge cases
-- File map (public vs internal components, api, hooks, stories, tests)
-- DC vs SPA boundary notes
-- Test / Storybook plan
-- P0 blockers and readiness verdict
-
-**Do:** cite real paths; mark leftovers LIMITED; missing Confluence → ask URL / paste / PDF.  
-**Don’t:** write code; invent Playwright; invent PRD/SDR; treat Jira as 100% of the spec; invent another repo.
-
-**When:** Start of every non-trivial ticket.
-
-**Mandatory Turn 2 output:** Work phase (A/B/C), **Scope contract** (IN / OUT / LIMITED / IRRELEVANT), Conflicts (if any).
-
-If leftover is another Git repo: **LIMITED** — do not invent it. Add that folder and run **`/cross-repo-ticket`**, or `/analyze-ticket` in that repo.
-
----
-
-### `/cross-repo-ticket`
-
-**Purpose:** One Jira that spans **two or more open repos** (2–5+). Same two turns as analyze. One Scope contract per repo, one PR per remote that changes. **No mixed patch. No code** until each changing repo is Ready: Yes.
-
-**Input:** Jira (+ Confluence if you have it). **Every involved folder** must be in the Cursor workspace. Do not add unrelated ATS repos.
-
-**Output:** Numbered merge order. Producers first, consumers last. Same Jira on every PR. Paths cited per repo. Repos with no code change: **no PR**.
-
-**When:** `/analyze-ticket` named leftovers in other repos, or a reviewer asked to combine library + host (+ more).
-
----
-
-### `/update-context`
-
-**Purpose:** Update `AGENTS.md` and Copilot mirrors when a **lasting** convention changes.
-
-**When:** Leads / repo owners — export rules, test patterns, new folder conventions.
-
-**Does not:** Apply one-ticket scope fixes (stay on `/analyze-ticket`).
-
-**Prompt:** `context-kit/prompts/update-existing-context.md`
-
----
-
-### `/quality-gate`
-
-**Purpose:** Run this repo’s quality scripts. Separate from `/code-review`.
-
-**Follows:** `.cursor/commands/quality-gate.md`
-
-**Behavior:** Re-read `package.json` each time (scripts can change). Run lint / format-if-present / test / build + dependency advisories (high/critical only, **60s max**; timeout = skipped). Table of pass/fail. If anything fails: propose the smallest fix → **stop**. **Fix** only after **yes**. **Continue despite fail** only if they say so **explicitly** (“continue anyway”). `yes` alone = fix, not waive. Do not invent Prettier, `sonar-scanner`, or Veracode. Do not patch `src/` to make tests pass unless the user approved that product fix.
-
-**When:** After tests, before `/code-review`.
-
----
-
-### `/code-review`
-
-**Purpose:** Pre-PR review against repo rules. Does **not** run lint/test/build.
-
-**Checks (typical):**
-
-- `/quality-gate` passed this session **or** explicit continue-despite-fail
-- Matches `AGENTS.md` conventions
-- Tests use `'test-utils'`
-- i18n: no hard-coded strings
-- No hand-edited `package.json` exports (DC libs)
-- Scope minimal — no drive-by refactors
-
-**When:** After `/quality-gate` passed **or** an explicit waive, before `/final-report`. Findings go into the final report.
-
----
-
-### `/generate-code`
-
-**Purpose:** Implement a feature or fix following repo `AGENTS.md`, stack, and antipattern bans.
-
-**Follows:** `.github/prompts/code-generator.prompt.md`
-
-**Rules (typical DC):**
-
-- Public API placement vs internal components
-- TanStack Query factories in `src/api/` — no raw `fetch` in effects
-- i18n, no router, no hand-edited exports
-- Co-located tests + Storybook when UI/network behavior changes
-
-**When:** After `/analyze-ticket` plan is approved.
-
----
-
-### `/generate-unit-tests`
-
-**Purpose:** **Unit** tests only (hooks / utils). Not full UI. Not e2e.
-
-**Follows:** `.github/prompts/unit-test-generator.prompt.md`
-
-**Gates:** >85% coverage, ESLint, Sonar. Import **`'test-utils'`**.
-
-**When:** After `/generate-code`. Next: `/generate-integration-tests`.
-
----
-
-### `/generate-integration-tests`
-
-**Purpose:** **Integration** tests only (component + provider/router + MSW). Not unit. Not e2e.
-
-**Follows:** `.github/prompts/integration-test-generator.prompt.md`
-
-**When:** After `/generate-unit-tests`. SPA e2e is a separate command: `/generate-e2e-tests`.
-
-**Do:** only changed UI/provider. **Don’t:** mix with unit; invent MSW if this repo has no that pattern.
-
----
-
-### `/generate-e2e-tests`
-
-**Purpose:** Browser e2e only if **this** repo already has Playwright, Cypress, or Selenium.
-
-**When:** After integration, **only** if `package.json` has that runner. DC libraries usually have none — leftover goes to the host SPA.
-
-**Do:** cite `package.json`. **Don’t:** add Playwright “because every app needs e2e.”
-
----
-
-### `/final-report`
-
-**Purpose:** Delivery evidence **after** `/code-review`. Measured tests, coverage, leftovers. No invented tokens.
-
-**When:** After review, before `/create-pr`. Save `docs/reports/<TICKET>-…md`.
-
-**Do:** actual pass/fail. **Don’t:** invent %; report before review.
-
----
-
-### `/push-code`
-
-**Purpose:** Push the **current feature branch** to origin. Does **not** merge `master`. Does **not** open a PR.
-
-**Follows:** `.cursor/commands/push-code.md`
-
-**Key behavior:**
-
-- **Analyze files first:** `git diff --name-only master...HEAD`. Classify each path (ticket / kit / extra `.md` / junk / secret)
-- Do **not** push unasked `.md` (`AGENTS.md`, commands, kit docs), `.scaffold-ai-context/`, reports, coverage, or secrets
-- If kit/md/junk is already committed: **stop**. Propose a ticket-only branch. Do not create it until **yes**
-- Show branch, file table, and commits to push → **stop**. Push only after **yes**
-- Refuse if current branch is `master` (or this repo’s PR base)
-- After yes: `git fetch`, `git pull --ff-only` if the branch is on the remote, `git push -u origin HEAD` (no `--force`). Do **not** `git merge origin/master`
-- Then tell them to run `/create-pr`
-
-**When:** After `/final-report`, before `/create-pr`.
-
----
-
-### `/create-pr`
-
-**Purpose:** Open a **Bitbucket** PR from the **feature branch** into **`master`**. Creating the PR is **not** merging it.
-
-**Follows:** `.github/prompts/create-pr.prompt.md`
-
-**Key behavior:**
-
-- Draft the PR (branch, title, body) and **stop**. Create the PR only after **yes**
-- `/quality-gate` passed this session **or** the user **explicitly** waived. Failed gate + `/create-pr` is not a waive. List waived failures in the PR body. Do not invent `sonar-scanner`; Sonar is CI after push if this repo has it
-- Branch must already be on origin. If not: **stop** and tell them `/push-code` first
-- After yes: create the Bitbucket PR (REST with `BITBUCKET_TOKEN`, or GitLens). Do **not** `git merge origin/<PR base>`. Do **not** merge/decline the PR
-- If the branch mixes ticket work + agent/docs commits, **propose** `feat/<TICKET>-<slug>` from `master` with ticket-only files — do not create it until approved
-- Uses Bitbucket REST / GitLens — **not** `gh pr create`
-- PR body: Summary, Scope, Test plan, Risk
-
-**When:** After `/push-code`, ready to open the PR.
-
-**Reference implementation:** a similar repo in your org with the full command set (see `examples/` in ai-kit).
-
----
-
-### `/address-review`
-
-**Purpose:** Classify reviewer comments after `/create-pr`. Same command to **re-verify** after you push.
-
-**Input:** PR URL + pasted comments (MCP optional; URL-only often fails SSO).
-
-**Do:** analysis first (valid / invalid / partial); **stop**; fix only after approval; ticket branch only; other remotes LIMITED; push only if asked.  
-**Don’t:** analyze and edit in the same turn; implement every comment; apply a suggested patch that undoes the ticket; auto-push; mix kit files.
+`/help` lists the daily commands, `/help advanced` the step commands, and `/help <command>` explains one. The full do / don't table is `docs/commands.md` in each scaffolded repo; agent mode is `docs/agents.md`.
+
+| Who | Command | Model? |
+|---|---|---|
+| Dev | `/ticket` — plan → code → tests in sub-agents | yes |
+| Dev | `/check` — gate → review → report | no |
+| Dev | `/ship` — commit → push → PR | no |
+| QA | `/qa <KEY> [unit · integration · e2e · ui · api · regression · cd · all]`; `/qa affected` · `/qa cd` · `/qa report` are scripts | writing only |
+| All | `/setup` · `/help` | no |
+| Lead | `/cross-repo-ticket` · `/create-sdr` · `/update-context` | yes |
+| Steps | `/analyze-ticket` · `/generate-code` · `/generate-unit-tests` · `/generate-integration-tests` · `/generate-e2e-tests` · `/generate-ui-tests` · `/generate-api-tests` · `/generate-regression` · `/quality-gate` · `/code-review` · `/final-report` · `/commit` · `/setup-context` · `/setup-integrations` · `/sync-context` · `/sync-context-all` | mixed |
+
+Every command follows `docs/command-rules.md`: analyze this repo first, invent nothing, no N/A without evidence, preview → stop → yes before any write, tests never patch product code, never merge or force-push.
 
 ---
 
@@ -675,26 +469,17 @@ _Add anything not covered by generic AGENTS template:_
 ## Quick reference card (print / Slack pin)
 
 ```
-NEW TICKET
-  1. Open repo in Cursor
-  2. /analyze-ticket + Jira key
-     T1 reading → stop → accept/correct → T2 Scope + plan
-  3. Plan wrong? → stay on /analyze-ticket (rewrite plan, overwrite plan file)
-  4. Confirm Scope contract & P0
-  5. /generate-code (only if Ready: Yes)
-  6. /generate-unit-tests
-  7. /generate-integration-tests
-  8. /quality-gate (re-read package.json; stop if fail; fix after yes or explicit continue-despite-fail)
-  9. /code-review
-  10. /final-report
-  11. /push-code
-  12. /create-pr
-  13. Reviewer comments? /address-review (analyze first; fix after you approve; re-run after push)
-
-REPO RULE CHANGED → /update-context (leads)
-SOURCE OF TRUTH: AGENTS.md
+DEV     /ticket ATS-123   plan → yes → code → yes → tests → yes
+        /check yes        gate → review (85, Critical = stop) → report
+        /ship yes         commit → push → PR (never merges)
+QA      /qa ATS-123 [api|ui|regression|cd|all]   → /qa report yes
+        /qa affected      existing tests the change affects (script)
+        /qa cd <url> yes  post-deploy suites (script, never prod)
+SETUP   /setup integrations yes · /setup context yes · /setup sync-all yes
+LOST    /help · /help advanced
+RULE CHANGED → /update-context (leads)    SOURCE OF TRUTH: AGENTS.md
 ```
 
 ---
 
-_Last updated: 2026-08 — generic template for iCIMS DC/SPA repos._
+_Last updated: 2026-11 — kit v2.0.0._

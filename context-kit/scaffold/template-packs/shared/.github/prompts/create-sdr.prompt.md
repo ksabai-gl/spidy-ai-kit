@@ -1,8 +1,7 @@
 ---
 mode: 'agent'
-description: 'Two-turn SDR; always save docs/architecture/<TICKET>-sdr.md and .pdf.'
+description: Two-turn SDR; always save docs/architecture/<TICKET>-sdr.md and .pdf.
 ---
-
 # Create SDR - {{REPO_NAME}}
 
 Produce a **Solution Design Record (SDR)**. **No production code.** Architecture + design doc only.
@@ -73,7 +72,7 @@ If nothing matches: `none found` - one line why.
 
 > Reply `yes` to produce the full SDR (Turn 2), or send corrections.
 
-Print **Benchmark** (footer) → **Stop.** Do not write the SDR body in the same reply.
+**Stop.** Do not write the SDR body in the same reply.
 
 ## Turn 2 - Full SDR (after `yes`)
 
@@ -111,14 +110,6 @@ Steps:
 - Write product code or plan tests here.
 - Crawl Confluence spaces - use linked page or Jira text only (same as `/analyze-ticket`).
 - Skip saving the `.md` after Turn 2.
-
-## End every turn (required)
-
-Print **Benchmark** last (rule **0.H**).
-
-## Benchmark
-
-Run `node .cursor/hooks/token-usage-summarize.mjs --command /create-sdr --latest`. Paste only the rows it prints. If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers.
 
 ## Inputs
 

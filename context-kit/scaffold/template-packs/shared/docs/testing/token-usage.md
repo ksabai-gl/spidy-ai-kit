@@ -1,6 +1,6 @@
 # Per-command token usage — {{REPO_NAME}}
 
-**Goal:** attribute agent **parent-turn** tokens to the slash command that started the turn, then put **numbers inside the Benchmark table**.
+**Goal:** attribute agent **parent-turn** tokens to the slash command that started the turn, then show the totals in `/final-report`. Commands do **not** print a token table each turn (saves a tool call and a turn).
 
 ## By host (what works today)
 
@@ -10,7 +10,7 @@
 | **Claude Code** | **Yes (best-effort)** | `.claude/settings.json` hooks → same log; tokens from payload **or** `transcript_path` JSONL |
 | **GitHub Copilot** (VS Code Agent, Preview) | **Yes (best-effort)** | `.github/hooks/token-usage.json` → same log; tokens from `chatSessions` `promptTokens`/`completionTokens` |
 
-All three use the **same** summarize command and Benchmark paste rules:
+All three use the **same** log and summarize script:
 
 ```powershell
 node .cursor/hooks/token-usage-summarize.mjs --command /<name> --latest
@@ -31,7 +31,7 @@ node .cursor/hooks/token-usage-summarize.mjs --command /<name> --latest
 | 1b. Bare `/quality-gate` | Same hook **blocks** the Agent (`continue: false`) and shows the terminal script — **no model call / no history tax** |
 | 2. Agent turn ends | `stop` hook appends a row to `.cursor/token-usage/log.jsonl` (+ `last-turn.json`) |
 | 3. Tokens present on the payload | Row includes `input_tokens`, `output_tokens`, `cache_*`, `total_tokens` |
-| 4. Benchmark | Agent **must** run `token-usage-summarize.mjs --latest` and paste **input / output / this command** |
+| 4. Report | `/final-report` runs `token-usage-summarize.mjs` for totals (no per-command table) |
 
 ## How it works (Claude Code / Copilot)
 
@@ -41,7 +41,7 @@ node .cursor/hooks/token-usage-summarize.mjs --command /<name> --latest
 | 1b. Bare `/quality-gate` | Same hook **blocks** (`decision: block`) and shows the terminal script |
 | 2. Turn ends | `Stop` → `token-usage-host-stop.mjs` appends a log row |
 | 3. Tokens | From hook payload if present; else sum `usage` objects in `transcript_path` since stamp |
-| 4. Benchmark | Same summarize + paste as Cursor |
+| 4. Report | Same as Cursor |
 
 Config (scaffolded):
 
@@ -55,21 +55,15 @@ Config (scaffolded):
 2. **Parent turn only.** Subagent / Task tokens are usually incomplete. Do not guess them.
 3. **One command may span many turns.** Summarize sums turns stamped with that command.
 4. **Shared log.** Cursor, Claude, and Copilot all append to `.cursor/token-usage/log.jsonl` so `/final-report` can roll up any host.
-5. **No blocked follow-up banners** for Benchmark numbers — paste into the table.
+5. **No blocked follow-up banners** for token numbers.
 
-## Benchmark (end of every command)
-
-```
-| Tokens (input)        | <n> |
-| Tokens (output)       | <n> |
-| Tokens (this command) | <n> |
-```
+## Checking one command (on demand)
 
 ```powershell
 node .cursor/hooks/token-usage-summarize.mjs --command /<name> --latest
 ```
 
-Run that in Shell, then paste **every line it prints** into the Benchmark (not just three — see cache rows below). **Do not** put chat total in Benchmark — that belongs in `/final-report` only (`node .cursor/hooks/token-usage-summarize.mjs`). Never write `—` or `pending`. If the log is empty, omit all Tokens rows.
+Run it in the terminal when you want one command's numbers. `/final-report` runs it without `--latest` for the chat total. Never invent numbers; if the log is empty there are no rows.
 
 ### Optional cache rows — read these before assuming the kit is "too expensive"
 
@@ -106,8 +100,8 @@ Paste the printed table under **Metrics → Token usage by command**. Only inclu
 | Limitation | Implication |
 |------------|-------------|
 | Slash commands are not billable units | Attribution = last stamped `/command` until the next stamp |
-| This turn’s stop runs **after** Benchmark | Summarize uses the **latest completed** log row (fallback: last measured turn). Next command’s Benchmark will include this turn. |
-| Hook payload may omit tokens (CLI / older builds) | Log still records the turn; Benchmark omits Tokens if no measured rows |
+| This turn’s stop runs **after** the reply | Summarize uses the **latest completed** log row (fallback: last measured turn). |
+| Hook payload may omit tokens (CLI / older builds) | Log still records the turn; summarize omits Tokens if no measured rows |
 | Subagents excluded from parent stop | Enterprise teams needing full spend → Admin usage-events API (offline), not this log |
 
 ## Enable / verify
@@ -116,7 +110,7 @@ Paste the printed table under **Metrics → Token usage by command**. Only inclu
 1. Scaffold includes `.cursor/hooks.json`.
 2. Cursor → **Settings → Hooks** — confirm project hooks load.
 3. Run any `/command`, then check `.cursor/token-usage/log.jsonl`.
-4. `node .cursor/hooks/token-usage-summarize.mjs --command /<name> --latest` → paste into Benchmark.
+4. `node .cursor/hooks/token-usage-summarize.mjs --command /<name> --latest` (on demand).
 
 ### Claude Code
 1. Confirm `.claude/settings.json` includes the kit `hooks` block (merge if you already have settings).
@@ -126,7 +120,7 @@ Paste the printed table under **Metrics → Token usage by command**. Only inclu
 ### Copilot (VS Code Agent, Preview)
 1. Confirm `.github/hooks/token-usage.json` is present.
 2. VS Code: enable Agent hooks for the workspace if prompted / allowed by org policy.
-3. **Token source (primary):** `workspaceStorage/<ws>/chatSessions/<sessionId>.jsonl` → `promptTokens` / `completionTokens`. **`summarize --latest` reads this live** (Benchmark runs before Stop appends `log.jsonl`). Stop still appends `token_source: copilot-chat-session` for `/final-report`.
+3. **Token source (primary):** `workspaceStorage/<ws>/chatSessions/<sessionId>.jsonl` → `promptTokens` / `completionTokens`. **`summarize --latest` reads this live** (before Stop appends `log.jsonl`). Stop still appends `token_source: copilot-chat-session` for `/final-report`.
 4. **Optional fallback:** Agent Debug file logging (often only `session_start` unless reloaded):
    ```json
    {
@@ -136,4 +130,4 @@ Paste the printed table under **Metrics → Token usage by command**. Only inclu
    After enabling: **Developer: Reload Window**, then a **new** chat. `debug-logs/<session>/main.jsonl` only helps when `llm_request` events appear.
 5. Same summarize command as Cursor.
 
-If Benchmark / summarize shows tokens omitted, re-run the slash command so Stop can read `chatSessions` — still **do not invent** token numbers.
+If summarize shows tokens omitted, re-run the slash command so Stop can read `chatSessions` — still **do not invent** token numbers.

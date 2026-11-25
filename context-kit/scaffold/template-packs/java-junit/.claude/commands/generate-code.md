@@ -1,7 +1,6 @@
 ---
 description: Generate code
 ---
-
 # Generate code — {{REPO_NAME}}
 
 Backend service only. Edit `src/main/java` (and this repo's resources if the plan named them). No React, no MSW, no Storybook, no new Node tooling.
@@ -37,7 +36,3 @@ Then:
 | path | one line |
 
 Next: `/generate-unit-tests` if a service or mapper changed, else `/quality-gate`.
-
-## Benchmark
-
-Run `node .cursor/hooks/token-usage-summarize.mjs --command /generate-code --latest`. Paste only the rows it prints. If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers.

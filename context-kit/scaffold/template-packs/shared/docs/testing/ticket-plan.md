@@ -70,7 +70,7 @@ Omit Assume when nothing was assumed.
 | Agent re-reads `command-rules` + broad `src/` | Obey read caps in `/generate-*-tests` |
 | Running tests “in the model” | Use `run-tests.mjs` — execution is free of model tokens; only paste is billed |
 
-**Same chat is allowed**, but input will keep climbing (~150k → 370k in your log). Docs cut **re-exploration**; they do **not** shrink already-attached chat history.
+**Same chat is allowed**, but input keeps climbing with every turn. Docs cut **re-exploration**; they do **not** shrink already-attached chat history.
 
 ## Burn less (with handoff)
 

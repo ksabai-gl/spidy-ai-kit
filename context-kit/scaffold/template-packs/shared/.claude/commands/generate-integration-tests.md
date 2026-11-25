@@ -1,49 +1,48 @@
 ---
-description: Generate integration tests â€”
+description: Integration tests; offer run-tests script; confirm before agent run.
 ---
+# Generate integration tests — {{REPO_NAME}}
 
-# Generate integration tests â€” {{REPO_NAME}}
-
-**Integration only** â€” component + provider + MSW. **Not** unit. **Not** e2e.
+**Integration only** — component + provider + MSW. **Not** unit. **Not** e2e.
 
 Import: **{{TEST_IMPORT}}**. Run: `{{UNIT_TEST_CMD}}`
 
-**HARD GATE:** Preview â†’ **stop** â†’ write only after `yes / apply / go`.
+**HARD GATE:** Preview → **stop** → write only after `yes / apply / go`.
 
-## Token budget (hard â€” do not ignore)
+## Token budget (hard — do not ignore)
 
 Same-chat history already costs ~100k+ input before you open a file. Keep reads tiny:
 
 | Rule | Limit |
 |------|------:|
-| Production files to **Read** | **â‰¤ 4** (component/provider under test + 1 seam) |
-| Existing integration specs to Read (pattern) | **â‰¤ 2** |
-| Do **not** re-read | Whole `command-rules.md` / Jira / Confluence â€” **except** always print **Benchmark** (footer below) |
-| Do **not** crawl | â€œsimilar componentsâ€ across the app |
+| Production files to **Read** | **≤ 4** (component/provider under test + 1 seam) |
+| Existing integration specs to Read (pattern) | **≤ 2** |
+| Do **not** re-read | Whole `command-rules.md` / Jira / Confluence |
+| Do **not** crawl | “similar components” across the app |
 | Pass/fail | **Terminal only** |
 
 **Allowed inputs (in order):**
 
-1. `docs/reports/<TICKET>-test-scope.md` â€” Integration rows
-2. Else `git diff --name-only {{PR_BASE}}...HEAD` â†’ components/providers only
+1. `docs/reports/<TICKET>-test-scope.md` — Integration rows
+2. Else `git diff --name-only {{PR_BASE}}...HEAD` → components/providers only
 3. Plan file paths only
 4. Skim `AGENTS.md` only for MSW / test-utils import if unknown
 
-If **no** wired UI/provider in diff â†’ **stop** (no invented specs).
+If **no** wired UI/provider in diff → **stop** (no invented specs).
 
 ## Turns
 
-### Turn 1 â€” Preview
+### Turn 1 — Preview
 
 | Section | Content |
 |---------|---------|
-| Will apply | spec path Â· component path Â· MSW seam Â· â‰¤ 5 assertion bullets |
-| Will skip | path Â· why |
-| Reads this turn | exact file list (â‰¤ 6) |
+| Will apply | spec path · component path · MSW seam · ≤ 5 assertion bullets |
+| Will skip | path · why |
+| Reads this turn | exact file list (≤ 6) |
 
-Print **Benchmark** (footer) → **Stop.** Wait for `yes`.
+**Stop.** Wait for `yes`.
 
-### Turn 2 â€” Apply
+### Turn 2 — Apply
 
 Write only Will apply specs. Do not patch `src/` to go green.
 
@@ -64,14 +63,6 @@ After output: exit code = result.
 ## Do not
 
 - Re-open the whole feature folder
-- Add specs for untouched flows â€œfor completenessâ€
+- Add specs for untouched flows “for completeness”
 - Re-run full suite when scoped `--files` works
 - Treat this command as a second `/analyze-ticket`
-
-## End every turn (required)
-
-Print **Benchmark** last â€” always (rule **0.H**). Even on preview/stop turns.
-
-## Benchmark
-
-Run `node .cursor/hooks/token-usage-summarize.mjs --command /generate-integration-tests --latest`. Paste only the rows it prints. If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers.

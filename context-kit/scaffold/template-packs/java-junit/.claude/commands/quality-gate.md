@@ -1,7 +1,6 @@
 ---
 description: Quality gate
 ---
-
 # Quality gate — {{REPO_NAME}}
 
 **Separate from `/code-review`.** This command only runs this repo’s build checks and reports pass/fail. Ticket-file review is `/code-review`.

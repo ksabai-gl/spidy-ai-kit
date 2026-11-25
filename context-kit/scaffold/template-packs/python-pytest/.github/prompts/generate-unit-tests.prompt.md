@@ -2,7 +2,6 @@
 mode: 'agent'
 description: 'Python unit tests: one function/module, Spark/boto3/db collaborators mocked. Read the manifest first. Do not invent Node/JVM tooling.'
 ---
-
 # Generate unit tests - {{REPO_NAME}}
 
 **Unit tests only** - one function / module at a time: transforms, utils, db helpers, schema validation.

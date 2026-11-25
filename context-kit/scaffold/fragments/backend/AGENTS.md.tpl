@@ -29,6 +29,22 @@ This is a **backend** repo. Do not apply React, Storybook, MSW, or `src/componen
 - Tests do not change production code to go green.
 - Reference: **{{REFERENCE_REPO}}**.
 
+## Plain prompts
+
+A request without a slash command follows the same path. Say the mapping in one line, then wait for yes:
+
+| They say | Run |
+|---|---|
+| a ticket key, a pasted ticket, "work on / fix / implement …" | `/ticket` |
+| "plan only", "analyze this ticket" | `/analyze-ticket` |
+| "test this", "only API / UI / regression / CD tests" | `/qa <KEY> <layer>` |
+| "lint", "run the tests", "check my code", "review it" | `/check` — a script. Do not run lint or tests as a model turn |
+| "commit", "push", "raise the PR" | `/ship` — a script |
+| "set up Jira / GitHub", "refresh the kit" | `/setup` |
+| a question about the code | answer it — no command |
+
+A plain prompt never writes, commits, or pushes without the same preview and yes.
+
 ## Commands to use
 
 | Command | Purpose |

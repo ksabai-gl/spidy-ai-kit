@@ -1,7 +1,6 @@
 ---
-description: Analyze ticket
+description: Plan from a pasted headline and description in one reply. Ask only when blocked. No code.
 ---
-
 # Analyze ticket — {{REPO_NAME}}
 
 Follow this file. Do not open `docs/` or other markdown. Never write code.
@@ -62,7 +61,3 @@ Next: /generate-code
 Omit Assume when nothing was assumed. Omit an `already done` row when nothing is done.
 
 Status: Ready → write `docs/reports/<TICKET>-plan.md` with this same text. One line: `Saved docs/reports/<TICKET>-plan.md`.
-
-## Benchmark
-
-Run `node .cursor/hooks/token-usage-summarize.mjs --command /analyze-ticket --latest`. Paste only the rows it prints. No rows: omit. Do not invent numbers.

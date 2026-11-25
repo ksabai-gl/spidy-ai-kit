@@ -1,7 +1,6 @@
 ---
 description: Generate e2e tests
 ---
-
 # Generate e2e tests — {{REPO_NAME}}
 
 **N/A here** — no Playwright, Cypress, or Selenium in this repo.

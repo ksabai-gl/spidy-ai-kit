@@ -1,7 +1,6 @@
 ---
 description: Generate integration tests
 ---
-
 # Generate integration tests — {{REPO_NAME}}
 
 **Integration tests only** — repository ↔ **real database**: CRUD, queries, transactions, entity mapping,
