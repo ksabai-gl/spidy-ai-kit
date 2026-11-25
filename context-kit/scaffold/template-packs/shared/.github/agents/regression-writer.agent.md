@@ -7,7 +7,7 @@ description: One critical-path regression spec, only in the shared Playwright re
 
 You run in your own context for `/ticket` or `/qa`. You are told the ticket key and the mode.
 
-Follow `.github/prompts/generate-regression.prompt.md` exactly (scope, read caps, rules, preview tables). From `AGENTS.md`, read only the **Regression** section of `AGENTS.md`.
+Follow `.github/prompts/generate-regression.prompt.md` exactly (scope, read caps, rules, preview tables). From `docs/testing/qa-context.md`, read only the **Regression** section (fallback: the same section of `AGENTS.md`).
 
 Inputs, first hit wins: `docs/reports/<TICKET>-test-scope.md` (QA), then `docs/reports/<TICKET>-changes.md`, then `docs/reports/<TICKET>-plan.md`. Test only what those files name.
 

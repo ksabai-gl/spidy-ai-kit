@@ -289,6 +289,33 @@ function classifyQa(prompt, command) {
 }
 
 /** Pure decision used by the hook and by tests. Does not read stdin or run scripts. */
+/**
+ * Exact plain phrases for script commands. A match behaves like the bare slash command:
+ * the hook shows the script and waits for `<command> yes` — no model turn, nothing runs yet.
+ * Anything not on this list goes to the model as before.
+ */
+const PLAIN_PHRASES = new Map([
+  ...['check', 'check it', 'check my changes', 'check my code', 'run the checks', 'run checks', 'lint and test', 'review my changes', 'review it']
+    .map((p) => [p, '/check']),
+  ...['ship', 'ship it', 'raise the pr', 'raise a pr', 'create the pr', 'create a pr', 'open the pr', 'open a pr', 'commit and push']
+    .map((p) => [p, '/ship']),
+  ...['run affected tests', 'run the affected tests', 'affected tests'].map((p) => [p, '/qa affected']),
+  ...['qa report', 'make the qa report', 'create the qa report'].map((p) => [p, '/qa report']),
+  ...['final report', 'make the final report', 'create the final report'].map((p) => [p, '/final-report']),
+  ...['kit help', 'show commands', 'list commands'].map((p) => [p, '/help']),
+]);
+
+export function plainPhraseCommand(prompt) {
+  const text = String(prompt || '')
+    .toLowerCase()
+    .replace(/[.!?\s]+$/g, '')
+    .replace(/^(please|pls|can you|could you)\s+/, '')
+    .replace(/\s+please$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return PLAIN_PHRASES.get(text) || null;
+}
+
 export function classifyPrompt(prompt, last = null) {
   // Bare `retry`: rerun the last script command (no model). After a model command, the model handles it.
   if (/^\s*retry\s*$/i.test(String(prompt || ''))) {
@@ -299,6 +326,8 @@ export function classifyPrompt(prompt, last = null) {
     }
     return { continue: true, command: prev || null, action: 'allow' };
   }
+  const phrase = plainPhraseCommand(prompt);
+  if (phrase) return { ...classifyPrompt(phrase), plainPhrase: true };
   const command = detectSlashCommand(prompt);
   if (command === '/qa') return classifyQa(prompt, command);
   if (command === '/setup') {

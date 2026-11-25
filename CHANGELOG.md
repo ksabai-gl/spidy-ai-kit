@@ -11,6 +11,9 @@ Agent mode, QA and CD testing, and Claude / Copilot hooks that run scripts befor
 
 ### Added
 
+- Exact plain phrases for script commands ("check my changes", "ship it", "raise the PR", "run affected tests", "qa report", "final report") are answered by the hook with no model turn, in Cursor, Claude Code and Copilot. They only preview; `<command> yes` runs. Other wording still goes to the model.
+- **Playwright + TypeScript standards** (`docs/testing/playwright-standards.md`) for `/generate-ui-tests`, `/generate-regression` and Playwright `/generate-e2e-tests`: read `playwright.config.ts` and fixtures first, awaited web-first assertions, assert the outcome, no mocking the call under test, isolation and cleanup, a **Fails when** column in the preview, and `--retries=0 --repeat-each=3` with "0 tests run = fail".
+- `/code-review` flags Playwright checks that always pass: un-awaited `expect`, truthy check on a locator, `expect(await x.isVisible())`, `if` around an assertion, and `test.fixme`.
 - `npm run mirrors` writes the Claude Code and Copilot copies of each command from the Cursor file (edit Cursor only). `npm run mirrors:check` lists stale copies; kit-check reports it (advisory).
 - `.gitattributes` and `.editorconfig`: LF line endings and UTF-8 for every editor, to stop CRLF and garbled-character bugs.
 - **Agent mode.** Four daily commands: `/ticket` (plan → code → tests), `/check` (gate → review → report), `/ship` (commit → push → PR), `/qa` (all testing). `/setup` groups integrations, install and sync. The step commands still work and are listed under `/help advanced`.
@@ -28,6 +31,9 @@ Agent mode, QA and CD testing, and Claude / Copilot hooks that run scripts befor
 
 ### Fixed
 
+- UI, API and regression agents now read `docs/testing/qa-context.md` (they still pointed at `AGENTS.md`).
+- GitHub MCP now uses GitHub's official remote server (`https://api.githubcopilot.com/mcp/`); the npm package `@modelcontextprotocol/server-github` is archived.
+- Jira, Confluence, Bitbucket and PR calls time out after 20–30 s with a "check VPN" message instead of hanging.
 - Copilot copies of backend e2e commands linked `cross-repo-ticket.md`; now `cross-repo-ticket.prompt.md` (mirror script rewrites sibling links). README no longer links the removed `_archive/`.
 - **`/kit-help`** — same as `/help`. Claude Code's built-in `/help` wins over a project command, so `/help` showed "isn't available" in the VS Code extension. `validate-kit` now fails on any command named like a Claude Code built-in (`help` is allowed with its `kit-help` alias).
 

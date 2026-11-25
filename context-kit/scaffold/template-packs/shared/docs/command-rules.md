@@ -44,6 +44,7 @@ Applies to `/check`, `/ship`, `/setup`, `/qa affected`, `/qa cd`, `/qa report`, 
 2. `yes` runs the script in the hook (still no model). Pass → stop. Fail → print output and stop.
 3. Agent starts only on `address` after a failure, then preview → stop before edits.
 4. `done` (pasted output) does not start the model.
+5. Exact plain phrases ("check my changes", "ship it", "raise the PR", "run affected tests", "qa report") act like the bare command — no model, nothing runs until `<command> yes`. The list is `PLAIN_PHRASES` in `.cursor/hooks/token-usage-before-prompt.mjs`; any other wording goes to the model.
 
 ### Tokens
 

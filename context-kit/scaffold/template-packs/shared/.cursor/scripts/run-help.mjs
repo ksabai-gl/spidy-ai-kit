@@ -49,6 +49,7 @@ const LIST = `Daily (agent mode):
   /ship     Commit → push → PR (script, never merges)
   /help     This list (Claude Code: /kit-help — its built-in /help takes the name)
   Plain words work too: "work on ATS-123", "only API tests", "raise the PR".
+  "check my changes", "ship it", "run affected tests" are answered by the hook with no model turn.
 
 QA:
   /qa <KEY> [unit|integration|e2e|ui|api|regression|cd|all]

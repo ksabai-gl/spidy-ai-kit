@@ -347,3 +347,22 @@ test('retry reruns the last script command without the model', () => {
   assert.equal(classifyPrompt('retry', { command: '/ticket' }).continue, true);
   assert.equal(classifyPrompt('retry', null).continue, true);
 });
+
+test('exact plain phrases act like the bare script command (no model, nothing runs yet)', async () => {
+  const { classifyPrompt, plainPhraseCommand } = await import('./token-usage-before-prompt.mjs');
+  assert.equal(plainPhraseCommand('Check my changes.'), '/check');
+  assert.equal(plainPhraseCommand('please ship it'), '/ship');
+  assert.equal(plainPhraseCommand('Raise the PR'), '/ship');
+  assert.equal(plainPhraseCommand('run affected tests'), '/qa affected');
+  for (const p of ['check my changes', 'ship it', 'run affected tests', 'qa report']) {
+    const d = classifyPrompt(p);
+    assert.equal(d.continue, false, p);
+    assert.equal(d.plainPhrase, true, p);
+    assert.ok(!(d.scriptArgs || []).includes('--apply'), `${p} must only preview`);
+    assert.ok(d.action !== 'sequence', `${p} must not run the ship sequence`);
+  }
+  for (const p of ['check the login page', 'fix the check button', 'ship the feature flag for FLAI-1', 'yes', 'work on FLAI-123']) {
+    assert.equal(plainPhraseCommand(p), null, p);
+    assert.equal(classifyPrompt(p).continue, true, p);
+  }
+});

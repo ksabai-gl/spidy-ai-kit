@@ -191,6 +191,7 @@ async function createGitHubPullRequest({ host, owner, repo, branch, base, title 
   const url = `${githubApiBase(host)}/repos/${owner}/${repo}/pulls`;
   const response = await fetch(url, {
     method: 'POST',
+    signal: AbortSignal.timeout(30000),
     headers: {
       Authorization: `Bearer ${githubToken()}`,
       Accept: 'application/vnd.github+json',
@@ -222,6 +223,7 @@ async function createBitbucketPullRequest({ host, project, repo, branch, base, t
   const url = `${host}/rest/api/1.0/projects/${project}/repos/${repo}/pull-requests`;
   const response = await fetch(url, {
     method: 'POST',
+    signal: AbortSignal.timeout(30000),
     headers: {
       Authorization: `Bearer ${process.env.BITBUCKET_TOKEN}`,
       'Content-Type': 'application/json',

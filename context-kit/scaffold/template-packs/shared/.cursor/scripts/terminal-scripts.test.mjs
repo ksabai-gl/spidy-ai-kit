@@ -52,6 +52,38 @@ test('help exits 1 for an unknown command', () => {
   assert.match(result.stderr, /No command file/);
 });
 
+test('code review scan flags Playwright checks that always pass', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'review-pw-'));
+  initRepo(cwd, 'feature/ATS-31-ui');
+  fs.mkdirSync(path.join(cwd, 'ui-tests'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'ui-tests', 'jobs.spec.ts'), [
+    "import { test, expect } from '@playwright/test';",
+    "test('jobs', async ({ page }) => {",
+    "  expect(page.getByRole('heading')).toBeVisible();",
+    "  expect(page.locator('#save')).toBeTruthy();",
+    "  expect(await page.getByText('Saved').isVisible()).toBe(true);",
+    "  if (await page.getByText('Error').isVisible()) { throw new Error('x'); }",
+    "  await expect(page.getByRole('row')).toHaveCount(3);",
+    "});",
+    "test.fixme('later', async () => {});",
+  ].join('\n') + '\n');
+  fs.mkdirSync(path.join(cwd, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'src', 'Button.test.tsx'), "it('shows', () => { expect(screen.getByRole('button')).toBeVisible(); });\n");
+
+  const scan = runNode('code-review-scan.mjs', [], cwd);
+  assert.equal(scan.status, 0, scan.stderr || scan.stdout);
+  const json = JSON.parse(fs.readFileSync(path.join(cwd, '.cursor', 'last-run', 'code-review-scan.json'), 'utf8'));
+  const rules = json.findings.map((f) => `${f.location.replace(/\\/g, '/')} ${f.rule}`);
+  assert.ok(rules.includes('ui-tests/jobs.spec.ts:3 unawaited-assertion'), rules.join('\n'));
+  assert.ok(rules.includes('ui-tests/jobs.spec.ts:4 always-true-assertion'), rules.join('\n'));
+  assert.ok(rules.includes('ui-tests/jobs.spec.ts:5 non-retrying-assertion'), rules.join('\n'));
+  assert.ok(rules.includes('ui-tests/jobs.spec.ts:6 conditional-assertion'), rules.join('\n'));
+  assert.ok(rules.includes('ui-tests/jobs.spec.ts:9 skipped-or-only-test'), rules.join('\n'));
+  assert.ok(!rules.some((r) => r.startsWith('ui-tests/jobs.spec.ts:7 ')), 'awaited web-first check is fine');
+  assert.ok(!rules.some((r) => r.includes('Button.test.tsx')), 'Testing Library unit test is not Playwright');
+  assert.match(scan.stdout, /\| Automation \| Playwright checks can fail/);
+});
+
 test('common code review scan flags a secret and a weak test', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'review-'));
   initRepo(cwd, 'feature/ATS-30-review');

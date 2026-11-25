@@ -6,9 +6,9 @@ Read by `/generate-ui-tests`, `/generate-api-tests`, `/generate-regression`, `/q
 
 Apply this section only when the change includes a Playwright spec in this repo.
 
-[CONFIRM] suite folder · its `package.json` · page-object path · login helper · run command.
+[CONFIRM] suite folder · its `package.json` · `playwright.config.ts` · fixtures file · page-object path · login helper (or `storageState`) · run command.
 
-Playwright + TypeScript. One screen. Page objects hold locators. Specs hold `expect`. Mock the API the way nearby specs do. Do not install Playwright.
+Playwright + TypeScript, following `docs/testing/playwright-standards.md`. One screen. Page objects hold locators. Specs hold `expect`. Mock the API the way nearby specs do. Do not install Playwright.
 
 ## API tests
 

@@ -55,7 +55,7 @@ async function main() {
   const issuePath = cloud
     ? `/rest/api/3/issue/${encodeURIComponent(issueKey)}?fields=${fields}`
     : `/rest/api/2/issue/${encodeURIComponent(issueKey)}?fields=${fields}`;
-  const res = await fetch(`${host}${issuePath}`, { headers });
+  const res = await fetch(`${host}${issuePath}`, { headers, signal: AbortSignal.timeout(20000) });
   if (!res.ok) {
     console.error(`Jira HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
     process.exit(1);
@@ -90,6 +90,6 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error(e.message);
+  console.error(e.name === 'TimeoutError' ? 'No answer in 20 s. Check VPN and the host in ~/.ai-kit/integrations.env.' : e.message);
   process.exit(1);
 });

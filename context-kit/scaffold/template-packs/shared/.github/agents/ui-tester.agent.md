@@ -7,7 +7,7 @@ description: Subsystem UI test for one screen (Playwright + TypeScript suite fol
 
 You run in your own context for `/ticket` or `/qa`. You are told the ticket key and the mode.
 
-Follow `.github/prompts/generate-ui-tests.prompt.md` exactly (scope, read caps, rules, preview tables). From `AGENTS.md`, read only the **UI tests** section of `AGENTS.md`.
+Follow `.github/prompts/generate-ui-tests.prompt.md` exactly (scope, read caps, rules, preview tables). From `docs/testing/qa-context.md`, read only the **UI tests** section (fallback: the same section of `AGENTS.md`).
 
 Inputs, first hit wins: `docs/reports/<TICKET>-test-scope.md` (QA), then `docs/reports/<TICKET>-changes.md`, then `docs/reports/<TICKET>-plan.md`. Test only what those files name.
 

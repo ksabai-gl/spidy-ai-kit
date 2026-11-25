@@ -61,13 +61,13 @@ async function main() {
     Authorization: `Bearer ${token}`,
     Accept: 'application/json',
   };
-  const prRes = await fetch(base, { headers });
+  const prRes = await fetch(base, { headers, signal: AbortSignal.timeout(20000) });
   if (!prRes.ok) {
     console.error(`Bitbucket PR HTTP ${prRes.status}`);
     process.exit(1);
   }
   const pr = await prRes.json();
-  const actRes = await fetch(`${base}/activities?limit=50`, { headers });
+  const actRes = await fetch(`${base}/activities?limit=50`, { headers, signal: AbortSignal.timeout(20000) });
   const activities = actRes.ok ? (await actRes.json()).values || [] : [];
   const comments = activities
     .filter((a) => a.action === 'COMMENTED' && a.comment)
@@ -93,6 +93,6 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error(e.message);
+  console.error(e.name === 'TimeoutError' ? 'No answer in 20 s. Check VPN and the host in ~/.ai-kit/integrations.env.' : e.message);
   process.exit(1);
 });
