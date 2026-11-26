@@ -446,14 +446,14 @@ function mergeMcp(cfg, transport, dryRun) {
   }
 
   if (shouldWriteGithubMcp(cfg, transport)) {
+    // GitHub's official remote MCP server (the old npm package @modelcontextprotocol/server-github is archived).
     data.mcpServers['github'] = {
-      command: 'npx',
-      args: ['-y', '@modelcontextprotocol/server-github'],
-      env: {
-        GITHUB_PERSONAL_ACCESS_TOKEN: cfg.githubToken,
+      url: 'https://api.githubcopilot.com/mcp/',
+      headers: {
+        Authorization: `Bearer ${cfg.githubToken}`,
       },
     };
-    console.log('MCP: github → @modelcontextprotocol/server-github');
+    console.log('MCP: github → https://api.githubcopilot.com/mcp/ (official GitHub MCP server)');
   } else if (cfg.githubToken) {
     delete data.mcpServers['github'];
     console.log('MCP: github skipped (GITHUB_TRANSPORT=rest).');
@@ -508,7 +508,7 @@ function configureGhCli(cfg, dryRun) {
 
 async function httpGet(url, headers) {
   try {
-    const res = await fetch(url, { headers });
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(20000) });
     const text = await res.text();
     return { ok: res.ok, status: res.status, text: text.slice(0, 200) };
   } catch (e) {

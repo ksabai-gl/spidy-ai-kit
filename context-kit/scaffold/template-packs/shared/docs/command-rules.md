@@ -34,28 +34,36 @@ More examples: [`docs/examples/good-vs-bad.md`](examples/good-vs-bad.md).
 | **0.E** | **No duplicate searches** | Do not repeat a search already run this session. If inconclusive once → **ask**. |
 | **0.F** | **Answer questions directly** | A plain mid-command question → 1–3 lines first, then resume the command. |
 | **0.G** | **Anti-hallucination** | Never invent Jira AC, paths, APIs, coverage, or lint output. Every number from a real run. |
-| **0.H** | **Benchmark every turn** | Print the **Benchmark** table at the **end of every turn** (including preview/stop / Ready: No). “Stop” never means skip Benchmark. |
+| **0.H** | **Tokens logged by hooks** | Do not print a token table after each command. `/final-report` shows the totals. Never invent numbers. |
 
 ### Terminal scripts — offer first
 
-Applies to `/quality-gate`, `/commit`, `/commit push`, `/commit pr`, `/sync-context`, `/help`, `/final-report`, and run-only test prompts (`/generate-unit-tests run`, etc.).
+Applies to `/check`, `/ship`, `/setup`, `/qa affected`, `/qa cd`, `/qa report`, `/quality-gate`, `/commit`, `/commit push`, `/commit pr`, `/sync-context`, `/help`, `/final-report`, and run-only test prompts (`/generate-unit-tests run`, etc.).
 
 1. Bare command is **blocked** by the hook — no model (no history tax). Hook shows the terminal script.
 2. `yes` runs the script in the hook (still no model). Pass → stop. Fail → print output and stop.
 3. Agent starts only on `address` after a failure, then preview → stop before edits.
 4. `done` (pasted output) does not start the model.
+5. Exact plain phrases ("check my changes", "ship it", "raise the PR", "run affected tests", "qa report") act like the bare command — no model, nothing runs until `<command> yes`. The list is `PLAIN_PHRASES` in `.cursor/hooks/token-usage-before-prompt.mjs`; any other wording goes to the model.
 
-### Benchmark (end of every turn)
+### Tokens
 
-End every command with the rows from:
-
-`node .cursor/hooks/token-usage-summarize.mjs --command /<name> --latest`
-
-Paste only the rows it prints (model, input, output, this command, and cache rows when the script prints them). If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers. `/final-report` may also run the script without `--latest` for the chat total.
+The hooks log every turn to `.cursor/token-usage/log.jsonl`. Do not print a Benchmark table. For totals run `/final-report`, or `node .cursor/hooks/token-usage-summarize.mjs` in the terminal.
 
 Prefer a **fresh chat** after `docs/reports/<TICKET>-plan.md` is saved — long threads re-send history every turn.
 
 ---
+
+### Agent mode (`/ticket`, `/qa`)
+
+| Rule | What it means |
+|---|---|
+| One context per step | In Claude Code each step is a sub-agent from `.claude/agents/`. Elsewhere, offer a new chat at each stop; the hand-off files carry the state |
+| Short returns | A sub-agent returns ≤ 10 lines. Its full work stays in `docs/reports/<TICKET>-*.md` |
+| Same step rules | Agents follow the step command files and this file. Nothing is copied |
+| Who writes | Only `coder` edits source. Testers write test files only. Nobody edits `AGENTS.md` |
+| Stops | Plan · code preview · combined test preview (`/qa`: scope + cases · test preview · report sign-off). No answer = wait |
+| Loops | ≤ 2 fix attempts after a failure, then stop and show it |
 
 ## Hard gates (every command)
 
@@ -79,7 +87,10 @@ Also summarized in root `AGENTS.md`. This file is the full shared policy.
 | Item (path or action) | Why |
 
 Change this list now. After **yes**, I do only the “Will apply” rows.
+Reply: yes · edit … · skip · stop
 ```
+
+**Reply words (all commands):** `yes` · `yes all` (`/ticket`, `/qa` plan stop) · `skip` · `edit <what>` · `retry` (rerun the last failed script, no model) · `address` · `stop` (`continue` resumes). End every stop with one `Reply:` line listing only the words that apply.
 
 Chat-only turns (`/analyze-ticket`, `/cross-repo-ticket` Turn 1, `/code-review`, `/final-report`, `/quality-gate` Turn 1) still **stop** after output. The next turn that would edit needs this Preview first.
 
@@ -97,30 +108,36 @@ Chat-only turns (`/analyze-ticket`, `/cross-repo-ticket` Turn 1, `/code-review`,
 
 | After | Next | Skip when |
 |-------|------|-----------|
-| `/analyze-ticket` question | (none â€” wait for **yes**) | â€” |
-| `/analyze-ticket` plan, **Status: Ready** | `/generate-code` | Other repos needed â†’ `/cross-repo-ticket` first; architecture needed â†’ `/create-sdr` first |
+| `/ticket` | `/check` | — |
+| `/check` | `/ship` | Critical → fix, then `/check` again |
+| `/qa` | `/qa report yes` | — |
+| `/analyze-ticket` question | (none — wait for **yes**) | — |
+| `/analyze-ticket` plan, **Status: Ready** | `/generate-code` | Other repos needed → `/cross-repo-ticket` first; architecture needed → `/create-sdr` first |
 | `/analyze-ticket` plan wrong | Stay on `/analyze-ticket` and rewrite the plan | — |
-| `/create-sdr` Turn 1 | (none â€” wait for **yes**) | â€” |
-| `/create-sdr` Turn 2 | `/analyze-ticket` or `/generate-code` | Architecture not ready â†’ say what is needed |
+| `/create-sdr` Turn 1 | (none — wait for **yes**) | — |
+| `/create-sdr` Turn 2 | `/analyze-ticket` or `/generate-code` | Architecture not ready → say what is needed |
 | `/cross-repo-ticket` Turn 2 | `/generate-code` **in the owning repo** | — |
-| `/generate-code` | `/generate-unit-tests` | No hooks/utils changed â†’ `/generate-integration-tests` |
-| `/generate-unit-tests` | `/generate-integration-tests` | No component/provider changed â†’ `/quality-gate` |
-| `/generate-integration-tests` | `/generate-e2e-tests` | No e2e runner in `{{MANIFEST_FILE}}` â†’ `/quality-gate` |
+| `/generate-code` | `/generate-unit-tests` | No hooks/utils changed → `/generate-integration-tests` |
+| `/generate-unit-tests` | `/generate-integration-tests` | No component/provider changed → `/quality-gate` |
+| `/generate-integration-tests` | `/generate-e2e-tests` | No e2e runner in `{{MANIFEST_FILE}}` → `/quality-gate` |
 | `/generate-e2e-tests` | `/quality-gate` | — |
+| `/generate-ui-tests` | (none — run the printed command) | Not in the ticket path |
+| `/generate-api-tests` | (none — run the printed command) | Not in the ticket path |
+| `/generate-regression` | (none — run the printed command) | Not in the ticket path |
 | `/quality-gate` **fail** (or a test run fails) | `/quality-gate address`, or that test command's `address` | User already knows the fix and will edit directly |
 | address fix applied | Re-run the original script (`/quality-gate yes` or the test command) | — |
-| `/quality-gate` **pass** (or waived) | `/code-review` | â€” |
-| `/code-review` | `/final-report` | â€” |
-| `/final-report` | `/commit` | Already committed â†’ `/commit push` |
-| `/commit` | `/commit push` | â€” |
-| `/commit push` | `/commit pr` | â€” |
+| `/quality-gate` **pass** (or waived) | `/code-review` | — |
+| `/code-review` | `/final-report` | — |
+| `/final-report` | `/commit` | Already committed → `/commit push` |
+| `/commit` | `/commit push` | — |
+| `/commit push` | `/commit pr` | — |
 | `/commit pr` | (none — PR is open) | Reviewer comments are a normal chat |
-| `/update-context` | the command they were running | â€” |
-| Kit templates out of date (this repo) | `/sync-context` | â€” |
-| Kit templates out of date (fleet) | `/sync-context-all` | â€” |
-| Lost / need overview | `/help` (read-only, no gate, no follow-up) | â€” |
+| `/update-context` | the command they were running | — |
+| Kit templates out of date (this repo) | `/sync-context` | — |
+| Kit templates out of date (fleet) | `/sync-context-all` | — |
+| Lost / need overview | `/help` (read-only, no gate, no follow-up) | — |
 
-**Analysis-only (chat is the output — still no product code):** `/analyze-ticket`, `/cross-repo-ticket`, `/code-review`, `/final-report` (write `docs/reports/` only if the user asks to save, except as noted). **Exceptions that must write docs:** `/analyze-ticket` when **Status: Ready** → `docs/reports/<TICKET>-plan.md`; `/create-sdr` Turn 2 → `docs/architecture/<TICKET>-sdr.md` **and** `.pdf` (via `md-to-pdf.mjs`). `/quality-gate` Turn 1 runs scripts and reports â€” still **no product file edits**.
+**Analysis-only (chat is the output — still no product code):** `/analyze-ticket`, `/cross-repo-ticket`, `/code-review`, `/final-report` (write `docs/reports/` only if the user asks to save, except as noted). **Exceptions that must write docs:** `/analyze-ticket` when **Status: Ready** → `docs/reports/<TICKET>-plan.md`; `/create-sdr` Turn 2 → `docs/architecture/<TICKET>-sdr.md` **and** `.pdf` (via `md-to-pdf.mjs`). `/quality-gate` Turn 1 runs scripts and reports — still **no product file edits**.
 
 **Paste is one reply (still no product code):** `/analyze-ticket` with a headline and a description, and no open question, prints Plan, Status, Scope, Files, Steps, and Next in that same reply, then saves `docs/reports/<TICKET>-plan.md`. Omit empty lines. Do not fetch Jira, Confluence, or MCP. Search only this open repo and stop at 5 matches. Do not ask for this repo's path. If one fact would change behaviour / API / data / permissions / security: ask that one question, stop, and write the plan only after the answer. Do not re-fetch and do not re-explore. A key or URL alone still fetches Jira first. `/cross-repo-ticket` stays two turns.
 

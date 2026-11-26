@@ -1,7 +1,6 @@
 ---
-description: Setup integrations
+description: Configure Jira/Bitbucket PATs on this machine (~/.ai-kit/). IDE-neutral.
 ---
-
 # Setup integrations — {{REPO_NAME}}
 
 **No model.** Configures Jira / Confluence / Bitbucket PATs on your machine (`~/.ai-kit/`). **Not** stored in this repo.

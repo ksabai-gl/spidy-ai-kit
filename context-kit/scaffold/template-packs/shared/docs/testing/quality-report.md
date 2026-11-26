@@ -46,9 +46,9 @@ Include **only** rows with a real value from this run. Delete any row you did no
 | Lint | | eslint command + exit |
 | Quality | | Sonar or static notes from this review |
 | Production patched by this command? | | git diff |
-| Tokens | | `token-usage-summarize --latest` — paste input / output / this command only — omit if unmeasured |
+| Tokens | | `token-usage-summarize` totals — omit if unmeasured |
 
-Do **not** invent token usage. Prefer `node .cursor/hooks/token-usage-summarize.mjs --command /<this-command> --latest` and put **input**, **output**, and **this command** into the Benchmark. **Chat total** belongs in `/final-report` only (`node .cursor/hooks/token-usage-summarize.mjs`). No Usage URL in the table.
+Do **not** invent token usage. Run `node .cursor/hooks/token-usage-summarize.mjs` and paste its totals. No Usage URL in the table.
 
 ## Charts
 

@@ -30,7 +30,7 @@ Reusable prompts, templates, and a **scaffold script** for creating or updating 
 | `/generate-e2e-tests` | E2e / automation (if repo has e2e runner) |
 | `/code-review` | Review ticket files vs base |
 | `/final-report` | Final ticket report after `/code-review` (includes review findings) |
-| `/create-pr` | Open PR |
+| `/commit` | Commit, push, or open the PR (`/commit pr`); never merges |
 
 **Every command:** [docs/command-rules.md](./scaffold/template-packs/shared/docs/command-rules.md) — analyze this repo first; do not invent files; do not N/A without evidence; do not recommend extra commands unless they apply.
 

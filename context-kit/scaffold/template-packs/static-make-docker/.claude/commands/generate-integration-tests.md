@@ -1,7 +1,6 @@
 ---
 description: Generate integration tests
 ---
-
 # Generate integration tests — {{REPO_NAME}}
 
 **N/A here** — this repo has no integration test runner.

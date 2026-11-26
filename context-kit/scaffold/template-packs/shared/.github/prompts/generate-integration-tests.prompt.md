@@ -1,8 +1,7 @@
 ---
 mode: 'agent'
-description: 'Integration tests; offer run-tests script; confirm before agent run.'
+description: Integration tests; offer run-tests script; confirm before agent run.
 ---
-
 # Generate integration tests - {{REPO_NAME}}
 
 **Integration only** - component + provider + MSW. **Not** unit. **Not** e2e.
@@ -19,7 +18,7 @@ Same-chat history already costs ~100k+ input before you open a file. Keep reads 
 |------|------:|
 | Production files to **Read** | **≤ 4** (component/provider under test + 1 seam) |
 | Existing integration specs to Read (pattern) | **≤ 2** |
-| Do **not** re-read | Whole `command-rules.md` / Jira / Confluence - **except** always print **Benchmark** (footer below) |
+| Do **not** re-read | Whole `command-rules.md` / Jira / Confluence |
 | Do **not** crawl | "similar components" across the app |
 | Pass/fail | **Terminal only** |
 
@@ -42,7 +41,7 @@ If **no** wired UI/provider in diff -> **stop** (no invented specs).
 | Will skip | path · why |
 | Reads this turn | exact file list (≤ 6) |
 
-Print **Benchmark** (footer) → **Stop.** Wait for `yes`.
+**Stop.** Wait for `yes`.
 
 ### Turn 2 - Apply
 
@@ -68,11 +67,3 @@ After output: exit code = result.
 - Add specs for untouched flows "for completeness"
 - Re-run full suite when scoped `--files` works
 - Treat this command as a second `/analyze-ticket`
-
-## End every turn (required)
-
-Print **Benchmark** last - always (rule **0.H**). Even on preview/stop turns.
-
-## Benchmark
-
-Run `node .cursor/hooks/token-usage-summarize.mjs --command /generate-integration-tests --latest`. Paste only the rows it prints. If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers.

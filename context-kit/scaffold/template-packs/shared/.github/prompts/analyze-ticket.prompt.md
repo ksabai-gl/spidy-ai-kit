@@ -1,9 +1,8 @@
 ---
 mode: 'agent'
-description: 'Plan from a pasted headline and description in one reply. Ask only when blocked. No code.'
+description: Plan from a pasted headline and description in one reply. Ask only when blocked. No code.
 ---
-
-# Analyze ticket — {{REPO_NAME}}
+# Analyze ticket - {{REPO_NAME}}
 
 Follow this file. Do not open `docs/` or other markdown. Never write code.
 
@@ -11,7 +10,7 @@ Follow this file. Do not open `docs/` or other markdown. Never write code.
 
 Headline + description = the ticket. Do not call Jira, Confluence, or MCP. Do not download attachments.
 
-Key or URL alone: fetch that issue only (`JIRA_TRANSPORT`: `rest` → `node tools/ai-kit/fetch-jira-issue.mjs <KEY>`, `mcp` → this issue only). No description: read Steps to Reproduce and comments once. Still empty: ask once. Do not open Confluence. Attachments: up to 3 PDF, image, or table files. Use only facts that change the plan. Name the file. Do not paste it. None: skip.
+Key or URL alone: fetch that issue only (`JIRA_TRANSPORT`: `rest` -> `node tools/ai-kit/fetch-jira-issue.mjs <KEY>`, `mcp` -> this issue only). No description: read Steps to Reproduce and comments once. Still empty: ask once. Do not open Confluence. Attachments: up to 3 PDF, image, or table files. Use only facts that change the plan. Name the file. Do not paste it. None: skip.
 
 ## Search
 
@@ -62,8 +61,4 @@ Next: /generate-code
 
 Omit Assume when nothing was assumed. Omit an `already done` row when nothing is done.
 
-Status: Ready → write `docs/reports/<TICKET>-plan.md` with this same text. One line: `Saved docs/reports/<TICKET>-plan.md`.
-
-## Benchmark
-
-Run `node .cursor/hooks/token-usage-summarize.mjs --command /analyze-ticket --latest`. Paste only the rows it prints. No rows: omit. Do not invent numbers.
+Status: Ready -> write `docs/reports/<TICKET>-plan.md` with this same text. One line: `Saved docs/reports/<TICKET>-plan.md`.

@@ -47,7 +47,7 @@ async function main() {
   const pathSuffix = cloud
     ? `/wiki/rest/api/content/${pageId}?expand=body.storage,version`
     : `/rest/api/content/${pageId}?expand=body.storage,version`;
-  const res = await fetch(`${host}${pathSuffix}`, { headers });
+  const res = await fetch(`${host}${pathSuffix}`, { headers, signal: AbortSignal.timeout(20000) });
   if (!res.ok) {
     console.error(`Confluence HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
     process.exit(1);
@@ -70,6 +70,6 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error(e.message);
+  console.error(e.name === 'TimeoutError' ? 'No answer in 20 s. Check VPN and the host in ~/.ai-kit/integrations.env.' : e.message);
   process.exit(1);
 });

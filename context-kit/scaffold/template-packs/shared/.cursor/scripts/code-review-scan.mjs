@@ -16,7 +16,7 @@ import { countBySeverity, mergeAdvice, scoreFromCounts } from './code-review-sco
 const SECRET_LINE = /(?:password|passwd|secret|api[_-]?key|private[_-]?key|access[_-]?token)\s*[:=]\s*(['"`])(?:(?!\1).){8,}\1/i;
 const URL_CREDS = /:\/\/[^/\s'"`:]+:[^/\s'"`@]+@/;
 const WEAK_TEST = /expect\(\s*true\s*\)\s*\.toBe\(\s*true\s*\)|assert(?:\.strictEqual)?\(\s*true\s*,\s*true\s*\)|\bassert\s+True\b|\bassert\s+true\b/i;
-const SKIP_OR_ONLY = /\b(?:test|it|describe)\.(?:skip|only)\b|\b(?:xit|xdescribe|fit|fdescribe)\b|pytest\.mark\.(?:skip|skipif)|@(?:Disabled|Ignore)\b/;
+const SKIP_OR_ONLY = /\b(?:test|it|describe)\.(?:skip|only|fixme)\b|\b(?:xit|xdescribe|fit|fdescribe)\b|pytest\.mark\.(?:skip|skipif)|@(?:Disabled|Ignore)\b/;
 const DEBUGGER = /^\s*debugger\s*;?\s*$/;
 const UNSAFE_HTML = /dangerouslySetInnerHTML|\.innerHTML\s*=|javascript\s*:/i;
 const EVAL = /\beval\s*\(/;
@@ -24,6 +24,12 @@ const CONSOLE_LOG = /\bconsole\.log\s*\(/;
 const SWALLOW = /catch\s*(\([^)]*\))?\s*\{\s*\}|except\b[^:]*:\s*pass\b/;
 const UNSAFE_EXEC = /\beval\s*\(|\bpickle\.loads\s*\(|\byaml\.load\s*\(/;
 const FIXED_WAIT = /waitForTimeout\s*\(|\bThread\.sleep\s*\(|\btime\.sleep\s*\(|\bcy\.wait\s*\(\s*\d+/;
+// Playwright false positives: checks that pass even when the feature is broken.
+const PW_UNAWAITED = /^\s*expect\([^;]*\)\s*\.(?:not\.)?(?:toBeVisible|toBeHidden|toHaveText|toContainText|toHaveURL|toHaveTitle|toHaveCount|toHaveValue|toBeEnabled|toBeDisabled|toBeChecked|toHaveAttribute|toHaveClass)\(/;
+const PW_ALWAYS_TRUE = /expect\([^;]*\b(?:locator|getBy[A-Z]\w*)\([^;]*\)\)\s*\.(?:toBeTruthy|toBeDefined|not\.toBeNull|not\.toBeUndefined)\(/;
+const PW_NO_RETRY = /expect\(\s*await\s+[^;]*\.(?:isVisible|isHidden|isEnabled|isDisabled|isChecked|textContent|innerText|inputValue|count)\(\s*\)\s*\)/;
+const PW_CONDITIONAL = /\bif\s*\(\s*!?\s*await\s+[^;]*\.(?:isVisible|isHidden|isEnabled|count)\(/;
+const PW_FILE = /@playwright\/test|\bpage\.(?:goto|getBy\w+|locator)\(/;
 const PAUSE = /\bpage\.pause\s*\(|\bcy\.pause\s*\(/;
 const SECRET_FILE = /(^|\/)\.env$|\.(pem|p12|key)$|(^|\/)(id_rsa|credentials\.json)$/i;
 const EXAMPLE_FILE = /\.(example|sample|template)$/i;
@@ -43,6 +49,7 @@ const CHECKS = [
   { area: 'Backend', item: 'No eval, pickle.loads, or unsafe yaml.load', rules: ['unsafe-exec'] },
   { area: 'Automation', item: 'No fixed sleep or waitForTimeout', rules: ['fixed-wait'] },
   { area: 'Automation', item: 'No pause left in the suite', rules: ['paused-test'] },
+  { area: 'Automation', item: 'Playwright checks can fail (awaited, retrying, not always-true, not conditional)', rules: ['unawaited-assertion', 'always-true-assertion', 'non-retrying-assertion', 'conditional-assertion'] },
   { area: 'API testing', item: 'No user:password embedded in a URL', rules: ['url-credentials'] },
   { area: 'API testing', item: 'No skipped API test', rules: ['skipped-or-only-test'] },
 ];
@@ -164,8 +171,16 @@ function finding(file, line, severity, fixGate, rule, text, area) {
   };
 }
 
+function isPlaywrightFile(file, area) {
+  if (!/\.[cm]?[jt]sx?$/i.test(file)) return false;
+  if (area === 'Automation') return true;
+  return isTestFile(file) && PW_FILE.test(readText(file) || '');
+}
+
 function scanFile(file) {
-  const area = areaFor(file);
+  let area = areaFor(file);
+  const playwright = isPlaywrightFile(file, area);
+  if (playwright) area = 'Automation';
   const findings = [];
   if (SECRET_FILE.test(file) && !EXAMPLE_FILE.test(file)) {
     findings.push(finding(file, 1, 'Critical', 'mandatory', 'secret-file', 'Secret file is in the change.', area));
@@ -173,13 +188,13 @@ function scanFile(file) {
   for (const row of addedLines(file)) {
     const text = row.text;
     if (!text.trim() || text.trim().startsWith('//') || text.trim().startsWith('#')) continue;
-    const hit = matchLine(file, area, text);
+    const hit = matchLine(file, area, text, playwright);
     if (hit) findings.push(finding(file, row.line, hit.severity, hit.fixGate, hit.rule, text, area));
   }
   return findings;
 }
 
-function matchLine(file, area, text) {
+function matchLine(file, area, text, playwright = false) {
   if (SECRET_LINE.test(text) && !DUMMY.test(text)) {
     return { severity: 'Critical', fixGate: 'mandatory', rule: 'hardcoded-secret' };
   }
@@ -204,6 +219,18 @@ function matchLine(file, area, text) {
   }
   if (area === 'Backend' && UNSAFE_EXEC.test(text)) {
     return { severity: 'High', fixGate: 'mandatory', rule: 'unsafe-exec' };
+  }
+  if (playwright && PW_ALWAYS_TRUE.test(text)) {
+    return { severity: 'High', fixGate: 'mandatory', rule: 'always-true-assertion' };
+  }
+  if (playwright && PW_UNAWAITED.test(text)) {
+    return { severity: 'High', fixGate: 'mandatory', rule: 'unawaited-assertion' };
+  }
+  if (playwright && PW_NO_RETRY.test(text)) {
+    return { severity: 'Medium', fixGate: 'mandatory', rule: 'non-retrying-assertion' };
+  }
+  if (playwright && PW_CONDITIONAL.test(text)) {
+    return { severity: 'Medium', fixGate: 'mandatory', rule: 'conditional-assertion' };
   }
   if (area === 'Automation' && FIXED_WAIT.test(text)) {
     return { severity: 'High', fixGate: 'mandatory', rule: 'fixed-wait' };

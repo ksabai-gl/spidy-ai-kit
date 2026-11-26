@@ -1,0 +1,11 @@
+# Same line endings on Windows, Mac and Linux. Hooks and the mirror check read these files.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.pdf binary
+*.png binary
+*.jpg binary
+*.pptx binary
+*.docx binary
+*.xlsx binary

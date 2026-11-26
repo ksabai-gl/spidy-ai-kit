@@ -2,7 +2,6 @@
 mode: 'agent'
 description: 'N/A for static Makefile+Docker repos - manual browser verify unless Playwright/Cypress exists.'
 ---
-
 # Generate e2e tests - {{REPO_NAME}}
 
 **N/A here** - no Playwright, Cypress, or Selenium in this repo.

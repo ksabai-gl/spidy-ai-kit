@@ -1,7 +1,6 @@
 ---
-description: Sync context
+description: No model. Refresh kit files in one repo.
 ---
-
 # Sync context — {{REPO_NAME}}
 
 **No model.** Refresh kit files in **one repo**. Copy the printed command, or reply `/sync-context yes`.
@@ -16,7 +15,7 @@ Does not overwrite `AGENTS.md`. First install of many repos → `/setup-context`
 
 **Multi-root workspaces (2+ folders):** `<repo-path>` is required (full path) — never guess.
 
-After apply, spot-check: Benchmark footers still on commands (`## End every turn` / `## Benchmark`), token hooks present (`.cursor/hooks.json`, `.claude/settings.json` hooks, `.github/hooks/token-usage.json`), and `AGENTS.md` still has Benchmark-every-turn (rule **12**). Do not `--overwrite-agents` unless the user asked. Next step is usually resume the command the user was running.
+After apply, spot-check: token hooks present (`.cursor/hooks.json`, `.claude/settings.json` hooks, `.github/hooks/token-usage.json`). Do not `--overwrite-agents` unless the user asked. Next step is usually resume the command the user was running.
 
 ## Do not
 

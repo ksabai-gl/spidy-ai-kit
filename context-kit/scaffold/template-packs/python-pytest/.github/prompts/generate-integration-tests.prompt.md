@@ -2,7 +2,6 @@
 mode: 'agent'
 description: 'Python integration tests: a real dependency (database, Databricks job, external API). Do not mock the dependency or run deploy without approval.'
 ---
-
 # Generate integration tests - {{REPO_NAME}}
 
 **Integration tests only** - against a real dependency (database, live Databricks job run, external API).

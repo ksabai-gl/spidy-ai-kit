@@ -256,3 +256,147 @@ test('hook process blocks a run-only test prompt', () => {
   assert.equal(out.continue, false);
   assert.match(out.user_message, /run-tests\.mjs/);
 });
+
+test('/check prints the script and yes runs gate, review and report', () => {
+  const shown = classifyPrompt('/check');
+  assert.equal(shown.continue, false);
+  assert.equal(shown.action, 'show');
+  assert.deepEqual(classifyPrompt('/check yes').scriptArgs, ['.cursor/scripts/run-check.mjs', '--apply']);
+  assert.deepEqual(classifyPrompt('/check continue anyway').scriptArgs, ['.cursor/scripts/run-check.mjs', '--apply', '--waive-gate']);
+  assert.equal(classifyPrompt('/check address').continue, true);
+});
+
+test('/ship previews the commit and yes runs commit, push and PR', () => {
+  const shown = classifyPrompt('/ship');
+  assert.equal(shown.continue, false);
+  assert.deepEqual(shown.scriptArgs, ['.cursor/scripts/run-commit.mjs']);
+  const yes = classifyPrompt('/ship yes');
+  assert.equal(yes.action, 'sequence');
+  assert.equal(yes.scriptArgsList.length, 3);
+  assert.deepEqual(yes.scriptArgsList[2], ['.cursor/scripts/run-create-pr.mjs', '--apply']);
+  assert.equal(classifyPrompt('/ship address').continue, true);
+});
+
+test('/setup shows a menu and maps words to the setup commands', () => {
+  const menu = classifyPrompt('/setup');
+  assert.equal(menu.continue, false);
+  assert.match(menu.user_message, /\/setup integrations/);
+  assert.deepEqual(classifyPrompt('/setup integrations yes').scriptArgs, ['tools/ai-kit/setup-integrations.mjs', '--all', '--interactive', '--verify']);
+  assert.deepEqual(classifyPrompt('/setup sync-all yes').scriptArgs, ['.cursor/scripts/run-sync-context-all.mjs', '--apply']);
+});
+
+test('/qa affected, cd and report are scripts; other /qa reaches the model', () => {
+  assert.deepEqual(classifyPrompt('/qa affected').scriptArgs, ['.cursor/scripts/select-affected-tests.mjs']);
+  assert.deepEqual(classifyPrompt('/qa affected full yes').scriptArgs, ['.cursor/scripts/select-affected-tests.mjs', '--full', '--apply']);
+  assert.deepEqual(classifyPrompt('/qa affected api').scriptArgs, ['.cursor/scripts/select-affected-tests.mjs', '--area', 'api']);
+  assert.deepEqual(classifyPrompt('/qa cd').scriptArgs, ['.cursor/scripts/run-cd-tests.mjs']);
+  assert.deepEqual(classifyPrompt('/qa cd stage').scriptArgs, ['.cursor/scripts/run-cd-tests.mjs', '--stage']);
+  assert.deepEqual(classifyPrompt('/qa cd https://qa1.example.test yes').scriptArgs, ['.cursor/scripts/run-cd-tests.mjs', '--apply', '--env', 'https://qa1.example.test']);
+  assert.deepEqual(classifyPrompt('/qa cd https://qa1.example.test e2e/suite:test yes').scriptArgs, ['.cursor/scripts/run-cd-tests.mjs', '--apply', '--env', 'https://qa1.example.test', '--suite', 'e2e/suite:test']);
+  assert.deepEqual(classifyPrompt('/qa report yes').scriptArgs, ['.cursor/scripts/run-qa-report.mjs', '--pdf']);
+  assert.equal(classifyPrompt('/qa ATS-1 api').continue, true);
+  assert.equal(classifyPrompt('/qa regression').continue, true);
+  assert.equal(classifyPrompt('/qa ATS-1 regression').continue, true);
+  assert.equal(classifyPrompt('/qa cd address').action, 'address');
+});
+
+test('/ticket reaches the model', () => {
+  const d = classifyPrompt('/ticket ATS-1');
+  assert.equal(d.continue, true);
+  assert.equal(d.command, '/ticket');
+});
+
+test('Claude / Copilot hook runs a script command and blocks the model', () => {
+  const script = fileURLToPath(new URL('./token-usage-host-prompt.mjs', import.meta.url));
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'host-hook-'));
+  const dir = path.join(cwd, '.cursor', 'scripts');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'run-check.mjs'), 'console.log("CHECK_OK"); console.log("Next: /ship"); process.exit(0);\n');
+  const result = spawnSync(process.execPath, [script], {
+    cwd,
+    input: JSON.stringify({ prompt: '/check yes', session_id: 's1' }),
+    encoding: 'utf8',
+  });
+  const out = JSON.parse(result.stdout);
+  assert.equal(out.decision, 'block');
+  assert.match(out.reason, /CHECK_OK/);
+});
+
+test('Claude / Copilot hook lets a model command through', () => {
+  const script = fileURLToPath(new URL('./token-usage-host-prompt.mjs', import.meta.url));
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'host-hook-'));
+  const result = spawnSync(process.execPath, [script], {
+    cwd,
+    input: JSON.stringify({ prompt: '/ticket ATS-1', session_id: 's1' }),
+    encoding: 'utf8',
+  });
+  const out = JSON.parse(result.stdout || '{}');
+  assert.notEqual(out.decision, 'block');
+});
+
+test('/kit-help is a script, like /help (Claude Code reserves /help)', () => {
+  assert.deepEqual(classifyPrompt('/kit-help').continue, false);
+  assert.deepEqual(classifyPrompt('/kit-help advanced yes').scriptArgs, ['.cursor/scripts/run-help.mjs', 'advanced']);
+});
+
+test('retry reruns the last script command without the model', () => {
+  assert.deepEqual(classifyPrompt('retry', { command: '/check', retry_prompt: '/check yes' }).scriptArgs, ['.cursor/scripts/run-check.mjs', '--apply']);
+  assert.deepEqual(classifyPrompt('retry', { command: '/generate-unit-tests', retry_prompt: '/generate-unit-tests run yes' }).scriptArgs, ['.cursor/scripts/run-tests.mjs']);
+  // A preview stays a preview: retry after bare /ship must not commit or push.
+  const afterPreview = classifyPrompt('retry', { command: '/ship', retry_prompt: '/ship' });
+  assert.notEqual(afterPreview.action, 'sequence');
+  // No saved script prompt (e.g. plain chat came last) → the model handles retry.
+  assert.equal(classifyPrompt('retry', { command: '/ship', retry_prompt: null }).continue, true);
+  assert.deepEqual(classifyPrompt('/quality-gate retry').scriptArgs, ['.cursor/scripts/run-quality-gate.mjs', '--base', 'master']);
+  assert.equal(classifyPrompt('/generate-unit-tests retry').action, 'run');
+  assert.equal(classifyPrompt('retry', { command: '/ticket' }).continue, true);
+  assert.equal(classifyPrompt('retry', null).continue, true);
+});
+
+test('exact plain phrases act like the bare script command (no model, nothing runs yet)', async () => {
+  const { classifyPrompt, plainPhraseCommand } = await import('./token-usage-before-prompt.mjs');
+  assert.equal(plainPhraseCommand('Check my changes.'), '/check');
+  assert.equal(plainPhraseCommand('please ship it'), '/ship');
+  assert.equal(plainPhraseCommand('Raise the PR'), '/ship');
+  assert.equal(plainPhraseCommand('run affected tests'), '/qa affected');
+  for (const p of ['check my changes', 'ship it', 'run affected tests', 'qa report']) {
+    const d = classifyPrompt(p);
+    assert.equal(d.continue, false, p);
+    assert.equal(d.plainPhrase, true, p);
+    assert.ok(!(d.scriptArgs || []).includes('--apply'), `${p} must only preview`);
+    assert.ok(d.action !== 'sequence', `${p} must not run the ship sequence`);
+  }
+  for (const p of ['check the login page', 'fix the check button', 'ship the feature flag for FLAI-1', 'yes', 'work on FLAI-123']) {
+    assert.equal(plainPhraseCommand(p), null, p);
+    assert.equal(classifyPrompt(p).continue, true, p);
+  }
+});
+
+test('state is resolved before it is saved, so retry repeats the right thing', async () => {
+  const { nextCurrent } = await import('./token-usage-before-prompt.mjs');
+  let state = { command: '/ship', retry_prompt: '/ship yes' };
+  // Plain phrase after /ship → saved as /check (preview), not /ship.
+  state = nextCurrent(state, classifyPrompt('check my changes', state), 'check my changes');
+  assert.equal(state.command, '/check');
+  assert.equal(state.retry_prompt, '/check');
+  assert.notEqual(classifyPrompt('retry', state).action, 'sequence');
+  // Plain chat keeps the command for token attribution but clears retry.
+  state = nextCurrent(state, classifyPrompt('what does the save handler do', state), 'what does the save handler do');
+  assert.equal(state.command, '/check');
+  assert.equal(state.retry_prompt, null);
+  assert.equal(classifyPrompt('retry', state).continue, true);
+  // retry itself does not change the state.
+  const s2 = { command: '/check', retry_prompt: '/check yes' };
+  assert.equal(nextCurrent(s2, classifyPrompt('retry', s2), 'retry'), null);
+});
+
+test('interactive setup is printed for the terminal, never run in the hook', async () => {
+  const { resolveBlocked, nextCurrent } = await import('./token-usage-before-prompt.mjs');
+  const decision = classifyPrompt('/setup integrations yes');
+  let ran = false;
+  const message = resolveBlocked(decision, () => { ran = true; return { code: 0, out: '' }; });
+  assert.equal(ran, false);
+  assert.match(message, /setup-integrations\.mjs --all --interactive --verify/);
+  assert.match(message, /terminal/);
+  assert.equal(nextCurrent(null, decision, '/setup integrations yes').retry_prompt, null);
+});

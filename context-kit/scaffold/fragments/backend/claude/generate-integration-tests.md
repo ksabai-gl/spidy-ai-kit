@@ -1,7 +1,6 @@
 ---
 description: Generate integration tests
 ---
-
 # Generate integration tests — {{REPO_NAME}}
 
 No separate integration runner in this pack.

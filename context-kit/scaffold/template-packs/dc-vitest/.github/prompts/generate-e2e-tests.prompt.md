@@ -2,7 +2,6 @@
 mode: 'agent'
 description: 'Check this repo for an e2e runner first. Do not invent Playwright. Direct to host SPA only after evidence.'
 ---
-
 # Generate e2e tests - {{REPO_NAME}}
 
 **HARD GATE:** If you would add or edit specs, print the Preview (**Will apply** vs **Will ignore**) -> **stop**. Write only the "Will apply" rows after **yes / apply / go**.

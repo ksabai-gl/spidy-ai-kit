@@ -2,7 +2,6 @@
 mode: 'agent'
 description: 'Run this Python repo declared checks (pytest, lint, Databricks bundle validate) and report pass/fail. No dependency means skipped, not passing. Never deploy.'
 ---
-
 # Quality gate - {{REPO_NAME}}
 
 **Separate from `/code-review`.** This command only runs this repo's build checks and reports pass/fail. Ticket-file review is `/code-review`.
@@ -86,7 +85,7 @@ Ask the user to choose:
 1. **Fix** - after **yes / apply / go** on the proposed fixes (Turn 2a).
 2. **Continue despite fail** - only if they say so **explicitly**. Record which checks failed and that the user waived them.
 
-**`yes` alone means fix, not waive.** Vague "continue" / "go next" → ask which they mean.
+**`yes` alone means fix, not waive.** Vague "continue" / "go next" -> ask which they mean.
 
 ## Turn 2a - fix only after **yes / apply / go**
 

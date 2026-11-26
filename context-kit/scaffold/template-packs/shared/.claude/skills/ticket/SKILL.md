@@ -13,3 +13,4 @@ Claude Code CLI and the Claude Code IDE extension both use this skill. The slash
 - One question, then stop, only if a wrong choice would change behaviour, an API, data, permissions, or security.
 - Plan in the same reply when there is no question. If the opened file already does the work, say `already done`.
 - Do not edit until `/generate-code` and the user says yes. Then read those lines once.
+- Whole ticket (plan → code → tests) → follow `.claude/commands/ticket.md`. Testing only → `.claude/commands/qa.md`. Say which one in one line first.

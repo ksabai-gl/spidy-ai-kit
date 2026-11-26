@@ -1,7 +1,6 @@
 ---
-description: Sync context — all repos
+description: No model. Refresh kit files in every child repo that already has kit.
 ---
-
 # Sync context — all repos
 
 **No model.** Refresh kit files in **every child repo that already has kit**. Copy the printed command, or reply `/sync-context-all yes`.

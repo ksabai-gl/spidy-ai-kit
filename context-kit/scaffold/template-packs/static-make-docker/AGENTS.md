@@ -71,18 +71,60 @@ Detected for this stack: {{SKILLS_SUGGESTED}}
 
 {{SKILLS_TABLE}}
 
+## UI tests
+
+Apply this section only when the change includes a Playwright spec in this repo. Otherwise leave it.
+
+[CONFIRM] suite folder · its `package.json` · page-object path · login helper · run command.
+
+## API tests
+
+Apply this section only when the change includes an API test in this repo. Otherwise leave it.
+
+[CONFIRM] test path · how auth and base URL are read · run command.
+
+## Regression
+
+Apply this section only when this repo is the shared Playwright + TypeScript regression repo. Otherwise leave it.
+
+[CONFIRM] team folders · page-object path · how a spec is named · run command.
+
+## Plain prompts
+
+A request without a slash command follows the same path. Say the mapping in one line, then wait for yes:
+
+| They say | Run |
+|---|---|
+| a ticket key, a pasted ticket, "work on / fix / implement …" | `/ticket` |
+| "plan only", "analyze this ticket" | `/analyze-ticket` |
+| "test this", "only API / UI / regression / CD tests" | `/qa <KEY> <layer>` |
+| "lint", "run the tests", "check my code", "review it" | `/check` — a script. Do not run lint or tests as a model turn |
+| "commit", "push", "raise the PR" | `/ship` — a script |
+| "set up Jira / GitHub", "refresh the kit" | `/setup` |
+| a question about the code | answer it — no command |
+
+A plain prompt never writes, commits, or pushes without the same preview and yes.
+
 ## Slash commands
 
 | Command | Purpose |
 |---------|---------|
-| `/analyze-ticket` | Two turns: Jira + this repo + **Repos** table; confirm; then Scope + plan after yes |
+| `/ticket` | Agent mode: plan → code → tests in sub-agents, a yes before every write ([docs/agents.md](docs/agents.md)) |
+| `/check` | Gate → review → report in one script. No model |
+| `/ship` | Commit → push → PR in one script. Never merges |
+| `/qa` | All testing for a ticket, scoped by one word. `/qa affected` · `/qa cd` · `/qa report` are scripts ([docs/testing/cd-testing.md](docs/testing/cd-testing.md)) |
+| `/setup` | integrations · context · sync · sync-all |
+| `/analyze-ticket` | Paste headline + description → plan in one reply. One question only if a fact would change behaviour / API / data / permissions / security. Key only → fetch Jira first. No code. |
 | `/create-sdr` | Two turns: analyze linked codebases; then Solution Design Record (TOC, C4, tables) |
-| `/cross-repo-ticket` | Same two turns; 2+ repos: one plan per repo, N PRs (producers first) |
+| `/cross-repo-ticket` | Two turns; 2+ repos: one plan per repo, N PRs (producers first) |
 | `/update-context` | Lasting repo rules |
 | `/generate-code` | Implement |
 | `/generate-unit-tests` | **N/A here** — no test runner |
 | `/generate-integration-tests` | **N/A here** — no test runner |
 | `/generate-e2e-tests` | **N/A here** — manual browser verify only |
+| `/generate-ui-tests` | **N/A here** unless a Playwright suite folder already exists |
+| `/generate-api-tests` | **N/A here** unless an API test runner already exists |
+| `/generate-regression` | **N/A here** — critical paths belong in the shared Playwright repo |
 | `/quality-gate` | Bundle + Docker for **diff only**; report; **stop** if fail |
 | `/code-review` | Review ticket files vs base (not lint/test) |
 | `/final-report` | Final ticket report after `/code-review` |

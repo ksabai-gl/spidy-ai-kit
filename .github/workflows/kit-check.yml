@@ -1,0 +1,57 @@
+name: kit-check
+
+# Advisory only: runs the kit's tests and pack validation on every PR and push,
+# reports the result, and never fails or blocks a merge.
+on:
+  pull_request:
+  push:
+    branches: [master, main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: context-kit/scaffold
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Git identity for tests that create temp repos
+        run: |
+          git config --global user.email "kit-check@example.com"
+          git config --global user.name "kit-check"
+      - name: Tests (advisory)
+        id: tests
+        continue-on-error: true
+        run: npm test > ../../tests.log 2>&1
+      - name: Validate packs (advisory)
+        id: validate
+        continue-on-error: true
+        run: npm run validate > ../../validate.log 2>&1
+      - name: Mirrors in sync (advisory)
+        id: mirrors
+        continue-on-error: true
+        run: npm run mirrors:check > ../../mirrors.log 2>&1
+      - name: Report
+        if: always()
+        run: |
+          t="${{ steps.tests.outcome }}"; v="${{ steps.validate.outcome }}"; m="${{ steps.mirrors.outcome }}"
+          {
+            echo "## kit-check (advisory — never blocks)"
+            echo ""
+            echo "| Check | Result |"
+            echo "|---|---|"
+            echo "| npm test | $t |"
+            echo "| npm run validate | $v |"
+            echo "| npm run mirrors:check | $m |"
+            echo ""
+            echo "<details><summary>Tests</summary>"; echo ""; echo '```'; grep -E '^# (tests|pass|fail)|^not ok' ../../tests.log || true; echo '```'; echo "</details>"
+            echo "<details><summary>Validate</summary>"; echo ""; echo '```'; tail -40 ../../validate.log || true; echo '```'; echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$t" = "success" ] || echo "::warning::npm test reported failures — see the job summary."
+          [ "$v" = "success" ] || echo "::warning::npm run validate reported problems — see the job summary."
+          [ "$m" = "success" ] || echo "::warning::Claude/Copilot copies are out of date — run npm run mirrors."
+          exit 0

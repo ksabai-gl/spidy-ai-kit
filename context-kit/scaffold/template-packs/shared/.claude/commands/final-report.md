@@ -1,7 +1,6 @@
 ---
-description: Final report
+description: Final ticket report. Script writes the PDF. No model.
 ---
-
 # Final report — {{REPO_NAME}}
 
 The script does this. The model does not.

@@ -1,7 +1,6 @@
 ---
 description: Generate unit tests
 ---
-
 # Generate unit tests — {{REPO_NAME}}
 
 **Unit tests only** — one class / method at a time: business logic, services, validators, mappers.

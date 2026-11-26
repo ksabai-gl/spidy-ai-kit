@@ -23,6 +23,9 @@ Use after bootstrap prompt (human + AI) or manual setup.
 - [ ] `.cursor/commands/` — `analyze-ticket.md`, `create-sdr.md`, `cross-repo-ticket.md`, `update-context.md`, `generate-code.md`, `generate-unit-tests.md`, `generate-integration-tests.md`, `generate-e2e-tests.md` (if this repo has a runner), `commit.md`, `quality-gate.md`, `code-review.md`, `final-report.md`, `setup-context.md`, `sync-context.md`, `sync-context-all.md`, `help.md`
 - [ ] `.claude/commands/` — same set, mirrored
 - [ ] `.github/prompts/` — same set, mirrored (`*.prompt.md`, with YAML frontmatter; **full body**, not stubs)
+- [ ] Agent-mode commands in all three folders: `ticket`, `check`, `ship`, `qa`, `setup` (plus `setup-integrations`, `generate-ui-tests`, `generate-api-tests`, `generate-regression`)
+- [ ] `.claude/agents/`, `.cursor/agents/`, `.github/agents/` (same nine) — `planner`, `coder`, `unit-tester`, `integration-tester`, `e2e-tester`, `ui-tester`, `api-tester`, `regression-writer`, `qa-scope`
+- [ ] `docs/agents.md`, `docs/testing/cd-testing.md`
 - [ ] `.github/copilot-instructions.md`
 - [ ] `.github/instructions/*.instructions.md` (path-scoped Copilot rules, if present)
 - [ ] `docs/architecture/sdr.template.md`

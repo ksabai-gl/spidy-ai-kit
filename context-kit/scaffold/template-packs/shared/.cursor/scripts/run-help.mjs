@@ -5,11 +5,12 @@
  *   node .cursor/scripts/run-help.mjs
  *   node .cursor/scripts/run-help.mjs <command>
  *   node .cursor/scripts/run-help.mjs flow
+ *   node .cursor/scripts/run-help.mjs advanced
  */
 import fs from 'node:fs';
 import path from 'node:path';
 
-const LIST = `Ticket flow (mandatory):
+const ADVANCED = `Ticket flow (mandatory):
   /analyze-ticket   Read Jira, plan changes (no code)
   /generate-code    Apply previewed changes
   /quality-gate     Lint / test / build
@@ -35,9 +36,41 @@ Tests (only if this repo has the runner):
   /generate-integration-tests
   /generate-e2e-tests
 
+CD (not the ticket path; Playwright + TypeScript for UI and regression):
+  /generate-ui-tests
+  /generate-api-tests
+  /generate-regression
+
 Type /help <command> for details · /help flow for the chain.`;
 
-const FLOW = `Next-step chain:
+const LIST = `Daily (agent mode):
+  /ticket   Plan → code → tests, a yes before every write
+  /check    Gate → review → report (script, no model)
+  /ship     Commit → push → PR (script, never merges)
+  /help     This list (Claude Code: /kit-help — its built-in /help takes the name)
+  Plain words work too: "work on ATS-123", "only API tests", "raise the PR".
+  "check my changes", "ship it", "run affected tests" are answered by the hook with no model turn.
+
+QA:
+  /qa <KEY> [unit|integration|e2e|ui|api|regression|cd|all]
+  /qa affected · /qa cd · /qa report   (scripts, no model)
+
+Setup:
+  /setup    integrations · context · sync · sync-all
+
+Leads:
+  /cross-repo-ticket  One ticket, 2+ repos
+  /create-sdr         Solution Design Record
+  /update-context     Add a lasting repo rule
+
+Advanced: /help advanced — the step commands the agents use
+  (/analyze-ticket, /generate-code, /generate-*-tests, /quality-gate, /code-review, /final-report, /commit).
+Type /help <command> for details · /help flow for the chain.`;
+
+const FLOW = `Agent mode:
+  /ticket → /check → /ship        (QA: /qa <KEY> → /qa report yes)
+
+Next-step chain (step commands):
   /analyze-ticket → /generate-code
   /generate-code → /generate-unit-tests (or the next test layer)
   /quality-gate → /code-review → /final-report
@@ -49,6 +82,10 @@ function main() {
   const topic = process.argv[2];
   if (!topic || topic === '--help' || topic === '-h') {
     console.log(LIST);
+    process.exit(0);
+  }
+  if (topic === 'advanced') {
+    console.log(ADVANCED);
     process.exit(0);
   }
   if (topic === 'flow') {

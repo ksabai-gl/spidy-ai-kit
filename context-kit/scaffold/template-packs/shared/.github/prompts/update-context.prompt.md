@@ -1,8 +1,7 @@
 ---
 mode: 'agent'
-description: 'Update lasting repo AI context (AGENTS.md + Copilot mirrors). Leads only.'
+description: Update lasting repo AI context (AGENTS.md + Copilot mirrors). Leads only.
 ---
-
 # Update context - {{REPO_NAME}}
 
 Lasting repo rules only. Follow `ai-kit/context-kit/prompts/update-existing-context.md` (path relative to where you cloned the kit).

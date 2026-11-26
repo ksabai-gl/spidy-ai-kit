@@ -1,8 +1,7 @@
 ---
 mode: 'agent'
-description: 'Review diff; Benchmark every turn.'
+description: Review diff.
 ---
-
 # Code review - {{REPO_NAME}}
 
 `/code-review` runs the scan script. No model. The checklist follows the files in the change: frontend, backend, automation, or API tests. Every run also checks secrets, weak or skipped tests, debugger, and shared/config/env/auth files. `/code-review yes` writes the review PDF. `/code-review address` is the only model step.
@@ -42,11 +41,3 @@ If any row is ❌ -> overall verdict = **request changes**.
 End every reply with Next. Review finished -> `Next: /final-report`.
 
 **Before you act:** Follow this command file. Open [docs/command-rules.md](../../docs/command-rules.md) only if a rule here is unclear. - do not invent missing tests/tools; do not mark N/A without evidence; do not recommend extra commands unless they apply.
-
-## End every turn (required)
-
-Print **Benchmark** last - always (rule **0.H**).
-
-## Benchmark
-
-Run `node .cursor/hooks/token-usage-summarize.mjs --command /code-review --latest`. Paste only the rows it prints. If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers.

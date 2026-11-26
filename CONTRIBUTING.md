@@ -33,6 +33,9 @@ Bump the `version` in `context-kit/scaffold/package.json` and add a `CHANGELOG.m
    `.cursor/commands/`. Cursor's command file has no frontmatter. A wrong filename in one of the three
    silently orphans that tool's version. `npm run validate` (see below) catches this. For backend short
    packs, the three tool mirrors live under `fragments/backend/{cursor,claude,github}/`.
+   **Edit only the Cursor file, then run `npm run mirrors`.** It writes the Claude and Copilot bodies
+   (each keeps its own front matter; Copilot gets plain ASCII punctuation). A new command still needs the
+   two copies created once by hand. `npm run mirrors:check` lists copies that are out of date.
 4. **Use existing template variables** (`{{REPO_NAME}}`, `{{PR_BASE}}`, `{{MANIFEST_FILE}}`, …) from
    `lib/generate.mjs` → `buildTemplateVars()` (plus pack-meta vars via `buildPackTemplateVars()`). Do not
    invent a new `{{VAR}}` without registering it — an unregistered variable renders literally as

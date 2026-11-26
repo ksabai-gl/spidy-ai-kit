@@ -2,19 +2,19 @@
 /**
  * Claude Code / VS Code Copilot — UserPromptSubmit
  * Stamp slash command for the shared token-usage log.
- * Block bare `/quality-gate` (same idea as Cursor beforeSubmitPrompt).
+ * Script commands (/quality-gate, /check, /ship, /commit, /qa affected|cd|report, /help, setup and sync)
+ * are decided and run here, like Cursor beforeSubmitPrompt, so they never reach the model.
  * If Copilot debug file logging is OFF, inject a short enable hint (additionalContext).
  *
  * Writes: .cursor/token-usage/current.json
  * Config: .claude/settings.json  and/or  .github/hooks/token-usage.json
  */
+import { classifyPrompt, nextCurrent, resolveBlocked } from './token-usage-before-prompt.mjs';
 import {
-  detectSlashCommand,
   formatCopilotDebugEnableHint,
-  isBareQualityGate,
   isCopilotTranscriptPath,
-  qualityGateBlockMessage,
   readCopilotDebugFileLoggingSetting,
+  readCurrent,
   readStdinJson,
   writeCurrent,
   writeStdoutJson,
@@ -23,28 +23,26 @@ import {
 try {
   const payload = readStdinJson();
   const prompt = payload.prompt || '';
-  const command = detectSlashCommand(prompt);
   const transcriptPath = payload.transcript_path || null;
 
-  if (command) {
-    writeCurrent({
-      command,
-      stamped_at: new Date().toISOString(),
-      conversation_id: payload.session_id || payload.conversation_id || null,
-      generation_id: payload.generation_id || null,
-      prompt_preview: String(prompt).slice(0, 120),
-      host: 'claude-or-copilot',
-      transcript_path: transcriptPath,
-    });
-  }
-
-  if (isBareQualityGate(prompt, command)) {
+  // Same decision as Cursor: resolve first (plain phrases, aliases, retry), then save the state.
+  const prev = readCurrent();
+  const decision = classifyPrompt(prompt, prev);
+  const state = nextCurrent(prev, decision, prompt, {
+    conversation_id: payload.session_id || payload.conversation_id || null,
+    generation_id: payload.generation_id || null,
+    host: 'claude-or-copilot',
+    transcript_path: transcriptPath,
+  });
+  if (state) writeCurrent(state);
+  if (!decision.continue) {
+    const message = resolveBlocked(decision);
     writeStdoutJson({
       decision: 'block',
-      reason: qualityGateBlockMessage(),
+      reason: message,
       hookSpecificOutput: {
         hookEventName: 'UserPromptSubmit',
-        additionalContext: qualityGateBlockMessage(),
+        additionalContext: message,
       },
     });
     process.exit(0);

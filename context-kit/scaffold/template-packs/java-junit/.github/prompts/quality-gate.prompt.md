@@ -2,7 +2,6 @@
 mode: 'agent'
 description: 'Run this JVM repo declared build checks and report pass/fail. Separate unit from integration. No Docker means skipped, not passing.'
 ---
-
 # Quality gate - {{REPO_NAME}}
 
 **Separate from `/code-review`.** This command only runs this repo's build checks and reports pass/fail. Ticket-file review is `/code-review`.

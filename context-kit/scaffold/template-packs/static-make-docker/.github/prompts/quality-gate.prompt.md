@@ -2,7 +2,6 @@
 mode: 'agent'
 description: 'Run bundle + Docker build checks for a static Makefile+Docker admin repo. No npm. Report pass/fail.'
 ---
-
 # Quality gate - {{REPO_NAME}}
 
 **Separate from `/code-review`.** This command runs this repo's build checks and reports pass/fail.

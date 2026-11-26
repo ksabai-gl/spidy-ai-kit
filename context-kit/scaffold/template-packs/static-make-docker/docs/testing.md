@@ -32,5 +32,8 @@ This repo has **no automated test runner**. Quality checks are:
 | `/generate-unit-tests` | **N/A here** |
 | `/generate-integration-tests` | **N/A here** |
 | `/generate-e2e-tests` | **N/A here** — manual browser verify |
+| `/generate-ui-tests` | **N/A here** unless a Playwright suite folder already exists |
+| `/generate-api-tests` | **N/A here** unless an API test runner already exists |
+| `/generate-regression` | **N/A here** — shared Playwright repo only |
 
 Reference repo: **{{REFERENCE_REPO}}**

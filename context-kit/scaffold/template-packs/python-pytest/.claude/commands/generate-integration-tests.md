@@ -1,7 +1,6 @@
 ---
 description: Generate integration tests
 ---
-
 # Generate integration tests — {{REPO_NAME}}
 
 **Integration tests only** — against a real dependency (database, live Databricks job run, external API).

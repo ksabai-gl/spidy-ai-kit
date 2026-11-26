@@ -5,6 +5,67 @@ All notable changes to this kit are recorded here. Versions track the scaffold t
 
 ## [Unreleased]
 
+## [2.0.0] — 2026-11-25
+
+Agent mode, QA and CD testing, and Claude / Copilot hooks that run scripts before the model. Repos pick this up with `/sync-context` or `/sync-context-all`; `AGENTS.md` is never overwritten.
+
+### Added
+
+- Exact plain phrases for script commands ("check my changes", "ship it", "raise the PR", "run affected tests", "qa report", "final report") are answered by the hook with no model turn, in Cursor, Claude Code and Copilot. They only preview; `<command> yes` runs. Other wording still goes to the model.
+- **Playwright + TypeScript standards** (`docs/testing/playwright-standards.md`) for `/generate-ui-tests`, `/generate-regression` and Playwright `/generate-e2e-tests`: read `playwright.config.ts` and fixtures first, awaited web-first assertions, assert the outcome, no mocking the call under test, isolation and cleanup, a **Fails when** column in the preview, and `--retries=0 --repeat-each=3` with "0 tests run = fail".
+- `/code-review` flags Playwright checks that always pass: un-awaited `expect`, truthy check on a locator, `expect(await x.isVisible())`, `if` around an assertion, and `test.fixme`.
+- `npm run mirrors` writes the Claude Code and Copilot copies of each command from the Cursor file (edit Cursor only). `npm run mirrors:check` lists stale copies; kit-check reports it (advisory).
+- `.gitattributes` and `.editorconfig`: LF line endings and UTF-8 for every editor, to stop CRLF and garbled-character bugs.
+- **Agent mode.** Four daily commands: `/ticket` (plan → code → tests), `/check` (gate → review → report), `/ship` (commit → push → PR), `/qa` (all testing). `/setup` groups integrations, install and sync. The step commands still work and are listed under `/help advanced`.
+- **Claude Code sub-agents** in `.claude/agents/`: `planner`, `coder`, `unit-tester`, `integration-tester`, `e2e-tester`, `ui-tester`, `api-tester`, `regression-writer`, `qa-scope`. Each follows the existing step command file, runs in its own context, and returns ≤ 10 lines. State moves through `docs/reports/<TICKET>-*.md` hand-off files. The same agents ship for Cursor (`.cursor/agents/*.md`) and Copilot (`.github/agents/*.agent.md`); `validate-kit` checks the three folders stay in sync. A tool without sub-agents falls back to a new chat per step.
+- **QA scripts (no model):** `select-affected-tests.mjs` (`/qa affected` — existing tests that cover the changed files; `full`, `api`, `ui`), `run-cd-tests.mjs` (`/qa cd` — post-deploy suites against a test environment, pipeline-stage preview, production always refused), `run-qa-report.mjs` (`/qa report`).
+- **`run-check.mjs`** chains the gate, review and final report; stops on a failed gate (unless waived) and on a Critical finding.
+- `run-tests.mjs --env <url> --ci` for runs against a deployed test environment.
+- `docs/agents.md`, `docs/testing/cd-testing.md`.
+
+### Changed
+
+- Commands no longer print a Benchmark token table every turn (saves a tool call and a turn). Hooks still log tokens; `/final-report` and `/qa report` show totals; `token-usage-summarize.mjs --latest` on demand. Rule 0.H / AGENTS rule 12 updated.
+- **Claude Code and Copilot hooks now decide script commands like Cursor.** `token-usage-host-prompt.mjs` uses the same `classifyPrompt` and runs the script, so `/check`, `/ship`, `/commit`, `/help`, setup, sync and `/qa affected|cd|report` never reach the model. Hook timeout raised to 900 s.
+- `/help` shows the daily commands; `/help advanced` shows the step commands.
+
+### Fixed
+
+- `retry` repeats exactly the last script prompt: a preview stays a preview, and plain phrases are saved as their resolved command. Before, `/ship` → "check my changes" → `retry` could run commit, push and PR. Both hooks now resolve the prompt first, then save state; plain chat clears retry.
+- `/setup integrations yes` no longer starts interactive setup inside the hook (no keyboard there); it prints the terminal command.
+- `/ticket` and `/qa` fetch the ticket once in the main chat (REST or Jira MCP) and save `docs/reports/<TICKET>-ticket.md`; `planner` and `qa-scope` read that file, so MCP-only Jira works even though sub-agents have no MCP tools.
+- UI, API and regression agents now read `docs/testing/qa-context.md` (they still pointed at `AGENTS.md`).
+- GitHub MCP now uses GitHub's official remote server (`https://api.githubcopilot.com/mcp/`); the npm package `@modelcontextprotocol/server-github` is archived.
+- Jira, Confluence, Bitbucket and PR calls time out after 20–30 s with a "check VPN" message instead of hanging.
+- Copilot copies of backend e2e commands linked `cross-repo-ticket.md`; now `cross-repo-ticket.prompt.md` (mirror script rewrites sibling links). README no longer links the removed `_archive/`.
+- **`/kit-help`** — same as `/help`. Claude Code's built-in `/help` wins over a project command, so `/help` showed "isn't available" in the VS Code extension. `validate-kit` now fails on any command named like a Claude Code built-in (`help` is allowed with its `kit-help` alias).
+
+- **`/qa affected`** is the script that runs existing tests near the change (was `/qa regression`). `/qa <KEY> regression` now means the regression writer, the same as `/generate-regression`. Script renamed to `select-affected-tests.mjs`; last run in `.cursor/last-run/affected.json`.
+- **CD runs never target production.** `--allow-prod` removed.
+- **CD env mapping.** `sdlc.config.json` → `cd.env` maps the `/qa cd` URL to the env names a repo's tests read (for example `HOST` + `SERVER_PORT`). Tokens: `{url}` `{origin}` `{host}` `{port}` `{protocol}`.
+- JMeter thresholds removed from `sdlc.config.json.template` (the kit does not run JMeter).
+- **CD suites narrowed.** Only `smoke`, `subsystem`, `acceptance`, `sanity`, and `post-deploy` scripts run by default; Playwright suites and other scripts run only when named.
+- The Plain prompts table appeared twice in `AGENTS.md` and the Copilot instructions. One copy each; `/help` mentions plain words in one line.
+
+- **Mirrors re-synced from Cursor (the source).** Claude `cross-repo-ticket` and `generate-code` and 22 Copilot prompts (shared and pack overrides, including 12 backend stubs that only linked to the Cursor file) now carry the full Cursor body. Copilot prompts keep the kit's ASCII punctuation.
+- **`validate-kit` checks bodies, not just names.** A Claude or Copilot command whose body differs from the Cursor command fails `npm run validate`.
+- Broken characters (`â€”`, `â†’`, `┬╖`) repaired in 12 command and doc files.
+- Stale v1 text removed: "Two turns + Repos table" for `/analyze-ticket` (python, static, docs/commands.md), `LIMITED`, "run only after `run it`", `/create-pr` / `/push-code` / `/address-review` in the kit guides.
+
+### Changed (tokens and accuracy)
+
+- **Reply words, same at every stop:** `yes` · `yes all` · `skip` · `edit <what>` · `retry` · `address` · `stop`. Every stop ends with one `Reply:` line. `retry` reruns the last failed script in the hook (no model turn), also as bare `retry`.
+
+- **`yes all`** at the `/ticket` plan (≤ 3 files) and the `/qa` scope approves the rest in one reply; previews are still written and tests still run; nothing is committed.
+- **UI / API / Regression sections moved** from `AGENTS.md` (sent on every prompt) to `docs/testing/qa-context.md`, read only by the QA commands and agents. Older repos that keep them in `AGENTS.md` still work.
+- **Coder reads once.** The preview file carries exact before → after snippets; apply opens only those lines.
+
+- `AGENTS.md` (read every turn) lists the daily commands only; the step commands move to `/help advanced`. New **Plain prompts** table maps normal requests to the same flows (also in Copilot instructions, the backend and pack `AGENTS.md`, and the Claude `ticket` skill).
+- `/ticket` and `/qa` no longer tell the model to load `docs/command-rules.md` (~3.6k tokens) — open it only if unclear.
+- Sub-agents skip the step file's Benchmark tool call; the main chat prints token rows once.
+- Removed the unused `context-kit/_archive/templates/` (legacy, not read by the scaffold since 1.3.0).
+- Each agent has an **Accuracy** rule (cite opened paths, map every test case to a plan row or acceptance criterion, coder re-checks each hunk against the preview).
+
 ## [1.3.0]
 
 ### Changed

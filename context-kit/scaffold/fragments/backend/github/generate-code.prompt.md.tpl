@@ -1,10 +1,19 @@
 ---
 mode: 'agent'
-description: 'Backend {{COPILOT_STACK_LABEL}} — generate-code. This repo only. No UI steps.'
+description: 'Backend {{COPILOT_STACK_LABEL}} - generate-code. This repo only. No UI steps.'
 ---
+# Generate code - {{REPO_NAME}}
 
-# generate-code — {{REPO_NAME}}
+{{BACKEND_SCOPE_LINE}}
 
-Follow [`.cursor/commands/generate-code.md`](../../.cursor/commands/generate-code.md).
+**Not approval to edit.** Preview -> stop -> wait for yes.
 
-Backend repo only. Do not use React, MSW, or Storybook steps.
+Plan: this chat, else `docs/reports/<TICKET>-plan.md`. Read only the matching lines in those files. Do not read a file end to end. Do not re-fetch Jira. If a listed path does not exist and the plan did not say `new`, stop. Do not invent the file or the edit. Do not add work the plan did not name. If the plan says `already done` or lists no file to change, stop and do not edit.
+
+| File | Change | Why |
+|---|---|---|
+| path from the plan | edit / new | ≤ 10 words |
+
+No tests in this command. No React files. After yes, edit only the previewed rows.
+
+Next: `/generate-unit-tests`.

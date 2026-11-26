@@ -1,10 +1,21 @@
 ---
 mode: 'agent'
-description: 'No model. Refresh kit files in every child repo that already has kit.'
+description: No model. Refresh kit files in every child repo that already has kit.
 ---
+# Sync context - all repos
 
-# Sync context all - {{REPO_NAME}}
+**No model.** Refresh kit files in **every child repo that already has kit**. Copy the printed command, or reply `/sync-context-all yes`.
 
-**No model.** Copy `node .cursor/scripts/run-sync-context-all.mjs`, or reply `/sync-context-all yes`.
+| Input | Script |
+|---|---|
+| `/sync-context-all` | root = parent of this repo / `AI_CONTEXT_REPOS_ROOT` |
+| `/sync-context-all <repos-root>` | `--root` that folder |
+| `/sync-context-all yes` | `--apply` |
 
-`/sync-context-all <repos-root>` sets `--root`. Default root is the parent of `ai-kit` (or `AI_CONTEXT_REPOS_ROOT`). Repos with no kit are skipped. Does not overwrite `AGENTS.md`.
+Repos with **no kit** are skipped (use `/setup-context`). Skips `ai-kit`. Does not overwrite `AGENTS.md`.
+
+## Do not
+
+- Analyze each repo in chat.
+- Install first-time kit here (that is `/setup-context`).
+- Overwrite `AGENTS.md`.

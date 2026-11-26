@@ -5,7 +5,7 @@
       {
         "type": "command",
         "command": "node .cursor/hooks/token-usage-host-prompt.mjs",
-        "timeout": 15
+        "timeout": 900
       }
     ],
     "Stop": [

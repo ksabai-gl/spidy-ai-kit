@@ -52,10 +52,6 @@ If a repo folder is not open: no rows, and write `folder not open - add it and r
 
 Then: "Run `/generate-code` in each repo, in merge order."
 
-## Benchmark
-
-Run `node .cursor/hooks/token-usage-summarize.mjs --command /cross-repo-ticket --latest`. Paste only the rows it prints. If it prints no token rows, omit them. Do not invent numbers.
-
 ## Ticket
 
 <!-- paste Jira + Confluence links or exports -->

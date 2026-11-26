@@ -1,7 +1,6 @@
 ---
-description: Setup context
+description: No model. List child repos and print the kit install command.
 ---
-
 # Setup context — {{REPO_NAME}}
 
 **No model.** Hook prints a command. Copy it, or reply `/setup-context yes` to run the script.

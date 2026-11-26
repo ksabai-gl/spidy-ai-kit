@@ -29,3 +29,8 @@ build/
 # Environment
 .env
 .env.local
+
+# Per-user AI usage logs and last script runs — never commit
+.cursor/token-usage/*.jsonl
+.cursor/token-usage/*.json
+.cursor/last-run/*.json

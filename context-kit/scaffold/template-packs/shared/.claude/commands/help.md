@@ -1,10 +1,9 @@
 ---
-description: Help —
+description: List available slash commands or explain one. Read-only. No gate.
 ---
-
 # Help — {{REPO_NAME}}
 
-Bare `/help` does not call the model. Copy `node .cursor/scripts/run-help.mjs`, or reply `/help yes` and the hook runs that script. `/help address` is the only path that starts the agent.
+`/kit-help` is the same as `/help` — use it in Claude Code, where the built-in `/help` takes that name. Bare `/help` does not call the model. Copy `node .cursor/scripts/run-help.mjs`, or reply `/help yes` and the hook runs that script. `/help address` is the only path that starts the agent.
 
 Read-only. Lists available slash commands or explains one. No gate, no state change, no follow-up command.
 
@@ -16,6 +15,7 @@ Follow this command file. Open [`docs/command-rules.md`](../../docs/command-rule
 |---|---|
 | `/help` | Grouped table of all commands (≤ 20 lines) |
 | `/help <command>` | Purpose · when to use · when NOT to use · 1 example · link to full `.md` |
+| `/help advanced` | The step commands the agents use (`/analyze-ticket` … `/commit`) |
 | `/help flow` | Next-step chain from `command-rules.md` |
 
 ## Turn 1 — Output (only one turn, no stop)
@@ -23,31 +23,27 @@ Follow this command file. Open [`docs/command-rules.md`](../../docs/command-rule
 ### `/help` (no arg) — print exactly this
 
 ```
-Ticket flow (mandatory):
-  /analyze-ticket   Read Jira, plan changes (no code)
-  /generate-code    Apply previewed changes
-  /quality-gate     Lint / test / build
-  /code-review      DoD check vs diff
-  /commit           Ask, then commit, push, or open the PR
+Daily (agent mode):
+  /ticket   Plan → code → tests, a yes before every write
+  /check    Gate → review → report (script, no model)
+  /ship     Commit → push → PR (script, never merges)
+  /help     This list (Claude Code: /kit-help — its built-in /help takes the name)
+  Plain words work too: "work on ATS-123", "only API tests", "raise the PR".
 
-Kit management:
-  /setup-context    List child repos + print install command
-  /sync-context     Refresh one repo
-  /sync-context-all Refresh all repos that already have kit
+QA:
+  /qa <KEY> [unit|integration|e2e|ui|api|regression|cd|all]
+  /qa affected · /qa cd · /qa report   (scripts, no model)
 
-Fixes / undo:
-  /update-context     Add lasting repo rule
+Setup:
+  /setup    integrations · context · sync · sync-all
 
-Cross-repo & reports:
-  /create-sdr         Solution Design Record (linked codebases)
+Leads:
   /cross-repo-ticket  One ticket, 2+ repos
-  /final-report       Shareable ticket summary
+  /create-sdr         Solution Design Record
+  /update-context     Add a lasting repo rule
 
-Tests (only if this repo has the runner):
-  /generate-unit-tests
-  /generate-integration-tests
-  /generate-e2e-tests
-
+Advanced: /help advanced — the step commands the agents use
+  (/analyze-ticket, /generate-code, /generate-*-tests, /quality-gate, /code-review, /final-report, /commit).
 Type /help <command> for details · /help flow for the chain.
 ```
 

@@ -37,11 +37,3 @@ If any row is ❌ → overall verdict = **request changes**.
 End every reply with Next. Review finished → `Next: /final-report`.
 
 **Before you act:** Follow this command file. Open [docs/command-rules.md](../../docs/command-rules.md) only if a rule here is unclear. — do not invent missing tests/tools; do not mark N/A without evidence; do not recommend extra commands unless they apply.
-
-## End every turn (required)
-
-Print **Benchmark** last — always (rule **0.H**).
-
-## Benchmark
-
-Run `node .cursor/hooks/token-usage-summarize.mjs --command /code-review --latest`. Paste only the rows it prints. If it prints no token rows, omit them. Do not add Files read, Searches, Started, Ended, or Duration. Do not invent numbers.
