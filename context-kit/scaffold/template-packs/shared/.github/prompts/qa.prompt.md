@@ -27,7 +27,8 @@ Same as `/ticket`: each step is a sub-agent with its own context - `.claude/agen
 
 ## Steps (`/qa <KEY> [layers]`)
 
-1. **Scope** - run `qa-scope` with the ticket and the layers the user named. It writes `docs/reports/<TICKET>-test-scope.md`. Print its return.
+0. **Ticket text** - a pasted ticket: save it as `docs/reports/<TICKET>-ticket.md`. A key only: fetch it here once - `node tools/ai-kit/fetch-jira-issue.mjs <KEY>` (REST), or the Jira MCP read tool when `JIRA_TRANSPORT` is `mcp` - and save the result to that file. Pass the file path to the agent. Sub-agents may not have MCP tools, so they never fetch it themselves. Fetch fails -> print the error and ask for a paste.
+1. **Scope** - run `qa-scope` with the ticket file and the layers the user named. It writes `docs/reports/<TICKET>-test-scope.md`. Print its return.
    - **STOP 1 (QA):** `Reply: yes · yes all · edit … · stop`. `edit` = change layers or cases (or edit the scope file), then run `qa-scope` again.
    - **`yes all`** = approve the scope, the test cases, and the test preview in one reply. Steps 2-4 run without stopping; previews are still written and the run still happens. The report sign-off (STOP 3) still waits.
 2. **Test preview** - start one agent per **needed** layer, **at the same time**, each with `mode: preview`:

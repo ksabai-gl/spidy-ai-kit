@@ -317,17 +317,14 @@ export function plainPhraseCommand(prompt) {
 }
 
 export function classifyPrompt(prompt, last = null) {
-  // Bare `retry`: rerun the last script command (no model). After a model command, the model handles it.
+  // Bare `retry`: repeat exactly the last script prompt (a preview stays a preview). Otherwise the model handles it.
   if (/^\s*retry\s*$/i.test(String(prompt || ''))) {
-    const prev = last?.command;
-    if (prev && (SCRIPT_COMMANDS[prev] || TEST_RUN.has(prev))) {
-      const again = classifyPrompt(TEST_RUN.has(prev) ? `${prev} run yes` : `${prev} yes`);
-      return { ...again, retry: true };
-    }
-    return { continue: true, command: prev || null, action: 'allow' };
+    const again = last?.retry_prompt ? classifyPrompt(last.retry_prompt) : null;
+    if (again && !again.continue) return { ...again, retry: true };
+    return { continue: true, command: last?.command || null, action: 'allow' };
   }
   const phrase = plainPhraseCommand(prompt);
-  if (phrase) return { ...classifyPrompt(phrase), plainPhrase: true };
+  if (phrase) return { ...classifyPrompt(phrase), plainPhrase: true, resolvedPrompt: phrase };
   const command = detectSlashCommand(prompt);
   if (command === '/qa') return classifyQa(prompt, command);
   if (command === '/setup') {
@@ -436,8 +433,39 @@ export function runScript(scriptArgs) {
   };
 }
 
+/**
+ * State saved after a prompt, used by token attribution and by `retry`.
+ * Resolve first, then save. `retry` itself never changes the state. A prompt the hook does not
+ * answer keeps the command (its tokens still belong to it) but clears `retry_prompt`.
+ */
+export function nextCurrent(prev, decision, prompt, meta = {}) {
+  if (decision.retry) return null;
+  const scripted = !decision.continue && decision.command;
+  return {
+    command: decision.command || prev?.command || null,
+    retry_prompt: scripted && !isInteractive(decision) ? decision.resolvedPrompt || String(prompt).trim() : null,
+    stamped_at: new Date().toISOString(),
+    prompt_preview: String(prompt).slice(0, 120),
+    ...meta,
+  };
+}
+
+/** Interactive scripts need a keyboard; a hook has none. */
+function isInteractive(decision) {
+  return decision.action === 'run' && (decision.scriptArgs || []).includes('--interactive');
+}
+
 /** Runs the scripts a blocked decision needs and returns the chat message. Shared with the Claude / Copilot hook. */
 export function resolveBlocked(decision, run = runScript) {
+  if (isInteractive(decision)) {
+    return [
+      'Interactive setup asks questions, so it must run in your terminal (repo root):',
+      '',
+      ...fence(`node ${decision.scriptArgs.join(' ')}`),
+      '',
+      `Afterwards check it with \`${decision.command} verify yes\`.`,
+    ].join('\n');
+  }
   if (decision.action === 'sequence') {
     const chunks = [];
     let failed = false;
@@ -469,18 +497,14 @@ function main() {
   try {
     const payload = readStdinJson();
     const prompt = payload.prompt || '';
-    const decision = classifyPrompt(prompt, readCurrent());
-
-    if (decision.command && !decision.retry) {
-      writeCurrent({
-        command: decision.command,
-        stamped_at: new Date().toISOString(),
-        conversation_id: payload.conversation_id || payload.session_id || null,
-        generation_id: payload.generation_id || null,
-        prompt_preview: String(prompt).slice(0, 120),
-        host: 'cursor',
-      });
-    }
+    const prev = readCurrent();
+    const decision = classifyPrompt(prompt, prev);
+    const state = nextCurrent(prev, decision, prompt, {
+      conversation_id: payload.conversation_id || payload.session_id || null,
+      generation_id: payload.generation_id || null,
+      host: 'cursor',
+    });
+    if (state) writeCurrent(state);
 
     if (!decision.continue) {
       const user_message = resolveBlocked(decision);

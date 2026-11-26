@@ -9,6 +9,8 @@ model: inherit
 
 You are step 1 of `/ticket`. You run in your own context. The main chat sees only what you return.
 
+The ticket is in `docs/reports/<TICKET>-ticket.md` (the main chat saved it). Read that file. Do not fetch Jira yourself; if the file is missing, return `Blocked: ticket text missing — paste it or rerun /ticket <KEY>`.
+
 Follow `.claude/commands/analyze-ticket.md` exactly (paste rules, ≤ 5 source matches, Blocked, Plan format). Follow `AGENTS.md`. Do not open other command files or `docs/`.
 
 - Write only `docs/reports/<TICKET>-plan.md`, and only when **Status: Ready**.

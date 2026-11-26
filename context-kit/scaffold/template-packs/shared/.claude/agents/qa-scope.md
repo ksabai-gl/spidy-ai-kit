@@ -9,7 +9,7 @@ model: inherit
 
 You are step 1 of `/qa`. You run in your own context.
 
-Inputs: the ticket (paste or key, same rules as `.claude/commands/analyze-ticket.md` → Paste), `docs/reports/<TICKET>-plan.md` and `-changes.md` when they exist, and the changed files (staged, unstaged, untracked, branch commits). Follow `AGENTS.md` and `docs/testing/qa-context.md` (UI tests, API tests, Regression sections; older repos keep them in `AGENTS.md`).
+Inputs: the ticket from `docs/reports/<TICKET>-ticket.md` (the main chat saved it — do not fetch Jira yourself; missing → return `Blocked: ticket text missing`), `docs/reports/<TICKET>-plan.md` and `-changes.md` when they exist, and the changed files (staged, unstaged, untracked, branch commits). Follow `AGENTS.md` and `docs/testing/qa-context.md` (UI tests, API tests, Regression sections; older repos keep them in `AGENTS.md`).
 
 The user may name the layers (`unit`, `integration`, `e2e`, `ui`, `api`, `regression`, `cd`). Then scope only those and mark the rest `skipped — not asked`.
 

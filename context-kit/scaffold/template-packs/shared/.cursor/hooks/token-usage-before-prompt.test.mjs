@@ -340,8 +340,13 @@ test('/kit-help is a script, like /help (Claude Code reserves /help)', () => {
 });
 
 test('retry reruns the last script command without the model', () => {
-  assert.deepEqual(classifyPrompt('retry', { command: '/check' }).scriptArgs, ['.cursor/scripts/run-check.mjs', '--apply']);
-  assert.deepEqual(classifyPrompt('retry', { command: '/generate-unit-tests' }).scriptArgs, ['.cursor/scripts/run-tests.mjs']);
+  assert.deepEqual(classifyPrompt('retry', { command: '/check', retry_prompt: '/check yes' }).scriptArgs, ['.cursor/scripts/run-check.mjs', '--apply']);
+  assert.deepEqual(classifyPrompt('retry', { command: '/generate-unit-tests', retry_prompt: '/generate-unit-tests run yes' }).scriptArgs, ['.cursor/scripts/run-tests.mjs']);
+  // A preview stays a preview: retry after bare /ship must not commit or push.
+  const afterPreview = classifyPrompt('retry', { command: '/ship', retry_prompt: '/ship' });
+  assert.notEqual(afterPreview.action, 'sequence');
+  // No saved script prompt (e.g. plain chat came last) → the model handles retry.
+  assert.equal(classifyPrompt('retry', { command: '/ship', retry_prompt: null }).continue, true);
   assert.deepEqual(classifyPrompt('/quality-gate retry').scriptArgs, ['.cursor/scripts/run-quality-gate.mjs', '--base', 'master']);
   assert.equal(classifyPrompt('/generate-unit-tests retry').action, 'run');
   assert.equal(classifyPrompt('retry', { command: '/ticket' }).continue, true);
@@ -365,4 +370,33 @@ test('exact plain phrases act like the bare script command (no model, nothing ru
     assert.equal(plainPhraseCommand(p), null, p);
     assert.equal(classifyPrompt(p).continue, true, p);
   }
+});
+
+test('state is resolved before it is saved, so retry repeats the right thing', async () => {
+  const { nextCurrent } = await import('./token-usage-before-prompt.mjs');
+  let state = { command: '/ship', retry_prompt: '/ship yes' };
+  // Plain phrase after /ship → saved as /check (preview), not /ship.
+  state = nextCurrent(state, classifyPrompt('check my changes', state), 'check my changes');
+  assert.equal(state.command, '/check');
+  assert.equal(state.retry_prompt, '/check');
+  assert.notEqual(classifyPrompt('retry', state).action, 'sequence');
+  // Plain chat keeps the command for token attribution but clears retry.
+  state = nextCurrent(state, classifyPrompt('what does the save handler do', state), 'what does the save handler do');
+  assert.equal(state.command, '/check');
+  assert.equal(state.retry_prompt, null);
+  assert.equal(classifyPrompt('retry', state).continue, true);
+  // retry itself does not change the state.
+  const s2 = { command: '/check', retry_prompt: '/check yes' };
+  assert.equal(nextCurrent(s2, classifyPrompt('retry', s2), 'retry'), null);
+});
+
+test('interactive setup is printed for the terminal, never run in the hook', async () => {
+  const { resolveBlocked, nextCurrent } = await import('./token-usage-before-prompt.mjs');
+  const decision = classifyPrompt('/setup integrations yes');
+  let ran = false;
+  const message = resolveBlocked(decision, () => { ran = true; return { code: 0, out: '' }; });
+  assert.equal(ran, false);
+  assert.match(message, /setup-integrations\.mjs --all --interactive --verify/);
+  assert.match(message, /terminal/);
+  assert.equal(nextCurrent(null, decision, '/setup integrations yes').retry_prompt, null);
 });

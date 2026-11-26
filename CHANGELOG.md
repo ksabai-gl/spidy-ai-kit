@@ -31,6 +31,9 @@ Agent mode, QA and CD testing, and Claude / Copilot hooks that run scripts befor
 
 ### Fixed
 
+- `retry` repeats exactly the last script prompt: a preview stays a preview, and plain phrases are saved as their resolved command. Before, `/ship` → "check my changes" → `retry` could run commit, push and PR. Both hooks now resolve the prompt first, then save state; plain chat clears retry.
+- `/setup integrations yes` no longer starts interactive setup inside the hook (no keyboard there); it prints the terminal command.
+- `/ticket` and `/qa` fetch the ticket once in the main chat (REST or Jira MCP) and save `docs/reports/<TICKET>-ticket.md`; `planner` and `qa-scope` read that file, so MCP-only Jira works even though sub-agents have no MCP tools.
 - UI, API and regression agents now read `docs/testing/qa-context.md` (they still pointed at `AGENTS.md`).
 - GitHub MCP now uses GitHub's official remote server (`https://api.githubcopilot.com/mcp/`); the npm package `@modelcontextprotocol/server-github` is archived.
 - Jira, Confluence, Bitbucket and PR calls time out after 20–30 s with a "check VPN" message instead of hanging.

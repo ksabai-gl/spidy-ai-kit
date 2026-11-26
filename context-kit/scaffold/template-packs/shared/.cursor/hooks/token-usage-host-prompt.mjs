@@ -9,9 +9,8 @@
  * Writes: .cursor/token-usage/current.json
  * Config: .claude/settings.json  and/or  .github/hooks/token-usage.json
  */
-import { classifyPrompt, resolveBlocked } from './token-usage-before-prompt.mjs';
+import { classifyPrompt, nextCurrent, resolveBlocked } from './token-usage-before-prompt.mjs';
 import {
-  detectSlashCommand,
   formatCopilotDebugEnableHint,
   isCopilotTranscriptPath,
   readCopilotDebugFileLoggingSetting,
@@ -24,23 +23,18 @@ import {
 try {
   const payload = readStdinJson();
   const prompt = payload.prompt || '';
-  const command = detectSlashCommand(prompt);
   const transcriptPath = payload.transcript_path || null;
 
-  if (command) {
-    writeCurrent({
-      command,
-      stamped_at: new Date().toISOString(),
-      conversation_id: payload.session_id || payload.conversation_id || null,
-      generation_id: payload.generation_id || null,
-      prompt_preview: String(prompt).slice(0, 120),
-      host: 'claude-or-copilot',
-      transcript_path: transcriptPath,
-    });
-  }
-
-  // Same decision as Cursor: script commands never reach the model.
-  const decision = classifyPrompt(prompt, readCurrent());
+  // Same decision as Cursor: resolve first (plain phrases, aliases, retry), then save the state.
+  const prev = readCurrent();
+  const decision = classifyPrompt(prompt, prev);
+  const state = nextCurrent(prev, decision, prompt, {
+    conversation_id: payload.session_id || payload.conversation_id || null,
+    generation_id: payload.generation_id || null,
+    host: 'claude-or-copilot',
+    transcript_path: transcriptPath,
+  });
+  if (state) writeCurrent(state);
   if (!decision.continue) {
     const message = resolveBlocked(decision);
     writeStdoutJson({

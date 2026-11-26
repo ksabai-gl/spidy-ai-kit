@@ -26,6 +26,7 @@ Each sub-agent has its own context; only its short return comes back here. Call 
 
 | File | Written by |
 |---|---|
+| `docs/reports/<TICKET>-ticket.md` | this chat (step 0) |
 | `docs/reports/<TICKET>-plan.md` | planner |
 | `docs/reports/<TICKET>-code-preview.md` | coder (preview) |
 | `docs/reports/<TICKET>-changes.md` | coder (apply) |
@@ -35,7 +36,8 @@ Each sub-agent has its own context; only its short return comes back here. Call 
 
 ## Steps
 
-1. **Plan** - run `planner` with the ticket. Print its return.
+0. **Ticket text** - a pasted ticket: save it as `docs/reports/<TICKET>-ticket.md`. A key only: fetch it here once - `node tools/ai-kit/fetch-jira-issue.mjs <KEY>` (REST), or the Jira MCP read tool when `JIRA_TRANSPORT` is `mcp` - and save the result to that file. Pass the file path to the agent. Sub-agents may not have MCP tools, so they never fetch it themselves. Fetch fails -> print the error and ask for a paste.
+1. **Plan** - run `planner` with the ticket file. Print its return.
    - `Blocked` -> print the one question and **stop**. After the answer, run `planner` again with the answer.
    - **STOP 1:** `Reply: yes · yes all · edit … · stop`. `edit` -> run `planner` again with it. (`skip` is not offered - there is no code without a plan.)
    - **`yes all`** = approve the plan, the code preview, and the test preview in one reply. Steps 2-5 then run without stopping: each preview file is still written, its return is still printed, and step 6 still runs the tests. Nothing is committed or pushed. Any Blocked return, missing file, or `N/A` stops the run and asks. Offer `yes all` only when the plan has ≤ 3 files.
