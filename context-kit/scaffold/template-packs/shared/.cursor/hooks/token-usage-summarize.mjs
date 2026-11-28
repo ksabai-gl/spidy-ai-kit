@@ -311,5 +311,10 @@ console.log('');
 console.log(
   '"Input" is Cursor\'s own total, INCLUSIVE of cache read/write (confirmed: Cursor forum + independent third-party reverse-engineering — not Anthropic\'s raw API convention, which excludes cache). "Never cached" = Input - cache read - cache write; that portion alone paid full fresh price. Cache read is billed ~10% of fresh price on most Claude models; cache write costs ~125-200% of fresh (one-time, pays off once read back).',
 );
+const withAgents = entries.filter((e) => e.tokens_present && typeof e.subagent_total_tokens === 'number');
+if (withAgents.length) {
+  const agentTotal = withAgents.reduce((sum, e) => sum + e.subagent_total_tokens, 0);
+  console.log(`Sub-agents (included in the totals above): ${agentTotal} tokens over ${withAgents.length} turn(s) — Claude Code only; Cursor and Copilot: use the tool's own usage view for agent turns.`);
+}
 console.log('Source: `.cursor/token-usage/log.jsonl` (not Usage Summary).');
 console.log('One command: --latest --command /<name>');

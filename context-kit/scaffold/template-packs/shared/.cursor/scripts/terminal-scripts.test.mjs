@@ -1000,3 +1000,121 @@ test('guardrails: secrets masked, production refused, scope warning, agent deny 
   for (const rule of ['Bash(git push:*)', 'Bash(rm -rf:*)', 'Bash(npm install:*)', 'Bash(curl:*)', 'Read(./.env)', 'Read(~/.ai-kit/**)']) assert.ok(settings.permissions.deny.includes(rule), rule);
   assert.ok(settings.hooks.UserPromptSubmit, 'hooks kept');
 });
+
+test('qa history: one line per report, flaky candidates, always failing, recurring groups', async () => {
+  const { appendHistory } = await import('./run-qa-triage.mjs');
+  const { readHistory, analyse, formatHistory } = await import('./run-qa-history.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-history-'));
+  const run = (failed, flaky, id) => ({ at: '2026-11-0' + id, report: 'r.json', reportId: String(id), counts: { total: 10, failed: failed.length, flaky: flaky.length }, passRate: 100 - failed.length * 10, failed, flaky, groups: [{ key: 'locator | x | p.ts:1', kind: 'locator / UI change', tests: failed.length, error: 'e' }] });
+  assert.equal(appendHistory(run(['a::A', 'b::B'], [], 1), root), true);
+  assert.equal(appendHistory(run(['a::A', 'b::B'], [], 1), root), false, 'same report recorded once');
+  appendHistory(run(['a::A'], ['c::C'], 2), root);
+  appendHistory(run(['a::A', 'b::B'], ['c::C'], 3), root);
+  appendHistory(run(['a::A'], [], 4), root);
+  const runs = readHistory(root);
+  assert.equal(runs.length, 4);
+  const a = analyse(runs);
+  assert.deepEqual(a.alwaysFailing.map((t) => t.key), ['a::A']);
+  assert.ok(a.flakyCandidates.some((t) => t.key === 'b::B'), 'B flips F P F P');
+  assert.ok(a.flakyCandidates.some((t) => t.key === 'c::C'), 'C flaky twice');
+  assert.equal(a.recurring.length, 1);
+  assert.match(formatHistory(runs), /Pass rate 80% → 90%/);
+  assert.match(formatHistory([]), /No history yet/);
+});
+
+test('qa locators ranks fragile locators by how many specs they can break', async () => {
+  const { scanText, locatorHealth } = await import('./run-qa-locators.mjs');
+  const { buildReverseGraph } = await import('./run-qa-impact.mjs');
+  assert.deepEqual(scanText("import { Page } from '@playwright/test';\nconst a = page.locator('tr:nth-child(2)');\n// page.locator('//old')\nconst b = page.getByRole('button');").map((h) => [h.line, h.reason]), [[2, 'index / nth']]);
+  const src = {
+    'pages/A.ts': "import { Page } from '@playwright/test';\nexport const x = (page) => page.locator('//div[2]/a');",
+    'pages/B.ts': "import { Page } from '@playwright/test';\nexport const y = (page) => page.locator('#id-123456');\nexport const z = (page) => page.locator('.css-1x2ab3c');",
+    'tests/a.spec.ts': "import { x } from '../pages/A';\nimport { y } from '../pages/B';",
+    'tests/b.spec.ts': "import { x } from '../pages/A';",
+  };
+  const files = Object.keys(src);
+  const rows = locatorHealth(files, (f) => src[f], buildReverseGraph(files, (f) => src[f]));
+  assert.deepEqual(rows.map((r) => [r.file, r.hits.length, r.specs]), [['pages/A.ts', 1, 2], ['pages/B.ts', 2, 1]]);
+  assert.deepEqual(rows[1].hits.map((h) => h.reason), ['generated ID', 'generated class']);
+});
+
+test('qa coverage reads IDs from titles and annotations and matches cases by ID or name', async () => {
+  const { testsIn, readCases, compare } = await import('./run-qa-coverage.mjs');
+  const tests = testsIn([
+    "test('SHOP-101 saves an order @smoke', async () => {});",
+    "test('shows an error for an empty cart', async () => {",
+    "  test.info().annotations.push({ type: 'issue', description: 'SHOP-T7' });",
+    '});',
+    "test('no id here', async () => {});",
+  ].join('\n'), 'tests/orders.spec.ts');
+  assert.deepEqual(tests.map((t) => t.ids), [['SHOP-101'], ['SHOP-T7'], []]);
+  const cases = readCases('Test case id,Summary,Step,Type\nSHOP-101,Saves an order,1,Automated\nSHOP-101,Saves an order,2,Automated\nSHOP-102,Refund an order,1,Automated\nSHOP-103,Visual check,1,Manual\n');
+  assert.equal(cases.length, 3, 'one row per case, not per step');
+  assert.equal(cases[0].name, 'Saves an order', 'the ID column is not reused as the name');
+  const byName = readCases('Test case,Step,Action\nShows an error for an empty cart,1,open cart\n');
+  const r = compare([...cases, ...byName], tests);
+  assert.deepEqual(r.rows.map((x) => x.status), ['automated', 'not automated', 'manual (by design)', 'automated']);
+  assert.deepEqual(r.extra.map((t) => t.title), ['no id here']);
+});
+
+test('PR description: plan steps, files, and last check results — "not run" when missing', async () => {
+  const { planSummary, buildPrBody } = await import('./pr-body.mjs');
+  const p = planSummary('# Plan\n| Scope | IN |\n| Export button | OUT |\n1. Add the save call\n2. Show the toast\n');
+  assert.deepEqual(p.steps, ['1. Add the save call', '2. Show the toast']);
+  assert.deepEqual(p.out, ['Export button']);
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'prbody-'));
+  initRepo(cwd, 'feature/ATS-40-save');
+  fs.mkdirSync(path.join(cwd, 'src'), { recursive: true });
+  fs.mkdirSync(path.join(cwd, 'docs', 'reports'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'src', 'save.ts'), 'export const a = 1;\n');
+  fs.writeFileSync(path.join(cwd, 'src', 'save.test.ts'), 'test("x", () => {});\n');
+  fs.writeFileSync(path.join(cwd, 'docs', 'reports', 'ATS-40-plan.md'), '1. Add the save call\n');
+  git(cwd, ['add', 'src']);
+  git(cwd, ['commit', '-qm', 'feat: save']);
+  fs.mkdirSync(path.join(cwd, '.cursor', 'last-run'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, '.cursor', 'last-run', 'code-review-scan.json'), JSON.stringify({ score: { total: 92, target: 85 }, merge: { mergeRecommendation: 'OK TO MERGE' } }));
+  const prev = process.cwd();
+  process.chdir(cwd);
+  let body;
+  try {
+    const base = spawnSync('git', ['rev-list', '--max-parents=0', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+    body = buildPrBody({ root: cwd, base, branch: 'feature/ATS-40-save', jiraHost: 'https://jira.example.com' });
+  } finally {
+    process.chdir(prev);
+  }
+  assert.match(body, /\[ATS-40\]\(https:\/\/jira\.example\.com\/browse\/ATS-40\)/);
+  assert.match(body, /1\. Add the save call/);
+  assert.match(body, /Code: `src\/save\.ts`/);
+  assert.match(body, /Tests: `src\/save\.test\.ts`/);
+  assert.match(body, /\| Code review \| 92 \/ 100 \(target 85\) · OK TO MERGE \|/);
+  assert.match(body, /\| Quality gate \| not run \|/);
+  assert.match(body, /A person reviews and merges/);
+});
+
+test('PR review comments: open ones listed, resolved / outdated counted, secrets masked', async () => {
+  const { fromGitHub, fromBitbucket, formatComments } = await import('./run-pr-comments.mjs');
+  const gh = fromGitHub({
+    inline: [
+      { id: 1, user: { login: 'copilot' }, path: 'src/save.ts', line: 12, position: 3, body: 'Handle the error case. token=abc12345' },
+      { id: 2, user: { login: 'dev' }, path: 'src/save.ts', line: 12, position: 3, body: 'Will do', in_reply_to_id: 1 },
+      { id: 3, user: { login: 'rev' }, path: 'src/old.ts', line: null, position: null, body: 'old comment' },
+    ],
+    reviews: [{ id: 9, user: { login: 'rev' }, state: 'CHANGES_REQUESTED', body: 'Please add a test.' }, { id: 10, user: { login: 'x' }, state: 'APPROVED', body: '' }],
+    conversation: [],
+  });
+  assert.equal(gh.length, 3);
+  assert.equal(gh[0].replies.length, 1);
+  assert.equal(gh[1].state, 'outdated');
+  const bb = fromBitbucket([
+    { action: 'COMMENTED', commentAnchor: { path: 'src/a.ts', line: 4 }, comment: { id: 5, text: 'Rename this', author: { displayName: 'Ann' }, state: 'OPEN' } },
+    { action: 'COMMENTED', comment: { id: 6, text: 'Done?', author: { displayName: 'Bob' }, state: 'RESOLVED' } },
+    { action: 'COMMENTED', comment: { id: 7, text: 'Add docs', author: { displayName: 'Cy' }, severity: 'BLOCKER', state: 'OPEN' } },
+    { action: 'APPROVED' },
+  ]);
+  assert.deepEqual(bb.map((c) => [c.kind, c.state]), [['inline', 'open'], ['conversation', 'resolved'], ['task', 'open']]);
+  const text = formatComments({ id: 7, title: 'Save order', url: 'https://example/pr/7' }, gh);
+  assert.match(text, /open 2 · resolved 0 · outdated 1/);
+  assert.match(text, /`src\/save\.ts:12` — copilot/);
+  assert.doesNotMatch(text, /abc12345/);
+  assert.doesNotMatch(text, /old comment/);
+});

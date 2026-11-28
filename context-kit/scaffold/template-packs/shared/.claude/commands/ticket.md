@@ -54,6 +54,18 @@ Each sub-agent has its own context; only its short return comes back here. Call 
    - Fail → `Reply: retry · address · skip · stop`. `retry` = run the same script again (after the user fixed setup, e.g. `yarn install`). `address` = look at the failure: at most **2** fix attempts (via `coder` or the tester, preview → yes), then stop and show it. `skip` = go on to step 7 with the failure recorded.
 7. Print `Next: /check`.
 
+## Review comments (`/ticket <KEY> review`)
+
+After the PR is open and reviewers (people or Copilot) have commented. Plain words work too: "fix the review comments".
+
+1. **Fetch** — `node .cursor/scripts/run-pr-comments.mjs` (or `/ship comments`; no model). It writes `docs/reports/<TICKET>-review-comments.md` with the **open** comments only (resolved and outdated ones are counted, not listed).
+2. **Preview** — run `coder` with `mode: review`. Print its return.
+   - **STOP:** `Reply: yes · edit … · skip <n> · stop`.
+3. **Apply** — after yes, run `coder` with `mode: apply` on the review preview.
+4. **Check** — print `Next: /check yes`, then `/ship yes` pushes to the same PR.
+
+The kit never posts replies or resolves comments; the preview gives a suggested reply for each one, and you post it.
+
 ## Reply words (same at every stop)
 
 | Word | Means |

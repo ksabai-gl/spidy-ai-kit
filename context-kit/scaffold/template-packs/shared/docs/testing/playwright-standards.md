@@ -78,3 +78,5 @@ One site runs many modules. A setting one test needs can break another.
 - Fix the **highest-priority group first** — one locator or config fix often clears several tests.
 - Fix only **test-side** causes: locator / UI change, config / test data, timing. **Flaky** (passes on re-run) and **environment** failures are reported, not patched. An **assertion** failure with the element found may be a real product bug: the expected value stays, a person decides.
 - A fix is done only when the failing tests **and** every spec from `/qa impact` pass with `--retries=0`.
+- Between releases: `/qa history` shows flaky candidates and recurring failures; `/qa locators` lists fragile locators to replace before the next UI change breaks them.
+- Put the test-case ID in the test title or a `{ type: 'issue', description: '<ID>' }` annotation, so `/qa coverage` can match it exactly.

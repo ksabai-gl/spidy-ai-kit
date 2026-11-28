@@ -30,8 +30,8 @@ const PW_ALWAYS_TRUE = /expect\([^;]*\b(?:locator|getBy[A-Z]\w*)\([^;]*\)\)\s*\.
 const PW_NO_RETRY = /expect\(\s*await\s+[^;]*\.(?:isVisible|isHidden|isEnabled|isDisabled|isChecked|textContent|innerText|inputValue|count)\(\s*\)\s*\)/;
 const PW_CONDITIONAL = /\bif\s*\(\s*!?\s*await\s+[^;]*\.(?:isVisible|isHidden|isEnabled|count)\(/;
 // Fragile locators: break when the page layout or build changes.
-const PW_FRAGILE_LOCATOR = /:nth-(?:child|of-type)\(|\.nth\(\s*\d+\s*\)|(?:locator|\$\$?)\(\s*['"`](?:xpath=|\/\/|\(\/\/)|(?:locator|\$\$?)\(\s*['"`][^'"`]*(?:\s*>\s*[^'"`>]+){3,}['"`]|(?:locator|\$\$?)\(\s*['"`][^'"`]*(?:#|\[id=['"]?)[A-Za-z_-]*(?:\d{4,}|[a-f0-9]{8,}|:r[0-9a-z]+:)|(?:locator|\$\$?)\(\s*['"`][^'"`]*\.(?:css|sc|jss|makeStyles|emotion)-[a-z0-9]{4,}/i;
-const PW_FILE = /['"]@playwright\/test['"]|['"]playwright['"]|\bpage\.(?:goto|getBy\w+|locator)\(/;
+export const PW_FRAGILE_LOCATOR = /:nth-(?:child|of-type)\(|\.nth\(\s*\d+\s*\)|(?:locator|\$\$?)\(\s*['"`](?:xpath=|\/\/|\(\/\/)|(?:locator|\$\$?)\(\s*['"`][^'"`]*(?:\s*>\s*[^'"`>]+){3,}['"`]|(?:locator|\$\$?)\(\s*['"`][^'"`]*(?:#|\[id=['"]?)[A-Za-z_-]*(?:\d{4,}|[a-f0-9]{8,}|:r[0-9a-z]+:)|(?:locator|\$\$?)\(\s*['"`][^'"`]*\.(?:css|sc|jss|makeStyles|emotion)-[a-z0-9]{4,}/i;
+export const PW_FILE = /['"]@playwright\/test['"]|['"]playwright['"]|\bpage\.(?:goto|getBy\w+|locator)\(/;
 const PAUSE = /\bpage\.pause\s*\(|\bcy\.pause\s*\(/;
 const SECRET_FILE = /(^|\/)\.env$|\.(pem|p12|key)$|(^|\/)(id_rsa|credentials\.json)$/i;
 const EXAMPLE_FILE = /\.(example|sample|template)$/i;

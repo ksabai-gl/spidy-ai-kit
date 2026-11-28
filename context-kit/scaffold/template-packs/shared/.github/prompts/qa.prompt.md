@@ -14,15 +14,7 @@ One command for all testing on a ticket. Add a word to choose the scope:
 | `/qa <KEY> cd` | CD layers: `ui` + `api` (+ `regression` in the shared regression repo), then the CD run below | yes (writing) |
 | `/qa <KEY> csv` | Same scope + test cases, and also writes `docs/reports/<KEY>-test-cases.csv` (Test case, Step, Action, Data, Expected result, Priority, Type) for a test-management import | yes |
 | `/qa <KEY> regression` | `regression-writer` adds one critical-path spec in the shared Playwright regression repo - same as `/generate-regression` | yes |
-| `/qa affected` | Script picks the **existing** tests that cover the changed files -> preview -> `yes` runs them. `full` = whole suite; `api` / `ui` = that area. Writes nothing | **no** |
-| `/qa cd` | Script lists post-deploy suites (smoke, subsystem, acceptance, sanity, post-deploy scripts; Playwright suites only by name) and CI files | **no** |
-| `/qa cd <test-env-url> [suite] yes` | Script runs the default suites (or the named one) against that environment. Production is always refused | **no** |
-| `/qa cd stage` | Script prints a pipeline-stage preview for the CI file already in this repo | **no** |
-| `/qa report` · `/qa report yes` | Script builds the QA report · `yes` writes the PDF | **no** |
-| `/qa triage [report]` | Script groups and ranks failed tests from a run report (Playwright JSON, JUnit XML, or CSV - Excel: Save As CSV), cleans the errors, and labels each group's type | **no** |
-| `/qa impact [files]` | Script lists the specs and modules that use the changed files (page objects, helpers, fixtures) and the risk | **no** |
-| `/qa rerun group <n>` · `/qa rerun <test title>` · add `yes` | Script re-runs failed tests with no retries (3× each, `x5` for more) and compares with the original failure: reproducible, flaky, not reproduced, environment, inconclusive. Bare = preview | **no** |
-| `/qa preflight [test-url]` | Script checks config, test folder, Playwright and browsers installed, base URL reachable, env variables set (names only), saved login file, global setup | **no** |
+| `/qa affected` · `cd` · `report` · `triage` · `rerun` · `impact` · `preflight` · `history` · `locators` · `coverage` | Scripts run by the hook - no model. Details and arguments: [`docs/testing/qa-scripts.md`](../../docs/testing/qa-scripts.md) (read it only if a hook is off) | **no** |
 | `/qa fix group <n>` · `/qa fix <test>` · pasted error | `test-fixer` decides the failure type, previews a test-side fix with its impact, applies after yes, re-runs | yes |
 | `/qa <KEY> ui from-recording` + pasted Playwright recording | `ui-tester` turns the recording into page objects + a spec, flags weak locators | yes |
 
@@ -61,7 +53,7 @@ For keeping an existing suite green. Usual loop: `/qa preflight` (when failures 
 3. **Apply** - after yes, run `test-fixer` with `mode: apply`. It edits only the preview's rows and re-runs the failing tests and every affected spec with `--retries=0` (fixed tests also `--repeat-each=3`). Print Result, Exit, failing names.
 4. **What next?** - end with the menu (see below).
 
-Rules for fixes: never change an expected value to go green; never add skip / fixme / retries / sleeps / bigger timeouts; a precondition set in a test is restored in teardown; a shared page object, fixture or config is changed only with the impact table shown. A real product bug stays failing and goes in the report.
+Fix rules live in the `test-fixer` agent and `docs/testing/playwright-standards.md`: never change an expected value to go green, never hide a failure, real bugs stay failing.
 
 ## What next? (triage and fix only)
 
@@ -69,15 +61,7 @@ Rules for fixes: never change an expected value to go green; never add skip / fi
 
 ## Reply words (same at every stop)
 
-| Word | Means |
-|---|---|
-| `yes` | Approve this step and go on |
-| `yes all` | Approve the rest in one reply (plan stop only, ≤ 3 files) |
-| `skip` · `skip <part>` | Skip this step, or one part of it (`skip integration`) |
-| `edit <what>` | Change the plan, preview, or tests - "edit remove src/x.ts" |
-| `retry` | Run the last failed script again (no model turn) |
-| `address` | Look at the failure, preview a fix, wait for yes |
-| `stop` | End here. Files stay. `/qa <KEY> continue` resumes |
+`yes` go on · `yes all` approve the rest (≤ 3 files) · `skip` / `skip <part>` · `edit <what>` · `retry` re-run the last script · `address` look at a failure · `stop` (`/qa <KEY> continue` resumes).
 
 **Every stop ends with one `Reply:` line** listing only the words that apply there. `/qa triage` and `/qa fix` end with the What next? menu instead.
 

@@ -417,3 +417,36 @@ test('/qa rerun previews then runs; /qa preflight runs at once', () => {
   assert.deepEqual(classifyPrompt('/qa preflight').scriptArgs, ['.cursor/scripts/run-qa-preflight.mjs']);
   assert.deepEqual(classifyPrompt('check prerequisites').scriptArgs, ['.cursor/scripts/run-qa-preflight.mjs']);
 });
+
+test('sub-agent tokens are counted once and reported separately (Claude Code)', async () => {
+  const { extractTokensFromTranscript } = await import('./token-usage-lib.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tx-'));
+  const main = path.join(dir, 'session1.jsonl');
+  const row = (id, i, o, extra = {}) => JSON.stringify({ timestamp: '2026-11-28T10:00:05Z', message: { id, model: 'claude-x', usage: { input_tokens: i, output_tokens: o } }, ...extra });
+  fs.writeFileSync(main, [row('m1', 100, 10), row('s1', 50, 5, { isSidechain: true })].join('\n'));
+  fs.mkdirSync(path.join(dir, 'session1', 'subagents'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'session1', 'subagents', 'agent-a.jsonl'), [row('s1', 50, 5), row('s2', 200, 20)].join('\n'));
+  const t = extractTokensFromTranscript(main, { sinceIso: '2026-11-28T10:00:00Z' });
+  assert.equal(t.input_tokens, 350, 'm1 + s1 once + s2');
+  assert.equal(t.output_tokens, 35);
+  assert.equal(t.subagent_total_tokens, 275);
+  assert.equal(t.model, 'claude-x');
+  const old = extractTokensFromTranscript(main, { sinceIso: '2026-11-28T11:00:00Z' });
+  assert.equal(old, null, 'rows before this turn are ignored');
+});
+
+test('/qa history, locators and coverage are read-only scripts', () => {
+  assert.deepEqual(classifyPrompt('/qa history').scriptArgs, ['.cursor/scripts/run-qa-history.mjs']);
+  assert.deepEqual(classifyPrompt('/qa locators pages').scriptArgs, ['.cursor/scripts/run-qa-locators.mjs', 'pages']);
+  assert.deepEqual(classifyPrompt('/qa coverage cases.csv').scriptArgs, ['.cursor/scripts/run-qa-coverage.mjs', 'cases.csv']);
+  assert.deepEqual(classifyPrompt('show flaky tests').scriptArgs, ['.cursor/scripts/run-qa-history.mjs']);
+  assert.equal(classifyPrompt('test coverage').continue, true, 'ambiguous words still go to the model');
+});
+
+test('/ship comments reads PR review comments as a script', () => {
+  assert.deepEqual(classifyPrompt('/ship comments').scriptArgs, ['.cursor/scripts/run-pr-comments.mjs']);
+  assert.deepEqual(classifyPrompt('/ship comments 42').scriptArgs, ['.cursor/scripts/run-pr-comments.mjs', '--pr', '42']);
+  assert.deepEqual(classifyPrompt('show review comments').scriptArgs, ['.cursor/scripts/run-pr-comments.mjs']);
+  assert.equal(classifyPrompt('/ticket ATS-1 review').continue, true);
+  assert.equal(classifyPrompt('/ship yes').action, 'sequence');
+});

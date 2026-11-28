@@ -12,8 +12,11 @@ description: Commit, push, and open the pull request in one script. Never merges
 | `/ship` | Preview: commit message, Will commit / Will leave out, and the checks the repo already has |
 | `/ship yes` | Commit, then push, then open the PR (GitHub or Bitbucket, from `origin`). Stops at the first failure |
 | `/ship address` | Agent looks at the failure only |
+| `/ship comments` | Reads the open review comments on this branch's PR (GitHub or Bitbucket) into `docs/reports/<TICKET>-review-comments.md`. Never replies or resolves. Then `/ticket <TICKET> review` |
 
 It never merges, never force-pushes, never pushes from `{{PR_BASE}}`, and leaves out kit files, `docs/reports/`, and secrets. A person reviews and merges.
+
+The PR description is written from the plan, the changed files and the last `/check` results (gate, review score, tests, impact) - shown in the preview first. Missing results say "not run".
 
 Same as `/commit commit` -> `/commit push` -> `/commit pr`, which still work one by one.
 

@@ -38,13 +38,13 @@ More examples: [`docs/examples/good-vs-bad.md`](examples/good-vs-bad.md).
 
 ### Terminal scripts — offer first
 
-Applies to `/check`, `/ship`, `/setup`, `/qa affected`, `/qa cd`, `/qa report`, `/qa triage`, `/qa impact`, `/qa rerun`, `/qa preflight`, `/quality-gate`, `/commit`, `/commit push`, `/commit pr`, `/sync-context`, `/help`, `/final-report`, and run-only test prompts (`/generate-unit-tests run`, etc.).
+Applies to `/check`, `/ship`, `/setup`, `/qa affected`, `/qa cd`, `/qa report`, `/qa triage`, `/qa impact`, `/qa rerun`, `/qa preflight`, `/qa history`, `/qa locators`, `/qa coverage`, `/quality-gate`, `/commit`, `/commit push`, `/commit pr`, `/sync-context`, `/help`, `/final-report`, and run-only test prompts (`/generate-unit-tests run`, etc.).
 
 1. Bare command is **blocked** by the hook — no model (no history tax). Hook shows the terminal script.
 2. `yes` runs the script in the hook (still no model). Pass → stop. Fail → print output and stop.
 3. Agent starts only on `address` after a failure, then preview → stop before edits.
 4. `done` (pasted output) does not start the model.
-5. `/qa triage`, `/qa impact` and `/qa preflight` only read, so the hook runs them at once — no `yes` needed. `/qa rerun` runs tests, so bare = preview and `yes` runs.
+5. `/qa triage`, `/qa impact`, `/qa preflight`, `/qa history`, `/qa locators` and `/qa coverage` only read, so the hook runs them at once — no `yes` needed. `/qa rerun` runs tests, so bare = preview and `yes` runs.
 6. Exact plain phrases ("check my changes", "ship it", "raise the PR", "run affected tests", "qa report") act like the bare command — no model, nothing runs until `<command> yes`. The list is `PLAIN_PHRASES` in `.cursor/hooks/token-usage-before-prompt.mjs`; any other wording goes to the model.
 
 ### Tokens

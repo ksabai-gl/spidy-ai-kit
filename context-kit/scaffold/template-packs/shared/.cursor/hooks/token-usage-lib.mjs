@@ -133,23 +133,11 @@ export function detectHookHost(payload = {}) {
 /**
  * Sum usage objects found in a Claude / VS Code transcript JSONL.
  * Prefer messages at/after `sinceIso` when provided (this turn).
+ * Sub-agent turns count too: rows marked `isSidechain` in the main file, and the sub-agent transcripts
+ * Claude Code keeps next to it (`<session>/subagents/*.jsonl`). They are added to the totals and also
+ * reported as `subagent_*` so the main chat and the agents can be told apart. Each message counts once.
  */
-export function extractTokensFromTranscript(transcriptPath, { sinceIso } = {}) {
-  if (!transcriptPath || !fs.existsSync(transcriptPath)) return null;
-  let raw;
-  try {
-    raw = fs.readFileSync(transcriptPath, 'utf8');
-  } catch {
-    return null;
-  }
-  const sinceMs = sinceIso ? Date.parse(sinceIso) : NaN;
-  let input = 0;
-  let output = 0;
-  let cacheRead = 0;
-  let cacheWrite = 0;
-  let found = false;
-  let model = null;
-
+function sumUsageRows(raw, sinceMs, seen, bucket, forceSide = false) {
   for (const line of raw.split(/\r?\n/)) {
     const t = line.trim();
     if (!t) continue;
@@ -159,66 +147,85 @@ export function extractTokensFromTranscript(transcriptPath, { sinceIso } = {}) {
     } catch {
       continue;
     }
-    const ts =
-      row.timestamp ||
-      row.ts ||
-      row.created_at ||
-      row.message?.timestamp ||
-      null;
+    const ts = row.timestamp || row.ts || row.created_at || row.message?.timestamp || null;
     if (!Number.isNaN(sinceMs) && ts) {
       const ms = typeof ts === 'number' ? ts : Date.parse(ts);
       if (!Number.isNaN(ms) && ms < sinceMs - 2000) continue;
     }
-    const usage =
-      row.usage ||
-      row.message?.usage ||
-      row.message?.message?.usage ||
-      row.tool_response?.usage ||
-      row.data?.usage ||
-      null;
+    const usage = row.usage || row.message?.usage || row.message?.message?.usage || row.tool_response?.usage || row.data?.usage || null;
     if (!usage || typeof usage !== 'object') continue;
     const i = usage.input_tokens ?? usage.inputTokens;
     const o = usage.output_tokens ?? usage.outputTokens;
-    const cr =
-      usage.cache_read_input_tokens ??
-      usage.cache_read_tokens ??
-      usage.cacheReadTokens ??
-      usage.cachedTokens;
-    const cw =
-      usage.cache_creation_input_tokens ??
-      usage.cache_write_tokens ??
-      usage.cacheWriteTokens;
-    if (
-      typeof i !== 'number' &&
-      typeof o !== 'number' &&
-      typeof cr !== 'number' &&
-      typeof cw !== 'number'
-    ) {
-      continue;
+    const cr = usage.cache_read_input_tokens ?? usage.cache_read_tokens ?? usage.cacheReadTokens ?? usage.cachedTokens;
+    const cw = usage.cache_creation_input_tokens ?? usage.cache_write_tokens ?? usage.cacheWriteTokens;
+    if (typeof i !== 'number' && typeof o !== 'number' && typeof cr !== 'number' && typeof cw !== 'number') continue;
+    const id = row.message?.id || row.requestId || row.uuid || null;
+    if (id) {
+      if (seen.has(id)) continue;
+      seen.add(id);
     }
-    found = true;
-    if (typeof i === 'number') input += i;
-    if (typeof o === 'number') output += o;
-    if (typeof cr === 'number') cacheRead += cr;
-    if (typeof cw === 'number') cacheWrite += cw;
-    const m =
-      row.model ||
-      row.message?.model ||
-      row.message?.message?.model ||
-      row.data?.model ||
-      null;
-    if (m) model = m;
+    const side = forceSide || row.isSidechain === true;
+    const target = side ? bucket.side : bucket.main;
+    target.found = true;
+    if (typeof i === 'number') target.input += i;
+    if (typeof o === 'number') target.output += o;
+    if (typeof cr === 'number') target.cacheRead += cr;
+    if (typeof cw === 'number') target.cacheWrite += cw;
+    const m = row.model || row.message?.model || row.message?.message?.model || row.data?.model || null;
+    if (m && !side) bucket.model = m;
+    if (side) bucket.sideFiles.add(forceSide ? 'file' : 'sidechain');
   }
+}
 
-  if (!found) return null;
-  return {
+/** Claude Code keeps sub-agent transcripts in `<session>/subagents/` next to `<session>.jsonl`. */
+export function subagentTranscripts(transcriptPath) {
+  const dir = path.join(transcriptPath.replace(/\.jsonl$/i, ''), 'subagents');
+  try {
+    return fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl')).map((f) => path.join(dir, f));
+  } catch {
+    return [];
+  }
+}
+
+export function extractTokensFromTranscript(transcriptPath, { sinceIso } = {}) {
+  if (!transcriptPath || !fs.existsSync(transcriptPath)) return null;
+  let raw;
+  try {
+    raw = fs.readFileSync(transcriptPath, 'utf8');
+  } catch {
+    return null;
+  }
+  const sinceMs = sinceIso ? Date.parse(sinceIso) : NaN;
+  const blank = () => ({ found: false, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+  const bucket = { main: blank(), side: blank(), model: null, sideFiles: new Set() };
+  const seen = new Set();
+  sumUsageRows(raw, sinceMs, seen, bucket);
+  const files = subagentTranscripts(transcriptPath);
+  for (const f of files) {
+    try {
+      sumUsageRows(fs.readFileSync(f, 'utf8'), sinceMs, seen, bucket, true);
+    } catch {
+      // skip unreadable sub-agent file
+    }
+  }
+  const { main, side } = bucket;
+  if (!main.found && !side.found) return null;
+  const input = main.input + side.input;
+  const output = main.output + side.output;
+  const out = {
     input_tokens: input,
     output_tokens: output,
-    cache_read_tokens: cacheRead,
-    cache_write_tokens: cacheWrite,
+    cache_read_tokens: main.cacheRead + side.cacheRead,
+    cache_write_tokens: main.cacheWrite + side.cacheWrite,
     total_tokens: input + output,
-    model,
+    model: bucket.model,
   };
+  if (side.found) {
+    out.subagent_input_tokens = side.input;
+    out.subagent_output_tokens = side.output;
+    out.subagent_total_tokens = side.input + side.output;
+  }
+  return out;
 }
 
 /**

@@ -121,7 +121,7 @@ export function readImpact(result, cwd = process.cwd()) {
     const risk = rows.reduce((a, r) => (order[r.risk] < order[a] ? r.risk : a), 'Low');
     const specs = new Set(rows.flatMap((r) => r.specs));
     const modules = new Set(rows.flatMap((r) => r.modules));
-    return `${risk} · ${specs.size} spec(s) in ${modules.size} module(s) use the changed test code — /qa impact for the list`;
+    return `${risk} · ${specs.size} spec(s) in ${modules.size} module(s) use the changed files — /qa impact for the list`;
   } catch {
     return null;
   }

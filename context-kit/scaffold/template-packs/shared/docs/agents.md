@@ -8,7 +8,7 @@ Four commands for daily work. Each thinking step runs in its **own context**, so
 | Dev | `/check` | gate → review → report | no |
 | Dev | `/ship` | commit → push → PR (never merges) | no |
 | QA | `/qa <KEY> [unit\|integration\|e2e\|ui\|api\|regression\|cd\|all]` | testing scoped by one word | writing only |
-| QA | `/qa triage [report]` · `/qa rerun group <n>` · `/qa fix group <n>` · `/qa impact` · `/qa preflight` | rank failures · confirm with no retries · fix failing tests · who uses a changed file · check setup | fix: yes · others: no |
+| QA | `/qa triage [report]` · `/qa rerun group <n>` · `/qa fix group <n>` · `/qa impact` · `/qa preflight` · `/qa history` · `/qa locators` · `/qa coverage` | rank failures · confirm with no retries · fix failing tests · who uses a changed file · check setup | fix: yes · others: no |
 | All | `/help` (Claude Code: `/kit-help`) · `/setup` | help · install, integrations, sync | no |
 | Lead | `/cross-repo-ticket` · `/create-sdr` · `/update-context` | advanced | yes |
 

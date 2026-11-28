@@ -263,9 +263,32 @@ function checkMirroredSkills(packId, files) {
   return failures;
 }
 
+/**
+ * Size budget — files the model reads on every prompt (AGENTS.md) or every command run stay small,
+ * because each extra KB is paid again on every turn. Warnings only: they never fail validate.
+ */
+export const SIZE_BUDGET = [
+  { label: 'AGENTS.md (sent on every prompt)', test: (rel) => rel === 'AGENTS.md', max: 10_000 },
+  { label: 'command file', test: (rel) => /^\.cursor\/commands\/[^/]+\.md$/.test(rel), max: 8_000 },
+  { label: 'agent file', test: (rel) => /^\.cursor\/agents\/[^/]+\.md$/.test(rel), max: 6_000 },
+];
+
+export function checkSizeBudget(packId, files, size = (src) => Buffer.byteLength(readText(src))) {
+  const warnings = [];
+  for (const [rel, src] of files) {
+    const norm = rel.replace(/\\/g, '/');
+    const rule = SIZE_BUDGET.find((r) => r.test(norm));
+    if (!rule) continue;
+    const bytes = size(src);
+    if (bytes > rule.max) warnings.push(`${packId}/${norm}: ${(bytes / 1000).toFixed(1)} KB > ${rule.max / 1000} KB budget for an ${rule.label} — move detail to a doc read on demand`);
+  }
+  return warnings;
+}
+
 function main() {
   const packs = listPacks();
   const allFailures = [];
+  const allWarnings = new Set();
   const summary = [];
 
   for (const packId of packs) {
@@ -291,6 +314,7 @@ function main() {
     const bodyFailures = checkMirrorBodies(packId, files);
     const reservedFailures = checkReservedNames(packId, files);
     const failures = [...placeholderFailures, ...mirrorFailures, ...skillFailures, ...agentFailures, ...bodyFailures, ...reservedFailures];
+    for (const w of checkSizeBudget(packId, files)) allWarnings.add(w);
 
     summary.push({
       packId,
@@ -307,6 +331,13 @@ function main() {
     console.log(`| ${row.packId} | ${row.fileCount} | ${row.failures} |`);
   }
 
+  if (allWarnings.size) {
+    console.log('\n## Size budget (warnings — not failures)\n');
+    for (const w of allWarnings) console.log(`- ${w}`);
+  } else {
+    console.log('\nSize budget: ok (AGENTS.md ≤ 10 KB, command files ≤ 8 KB, agent files ≤ 6 KB).');
+  }
+
   if (allFailures.length) {
     console.log('\n## Failures\n');
     for (const f of allFailures) console.log(`- ${f}`);
@@ -318,4 +349,4 @@ function main() {
   process.exit(0);
 }
 
-main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

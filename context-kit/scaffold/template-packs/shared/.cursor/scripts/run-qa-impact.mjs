@@ -33,7 +33,7 @@ export function listCode(root) {
   return out;
 }
 
-function readAliases(root) {
+export function readAliases(root) {
   try {
     const raw = fs.readFileSync(path.join(root, 'tsconfig.json'), 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
     const cfg = JSON.parse(raw);

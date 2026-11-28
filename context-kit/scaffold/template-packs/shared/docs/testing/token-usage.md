@@ -95,6 +95,22 @@ node .cursor/hooks/token-usage-summarize.mjs
 
 Paste the printed table under **Metrics → Token usage by command**. Only include commands that have token fields.
 
+## Saving tokens without losing anything
+
+| Habit | Why |
+|---|---|
+| New chat per ticket and after the plan is saved (`/ticket <KEY> continue`) | Every model turn re-sends the whole chat |
+| Slash commands or exact phrases for scripts | The hook answers with 0 tokens |
+| Hooks on (Copilot agent hooks Preview; Claude Code trusted folder) | Otherwise scripts go through the model |
+| `rest`, not MCP | MCP tool lists ride on every prompt |
+| Medium model for `coder` and testers, strongest for `planner` (approved models only) | Same quality on fixed-scope steps, lower cost |
+| `AGENTS.md` unchanged during the day | Stable prompt start → cache hits |
+| `[CONFIRM]` filled, `AGENTS.md` / `qa-context.md` short | Fewer searches and questions; smaller every-prompt context |
+| Generated folders excluded (`.cursorignore`, Claude `Read` denies; Copilot: content exclusion) | Not indexed or attached. `test-results/` stays readable for `/qa fix` |
+| Exact test / file named; `/qa triage` instead of pasted logs; fix by group | Less searching, cleaned evidence, one context for many tests |
+
+**Optional, Copilot only.** If VS Code reads `AGENTS.md` for your team (AGENTS.md support turned on in Copilot Chat settings), `.github/copilot-instructions.md` repeats the same rules on every prompt. You may shorten it to a pointer — "Rules: see AGENTS.md" plus the Copilot-only section — to save about 1,000 tokens per prompt. Do **not** do this where that setting is off: Copilot would lose the rules.
+
 ## Limits
 
 | Limitation | Implication |

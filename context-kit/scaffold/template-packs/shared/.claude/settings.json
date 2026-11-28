@@ -21,7 +21,12 @@
       "Read(./.env)",
       "Read(./.env.*)",
       "Read(~/.ai-kit/**)",
-      "Read(~/.ssh/**)"
+      "Read(~/.ssh/**)",
+      "Read(./node_modules/**)",
+      "Read(./dist/**)",
+      "Read(./build/**)",
+      "Read(./coverage/**)",
+      "Read(./playwright-report/**)"
     ]
   },
   "hooks": {

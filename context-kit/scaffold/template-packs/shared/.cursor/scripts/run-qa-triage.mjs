@@ -363,8 +363,38 @@ export function formatTriage(result, file, top = 8) {
   return lines.join('\n');
 }
 
+/** One line per triaged run, for /qa history. The same report file (same size + time) is recorded once. */
+export function historyEntry(result, file, stat) {
+  const key = (t) => `${t.file || ''}::${t.title}`;
+  const failed = [];
+  const flaky = [];
+  for (const g of result.groups) for (const t of g.tests) (t.status === 'flaky' ? flaky : failed).push(key(t));
+  return {
+    at: new Date().toISOString(),
+    report: file,
+    reportId: stat ? `${stat.size}-${Math.round(stat.mtimeMs)}` : null,
+    counts: result.counts,
+    passRate: result.passRate,
+    failed,
+    flaky,
+    groups: result.groups.map((g) => ({ key: `${g.kind} | ${g.locator || ''} | ${g.where || ''}`, kind: g.kind, tests: g.tests.length, error: String(g.error || '').slice(0, 120) })),
+  };
+}
+
+export function appendHistory(entry, root = process.cwd(), keep = 30) {
+  const file = path.join(root, '.cursor', 'last-run', 'qa-history.jsonl');
+  let rows = [];
+  try { rows = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l)); } catch { rows = []; }
+  if (entry.reportId && rows.some((r) => r.report === entry.report && r.reportId === entry.reportId)) return false;
+  rows.push(entry);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${rows.slice(-keep).map((r) => JSON.stringify(r)).join('\n')}\n`);
+  return true;
+}
+
 function writeOut(result, file, text) {
   const root = process.cwd();
+  try { appendHistory(historyEntry(result, file, fs.statSync(path.resolve(root, file)))); } catch { /* history is optional */ }
   fs.mkdirSync(path.join(root, '.cursor', 'last-run'), { recursive: true });
   fs.writeFileSync(path.join(root, '.cursor', 'last-run', 'qa-triage.json'), `${JSON.stringify({ report: file, at: new Date().toISOString(), ...result }, null, 2)}\n`);
   fs.mkdirSync(path.join(root, 'docs', 'reports'), { recursive: true });

@@ -47,6 +47,11 @@ try {
         cache_write_tokens: fromTx.cache_write_tokens,
         total_tokens: fromTx.total_tokens,
       };
+      if (fromTx.subagent_total_tokens != null) {
+        tokens.subagent_input_tokens = fromTx.subagent_input_tokens;
+        tokens.subagent_output_tokens = fromTx.subagent_output_tokens;
+        tokens.subagent_total_tokens = fromTx.subagent_total_tokens;
+      }
       if (fromTx.model) model = fromTx.model;
       tokenSource = 'transcript';
     }
