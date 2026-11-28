@@ -66,6 +66,53 @@ export function buildRows(last) {
   return rows;
 }
 
+/**
+ * Suite-maintenance part of the report — only when those scripts ran (preflight, triage, rerun, impact,
+ * fix previews). Empty otherwise, so a ticket-only report is unchanged.
+ */
+export function buildMaintenance(last, fixPreviews = []) {
+  const rows = [];
+  const md = [];
+  const pre = last.preflight;
+  if (pre) {
+    const missing = (pre.rows || []).filter((r) => r.result === 'missing');
+    rows.push(['Prerequisites', missing.length ? 'missing' : 'ok', missing.length ? missing.map((r) => r.check).join('; ') : `${(pre.rows || []).length} checks`]);
+  }
+  const tri = last.triage;
+  if (tri) {
+    const c = tri.counts || {};
+    rows.push(['Run report (triage)', c.failed || c.flaky ? 'findings' : 'clean', `${tri.report} · ${c.total} tests · ${c.failed} failed · ${c.flaky} flaky · ${(tri.groups || []).length} groups`]);
+    md.push('## Execution summary', '', `Report \`${tri.report}\` · total ${c.total} · passed ${c.passed} · failed ${c.failed} · flaky ${c.flaky} · skipped ${c.skipped}${tri.passRate == null ? '' : ` · pass rate ${tri.passRate}%`}`, '');
+    md.push('## Failure groups (prioritised)', '', '| # | Type | Tests | Modules | Confidence | Priority | Status | Error | Where |', '|---|---|---|---|---|---|---|---|---|');
+    for (const g of (tri.groups || []).slice(0, 25)) {
+      md.push(`| ${g.id} | ${g.kind} | ${g.tests.length} | ${(g.modules || []).join(', ')} | ${g.confidence || '—'} | ${g.priority || '—'} | ${g.status || 'suspected'} | ${String((g.locator ? `${g.locator} — ` : '') + (g.error || '')).replace(/\|/g, '/').slice(0, 120)} | ${g.where || '—'} |`);
+    }
+    md.push('', '"suspected" = grouped from the report only; "confirmed (re-run)" = the failure repeated with no retries.', '');
+  }
+  const rr = last.rerun;
+  if (rr) {
+    const sm = rr.summary || {};
+    rows.push(['Re-run verification', sm.reproducible ? 'reproducible' : sm.flaky ? 'flaky' : 'not reproduced', `${rr.group ? `group ${rr.group}` : rr.test} · ${rr.times}× each · reproducible ${sm.reproducible} · flaky ${sm.flaky} · not reproduced ${sm.notReproduced} · environment ${sm.environment} · inconclusive ${sm.inconclusive}`]);
+    md.push('## Verification (before → after re-run)', '', '| Test | Before | After (re-run) | Note |', '|---|---|---|---|');
+    for (const r of rr.rows || []) md.push(`| ${String(r.title).replace(/\|/g, '/')} | failed${r.original ? ` (${r.original})` : ''} | ${r.status} | ${r.note} |`);
+    md.push('');
+  }
+  const imp = last.impact;
+  if (imp && (imp.rows || []).length) {
+    const order = { High: 0, Medium: 1, Low: 2 };
+    const risk = imp.rows.reduce((a, r) => (order[r.risk] < order[a] ? r.risk : a), 'Low');
+    const specs = new Set(imp.rows.flatMap((r) => r.specs));
+    rows.push(['Change impact', risk, `${imp.rows.length} changed file(s) · ${specs.size} spec(s) to re-run`]);
+    md.push('## Regression impact', '', '| Changed file | Specs | Modules | Risk |', '|---|---|---|---|');
+    for (const r of imp.rows) md.push(`| ${r.file} | ${r.specs.length} | ${(r.modules || []).join(', ') || '—'} | ${r.risk}${r.shared ? ' (shared)' : ''} |`);
+    md.push('');
+  }
+  if (fixPreviews.length) {
+    md.push('## Proposed / applied fixes', '', ...fixPreviews.map((f) => `- \`${f}\``), '');
+  }
+  return { rows, md };
+}
+
 function main() {
   const opts = parseArgs(process.argv);
   if (opts.help) {
@@ -78,10 +125,17 @@ function main() {
     regression: readJson('.cursor/last-run/affected.json'),
     cd: readJson('.cursor/last-run/cd.json'),
     scan: readJson('.cursor/last-run/code-review-scan.json'),
+    preflight: readJson('.cursor/last-run/qa-preflight.json'),
+    triage: readJson('.cursor/last-run/qa-triage.json'),
+    rerun: readJson('.cursor/last-run/qa-rerun.json'),
+    impact: readJson('.cursor/last-run/qa-impact.json'),
   };
+  const reportsDir = path.join(process.cwd(), 'docs', 'reports');
+  const fixPreviews = fs.existsSync(reportsDir) ? fs.readdirSync(reportsDir).filter((f) => /^qa-fix-.*-preview\.md$/.test(f)).map((f) => `docs/reports/${f}`) : [];
+  const maint = buildMaintenance(last, fixPreviews);
   const scopeRel = `docs/reports/${ticket}-test-scope.md`;
   const scope = fs.existsSync(path.join(process.cwd(), scopeRel)) ? fs.readFileSync(path.join(process.cwd(), scopeRel), 'utf8').trim() : null;
-  const rows = buildRows(last);
+  const rows = [...buildRows(last), ...maint.rows];
   const failed = rows.filter((r) => r[1] === 'fail').length;
 
   const table = ['| Layer | Result | Evidence |', '|---|---|---|', ...rows.map((r) => `| ${r.join(' | ')} |`)].join('\n');
@@ -89,7 +143,7 @@ function main() {
   console.log('');
   console.log(table);
   console.log('');
-  console.log(`Overall: **${failed ? `${failed} failing` : rows.some((r) => r[1] === 'pass') ? 'pass' : 'nothing run yet'}**`);
+  console.log(`Overall: **${failed ? `${failed} failing` : rows.some((r) => r[1] === 'pass') ? 'pass' : maint.rows.length ? 'suite checks recorded — see the rows above' : 'nothing run yet'}**`);
 
   if (!opts.pdf) {
     console.log('');
@@ -105,6 +159,7 @@ function main() {
     '',
     table,
     '',
+    ...maint.md,
     '## Scope and test cases',
     '',
     scope || `_No ${scopeRel}. Run /qa ${ticket} to create it._`,

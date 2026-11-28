@@ -54,6 +54,12 @@ const LIST = `Daily (agent mode):
 QA:
   /qa <KEY> [unit|integration|e2e|ui|api|regression|cd|all]
   /qa affected · /qa cd · /qa report   (scripts, no model)
+  /qa triage [report]   Group + rank failed tests (script)   "triage the failures"
+  /qa fix group <n>     Fix failing tests, test-side only (agent)
+  /qa impact            Which specs use the changed files (script)
+  /qa rerun group <n>   Re-run with no retries: reproducible or flaky? (script)
+  /qa preflight         Check URL, login file, env, installs before a run (script)
+  /qa <KEY> ui from-recording   Recording → page objects + spec
 
 Setup:
   /setup    integrations · context · sync · sync-all

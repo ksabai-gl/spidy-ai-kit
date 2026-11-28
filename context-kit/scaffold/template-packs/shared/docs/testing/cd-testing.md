@@ -13,6 +13,17 @@ CD tests prove the build **after deploy**: subsystem UI (`/generate-ui-tests`), 
 
 Terminal: `node .cursor/scripts/run-cd-tests.mjs [--apply --env <url>] [--suite <id>] [--stage]`.
 
+## In the pipeline (no model)
+
+The suite scripts also run in CI after the test stage, so every run gets a triage summary:
+
+```
+npx playwright test --reporter=json,html   # or keep your reporters and add json (PLAYWRIGHT_JSON_OUTPUT_NAME=results.json)
+node .cursor/scripts/run-qa-triage.mjs results.json
+```
+
+Archive `docs/reports/qa-triage.md` with the build. JUnit XML or a CSV export works too.
+
 ## Rules
 
 - The URL must look like a test environment (test, qa, dev, staging, uat, localhost). Anything else is refused. There is no production override.

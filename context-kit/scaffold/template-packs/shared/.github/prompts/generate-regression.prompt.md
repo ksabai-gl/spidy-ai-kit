@@ -18,7 +18,7 @@ This command does **not** use `run-tests.mjs`. The preview prints the Playwright
 1. Read only the **Regression** section of `docs/testing/qa-context.md` (older repos: that section of `AGENTS.md`).
 2. Confirm this repo already depends on `@playwright/test` and already has page objects and specs by team or module. Read `playwright.config.ts` and the fixtures file. Cite them.
 3. If this is an application repo, **stop**. The spec belongs in the shared regression repo.
-4. Reuse the page object. Add a method only when the path needs a step that is not there.
+4. Reuse the page object. Add a method only when the path needs a step that is not there. A new module with no page object gets a new file next to the others, copying the nearest one's shape.
 5. Name the spec the way the neighboring spec is named.
 
 Read at most **2** specs and **2** page objects.

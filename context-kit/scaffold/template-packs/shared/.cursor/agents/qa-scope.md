@@ -24,7 +24,9 @@ Write `docs/reports/<TICKET>-test-scope.md`:
 |---|---|---|---|---|
 ```
 
-≤ 12 cases. Only facts from the ticket and the files you opened. Manual cases are for what automation cannot cover.
+≤ 12 cases. Only facts from the ticket and the files you opened. Manual cases are for what automation cannot cover. Include negative cases (invalid input, no permission, empty state) when the ticket's rules imply them.
+
+**`csv` asked** (`/qa <KEY> csv`, or "export the test cases"): also write `docs/reports/<TICKET>-test-cases.csv` with columns `Test case,Step,Action,Data,Expected result,Priority,Type` — one row per step, ready to import into a test-management tool. No data values that are secrets.
 
 ## Accuracy
 

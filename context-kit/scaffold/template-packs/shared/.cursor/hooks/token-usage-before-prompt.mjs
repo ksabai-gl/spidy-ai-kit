@@ -280,6 +280,38 @@ function classifyQa(prompt, command) {
     const next = args.length === 1 ? 'Preview only. Reply `/qa cd <test-env-url> yes` to run the default suites against a test environment.' : null;
     return { continue: false, command, action: 'run', scriptArgs: args, next };
   }
+  if (head === 'triage') {
+    // Reading a report changes nothing, so it runs straight away (no `yes` needed).
+    const args = ['.cursor/scripts/run-qa-triage.mjs', ...parts.slice(1).filter((p) => !RUN_CONFIRM.test(p))];
+    return { continue: false, command, action: 'run', scriptArgs: args, next: null };
+  }
+  if (head === 'rerun') {
+    // Re-running tests touches the test site, so bare = preview, `yes` = run.
+    const rest = parts.slice(1).filter((p) => !RUN_CONFIRM.test(p));
+    const args = ['.cursor/scripts/run-qa-rerun.mjs'];
+    if (/^group$/i.test(rest[0] || '') && /^\d+$/.test(rest[1] || '')) {
+      args.push('--group', rest[1]);
+      rest.splice(0, 2);
+    } else if (/^\d+$/.test(rest[0] || '')) {
+      args.push('--group', rest[0]);
+      rest.splice(0, 1);
+    }
+    const times = rest.findIndex((p) => /^(?:x|times=)?\d+x?$/i.test(p) && /x|times/i.test(p));
+    if (times >= 0) args.push('--times', rest.splice(times, 1)[0].replace(/\D/g, ''));
+    const dir = rest.findIndex((p) => /^--dir$/i.test(p));
+    if (dir >= 0) args.push('--dir', ...rest.splice(dir, 2).slice(1));
+    if (!args.includes('--group') && rest.length) args.push('--test', rest.join(' ').replace(/^["']|["']$/g, ''));
+    if (apply) args.push('--apply');
+    return { continue: false, command, action: 'run', scriptArgs: args, next: apply ? null : 'Preview only. Reply `/qa rerun … yes` to re-run with no retries.' };
+  }
+  if (head === 'preflight') {
+    const args = ['.cursor/scripts/run-qa-preflight.mjs', ...parts.slice(1).filter((p) => !RUN_CONFIRM.test(p))];
+    return { continue: false, command, action: 'run', scriptArgs: args, next: null };
+  }
+  if (head === 'impact') {
+    const args = ['.cursor/scripts/run-qa-impact.mjs', ...parts.slice(1).filter((p) => !RUN_CONFIRM.test(p))];
+    return { continue: false, command, action: 'run', scriptArgs: args, next: null };
+  }
   if (head === 'report') {
     const args = ['.cursor/scripts/run-qa-report.mjs'];
     if (apply) args.push('--pdf');
@@ -301,6 +333,10 @@ const PLAIN_PHRASES = new Map([
     .map((p) => [p, '/ship']),
   ...['run affected tests', 'run the affected tests', 'affected tests'].map((p) => [p, '/qa affected']),
   ...['qa report', 'make the qa report', 'create the qa report'].map((p) => [p, '/qa report']),
+  ...['triage', 'triage the failures', 'triage failures', 'triage the run', 'group the failures', 'rank the failures', 'analyse the failures', 'analyze the failures', 'which failures first']
+    .map((p) => [p, '/qa triage']),
+  ...['preflight', 'check prerequisites', 'check the prerequisites', 'check test setup', 'is the test setup ready'].map((p) => [p, '/qa preflight']),
+  ...['impact', 'check impact', 'impact check', 'what does this change affect', 'which specs use this'].map((p) => [p, '/qa impact']),
   ...['final report', 'make the final report', 'create the final report'].map((p) => [p, '/final-report']),
   ...['kit help', 'show commands', 'list commands'].map((p) => [p, '/help']),
 ]);

@@ -39,6 +39,7 @@ import {
   sanitizeJiraEmail,
   shouldWriteAtlassianMcp,
   shouldWriteGithubMcp,
+  githubApiBase,
 } from './integration-lib.mjs';
 import { ensureIntegrationGitignore } from './ensure-integration-gitignore.mjs';
 
@@ -405,7 +406,7 @@ function persistWindowsUserEnv(cfg, dryRun) {
     if (!v) continue;
     console.log(`setx ${k} ${mask(v)}`);
     if (dryRun) continue;
-    const r = spawnSync('setx', [k, v], { encoding: 'utf8', shell: true });
+    const r = spawnSync('setx', [k, v], { encoding: 'utf8' });
     if (r.status !== 0) {
       console.error(`setx ${k} failed: ${(r.stderr || r.stdout || '').trim()}`);
     }
@@ -486,7 +487,6 @@ function configureGhCli(cfg, dryRun) {
   }
   const which = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['gh'], {
     encoding: 'utf8',
-    shell: true,
   });
   if (which.status !== 0) {
     console.log('CLI: `gh` not found — install GitHub CLI, then re-run with --cli');
@@ -497,7 +497,6 @@ function configureGhCli(cfg, dryRun) {
   const r = spawnSync('gh', ['auth', 'login', '--with-token'], {
     encoding: 'utf8',
     input: `${cfg.githubToken}\n`,
-    shell: true,
   });
   if (r.status !== 0) {
     console.error(`gh auth failed: ${(r.stderr || r.stdout || '').trim()}`);
@@ -580,7 +579,7 @@ async function verify(cfg) {
   }
 
   if (cfg.githubToken) {
-    const api = (cfg.githubHost || 'https://api.github.com').replace(/\/$/, '');
+    const api = githubApiBase(cfg.githubHost);
     const r = await httpGet(`${api}/user`, {
       Authorization: `Bearer ${cfg.githubToken}`,
       Accept: 'application/vnd.github+json',

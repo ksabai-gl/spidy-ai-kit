@@ -56,9 +56,9 @@ test('code review scan flags Playwright checks that always pass', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'review-pw-'));
   initRepo(cwd, 'feature/ATS-31-ui');
   fs.mkdirSync(path.join(cwd, 'ui-tests'), { recursive: true });
-  fs.writeFileSync(path.join(cwd, 'ui-tests', 'jobs.spec.ts'), [
+  fs.writeFileSync(path.join(cwd, 'ui-tests', 'orders.spec.ts'), [
     "import { test, expect } from '@playwright/test';",
-    "test('jobs', async ({ page }) => {",
+    "test('orders', async ({ page }) => {",
     "  expect(page.getByRole('heading')).toBeVisible();",
     "  expect(page.locator('#save')).toBeTruthy();",
     "  expect(await page.getByText('Saved').isVisible()).toBe(true);",
@@ -74,12 +74,12 @@ test('code review scan flags Playwright checks that always pass', () => {
   assert.equal(scan.status, 0, scan.stderr || scan.stdout);
   const json = JSON.parse(fs.readFileSync(path.join(cwd, '.cursor', 'last-run', 'code-review-scan.json'), 'utf8'));
   const rules = json.findings.map((f) => `${f.location.replace(/\\/g, '/')} ${f.rule}`);
-  assert.ok(rules.includes('ui-tests/jobs.spec.ts:3 unawaited-assertion'), rules.join('\n'));
-  assert.ok(rules.includes('ui-tests/jobs.spec.ts:4 always-true-assertion'), rules.join('\n'));
-  assert.ok(rules.includes('ui-tests/jobs.spec.ts:5 non-retrying-assertion'), rules.join('\n'));
-  assert.ok(rules.includes('ui-tests/jobs.spec.ts:6 conditional-assertion'), rules.join('\n'));
-  assert.ok(rules.includes('ui-tests/jobs.spec.ts:9 skipped-or-only-test'), rules.join('\n'));
-  assert.ok(!rules.some((r) => r.startsWith('ui-tests/jobs.spec.ts:7 ')), 'awaited web-first check is fine');
+  assert.ok(rules.includes('ui-tests/orders.spec.ts:3 unawaited-assertion'), rules.join('\n'));
+  assert.ok(rules.includes('ui-tests/orders.spec.ts:4 always-true-assertion'), rules.join('\n'));
+  assert.ok(rules.includes('ui-tests/orders.spec.ts:5 non-retrying-assertion'), rules.join('\n'));
+  assert.ok(rules.includes('ui-tests/orders.spec.ts:6 conditional-assertion'), rules.join('\n'));
+  assert.ok(rules.includes('ui-tests/orders.spec.ts:9 skipped-or-only-test'), rules.join('\n'));
+  assert.ok(!rules.some((r) => r.startsWith('ui-tests/orders.spec.ts:7 ')), 'awaited web-first check is fine');
   assert.ok(!rules.some((r) => r.includes('Button.test.tsx')), 'Testing Library unit test is not Playwright');
   assert.match(scan.stdout, /\| Automation \| Playwright checks can fail/);
 });
@@ -776,4 +776,227 @@ test('cd env maps the URL to the names the repo reads', async () => {
   assert.equal(env.HOST, 'https://qa1.example.test');
   assert.equal(env.SERVER_PORT, '8443');
   assert.equal(env.BASE_URL, 'https://qa1.example.test:8443');
+});
+
+test('qa triage groups failures by cause, cleans errors, and keeps flaky apart', async () => {
+  const { fromPlaywrightJson, fromCsv, fromJunit, triage, cleanError, kindOf, formatTriage } = await import('./run-qa-triage.mjs');
+  const fail = (title, message, stack = '') => ({ title, file: 'tests/orders/list.spec.ts', line: 1, tests: [{ status: 'unexpected', results: [{ status: 'failed', error: { message, stack } }] }] });
+  const data = { suites: [{ title: 'list.spec.ts', file: 'tests/orders/list.spec.ts', specs: [
+    fail('a', "\u001b[31mError: locator.click: Timeout 30000ms exceeded.\u001b[39m\nCall log:\n  - waiting for getByRole('button', { name: 'Save' })\n<div>dom</div>", 'at OrdersPage.save (pages/OrdersPage.ts:42:15)'),
+    fail('b', "Error: locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Save' })", 'at OrdersPage.save (pages/OrdersPage.ts:42:15)'),
+    { title: 'c', file: 'tests/orders/list.spec.ts', tests: [{ status: 'flaky', results: [{ status: 'failed', error: { message: 'Error: Timeout 5000ms exceeded' } }, { status: 'passed' }] }] },
+    { title: 'd', file: 'tests/orders/list.spec.ts', tests: [{ status: 'expected', results: [{ status: 'passed' }] }] },
+  ] }] };
+  const r = triage(fromPlaywrightJson(data));
+  assert.equal(r.counts.failed, 2);
+  assert.equal(r.counts.flaky, 1);
+  assert.equal(r.groups[0].tests.length, 2);
+  assert.equal(r.groups[0].kind, 'locator / UI change');
+  assert.equal(r.groups[0].where, 'pages/OrdersPage.ts:42');
+  assert.equal(r.groups.at(-1).kind, 'flaky');
+  assert.doesNotMatch(cleanError(data.suites[0].specs[0].tests[0].results[0].error.message), /dom|\u001b|Call log/);
+  assert.equal(kindOf('Expected: "Saved"\nReceived: "Draft"'), 'assertion — possible defect');
+  assert.equal(kindOf('net::ERR_CONNECTION_REFUSED'), 'environment');
+  assert.equal(kindOf('Field Email is required'), 'config / test data');
+  const text = formatTriage(r, 'results.json');
+  assert.match(text, /What next\?/);
+  assert.match(text, /1\. `\/qa rerun group 1 yes`/);
+  assert.match(text, /2\. `\/qa fix group 1` — recommended fix/);
+
+  const csv = fromCsv('Module,Test Case,Status,Error Message\nProfile,TC1,Fail,"waiting for getByLabel(\'First name\')"\nProfile,TC2,Failed,"waiting for getByLabel(\'First name\')"\nOrders,TC3,Pass,\n');
+  const rc = triage(csv);
+  assert.equal(rc.counts.passed, 1);
+  assert.equal(rc.groups.length, 1);
+  assert.equal(rc.groups[0].modules[0], 'Profile');
+
+  const junit = fromJunit('<testsuites><testsuite><testcase name="t1" classname="x"><failure message="Timeout">waiting for locator(\'#save\')</failure></testcase><testcase name="t2" classname="x"/></testsuite></testsuites>');
+  assert.equal(junit.filter((t) => t.status === 'failed').length, 1);
+  assert.equal(junit.filter((t) => t.status === 'passed').length, 1);
+});
+
+test('qa impact follows imports and aliases to specs and rates the risk', async () => {
+  const { buildReverseGraph, impactOf } = await import('./run-qa-impact.mjs');
+  const src = {
+    'pages/LoginPage.ts': 'export class LoginPage {}',
+    'fixtures/base.ts': "import { LoginPage } from '../pages/LoginPage';",
+    'tests/orders/a.spec.ts': "import { test } from '../../fixtures/base';",
+    'tests/profile/b.spec.ts': "import { LoginPage } from '@pages/LoginPage';",
+    'tests/profile/c.spec.ts': "import x from './helper';",
+    'tests/profile/helper.ts': 'export default 1;',
+  };
+  const files = Object.keys(src);
+  const rev = buildReverseGraph(files, (f) => src[f], [{ prefix: '@pages/', target: 'pages/' }]);
+  const [page, helper] = impactOf(['pages/LoginPage.ts', 'tests/profile/helper.ts'], files, rev);
+  assert.deepEqual(page.specs, ['tests/orders/a.spec.ts', 'tests/profile/b.spec.ts']);
+  assert.equal(page.risk, 'High');
+  assert.deepEqual(helper.specs, ['tests/profile/c.spec.ts']);
+  assert.equal(helper.risk, 'Low');
+  assert.equal(impactOf(['fixtures/base.ts'], files, rev)[0].risk, 'High');
+});
+
+test('code review flags fragile Playwright locators and keeps stable ones', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'review-loc-'));
+  initRepo(cwd, 'feature/ATS-32-loc');
+  fs.mkdirSync(path.join(cwd, 'pages'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'pages', 'OrdersPage.ts'), [
+    "import { Page } from '@playwright/test';",
+    'export class OrdersPage {',
+    '  constructor(private page: Page) {}',
+    "  row = () => this.page.locator('table tr:nth-child(3)');",
+    "  first = () => this.page.getByRole('row').nth(2);",
+    "  save = () => this.page.locator('//div[2]/span/button');",
+    "  menu = () => this.page.locator('div.app > div.main > ul.list > li > a');",
+    "  field = () => this.page.locator('#input-123456');",
+    "  styled = () => this.page.locator('.css-1x2ab3c');",
+    "  ok1 = () => this.page.getByRole('button', { name: 'Save' });",
+    "  ok2 = () => this.page.getByTestId('order-row');",
+    "  ok3 = () => this.page.locator('#save-button');",
+    '}',
+  ].join('\n') + '\n');
+  const scan = runNode('code-review-scan.mjs', [], cwd);
+  assert.equal(scan.status, 0, scan.stderr || scan.stdout);
+  const json = JSON.parse(fs.readFileSync(path.join(cwd, '.cursor', 'last-run', 'code-review-scan.json'), 'utf8'));
+  const lines = json.findings.filter((f) => f.rule === 'fragile-locator').map((f) => Number(f.location.split(':').pop()));
+  assert.deepEqual(lines, [4, 5, 6, 7, 8, 9]);
+  assert.match(scan.stdout, /\| Automation \| Stable locators/);
+});
+
+test('triage adds confidence, priority and why from counted facts only', async () => {
+  const { scoreGroup, kindOf } = await import('./run-qa-triage.mjs');
+  const t = (title, module) => ({ title, module, file: `tests/${module}/a.spec.ts` });
+  const shared = scoreGroup({ kind: 'locator / UI change', locator: "getByRole('button')", where: 'pages/OrdersPage.ts:42', modules: ['orders', 'profile'], tests: [t('a', 'orders'), t('b', 'orders'), t('c', 'profile')] });
+  assert.equal(shared.confidence, 'High');
+  assert.equal(shared.priority, 'P1');
+  assert.equal(shared.shared, true);
+  assert.equal(shared.status, 'suspected');
+  assert.match(shared.why, /3 tests · 2 modules · shared code/);
+  const one = scoreGroup({ kind: 'timing', where: 'tests/orders/a.spec.ts:9', modules: ['orders'], tests: [t('a', 'orders')] });
+  assert.equal(one.priority, 'P3');
+  assert.equal(one.confidence, 'Low');
+  assert.equal(scoreGroup({ kind: 'assertion — possible defect', modules: ['x'], tests: [t('a', 'x')] }).priority, 'Decide (bug?)');
+  assert.equal(scoreGroup({ kind: 'unknown', modules: ['x'], tests: [t('a', 'x')] }).confidence, 'Low');
+  assert.equal(scoreGroup({ kind: 'timing', modules: ['x'], tests: [{ title: 'checkout @smoke', module: 'x', file: '' }] }).priority, 'P1');
+  assert.equal(kindOf('page.goto: net::ERR_CONNECTION_REFUSED'), 'environment');
+  assert.equal(kindOf('Response status 503 from /api/orders'), 'network / API');
+  assert.equal(kindOf('Expected URL /home, redirected to login page'), 'auth / session');
+  assert.equal(kindOf('something odd happened'), 'unknown');
+});
+
+test('qa rerun compares runs and never calls a single pass a fix', async () => {
+  const { verdict, argsFor, targetsFrom } = await import('./run-qa-rerun.mjs');
+  const fail = (m) => ({ status: 'failed', rawError: m });
+  const pass = { status: 'passed', rawError: '' };
+  const loc = "locator.click: Timeout 30000ms exceeded. waiting for getByRole('button')";
+  assert.equal(verdict([fail(loc), fail(loc), fail(loc)], { kind: 'locator / UI change' }).status, 'Reproducible failure');
+  assert.equal(verdict([fail('Expected: 1 Received: 2'), fail('Expected: 1 Received: 2')], { kind: 'locator / UI change' }).status, 'Reproducible — different error');
+  assert.equal(verdict([fail(loc), pass, fail(loc)], { kind: 'locator / UI change' }).status, 'Intermittent / flaky');
+  assert.equal(verdict([pass, pass, pass], { kind: 'timing' }).status, 'Not reproduced');
+  assert.equal(verdict([fail('net::ERR_CONNECTION_REFUSED')], {}).status, 'Environment-related');
+  assert.equal(verdict([], {}).status, 'Inconclusive');
+  assert.deepEqual(argsFor({ title: 'Orders › saves (order)', file: 'orders/list.spec.ts' }, 3), ['test', 'list.spec', '-g', 'saves \\(order\\)', '--retries=0', '--repeat-each=3', '--reporter=json']);
+  const triage = { groups: [{ id: 2, kind: 'timing', error: 'x', tests: [{ title: 'a', file: 'f.spec.ts' }] }] };
+  assert.equal(targetsFrom({ group: 2 }, triage)[0].kind, 'timing');
+  assert.equal(targetsFrom({ group: 9 }, triage).length, 0);
+});
+
+test('qa preflight checks generic prerequisites and never prints values', async () => {
+  const { preflight, formatPreflight, readConfig, envNames } = await import('./run-qa-preflight.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-'));
+  fs.mkdirSync(path.join(root, 'ui-tests', 'tests'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'ui-tests', 'playwright.config.ts'), "export default { testDir: './tests', use: { baseURL: process.env.APP_URL_PF, storageState: 'auth/user.json' } };\n");
+  fs.writeFileSync(path.join(root, 'ui-tests', 'tests', 'a.spec.ts'), "const p = process.env.SECRET_PW_PF;\n");
+  const cfg = readConfig(fs.readFileSync(path.join(root, 'ui-tests', 'playwright.config.ts'), 'utf8'));
+  assert.equal(cfg.baseURLEnv, 'APP_URL_PF');
+  assert.deepEqual(envNames(["process.env.A_B; process.env['C_D']; process.env.CI"]), ['A_B', 'C_D']);
+  const r = await preflight({ root });
+  const byCheck = Object.fromEntries(r.rows.map((x) => [x.check, x]));
+  assert.equal(byCheck['Playwright config'].result, 'ok');
+  assert.equal(byCheck['Test folder'].result, 'ok');
+  assert.equal(byCheck['Base URL'].result, 'missing');
+  assert.equal(byCheck['Saved login (storageState)'].result, 'missing');
+  assert.match(byCheck['Env variables'].note, /SECRET_PW_PF/);
+  process.env.SECRET_PW_PF = 'do-not-print-me';
+  const text = formatPreflight(await preflight({ root }), root);
+  delete process.env.SECRET_PW_PF;
+  assert.doesNotMatch(text, /do-not-print-me/);
+  assert.match(text, /Nothing was changed/);
+});
+
+test('qa report adds suite sections only when those scripts ran', async () => {
+  const { buildMaintenance } = await import('./run-qa-report.mjs');
+  assert.deepEqual(buildMaintenance({}), { rows: [], md: [] });
+  const m = buildMaintenance({
+    triage: { report: 'results.json', passRate: 50, counts: { total: 4, passed: 2, failed: 2, flaky: 0, skipped: 0 }, groups: [{ id: 1, kind: 'locator / UI change', tests: [{}, {}], modules: ['orders'], confidence: 'High', priority: 'P2', status: 'confirmed (re-run)', error: 'e', where: 'pages/A.ts:1' }] },
+    rerun: { group: 1, times: 3, summary: { reproducible: 2, flaky: 0, notReproduced: 0, environment: 0, inconclusive: 0 }, rows: [{ title: 't1', original: 'locator / UI change', status: 'Reproducible failure', note: 'failed 3/3' }] },
+    impact: { rows: [{ file: 'pages/A.ts', specs: ['a.spec.ts'], modules: ['orders'], risk: 'Low', shared: false }] },
+    preflight: { rows: [{ check: 'Base URL', result: 'missing' }] },
+  }, ['docs/reports/qa-fix-group-1-preview.md']);
+  assert.equal(m.rows.length, 4);
+  const md = m.md.join('\n');
+  assert.match(md, /## Failure groups \(prioritised\)/);
+  assert.match(md, /confirmed \(re-run\)/);
+  assert.match(md, /## Verification \(before → after re-run\)/);
+  assert.match(md, /## Regression impact/);
+  assert.match(md, /qa-fix-group-1-preview\.md/);
+});
+
+test('triage keeps the page snapshot and screenshot paths for test-fixer', async () => {
+  const { fromPlaywrightJson, triage } = await import('./run-qa-triage.mjs');
+  const data = { suites: [{ title: 'a.spec.ts', file: 'orders/a.spec.ts', specs: [{ title: 'saves', file: 'orders/a.spec.ts', tests: [{ status: 'unexpected', results: [{ status: 'failed', error: { message: "locator.click: Timeout 30000ms exceeded. waiting for getByRole('button', { name: 'Save' })" }, attachments: [{ name: 'screenshot', path: 'test-results/a/test-failed-1.png' }, { name: 'error-context', path: 'test-results/a/error-context.md' }, { name: 'trace', path: 'test-results/a/trace.zip' }] }] }] }] }] };
+  const t = triage(fromPlaywrightJson(data)).groups[0].tests[0];
+  assert.equal(t.context, 'test-results/a/error-context.md');
+  assert.equal(t.screenshot, 'test-results/a/test-failed-1.png');
+  assert.equal(t.trace, 'test-results/a/trace.zip');
+});
+
+test('guardrail: code review flags removed or changed assertions in tests', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'review-assert-'));
+  initRepo(cwd, 'feature/ATS-33-assert');
+  fs.mkdirSync(path.join(cwd, 'tests'), { recursive: true });
+  const spec = path.join(cwd, 'tests', 'orders.spec.ts');
+  fs.writeFileSync(spec, ["import { test, expect } from '@playwright/test';", "test('saves', async ({ page }) => {", "  await expect(page.getByText('Saved')).toBeVisible();", '  await expect(page.getByRole(\'row\')).toHaveCount(3);', '});', ''].join('\n'));
+  git(cwd, ['add', '.']);
+  git(cwd, ['commit', '-qm', 'spec']);
+  fs.writeFileSync(spec, ["import { test, expect } from '@playwright/test';", "test('saves', async ({ page }) => {", "  await expect(page.getByText('Draft')).toBeVisible();", '});', ''].join('\n'));
+  const scan = runNode('code-review-scan.mjs', [], cwd);
+  assert.equal(scan.status, 0, scan.stderr || scan.stdout);
+  const json = JSON.parse(fs.readFileSync(path.join(cwd, '.cursor', 'last-run', 'code-review-scan.json'), 'utf8'));
+  const hits = json.findings.filter((f) => f.rule === 'assertion-removed-or-changed');
+  assert.equal(hits.length, 2);
+  assert.ok(hits.every((h) => h.severity === 'High'));
+});
+
+test('guardrails: secrets masked, production refused, scope warning, agent deny list', async () => {
+  const { cleanError } = await import('./run-qa-triage.mjs');
+  const masked = cleanError('Error: 401 https://bob:hunter2@test.example.com/a?token=abc123 Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N password=Secret123 ghp_abcdefghijklmnop1234');
+  for (const secret of ['hunter2', 'abc123', 'eyJhbGci', 'Secret123', 'ghp_abcdefghijklmnop1234']) assert.doesNotMatch(masked, new RegExp(secret));
+
+  const { suiteBaseUrl } = await import('./run-qa-rerun.mjs');
+  const { looksLikeProd } = await import('./run-cd-tests.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prodguard-'));
+  fs.writeFileSync(path.join(dir, 'playwright.config.ts'), "export default { use: { baseURL: 'https://app.example.com' } };\n");
+  assert.equal(suiteBaseUrl(dir), 'https://app.example.com');
+  assert.equal(looksLikeProd(suiteBaseUrl(dir)), true);
+  fs.writeFileSync(path.join(dir, 'playwright.config.ts'), 'export default { use: { baseURL: process.env.PF_URL } };\n');
+  assert.equal(suiteBaseUrl(dir, { PF_URL: 'https://qa.example.com' }), 'https://qa.example.com');
+  const r = runNode('run-qa-rerun.mjs', ['--test', 'x', '--dir', dir, '--apply'], dir, { PF_URL: 'https://shop.example.com' });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /Refused: .*production/);
+
+  const { preflight } = await import('./run-qa-preflight.mjs');
+  fs.mkdirSync(path.join(dir, 'tests'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'tests', 'a.spec.ts'), '\n');
+  const pre = await preflight({ root: dir, dir, url: 'https://shop.example.com' });
+  assert.match(pre.rows.find((x) => x.check === 'Base URL').note, /looks like production — refused, not contacted/);
+
+  const { planPaths, scopeCheck } = await import('./run-check.mjs');
+  const plan = planPaths('| `src/api/save.ts` | edit |\n| `src/ui/Form.tsx:12` | edit |');
+  assert.deepEqual(scopeCheck(['src/api/save.ts', 'src/util/x.ts', 'tests/a.spec.ts'], plan, false).files, ['src/util/x.ts']);
+  assert.equal(scopeCheck(['src/api/save.ts', 'tests/a.spec.ts'], plan, false).ok, true);
+  assert.equal(scopeCheck(['src/x.ts', 'tests/a.spec.ts'], null, true).why, 'test-only task changed product code');
+  assert.equal(scopeCheck(['src/x.ts'], null, false), null);
+
+  const settings = JSON.parse(fs.readFileSync(path.join(scriptsDir, '..', '..', '.claude', 'settings.json'), 'utf8'));
+  for (const rule of ['Bash(git push:*)', 'Bash(rm -rf:*)', 'Bash(npm install:*)', 'Bash(curl:*)', 'Read(./.env)', 'Read(~/.ai-kit/**)']) assert.ok(settings.permissions.deny.includes(rule), rule);
+  assert.ok(settings.hooks.UserPromptSubmit, 'hooks kept');
 });

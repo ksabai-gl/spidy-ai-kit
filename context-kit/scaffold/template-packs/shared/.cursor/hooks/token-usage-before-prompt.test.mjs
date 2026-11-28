@@ -400,3 +400,20 @@ test('interactive setup is printed for the terminal, never run in the hook', asy
   assert.match(message, /terminal/);
   assert.equal(nextCurrent(null, decision, '/setup integrations yes').retry_prompt, null);
 });
+
+test('/qa triage and /qa impact are scripts; /qa fix goes to the agent', () => {
+  assert.deepEqual(classifyPrompt('/qa triage').scriptArgs, ['.cursor/scripts/run-qa-triage.mjs']);
+  assert.deepEqual(classifyPrompt('/qa triage reports/run.csv').scriptArgs, ['.cursor/scripts/run-qa-triage.mjs', 'reports/run.csv']);
+  assert.deepEqual(classifyPrompt('/qa impact pages/A.ts').scriptArgs, ['.cursor/scripts/run-qa-impact.mjs', 'pages/A.ts']);
+  assert.deepEqual(classifyPrompt('triage the failures').scriptArgs, ['.cursor/scripts/run-qa-triage.mjs']);
+  assert.equal(classifyPrompt('/qa fix group 1').continue, true);
+  assert.equal(classifyPrompt('/qa ATS-1 ui from-recording').continue, true);
+});
+
+test('/qa rerun previews then runs; /qa preflight runs at once', () => {
+  assert.deepEqual(classifyPrompt('/qa rerun group 2').scriptArgs, ['.cursor/scripts/run-qa-rerun.mjs', '--group', '2']);
+  assert.deepEqual(classifyPrompt('/qa rerun group 2 yes').scriptArgs, ['.cursor/scripts/run-qa-rerun.mjs', '--group', '2', '--apply']);
+  assert.deepEqual(classifyPrompt('/qa rerun Saves order yes').scriptArgs, ['.cursor/scripts/run-qa-rerun.mjs', '--test', 'Saves order', '--apply']);
+  assert.deepEqual(classifyPrompt('/qa preflight').scriptArgs, ['.cursor/scripts/run-qa-preflight.mjs']);
+  assert.deepEqual(classifyPrompt('check prerequisites').scriptArgs, ['.cursor/scripts/run-qa-preflight.mjs']);
+});
