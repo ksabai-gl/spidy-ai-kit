@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { executeTask, planChecks, taskApplies, usesTypeScript } from './detect-checks.mjs';
-import { defaultBase, runMeta } from './run-meta.mjs';
+import { defaultBase, gitRef, runMeta } from './run-meta.mjs';
 
 function parseArgs(argv) {
   const opts = { base: null, skipAudit: false, json: false, help: false, timeoutMs: 600_000 };
@@ -77,7 +77,7 @@ function detectBase(explicit) {
 
 function changedFiles(base) {
   const parts = [
-    git(['diff', '--name-only', `${base}...HEAD`]),
+    git(['diff', '--name-only', `${gitRef(base)}...HEAD`]),
     git(['diff', '--name-only', '@{u}...HEAD']),
     // Working tree: staged + unstaged (ticket work often uncommitted)
     git(['diff', '--name-only', '--cached']),

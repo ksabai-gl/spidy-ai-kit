@@ -75,9 +75,12 @@ function main() {
     }
     return cache.get(f);
   };
-  const rev = buildReverseGraph(all, read, readAliases(root));
-  const pwFiles = scope.filter((f) => usesPlaywright(f, read));
-  const rows = locatorHealth(pwFiles, read, rev);
+  const aliases = readAliases(root);
+  const rev = buildReverseGraph(all, read, aliases);
+  // Same aliases for the Playwright check, so files reached only through `@tests/…` imports count too.
+  const isPw = (f) => usesPlaywright(f, read, 2, new Set(), aliases);
+  const pwFiles = scope.filter(isPw);
+  const rows = locatorHealth(pwFiles, read, rev, isPw);
   fs.mkdirSync(path.join(root, '.cursor', 'last-run'), { recursive: true });
   fs.writeFileSync(path.join(root, '.cursor', 'last-run', 'qa-locators.json'), `${JSON.stringify({ at: new Date().toISOString(), rows }, null, 2)}\n`);
   console.log(formatLocators(rows, pwFiles.length));

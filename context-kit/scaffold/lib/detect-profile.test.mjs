@@ -136,6 +136,15 @@ test('a test-automation repo is qa-automation: from package.json, or from a runn
     assert.deepEqual([b.templatePack, b.manifestFile], ['qa-automation', 'none']);
     assert.ok(b.confirm.some((c) => /No package\.json/.test(c)));
     assert.notEqual(enrichProfileWithPack(detectProfile(app)).templatePack, 'qa-automation', 'an app with Playwright is not a test repo');
+    const sub = tempRepo({ 'package.json': JSON.stringify({ devDependencies: { '@playwright/test': '1.48.0' } }), 'ui-tests/playwright.config.ts': 'export default {};\n' });
+    const cy = tempRepo({ 'package.json': JSON.stringify({ devDependencies: { cypress: '13.0.0' } }), 'cypress.config.js': 'module.exports = {};\n', 'cypress/e2e/a.cy.js': '' });
+    try {
+      assert.equal(enrichProfileWithPack(detectProfile(sub)).templatePack, 'qa-automation', 'suite one folder down');
+      assert.deepEqual([enrichProfileWithPack(detectProfile(cy)).templatePack, detectProfile(cy).testing.e2e], ['qa-automation', 'cypress']);
+    } finally {
+      remove(sub);
+      remove(cy);
+    }
     assert.ok(fs.existsSync(path.join(packsRoot, 'qa-automation', 'AGENTS.md')));
   } finally {
     remove(qa);
@@ -164,5 +173,26 @@ test('the kit keeps a repo\'s own AGENTS.md and loads its rules from docs/ai-kit
     assert.equal(fs.existsSync(path.join(own, '.cursor', 'rules', 'components.mdc')), false, 'no UI app rules in a test repo');
   } finally {
     remove(own);
+  }
+});
+
+test('a Node package that ships code is not taken as a test-only repo; the installer asks', async () => {
+  const { enrichProfileWithPack, stripJsComments } = await import('./detect-profile.mjs');
+  const lib = tempRepo({
+    'package.json': JSON.stringify({ main: 'dist/index.js', scripts: { build: 'tsc' }, devDependencies: { '@playwright/test': '1.48.0' } }),
+    'playwright.config.ts': "export default { testMatch: '**/*.spec.ts', testDir: './tests' };\n",
+    'tests/a.spec.ts': '',
+    'src/index.ts': '',
+  });
+  try {
+    const p = enrichProfileWithPack(detectProfile(lib));
+    assert.notEqual(p.templatePack, 'qa-automation');
+    assert.equal(p.testing.testDir, 'tests', 'a quoted glob before testDir is not a comment');
+    const d = stackDecision(p);
+    assert.equal(d.confident, false);
+    assert.ok(d.choices.some((c) => c.pack === 'qa-automation'), 'QA automation is still offered');
+    assert.equal(stripJsComments("a('**/x') // c"), "a('**/x') ");
+  } finally {
+    remove(lib);
   }
 });

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { gitOut } from './git-host.mjs';
 import { maskSecrets } from './run-qa-triage.mjs';
-import { isTestCaseKey, ticketKey } from './run-meta.mjs';
+import { gitRef, isTestCaseKey, ticketKey } from './run-meta.mjs';
 
 const TEST = /(^|\/)(tests?|__tests__|e2e|specs?|ui-tests|playwright|cypress)\/|\.(spec|test)\.[cm]?[jt]sx?$|_test\.(go|py)$|(^|\/)test_[^/]*\.py$|Tests?\.(java|cs)$/i;
 
@@ -74,7 +74,7 @@ export function checksSummary(root, { branch = null, changed = [] } = {}) {
 
 /** Everything the PR will contain: branch commits since the base, plus pending (staged, unstaged, new) files. */
 export function prFiles(base) {
-  const mb = gitOut(['merge-base', 'HEAD', base]);
+  const mb = gitOut(['merge-base', 'HEAD', gitRef(base)]);
   const lines = (args) => gitOut(args).split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
   return [...new Set([
     ...(mb ? lines(['diff', '--name-only', mb]) : lines(['diff', '--name-only', 'HEAD'])),

@@ -1363,3 +1363,58 @@ test('a long affected list runs folders so the command fits every shell', async 
   assert.ok(many.every((t) => short.some((d) => t === d || t.startsWith(`${d}/`))), 'every selected spec is still covered');
   assert.deepEqual(shortList(['a/b.spec.ts']), ['a/b.spec.ts'], 'short lists stay as files');
 });
+
+test('review round 2: production guard, comments in strings, locator aliases, remote-only base, runner batching', async () => {
+  const { prodCheck, stripComments } = await import('./run-qa-rerun.mjs');
+  const none = { urls: [], unresolved: [], found: false };
+  const sandbox = { name: 'ENVIRONMENT', value: 'sandbox', script: '--env' };
+  // 1. every production variable counts, not only the first
+  assert.equal(prodCheck(none, null, sandbox, { ENVIRONMENT: 'prod', TEST_ENV: 'prod' }).ok, false);
+  assert.equal(prodCheck(none, null, sandbox, { ENVIRONMENT: 'prod' }).ok, true, 'the overridden one alone is fine');
+  // 2. a stated test URL keeps the chosen environment for the run
+  assert.deepEqual(prodCheck(none, 'https://qa.example.com', sandbox, { ENVIRONMENT: 'prod' }).env, { ENVIRONMENT: 'sandbox' });
+  // 3. an environment name never approves a baseURL that cannot be read
+  assert.equal(prodCheck({ urls: [], unresolved: ['baseURL: getAdminUrl()'], found: true }, null, sandbox, {}).ok, false);
+  assert.equal(prodCheck(none, null, sandbox, {}).ok, true, 'no baseURL at all: the environment name decides');
+  // 9. comment stripping keeps quoted globs and URLs
+  const cfg = stripComments("export default { testMatch: '**/*.spec.ts', use: { baseURL: 'https://qa.example.com' }, testIgnore: '**/generated/**' }; // done\n/* a\nb */ x");
+  assert.match(cfg, /baseURL: 'https:\/\/qa\.example\.com'/);
+  assert.doesNotMatch(cfg, /done/);
+  assert.equal(cfg.split('\n').length, 3, 'line breaks kept');
+
+  // 4 + 5. run-tests: Cypress needs a stated URL; the approved environment is returned for the run
+  const { uiSuiteGuard } = await import('./run-tests.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guard2-'));
+  assert.equal((await uiSuiteGuard(dir, 'cypress run', null, {})).ok, false);
+  assert.equal((await uiSuiteGuard(dir, 'cypress run', 'https://qa.example.com', {})).ok, true);
+  assert.equal((await uiSuiteGuard(dir, 'cypress run', 'https://qa.example.com', { TEST_ENV: 'prod' })).ok, false);
+  fs.writeFileSync(path.join(dir, 'playwright.config.ts'), 'export default { use: {} };\n');
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ scripts: { test: 'playwright test', 'test:stage': 'cross-env ENVIRONMENT=stage playwright test' } }));
+  assert.deepEqual((await uiSuiteGuard(dir, 'playwright test', null, {})).env, { ENVIRONMENT: 'stage' }, 'borrowed value is passed to the run');
+  assert.deepEqual((await uiSuiteGuard(dir, 'cross-env ENVIRONMENT=sandbox playwright test', null, {})).env, { ENVIRONMENT: 'sandbox' }, 'the script\'s own value wins');
+
+  // 7. /qa locators sees files reached only through an alias
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'loc-alias-'));
+  fs.writeFileSync(path.join(repo, 'tsconfig.json'), '{ "compilerOptions": { "paths": { "@fx/*": ["./fixtures/*"] } } }');
+  fs.mkdirSync(path.join(repo, 'fixtures'));
+  fs.mkdirSync(path.join(repo, 'pages'));
+  fs.writeFileSync(path.join(repo, 'fixtures', 'base.ts'), "import { test } from '@playwright/test';\nexport { test };");
+  fs.writeFileSync(path.join(repo, 'pages', 'A.ts'), "import { test } from '@fx/base';\nexport const a = (p) => p.locator('//div[2]/a');");
+  const loc = runNode('run-qa-locators.mjs', [], repo);
+  assert.equal(loc.status, 0, loc.stderr);
+  assert.match(loc.stdout, /pages\/A\.ts/);
+
+  // 8. only origin/<base> exists: comparisons use it
+  const { gitRef } = await import('./run-meta.mjs');
+  const g = fs.mkdtempSync(path.join(os.tmpdir(), 'gitref-'));
+  initRepo(g, 'feature/x');
+  git(g, ['update-ref', 'refs/remotes/origin/develop', 'HEAD']);
+  assert.equal(gitRef('develop', g), 'origin/develop');
+  assert.equal(gitRef('master', g), 'master');
+
+  // 10. folders only for runners that take paths
+  const { commandFor, shortList } = await import('./select-affected-tests.mjs');
+  const many = Array.from({ length: 300 }, (_, i) => `src/test/java/com/acme/area${i % 3}/SomeLongServiceNameTest${i}.java`);
+  assert.ok(commandFor('maven', many, false)[1].includes('SomeLongServiceNameTest0'), 'Maven keeps class names');
+  assert.notDeepEqual(shortList(many), many, 'shortList itself compacts');
+});

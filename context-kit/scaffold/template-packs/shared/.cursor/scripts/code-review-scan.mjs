@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { redactSnippet } from './code-review-redact.mjs';
 import { countBySeverity, mergeAdvice, scoreFromCounts } from './code-review-score.mjs';
-import { defaultBase, runMeta } from './run-meta.mjs';
+import { defaultBase, gitRef, runMeta } from './run-meta.mjs';
 import { readAliases } from './run-qa-impact.mjs';
 
 const SECRET_LINE = /(?:password|passwd|secret|api[_-]?key|private[_-]?key|access[_-]?token)\s*[:=]\s*(['"`])(?:(?!\1).){8,}\1/i;
@@ -92,12 +92,12 @@ function gitText(args) {
 let DIFF_BASE = 'HEAD';
 
 export function diffBaseFor(base) {
-  return gitText(['merge-base', 'HEAD', base]) || 'HEAD';
+  return gitText(['merge-base', 'HEAD', gitRef(base)]) || 'HEAD';
 }
 
 function changedFiles(base) {
   const chunks = [
-    gitText(['diff', '--name-only', `${base}...HEAD`]),
+    gitText(['diff', '--name-only', `${gitRef(base)}...HEAD`]),
     gitText(['diff', '--name-only', '--cached']),
     gitText(['diff', '--name-only']),
     gitText(['ls-files', '--others', '--exclude-standard']),

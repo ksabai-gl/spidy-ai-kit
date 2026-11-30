@@ -120,12 +120,45 @@ const TEST_CONFIGS = {
   selenium: /^wdio\.conf\.[cm]?[jt]s$/,
 };
 
-/** The runner whose config sits at the root (playwright, cypress, selenium), or null. */
+/** The runner whose config sits at the root or one folder down (e.g. `ui-tests/`), or null. */
 export function rootTestConfig(root) {
-  let names = [];
-  try { names = fs.readdirSync(root); } catch { return null; }
-  for (const [tool, re] of Object.entries(TEST_CONFIGS)) if (names.some((n) => re.test(n))) return tool;
+  const find = (dir) => {
+    let names = [];
+    try { names = fs.readdirSync(dir); } catch { return null; }
+    for (const [tool, re] of Object.entries(TEST_CONFIGS)) if (names.some((n) => re.test(n))) return tool;
+    return null;
+  };
+  const here = find(root);
+  if (here) return here;
+  let dirs = [];
+  try { dirs = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.') && !['node_modules', 'dist', 'build', 'src'].includes(d.name)); } catch { return null; }
+  for (const d of dirs) {
+    const tool = find(path.join(root, d.name));
+    if (tool) return tool;
+  }
   return null;
+}
+
+/** JS / TS source without comments; text inside quotes (globs, URLs) is kept. */
+export function stripJsComments(src) {
+  const s = String(src || '');
+  let out = '';
+  let quote = null;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quote) {
+      out += c;
+      if (c === '\\') { out += s[++i] || ''; continue; }
+      if (c === quote) quote = null;
+    } else if (c === "'" || c === '"' || c === '`') { quote = c; out += c; }
+    else if (c === '/' && s[i + 1] === '/') { while (i < s.length && s[i] !== '\n') i++; if (i < s.length) out += '\n'; }
+    else if (c === '/' && s[i + 1] === '*') {
+      i += 2;
+      while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) { if (s[i] === '\n') out += '\n'; i++; }
+      i++;
+    } else out += c;
+  }
+  return out;
 }
 
 /** `testDir` from a root playwright.config (comments ignored), e.g. `tests`. */
@@ -134,7 +167,7 @@ export function playwrightTestDir(root) {
   try { names = fs.readdirSync(root); } catch { return null; }
   const cfg = names.find((n) => TEST_CONFIGS.playwright.test(n));
   if (!cfg) return null;
-  const text = (readText(path.join(root, cfg)) || '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const text = stripJsComments(readText(path.join(root, cfg)) || '');
   const m = text.match(/\btestDir\s*:\s*(['"`])([^'"`]+)\1/);
   return m ? m[2].replace(/^\.\//, '').replace(/\/$/, '') : null;
 }
@@ -762,7 +795,8 @@ export function detectProfile(repoPath, options = {}) {
       `No supported build manifest at ${root}. Looked for package.json (Node), pom.xml (Maven), ` +
       `build.gradle / settings.gradle / gradlew (Gradle), go.mod, *.csproj/*.sln, ` +
       `databricks.yml / requirements.txt / setup.py / pyproject.toml / manage.py (Python), composer.json, ` +
-      `or Makefile + Docker (static admin). Force static: --profile static-make-docker`,
+      `or Makefile + Docker (static admin). Force static: --profile static-make-docker. ` +
+      `A new test-automation repo: add playwright.config.ts (or cypress / wdio config), or run \`npm init playwright@latest\` first.`,
     );
   }
 
@@ -953,7 +987,11 @@ function detectNodeProfile(root, common, { noManifest = false } = {}) {
   // A test-automation repo: a UI test runner (config or dependency) and nothing that builds an app.
   const hasAppFramework = hasReact || hasRouter || hasServerFramework || hasStorybook
     || ['vue', '@angular/core', 'svelte', 'next', 'nuxt', 'vite', 'webpack'].some((d) => deps[d]);
-  const isQaAutomation = e2eTest !== 'none' && !hasAppFramework && !hasBrowserEntry && !pkg.bin
+  // A package that ships code (entry points, a build) is a product with tests, not a test-only repo:
+  // it stays "unknown" so the installer asks, and QA automation is one of the choices.
+  const shipsCode = Boolean(pkg.main || pkg.module || pkg.exports || pkg.types || pkg.typings || pkg.publishConfig)
+    || Boolean(pkg.scripts && (pkg.scripts.build || pkg.scripts.prepublishOnly));
+  const isQaAutomation = e2eTest !== 'none' && !hasAppFramework && !hasBrowserEntry && !pkg.bin && !shipsCode
     && (configTool || ['tests', 'test', 'e2e', 'specs'].some((d) => dirExists(root, d)));
 
   let repoType = 'unknown';

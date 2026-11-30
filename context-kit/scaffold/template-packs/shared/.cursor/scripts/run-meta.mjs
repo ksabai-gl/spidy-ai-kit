@@ -52,3 +52,14 @@ export function defaultBase(cwd = process.cwd()) {
   }
   return 'master';
 }
+
+/**
+ * A git ref for comparisons: the branch itself when it exists locally, else `origin/<branch>` (a fresh clone
+ * often has only the remote-tracking one). Bare names stay for PR APIs; use this for diff / merge-base.
+ */
+export function gitRef(base, cwd = process.cwd()) {
+  const ok = (ref) => spawnSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd, encoding: 'utf8' }).status === 0;
+  if (!base || ok(base)) return base;
+  if (!String(base).startsWith('origin/') && ok(`origin/${base}`)) return `origin/${base}`;
+  return base;
+}

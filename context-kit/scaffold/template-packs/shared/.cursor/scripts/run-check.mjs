@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defaultBase, ticketKey } from './run-meta.mjs';
+import { defaultBase, gitRef, ticketKey } from './run-meta.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -101,7 +101,7 @@ function readScope(base) {
   const plan = fs.existsSync(planFile) ? planPaths(fs.readFileSync(planFile, 'utf8')) : null;
   const testOnly = !plan && fs.existsSync(scopeFile);
   if (!plan && !testOnly) return null;
-  const mb = gitLines(['merge-base', 'HEAD', base || defaultBase()])[0];
+  const mb = gitLines(['merge-base', 'HEAD', gitRef(base || defaultBase())])[0];
   const changed = [...new Set([
     ...(mb ? gitLines(['diff', '--name-only', `${mb}...HEAD`]) : []),
     ...gitLines(['diff', '--name-only']),

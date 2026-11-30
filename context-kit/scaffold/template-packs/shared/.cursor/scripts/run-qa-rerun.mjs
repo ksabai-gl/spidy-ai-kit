@@ -97,11 +97,25 @@ export function suiteTargets(suiteDir, env = process.env) {
 
 /** Config text without comments, so a commented-out `// baseURL: …` is not read as the real one. */
 export function stripComments(text) {
-  return String(text || '')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .split('\n')
-    .map((l) => l.replace(/(^|[^:'"`\\])\/\/.*$/, '$1'))
-    .join('\n');
+  // String-aware: `'**/*.spec.ts'` and `'https://…'` stay; line breaks inside block comments are kept.
+  const s = String(text || '');
+  let out = '';
+  let quote = null;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quote) {
+      out += c;
+      if (c === '\\') { out += s[++i] || ''; continue; }
+      if (c === quote) quote = null;
+    } else if (c === "'" || c === '"' || c === '`') { quote = c; out += c; }
+    else if (c === '/' && s[i + 1] === '/') { while (i < s.length && s[i] !== '\n') i++; if (i < s.length) out += '\n'; }
+    else if (c === '/' && s[i + 1] === '*') {
+      i += 2;
+      while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) { if (s[i] === '\n') out += '\n'; i++; }
+      i++;
+    } else out += c;
+  }
+  return out;
 }
 
 /** Variables suites commonly use to pick the environment, and environment names that mean production. */
@@ -147,19 +161,23 @@ export function suiteBaseUrl(suiteDir, env = process.env) {
  * the suite will hit; it must not look like production either.
  */
 export function prodCheck(targets, declared, envSel = null, env = process.env) {
-  const prodVar = Object.keys(env).find((k) => ENV_VARS.test(k) && PROD_ENV.test(String(env[k])));
-  if (prodVar && !(envSel && envSel.name === prodVar && !PROD_ENV.test(envSel.value))) return { ok: false, why: `${prodVar}=${env[prodVar]} selects production` };
+  // Every production value in the shell counts, except the one variable this run overrides with a test value.
+  const overridden = (k) => envSel && envSel.name === k && !PROD_ENV.test(String(envSel.value));
+  const prodVar = Object.keys(env).find((k) => ENV_VARS.test(k) && PROD_ENV.test(String(env[k])) && !overridden(k));
+  if (prodVar) return { ok: false, why: `${prodVar}=${env[prodVar]} selects production` };
   if (envSel && PROD_ENV.test(String(envSel.value))) return { ok: false, why: `environment "${envSel.value}" is production` };
   if (envSel && !envSel.name) return { ok: false, why: `--env ${envSel.value} given, but no package.json test script shows which variable picks the environment` };
   const prod = targets.urls.filter((u) => looksLikeProd(u));
   if (prod.length) return { ok: false, why: `the suite's base URL looks like production (${prod.map((u) => { try { return new URL(u).origin; } catch { return u; } }).join(', ')})` };
+  const selected = envSel && envSel.name ? { env: { [envSel.name]: envSel.value }, note: `${envSel.name}=${envSel.value} (from ${envSel.script})` } : {};
   if (declared) {
     if (!/^https?:\/\//i.test(declared) || looksLikeProd(declared)) return { ok: false, why: `--target ${declared} is not a test-environment URL` };
-    return { ok: true };
+    return { ok: true, ...selected };
   }
-  // The suite picks its site from an environment name (as its own test script does), not from baseURL.
-  if (envSel && envSel.name) return { ok: true, env: { [envSel.name]: envSel.value }, note: `${envSel.name}=${envSel.value} (from ${envSel.script})` };
+  // A configured baseURL that cannot be read is never approved by an environment name.
   if (targets.unresolved.length) return { ok: false, why: `the base URL cannot be verified (${targets.unresolved.join('; ')})` };
+  // No baseURL in the config: the suite picks its site from an environment name, as its own test script does.
+  if (envSel && envSel.name) return { ok: true, ...selected };
   if (!targets.found) return { ok: false, why: 'the config has no baseURL, so the URLs the tests use cannot be verified' };
   return { ok: true };
 }

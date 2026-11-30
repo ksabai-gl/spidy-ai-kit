@@ -77,15 +77,32 @@ export function suiteScript(scripts) {
   return ['test:e2e', 'e2e'].find(ok) || Object.keys(scripts).find(ok) || null;
 }
 
-/** A UI suite must run against a test environment, the same rule as /qa rerun. Returns null when fine. */
-export async function uiSuiteRefusal(root, command, envUrl) {
-  if (!UI_SUITE.test(String(command))) return null;
-  if (PROD_ASSIGN.test(String(command))) return 'the script selects production';
+const ENV_ASSIGN = /\b(ENV|ENVIRONMENT|TEST_ENV|TARGET_ENV|APP_ENV|STAGE|TEST_ENVIRONMENT)=([\w.-]+)/i;
+
+/**
+ * A UI suite runs against a test environment only (same rule as /qa rerun). Checks the script that will run:
+ * its own `ENVIRONMENT=…` wins, else the repo's test-script value, which is then passed to the run.
+ * Cypress / WebdriverIO configs are not read, so those need a stated test URL (--env).
+ * Returns { ok, why } or { ok, env } — `env` must reach the child process.
+ */
+export async function uiSuiteGuard(root, command, envUrl, env = process.env) {
+  if (!UI_SUITE.test(String(command))) return { ok: true };
+  if (PROD_ASSIGN.test(String(command))) return { ok: false, why: 'the script selects production' };
   const { findSuiteDir, suiteTargets, envSelection, prodCheck } = await import('./run-qa-rerun.mjs');
-  const suite = findSuiteDir(root);
-  if (!suite) return null;
-  const guard = prodCheck(suiteTargets(suite), envUrl, envUrl ? null : envSelection(root, null));
-  return guard.ok ? null : guard.why;
+  const m = String(command).match(ENV_ASSIGN);
+  const own = m ? { name: m[1], value: m[2], script: 'this script' } : null;
+  const suite = /playwright\s+test/.test(String(command)) ? findSuiteDir(root) : null;
+  if (!suite) {
+    if (!envUrl) return { ok: false, why: 'this suite\'s target cannot be verified (no Playwright config read)' };
+    return prodCheck({ urls: [], unresolved: [], found: true }, envUrl, own, env);
+  }
+  return prodCheck(suiteTargets(suite, env), envUrl, own || (envUrl ? null : envSelection(root, null, env)), env);
+}
+
+/** Kept for callers that only need the reason: null when the run may go ahead. */
+export async function uiSuiteRefusal(root, command, envUrl, env = process.env) {
+  const g = await uiSuiteGuard(root, command, envUrl, env);
+  return g.ok ? null : g.why;
 }
 
 async function main() {
@@ -111,8 +128,9 @@ async function main() {
     process.exit(1);
   }
 
-  const refused = await uiSuiteRefusal(root, pkg.scripts[opts.script], opts.env);
-  if (refused) {
+  const guard = await uiSuiteGuard(root, pkg.scripts[opts.script], opts.env);
+  if (!guard.ok) {
+    const refused = guard.why;
     console.log(`# Tests\n\nRefused: ${refused}. UI suites run against a test environment only. Pass one with \`--env <test-url>\`, or name it: \`/qa rerun … env=<name>\`.\n`);
     process.exit(1);
   }
@@ -139,6 +157,7 @@ async function main() {
     maxBuffer: 8 * 1024 * 1024,
     env: {
       ...process.env,
+      ...(guard.env || {}),
       ...(opts.ci || opts.env ? { CI: 'true' } : {}),
       ...(opts.env ? { BASE_URL: opts.env, API_BASE_URL: opts.env, TEST_BASE_URL: opts.env, PLAYWRIGHT_BASE_URL: opts.env } : {}),
     },

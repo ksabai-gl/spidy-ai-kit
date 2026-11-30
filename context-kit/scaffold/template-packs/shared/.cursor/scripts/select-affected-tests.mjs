@@ -16,7 +16,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defaultBase, runMeta } from './run-meta.mjs';
+import { defaultBase, gitRef, runMeta } from './run-meta.mjs';
 
 const TEST_FILE = /(\.|_)(test|spec)\.[cm]?[jt]sx?$|(^|\/)test_[^/]+\.py$|_test\.(py|go)$|(Test|Tests|IT)\.(java|kt|cs)$|\.(cy|e2e)\.[jt]sx?$/;
 const API_HINT = /(^|\/)(api|apis|subsystem|contract|contracts|integration-tests?|rest)(\/|[._-])/i;
@@ -56,7 +56,7 @@ export function changedFiles(base) {
     ...git(['diff', '--name-only', '--cached']),
     ...git(['diff', '--name-only']),
     ...git(['ls-files', '--others', '--exclude-standard']),
-    ...git(['diff', '--name-only', `${base}...HEAD`]),
+    ...git(['diff', '--name-only', `${gitRef(base)}...HEAD`]),
   ]);
   return [...all].filter((f) => !SKIP_DIR.test(`${f}`) && !KIT_FILE.test(f));
 }
@@ -228,7 +228,9 @@ async function main() {
     persist({ ts: new Date().toISOString(), selected: [], uncovered, code: 0, ran: false });
     process.exit(0);
   }
-  const cmd = commandFor(runner, shortList(selected), opts.full);
+  // Folders work only for runners that take paths (Playwright / Jest / Vitest, pytest); others need files or classes.
+  const compact = runner === 'node' || runner === 'python' ? shortList(selected) : selected;
+  const cmd = commandFor(runner, compact, opts.full);
   if (!cmd) {
     console.log('No known test runner at the repo root. Run the selected tests with the repo\'s own command.');
     process.exit(1);

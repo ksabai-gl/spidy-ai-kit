@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defaultBase, ticketKey as branchTicket } from './run-meta.mjs';
+import { defaultBase, gitRef, ticketKey as branchTicket } from './run-meta.mjs';
 
 function parseArgs(argv) {
   const opts = { base: null, pdf: false, markdownOnly: false };
@@ -39,7 +39,7 @@ function gitText(args) {
 
 function changedFiles(base) {
   const chunks = [
-    gitText(['diff', '--name-only', `${base}...HEAD`]),
+    gitText(['diff', '--name-only', `${gitRef(base)}...HEAD`]),
     gitText(['diff', '--name-only', '--cached']),
     gitText(['diff', '--name-only']),
     gitText(['ls-files', '--others', '--exclude-standard']),
