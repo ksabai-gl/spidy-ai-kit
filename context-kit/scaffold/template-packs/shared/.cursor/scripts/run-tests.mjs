@@ -13,6 +13,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { runMeta } from './run-meta.mjs';
 
 function parseArgs(argv) {
   const opts = { files: [], script: 'test', help: false, timeoutMs: 600_000, env: null, ci: false };
@@ -59,7 +60,7 @@ function persistLastRun(entry) {
   try {
     const dir = path.join(process.cwd(), '.cursor', 'last-run');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, `${entry.check}.json`), JSON.stringify(entry, null, 2));
+    fs.writeFileSync(path.join(dir, `${entry.check}.json`), JSON.stringify({ ...entry, ...runMeta() }, null, 2));
   } catch {
     // never fail the real run because logging failed
   }

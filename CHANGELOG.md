@@ -5,6 +5,19 @@ All notable changes to this kit are recorded here. Versions track the scaffold t
 
 ## [Unreleased]
 
+### Fixed
+
+- `/code-review` compares with where the branch started, so committed changes are checked too (assertions, locators); Playwright files are found through fixture and page-object imports.
+- `/qa rerun` fails closed: every `baseURL` in the config is checked (literal, env, `||` / `??` fallback); production, unset or unreadable values refuse the run unless a test URL is given (`--target`). Re-runs use the full spec path, the title and the project, and only count results for that exact test. `/qa preflight` uses the same check.
+- `/qa impact` includes committed branch changes (`--base`, `prBase`, master); a changed Playwright config or global setup lists every spec in its suite.
+- `/qa history`: a test missing from a run is absent, not an assumed pass (triage now records passes, keyed by project + file + title).
+- `/qa triage`: picks the newest report across all known locations; CSV uses one delimiter detected from the header. The QA report shows failed triage runs as "fail".
+- `/qa coverage`: reads IDs from Playwright `tag` options; a case with an ID is matched only by ID.
+- `/qa locators` uses the same Playwright-file detection as `/code-review`.
+- `/ship`: the bare preview also shows the PR title and description; an already open PR is reported, never changed. PR description marks results from another branch or older than the changed files as "stale".
+- `/ship comments`: all pages of comments are read (GitHub and Bitbucket); GitHub resolved threads come from the API, with a note when they cannot be read.
+- `GITHUB_API_URL` is normalised like the host setting (GitHub Enterprise `/api/v3`). Last-run results record the branch and time.
+
 ## [2.0.0] — 2026-11-28
 
 Agent mode, QA and CD testing, and Claude / Copilot hooks that run scripts before the model. Repos pick this up with `/sync-context` or `/sync-context-all`; `AGENTS.md` is never overwritten.

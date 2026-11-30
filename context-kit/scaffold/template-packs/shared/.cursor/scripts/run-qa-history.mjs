@@ -21,19 +21,27 @@ export function readHistory(root = process.cwd()) {
   }
 }
 
-/** A test is "seen" in a run when the run had tests; absent from failed/flaky there = passed. */
+/**
+ * Per test and run: F failed, ~ flaky, P passed (only when the report listed it as passed), - absent
+ * (not in that run, skipped, or an older history line without passes). Flips and "always failing" count
+ * only the runs where the test was actually seen.
+ */
 export function analyse(runs) {
-  const tests = new Map();
+  const keys = new Set();
+  for (const r of runs) for (const k of [...(r.failed || []), ...(r.flaky || [])]) keys.add(k);
+  const rows = [...keys].map((key) => {
+    const timeline = runs.map((r) => {
+      if ((r.failed || []).includes(key)) return 'F';
+      if ((r.flaky || []).includes(key)) return '~';
+      if ((r.passed || []).includes(key)) return 'P';
+      return '-';
+    });
+    const seen = timeline.filter((c) => c !== '-');
+    const flips = seen.reduce((n, c, i) => n + (i && (c === 'P') !== (seen[i - 1] === 'P') ? 1 : 0), 0);
+    return { key, runsSeen: timeline, seen: seen.length, fails: seen.filter((c) => c === 'F').length, flaky: seen.filter((c) => c === '~').length, passes: seen.filter((c) => c === 'P').length, flips };
+  });
   const groups = new Map();
   runs.forEach((r, i) => {
-    const fail = new Set(r.failed || []);
-    const flaky = new Set(r.flaky || []);
-    for (const k of new Set([...fail, ...flaky])) if (!tests.has(k)) tests.set(k, { fails: 0, flaky: 0, runsSeen: [] });
-    for (const [k, t] of tests) {
-      if (fail.has(k)) t.fails += 1;
-      else if (flaky.has(k)) t.flaky += 1;
-      t.runsSeen.push(fail.has(k) ? 'F' : flaky.has(k) ? '~' : 'P');
-    }
     for (const g of r.groups || []) {
       if (!groups.has(g.key)) groups.set(g.key, { ...g, runs: 0, lastTests: 0 });
       const x = groups.get(g.key);
@@ -42,12 +50,8 @@ export function analyse(runs) {
       x.lastRun = i;
     }
   });
-  // Pad tests first seen later with leading P so every timeline has the same length.
-  for (const t of tests.values()) while (t.runsSeen.length < runs.length) t.runsSeen.unshift('P');
-  const flips = (seq) => seq.reduce((n, c, i) => n + (i && (c === 'P') !== (seq[i - 1] === 'P') ? 1 : 0), 0);
-  const rows = [...tests.entries()].map(([key, t]) => ({ key, ...t, flips: flips(t.runsSeen), passes: t.runsSeen.filter((c) => c === 'P').length }));
-  const flakyCandidates = rows.filter((t) => t.flaky + (t.fails && t.passes ? 1 : 0) > 0 && (t.flaky >= 2 || t.flips >= 2)).sort((a, b) => b.flips + b.flaky - (a.flips + a.flaky));
-  const alwaysFailing = rows.filter((t) => t.fails === runs.length && runs.length >= 2);
+  const flakyCandidates = rows.filter((t) => t.flaky >= 2 || t.flips >= 2).sort((a, b) => b.flips + b.flaky - (a.flips + a.flaky));
+  const alwaysFailing = rows.filter((t) => t.seen >= 2 && t.fails === t.seen);
   const recurring = [...groups.values()].filter((g) => g.runs >= Math.min(3, runs.length) && runs.length >= 2).sort((a, b) => b.runs - a.runs || b.lastTests - a.lastTests);
   return { flakyCandidates, alwaysFailing, recurring };
 }
@@ -64,7 +68,7 @@ export function formatHistory(runs) {
   if (first && last && first !== last) lines.push('', `Pass rate ${first.passRate}% → ${last.passRate}% (${last.passRate >= first.passRate ? '+' : ''}${Math.round((last.passRate - first.passRate) * 10) / 10} points).`);
   lines.push('', `## Flaky candidates (${a.flakyCandidates.length})`, '', 'Pass in some runs and fail in others. Investigate the cause (data, order, timing); do not add retries or skips.', '');
   if (a.flakyCandidates.length) {
-    lines.push('| Test | Timeline (P pass · F fail · ~ flaky) | Flips |', '|---|---|---|');
+    lines.push('| Test | Timeline (P pass · F fail · ~ flaky · - not in run) | Flips |', '|---|---|---|');
     for (const t of a.flakyCandidates.slice(0, 15)) lines.push(`| ${name(t.key).replace(/\|/g, '/')} | ${t.runsSeen.join(' ')} | ${t.flips} |`);
   } else lines.push('None yet.');
   lines.push('', `## Failing in every run (${a.alwaysFailing.length})`, '');

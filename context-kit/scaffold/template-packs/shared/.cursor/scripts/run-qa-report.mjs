@@ -81,7 +81,7 @@ export function buildMaintenance(last, fixPreviews = []) {
   const tri = last.triage;
   if (tri) {
     const c = tri.counts || {};
-    rows.push(['Run report (triage)', c.failed || c.flaky ? 'findings' : 'clean', `${tri.report} · ${c.total} tests · ${c.failed} failed · ${c.flaky} flaky · ${(tri.groups || []).length} groups`]);
+    rows.push(['Run report (triage)', c.failed ? 'fail' : c.flaky ? 'findings' : 'clean', `${tri.report} · ${c.total} tests · ${c.failed} failed · ${c.flaky} flaky · ${(tri.groups || []).length} groups`]);
     md.push('## Execution summary', '', `Report \`${tri.report}\` · total ${c.total} · passed ${c.passed} · failed ${c.failed} · flaky ${c.flaky} · skipped ${c.skipped}${tri.passRate == null ? '' : ` · pass rate ${tri.passRate}%`}`, '');
     md.push('## Failure groups (prioritised)', '', '| # | Type | Tests | Modules | Confidence | Priority | Status | Error | Where |', '|---|---|---|---|---|---|---|---|---|');
     for (const g of (tri.groups || []).slice(0, 25)) {

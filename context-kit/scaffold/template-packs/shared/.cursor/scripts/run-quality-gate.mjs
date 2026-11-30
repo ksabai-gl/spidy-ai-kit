@@ -15,6 +15,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { executeTask, planChecks, taskApplies, usesTypeScript } from './detect-checks.mjs';
+import { runMeta } from './run-meta.mjs';
 
 function parseArgs(argv) {
   const opts = { base: null, skipAudit: false, json: false, help: false, timeoutMs: 600_000 };
@@ -232,7 +233,7 @@ function persistLastRun(entry) {
   try {
     const dir = path.join(process.cwd(), '.cursor', 'last-run');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, `${entry.check}.json`), JSON.stringify(entry, null, 2));
+    fs.writeFileSync(path.join(dir, `${entry.check}.json`), JSON.stringify({ ...entry, ...runMeta() }, null, 2));
   } catch {
     // never fail the real run because logging failed
   }

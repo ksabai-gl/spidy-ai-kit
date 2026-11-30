@@ -3,6 +3,7 @@
  * GitHub when origin is GitHub, Bitbucket Server/DC otherwise. Tokens come from env only.
  */
 import { spawnSync } from 'node:child_process';
+import { githubApiBase as normalizeGitHubApiBase } from '../../tools/ai-kit/integration-lib.mjs';
 
 export function git(args) {
   return spawnSync('git', ['-c', 'credential.helper=', '-c', 'core.askPass=', ...args], {
@@ -51,10 +52,9 @@ export function githubToken() {
   return process.env.GITHUB_TOKEN || process.env.GITHUB_PERSONAL_ACCESS_TOKEN || '';
 }
 
+/** REST API base. A saved or given website URL (https://github.com, an Enterprise host) is normalized. */
 export function githubApiBase(host) {
-  if (process.env.GITHUB_API_URL) return process.env.GITHUB_API_URL.replace(/\/$/, '');
-  if (/github\.com$/i.test(String(host || '').replace(/^https?:\/\//, ''))) return 'https://api.github.com';
-  return `${host}/api/v3`;
+  return normalizeGitHubApiBase(process.env.GITHUB_API_URL || host);
 }
 
 export function resolveBitbucketCoords() {

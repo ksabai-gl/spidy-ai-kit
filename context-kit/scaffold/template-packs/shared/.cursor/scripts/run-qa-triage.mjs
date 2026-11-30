@@ -33,17 +33,25 @@ export function parseArgs(argv) {
   return opts;
 }
 
+/** Newest report among the known locations and the report folders, so an old file never wins. */
 export function findReport(root = process.cwd()) {
-  for (const rel of CANDIDATES) if (fs.existsSync(path.join(root, rel))) return rel;
   let best = null;
+  for (const rel of CANDIDATES) {
+    const abs = path.join(root, rel);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) continue;
+    const t = fs.statSync(abs).mtimeMs;
+    if (!best || t > best.t) best = { rel, t };
+  }
   for (const dir of REPORT_DIRS) {
     const abs = path.join(root, dir);
     if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) continue;
     for (const name of fs.readdirSync(abs)) {
       if (!/\.(json|xml|csv)$/i.test(name) || /qa-triage/i.test(name)) continue;
       const file = path.join(abs, name);
+      if (!fs.statSync(file).isFile()) continue;
       const t = fs.statSync(file).mtimeMs;
-      if (!best || t > best.t) best = { rel: path.relative(root, file), t };
+      const rel = path.relative(root, file);
+      if (!best || t > best.t) best = { rel, t };
     }
   }
   return best ? best.rel : null;
@@ -201,12 +209,26 @@ export function fromJunit(xml) {
   return out;
 }
 
+/** The one delimiter a CSV uses (comma, semicolon or tab), counted on the header line outside quotes. */
+export function csvDelimiter(text) {
+  const counts = { ',': 0, ';': 0, '\t': 0 };
+  let q = false;
+  for (const c of String(text || '')) {
+    if (c === '"') q = !q;
+    else if (!q && (c === '\n' || c === '\r')) break;
+    else if (!q && c in counts) counts[c] += 1;
+  }
+  const [sep, n] = Object.entries(counts).sort((x, y) => y[1] - x[1])[0];
+  return n ? sep : ',';
+}
+
 export function parseCsv(text) {
   const rows = [];
   let row = [];
   let cell = '';
   let q = false;
   const s = String(text || '').replace(/^﻿/, '');
+  const sep = csvDelimiter(s);
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
     if (q) {
@@ -214,7 +236,7 @@ export function parseCsv(text) {
       else if (c === '"') q = false;
       else cell += c;
     } else if (c === '"') q = true;
-    else if (c === ',' || c === ';' || c === '\t') { row.push(cell); cell = ''; }
+    else if (c === sep) { row.push(cell); cell = ''; }
     else if (c === '\n' || c === '\r') {
       if (c === '\r' && s[i + 1] === '\n') i++;
       row.push(cell); cell = '';
@@ -287,7 +309,9 @@ export function triage(tests, root = '') {
   groups.sort((a, b) => band(a) - band(b) || b.score - a.score || b.tests.length - a.tests.length);
   groups.forEach((g, i) => { g.id = i + 1; });
   const run = counts.passed + counts.failed + counts.flaky;
-  return { counts, passRate: run ? Math.round((counts.passed / run) * 1000) / 10 : null, groups };
+  // Explicit passes for /qa history, so a test missing from a run is "absent", never an assumed pass.
+  const passedKeys = rows.filter((r) => r.status === 'passed').map((r) => testKey(r));
+  return { counts, passRate: run ? Math.round((counts.passed / run) * 1000) / 10 : null, groups, passedKeys };
 }
 
 const CRITICAL = /@smoke|@critical|@sanity|\bsmoke\b|\bsanity\b|\bcritical\b/i;
@@ -364,8 +388,13 @@ export function formatTriage(result, file, top = 8) {
 }
 
 /** One line per triaged run, for /qa history. The same report file (same size + time) is recorded once. */
+/** One test's identity across runs: project + file + full title. */
+export function testKey(t) {
+  return `${t.project || ''}::${t.file || ''}::${t.title}`;
+}
+
 export function historyEntry(result, file, stat) {
-  const key = (t) => `${t.file || ''}::${t.title}`;
+  const key = testKey;
   const failed = [];
   const flaky = [];
   for (const g of result.groups) for (const t of g.tests) (t.status === 'flaky' ? flaky : failed).push(key(t));
@@ -377,6 +406,7 @@ export function historyEntry(result, file, stat) {
     passRate: result.passRate,
     failed,
     flaky,
+    passed: result.passedKeys || [],
     groups: result.groups.map((g) => ({ key: `${g.kind} | ${g.locator || ''} | ${g.where || ''}`, kind: g.kind, tests: g.tests.length, error: String(g.error || '').slice(0, 120) })),
   };
 }
@@ -396,7 +426,8 @@ function writeOut(result, file, text) {
   const root = process.cwd();
   try { appendHistory(historyEntry(result, file, fs.statSync(path.resolve(root, file)))); } catch { /* history is optional */ }
   fs.mkdirSync(path.join(root, '.cursor', 'last-run'), { recursive: true });
-  fs.writeFileSync(path.join(root, '.cursor', 'last-run', 'qa-triage.json'), `${JSON.stringify({ report: file, at: new Date().toISOString(), ...result }, null, 2)}\n`);
+  const { passedKeys, ...saved } = result;
+  fs.writeFileSync(path.join(root, '.cursor', 'last-run', 'qa-triage.json'), `${JSON.stringify({ report: file, at: new Date().toISOString(), ...saved }, null, 2)}\n`);
   fs.mkdirSync(path.join(root, 'docs', 'reports'), { recursive: true });
   fs.writeFileSync(path.join(root, 'docs', 'reports', 'qa-triage.md'), `${text}\n`);
 }

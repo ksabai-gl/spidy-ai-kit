@@ -16,7 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { looksLikeProd } from './run-cd-tests.mjs';
-import { findSuiteDir, playwrightCli } from './run-qa-rerun.mjs';
+import { findSuiteDir, playwrightCli, suiteTargets } from './run-qa-rerun.mjs';
 
 const OK = 'ok';
 const WARN = 'check';
@@ -112,14 +112,20 @@ export async function preflight({ root = process.cwd(), dir = null, url = null }
   add('@playwright/test installed', playwrightCli(suite) ? OK : FAIL, playwrightCli(suite) ? 'found' : 'run your package install in the suite folder');
   add('Browsers installed', browsersInstalled() ? OK : WARN, browsersInstalled() ? 'found' : 'not found in the default folder — run `npx playwright install` if tests cannot start a browser');
 
-  const target = url || cfg.baseURL || (cfg.baseURLEnv ? process.env[cfg.baseURLEnv] : null);
-  if (/^https?:\/\//i.test(target || '') && looksLikeProd(target)) {
-    add('Base URL', FAIL, `${new URL(target).origin} looks like production — refused, not contacted. Use a test environment.`);
-  } else if (/^https?:\/\//i.test(target || '')) {
-    const r = await reachable(target);
-    add('Base URL reachable', r.ok ? OK : FAIL, `${new URL(target).origin} · ${r.note}`);
-  } else if (cfg.baseURLEnv) add('Base URL', FAIL, `baseURL reads ${cfg.baseURLEnv}, which is not set`);
-  else add('Base URL', WARN, 'no baseURL in the config — tests must use full URLs; pass one: /qa preflight <test-url>');
+  // Every URL the suite can reach (all baseURLs, env values, `||` fallbacks). Production is never contacted.
+  const targets = suiteTargets(suite);
+  const all = [...new Set([...(url ? [url] : []), ...targets.urls])];
+  const prod = all.filter((u) => /^https?:\/\//i.test(u) && looksLikeProd(u));
+  if (prod.length) {
+    add('Base URL', FAIL, `${prod.map((u) => new URL(u).origin).join(', ')} looks like production — refused, not contacted. Use a test environment.`);
+  } else if (all.length) {
+    for (const u of all.slice(0, 3)) {
+      const r = await reachable(u);
+      add('Base URL reachable', r.ok ? OK : FAIL, `${new URL(u).origin} · ${r.note}`);
+    }
+  }
+  if (!url && targets.unresolved.length) add('Base URL', FAIL, `cannot verify: ${targets.unresolved.join('; ')}`);
+  else if (!all.length && !targets.found) add('Base URL', WARN, 'no baseURL in the config — tests must use full URLs; pass one: /qa preflight <test-url>');
 
   const extra = [cfg.globalSetup, cfg.globalTeardown].filter(Boolean).map((f) => read(path.resolve(suite, f)));
   const names = envNames([cfgText, ...extra, ...specs.slice(0, 200).map(read)]);

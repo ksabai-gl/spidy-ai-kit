@@ -2,7 +2,9 @@
 /**
  * /qa impact — which specs and modules use the files you changed, and the risk. No model.
  *
- *   node .cursor/scripts/run-qa-impact.mjs                     changed files (staged, unstaged, untracked)
+ *   node .cursor/scripts/run-qa-impact.mjs                     branch changes (committed since the base,
+ *                                                              staged, unstaged, untracked)
+ *   node .cursor/scripts/run-qa-impact.mjs --base develop      compare with another base branch
  *   node .cursor/scripts/run-qa-impact.mjs pages/LoginPage.ts  given files
  *
  * Follows imports (relative paths and tsconfig "paths" aliases) from each changed file up to the
@@ -10,10 +12,11 @@
  * Medium = 4+ specs; Low otherwise. Prints the command to re-run every affected spec.
  * Writes .cursor/last-run/qa-impact.json.
  */
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runMeta } from './run-meta.mjs';
+import { changedFiles as branchChanges } from './select-affected-tests.mjs';
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', 'playwright-report', 'test-results', '.cursor', '.claude', '.github', 'docs']);
 const CODE = /\.[cm]?[jt]sx?$/i;
@@ -78,12 +81,23 @@ export function moduleOf(file) {
   return after[0] || 'root';
 }
 
+const SUITE_WIDE = /(^|\/)(playwright\.config\.[cm]?[jt]s|global[-.]?(setup|teardown)\.[cm]?[jt]s)$/i;
+
+/** Specs a Playwright config or global setup/teardown applies to: every spec under its folder. */
+export function suiteSpecs(file, files) {
+  const dir = path.posix.dirname(file);
+  const prefix = dir === '.' ? '' : `${dir}/`;
+  return files.filter((f) => SPEC.test(f) && f.startsWith(prefix));
+}
+
 export function impactOf(changed, files, rev) {
   const rows = [];
   for (const c of changed) {
     const seen = new Set([c]);
     const queue = [c];
     const specs = new Set(SPEC.test(c) ? [c] : []);
+    // Config and global setup are loaded by the runner, not imported, so the graph never reaches the specs.
+    if (SUITE_WIDE.test(c)) for (const f of suiteSpecs(c, files)) { specs.add(f); seen.add(f); }
     while (queue.length) {
       const cur = queue.shift();
       for (const user of rev.get(cur) || []) {
@@ -102,12 +116,22 @@ export function impactOf(changed, files, rev) {
   return rows;
 }
 
-function changedFiles() {
-  const run = (args) => {
-    const r = spawnSync('git', args, { encoding: 'utf8' });
-    return r.status === 0 ? r.stdout.split(/\r?\n/).filter(Boolean) : [];
-  };
-  return [...new Set([...run(['diff', '--name-only']), ...run(['diff', '--name-only', '--cached']), ...run(['ls-files', '--others', '--exclude-standard'])])]
+/** Base branch: --base, then .ai-kit.json / profile prBase, then master. */
+export function baseBranch(argv = process.argv, root = process.cwd()) {
+  const i = argv.indexOf('--base');
+  if (i >= 0 && argv[i + 1]) return argv[i + 1];
+  for (const rel of ['.ai-kit.json', path.join('.scaffold-ai-context', 'profile.json')]) {
+    try {
+      const json = JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
+      const value = String(json.prBase || json.baseBranch || '').trim();
+      if (value && !value.includes('CONFIRM')) return value;
+    } catch { /* try the next file */ }
+  }
+  return 'master';
+}
+
+function changedFiles(base) {
+  return branchChanges(base)
     .map((f) => f.replace(/\\/g, '/'))
     .filter((f) => CODE.test(f) || SHARED.test(f));
 }
@@ -128,14 +152,15 @@ export function formatImpact(rows) {
 }
 
 function main() {
-  const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+  const argv = process.argv.slice(2);
+  const args = argv.filter((a, i) => !a.startsWith('--') && argv[i - 1] !== '--base');
   if (process.argv.includes('--help') || process.argv.includes('-h')) {
-    console.log('Usage: node .cursor/scripts/run-qa-impact.mjs [file ...]');
+    console.log('Usage: node .cursor/scripts/run-qa-impact.mjs [--base <branch>] [file ...]');
     return 0;
   }
   const root = process.cwd();
   const files = listCode(root);
-  const changed = (args.length ? args : changedFiles()).map((f) => f.replace(/\\/g, '/'));
+  const changed = (args.length ? args : changedFiles(baseBranch())).map((f) => f.replace(/\\/g, '/'));
   const cache = new Map();
   const read = (f) => {
     if (!cache.has(f)) {
@@ -146,7 +171,7 @@ function main() {
   const rev = buildReverseGraph(files, read, readAliases(root));
   const rows = impactOf(changed, files, rev);
   fs.mkdirSync(path.join(root, '.cursor', 'last-run'), { recursive: true });
-  fs.writeFileSync(path.join(root, '.cursor', 'last-run', 'qa-impact.json'), `${JSON.stringify({ at: new Date().toISOString(), rows }, null, 2)}\n`);
+  fs.writeFileSync(path.join(root, '.cursor', 'last-run', 'qa-impact.json'), `${JSON.stringify({ at: new Date().toISOString(), ...runMeta(), rows }, null, 2)}\n`);
   console.log(formatImpact(rows));
   return 0;
 }

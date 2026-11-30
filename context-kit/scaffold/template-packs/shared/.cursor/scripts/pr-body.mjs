@@ -26,28 +26,59 @@ export function planSummary(text) {
   return { steps, out };
 }
 
-export function checksSummary(root) {
+/**
+ * Is a last-run result evidence for THIS change? Not when it came from another branch, has no branch
+ * recorded (older kit), or any changed file was edited after it ran. Such results say "stale" or "not
+ * verified", never "pass".
+ */
+export function provenance(root, rel, branch, changed) {
+  const file = path.join(root, rel);
+  const data = readJson(root, rel);
+  if (!data) return { data: null, state: 'not run' };
+  if (!data.branch) return { data, state: 'not verified — re-run /check' };
+  if (branch && data.branch !== branch) return { data, state: `stale — ran on ${data.branch}` };
+  let ranAt = 0;
+  try { ranAt = fs.statSync(file).mtimeMs; } catch { /* missing */ }
+  const newer = changed.find((f) => { try { return fs.statSync(path.join(root, f)).mtimeMs > ranAt + 1000; } catch { return false; } });
+  if (newer) return { data, state: `stale — ${newer} changed after it ran` };
+  return { data, state: 'current' };
+}
+
+export function checksSummary(root, { branch = null, changed = [] } = {}) {
   const rows = [];
-  const gate = readJson(root, '.cursor/last-run/quality-gate.json');
-  if (gate) {
+  const view = (rel, label, fmt) => {
+    const p = provenance(root, rel, branch, changed);
+    if (!p.data) return label ? rows.push([label, 'not run']) : null;
+    return rows.push([label, p.state === 'current' ? fmt(p.data) : p.state]);
+  };
+  view('.cursor/last-run/quality-gate.json', 'Quality gate', (gate) => {
     const failed = (gate.rows || []).filter((r) => r.result === 'fail').map((r) => r.check || r.name).filter(Boolean);
-    rows.push(['Quality gate', gate.code === 1 || failed.length ? `fail${failed.length ? ` (${failed.join(', ')})` : ''}` : 'pass']);
-  } else rows.push(['Quality gate', 'not run']);
-  const scan = readJson(root, '.cursor/last-run/code-review-scan.json');
-  if (scan?.score) rows.push(['Code review', `${scan.score.total} / 100 (target ${scan.score.target}) · ${scan.merge?.mergeRecommendation || '—'}`]);
-  else rows.push(['Code review', 'not run']);
-  const tests = readJson(root, '.cursor/last-run/tests.json');
-  if (tests) rows.push(['Tests', `${tests.code === 0 ? 'pass' : 'fail'} · ${tests.files?.length || 0} file(s)`]);
+    return gate.code === 1 || failed.length ? `fail${failed.length ? ` (${failed.join(', ')})` : ''}` : 'pass';
+  });
+  view('.cursor/last-run/code-review-scan.json', 'Code review', (scan) => (scan.score ? `${scan.score.total} / 100 (target ${scan.score.target}) · ${scan.merge?.mergeRecommendation || '—'}` : 'not run'));
+  if (readJson(root, '.cursor/last-run/tests.json')) view('.cursor/last-run/tests.json', 'Tests', (t) => `${t.code === 0 ? 'pass' : 'fail'} · ${t.files?.length || 0} file(s)`);
   const affected = readJson(root, '.cursor/last-run/affected.json');
-  if (affected?.ran) rows.push(['Affected existing tests', `${affected.code === 0 ? 'pass' : 'fail'} · ${affected.selected?.length || 0} selected`]);
+  if (affected?.ran) view('.cursor/last-run/affected.json', 'Affected existing tests', (a) => `${a.code === 0 ? 'pass' : 'fail'} · ${a.selected?.length || 0} selected`);
   const impact = readJson(root, '.cursor/last-run/qa-impact.json');
   const shared = (impact?.rows || []).filter((r) => r.specs?.length && !/\.(spec|test)\./.test(r.file));
   if (shared.length) {
-    const order = { High: 0, Medium: 1, Low: 2 };
-    const risk = shared.reduce((a, r) => (order[r.risk] < order[a] ? r.risk : a), 'Low');
-    rows.push(['Test impact', `${risk} · ${new Set(shared.flatMap((r) => r.specs)).size} spec(s) use the changed files`]);
+    view('.cursor/last-run/qa-impact.json', 'Test impact', () => {
+      const order = { High: 0, Medium: 1, Low: 2 };
+      const risk = shared.reduce((a, r) => (order[r.risk] < order[a] ? r.risk : a), 'Low');
+      return `${risk} · ${new Set(shared.flatMap((r) => r.specs)).size} spec(s) use the changed files`;
+    });
   }
   return rows;
+}
+
+/** Everything the PR will contain: branch commits since the base, plus pending (staged, unstaged, new) files. */
+export function prFiles(base) {
+  const mb = gitOut(['merge-base', 'HEAD', base]);
+  const lines = (args) => gitOut(args).split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+  return [...new Set([
+    ...(mb ? lines(['diff', '--name-only', mb]) : lines(['diff', '--name-only', 'HEAD'])),
+    ...lines(['ls-files', '--others', '--exclude-standard']),
+  ])].filter((f) => !/^(\.cursor|\.claude|\.github|docs\/reports)\//.test(f));
 }
 
 export function buildPrBody({ root = process.cwd(), base = 'master', branch = gitOut(['branch', '--show-current']), jiraHost = process.env.JIRA_HOST || '' } = {}) {
@@ -58,8 +89,7 @@ export function buildPrBody({ root = process.cwd(), base = 'master', branch = gi
   const plan = planFile && fs.existsSync(planFile) ? planSummary(fs.readFileSync(planFile, 'utf8')) : null;
   if (plan && plan.steps.length) lines.push('## What changed', '', ...plan.steps, '');
   if (plan && plan.out.length) lines.push('**Out of scope:** ' + plan.out.join('; '), '');
-  const mb = gitOut(['merge-base', 'HEAD', base]);
-  const files = (mb ? gitOut(['diff', '--name-only', `${mb}...HEAD`]) : '').split(/\r?\n/).filter(Boolean);
+  const files = prFiles(base);
   if (files.length) {
     const tests = files.filter((f) => TEST.test(f));
     const code = files.filter((f) => !TEST.test(f));
@@ -68,7 +98,7 @@ export function buildPrBody({ root = process.cwd(), base = 'master', branch = gi
     if (tests.length) lines.push(`Tests: ${tests.slice(0, 10).map((f) => `\`${f}\``).join(', ')}${tests.length > 10 ? ` and ${tests.length - 10} more` : ''}`);
     lines.push('');
   }
-  lines.push('## Checks (local script runs)', '', '| Check | Result |', '|---|---|', ...checksSummary(root).map(([k, v]) => `| ${k} | ${v} |`), '');
+  lines.push('## Checks (local script runs)', '', '| Check | Result |', '|---|---|', ...checksSummary(root, { branch, changed: files }).map(([k, v]) => `| ${k} | ${v} |`), '');
   lines.push('_Opened by the AI kit. Results come from local scripts, not CI. A person reviews and merges._');
   return maskSecrets(lines.join('\n'));
 }

@@ -334,7 +334,7 @@ function writeApiFiles(cfg, transport, dryRun) {
   set('GITHUB_TOKEN', cfg.githubToken);
   set('GITHUB_PERSONAL_ACCESS_TOKEN', cfg.githubToken);
   set('GH_TOKEN', cfg.githubToken);
-  set('GITHUB_API_URL', cfg.githubHost || 'https://api.github.com');
+  set('GITHUB_API_URL', githubApiBase(cfg.githubHost)); // saved as the REST API base, never the website
 
   const body = `${lines.join('\n')}\n`;
   const ps1 = [

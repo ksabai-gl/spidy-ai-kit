@@ -269,7 +269,9 @@ test('/check prints the script and yes runs gate, review and report', () => {
 test('/ship previews the commit and yes runs commit, push and PR', () => {
   const shown = classifyPrompt('/ship');
   assert.equal(shown.continue, false);
-  assert.deepEqual(shown.scriptArgs, ['.cursor/scripts/run-commit.mjs']);
+  // Bare /ship previews the commit AND the PR description; nothing is applied.
+  assert.deepEqual(shown.scriptArgsList, [['.cursor/scripts/run-commit.mjs'], ['.cursor/scripts/run-create-pr.mjs']]);
+  assert.match(shown.done, /Preview only/);
   const yes = classifyPrompt('/ship yes');
   assert.equal(yes.action, 'sequence');
   assert.equal(yes.scriptArgsList.length, 3);
@@ -344,7 +346,7 @@ test('retry reruns the last script command without the model', () => {
   assert.deepEqual(classifyPrompt('retry', { command: '/generate-unit-tests', retry_prompt: '/generate-unit-tests run yes' }).scriptArgs, ['.cursor/scripts/run-tests.mjs']);
   // A preview stays a preview: retry after bare /ship must not commit or push.
   const afterPreview = classifyPrompt('retry', { command: '/ship', retry_prompt: '/ship' });
-  assert.notEqual(afterPreview.action, 'sequence');
+  assert.ok(!(afterPreview.scriptArgsList || []).some((a) => a.includes('--apply')));
   // No saved script prompt (e.g. plain chat came last) → the model handles retry.
   assert.equal(classifyPrompt('retry', { command: '/ship', retry_prompt: null }).continue, true);
   assert.deepEqual(classifyPrompt('/quality-gate retry').scriptArgs, ['.cursor/scripts/run-quality-gate.mjs', '--base', 'master']);
@@ -364,7 +366,7 @@ test('exact plain phrases act like the bare script command (no model, nothing ru
     assert.equal(d.continue, false, p);
     assert.equal(d.plainPhrase, true, p);
     assert.ok(!(d.scriptArgs || []).includes('--apply'), `${p} must only preview`);
-    assert.ok(d.action !== 'sequence', `${p} must not run the ship sequence`);
+    assert.ok(!(d.scriptArgsList || []).some((args) => args.includes('--apply')), `${p} must not apply anything`);
   }
   for (const p of ['check the login page', 'fix the check button', 'ship the feature flag for FLAI-1', 'yes', 'work on FLAI-123']) {
     assert.equal(plainPhraseCommand(p), null, p);
@@ -379,7 +381,7 @@ test('state is resolved before it is saved, so retry repeats the right thing', a
   state = nextCurrent(state, classifyPrompt('check my changes', state), 'check my changes');
   assert.equal(state.command, '/check');
   assert.equal(state.retry_prompt, '/check');
-  assert.notEqual(classifyPrompt('retry', state).action, 'sequence');
+  assert.ok(!(classifyPrompt('retry', state).scriptArgsList || []).some((a) => a.includes('--apply')));
   // Plain chat keeps the command for token attribution but clears retry.
   state = nextCurrent(state, classifyPrompt('what does the save handler do', state), 'what does the save handler do');
   assert.equal(state.command, '/check');

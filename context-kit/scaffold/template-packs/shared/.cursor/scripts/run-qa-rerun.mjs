@@ -21,13 +21,14 @@ import { looksLikeProd } from './run-cd-tests.mjs';
 import { cleanError, fromPlaywrightJson, kindOf } from './run-qa-triage.mjs';
 
 export function parseArgs(argv) {
-  const opts = { group: null, test: null, times: 3, dir: null, apply: false, help: false };
+  const opts = { group: null, test: null, times: 3, dir: null, target: null, apply: false, help: false };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--group') opts.group = Number(argv[++i]);
     else if (a === '--test') opts.test = argv[++i] || null;
     else if (a === '--times') opts.times = Math.min(10, Math.max(1, Number(argv[++i]) || 3));
     else if (a === '--dir') opts.dir = argv[++i] || null;
+    else if (a === '--target') opts.target = argv[++i] || null;
     else if (a === '--apply') opts.apply = true;
     else if (a === '--help' || a === '-h') opts.help = true;
   }
@@ -65,31 +66,83 @@ export function playwrightCli(suiteDir) {
 }
 
 /** The URL the suite will hit: config baseURL (literal or env), or the usual env names. */
-export function suiteBaseUrl(suiteDir, env = process.env) {
+/**
+ * Every URL the suite can reach from its config: each `baseURL:` (top level and per project). A literal is
+ * used as is; `process.env.X` uses X when set, else its `|| '…'` / `?? '…'` fallback; anything else (an
+ * imported value, a function call) is unresolved. Returns { urls, unresolved, found }.
+ */
+export function suiteTargets(suiteDir, env = process.env) {
   const cfg = fs.readdirSync(suiteDir).find((f) => CONFIG.test(f));
   const text = cfg ? fs.readFileSync(path.join(suiteDir, cfg), 'utf8') : '';
-  const lit = text.match(/baseURL\s*:\s*(['"`])(https?:\/\/[^'"`]+)\1/);
-  if (lit) return lit[2];
-  const fromEnv = text.match(/baseURL\s*:\s*process\.env\.([A-Z0-9_]+)/);
-  return (fromEnv && env[fromEnv[1]]) || env.PLAYWRIGHT_BASE_URL || env.BASE_URL || null;
+  const urls = [];
+  const unresolved = [];
+  for (const m of text.matchAll(/baseURL\s*:\s*([^,}\n]+)/g)) {
+    const expr = m[1].trim();
+    const lit = expr.match(/^(['"`])(https?:\/\/[^'"`]+)\1$/);
+    if (lit) { urls.push(lit[2]); continue; }
+    const envRef = expr.match(/^process\.env(?:\.([A-Za-z0-9_]+)|\[['"]([A-Za-z0-9_]+)['"]\])(?:\s*(?:\|\||\?\?)\s*(['"`])(https?:\/\/[^'"`]+)\3)?$/);
+    if (envRef) {
+      const name = envRef[1] || envRef[2];
+      if (env[name]) urls.push(env[name]);
+      else if (envRef[4]) urls.push(envRef[4]);
+      else unresolved.push(`${name} is not set`);
+      continue;
+    }
+    unresolved.push(`baseURL: ${expr.slice(0, 60)}`);
+  }
+  return { urls: [...new Set(urls)], unresolved, found: /baseURL\s*:/.test(text) };
+}
+
+/** First reachable URL (kept for callers that need one value). */
+export function suiteBaseUrl(suiteDir, env = process.env) {
+  const t = suiteTargets(suiteDir, env);
+  return t.urls[0] || env.PLAYWRIGHT_BASE_URL || env.BASE_URL || null;
+}
+
+/**
+ * Fail closed: refuse when any URL looks like production, when a baseURL cannot be resolved, or when the
+ * config has none (tests then carry their own URLs). `--target <test-url>` is the person stating the URL
+ * the suite will hit; it must not look like production either.
+ */
+export function prodCheck(targets, declared) {
+  const prod = targets.urls.filter((u) => looksLikeProd(u));
+  if (prod.length) return { ok: false, why: `the suite's base URL looks like production (${prod.map((u) => { try { return new URL(u).origin; } catch { return u; } }).join(', ')})` };
+  if (declared) {
+    if (!/^https?:\/\//i.test(declared) || looksLikeProd(declared)) return { ok: false, why: `--target ${declared} is not a test-environment URL` };
+    return { ok: true };
+  }
+  if (targets.unresolved.length) return { ok: false, why: `the base URL cannot be verified (${targets.unresolved.join('; ')})` };
+  if (!targets.found) return { ok: false, why: 'the config has no baseURL, so the URLs the tests use cannot be verified' };
+  return { ok: true };
 }
 
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const lastTitle = (t) => String(t || '').split(' › ').filter(Boolean).pop() || '';
 
+/** Results that belong to this exact test: same full title, same file and project when triage knew them. */
+export function sameTest(result, target) {
+  if (!target.exact) return !lastTitle(target.title) || result.title.endsWith(lastTitle(target.title));
+  if (result.title !== target.title) return false;
+  if (target.file && result.file && !result.file.replace(/\\/g, '/').endsWith(target.file.replace(/\\/g, '/'))) return false;
+  if (target.project && result.project && result.project !== target.project) return false;
+  return true;
+}
+
 /** Targets from a triage group or a test name. */
 export function targetsFrom(opts, triage) {
-  if (opts.test) return [{ title: opts.test, file: '', kind: null, error: null }];
+  if (opts.test) return [{ title: opts.test, file: '', project: '', exact: false, kind: null, error: null }];
   const g = (triage?.groups || []).find((x) => x.id === opts.group);
   if (!g) return [];
-  return g.tests.map((t) => ({ title: t.title, file: t.file || '', kind: g.kind, error: g.error }));
+  return g.tests.map((t) => ({ title: t.title, file: t.file || '', project: t.project || '', exact: true, kind: g.kind, error: g.error }));
 }
 
 export function argsFor(target, times) {
   const args = ['test'];
-  if (target.file) args.push(path.basename(target.file).replace(/\.[cm]?[jt]sx?$/, ''));
+  // Full spec path (regex-escaped) so same-named files in other folders are not picked up.
+  if (target.file) args.push(esc(target.file.replace(/\\/g, '/')));
   const title = lastTitle(target.title);
   if (title) args.push('-g', esc(title));
+  if (target.project) args.push(`--project=${target.project}`);
   args.push('--retries=0', `--repeat-each=${times}`, '--reporter=json');
   return args;
 }
@@ -135,9 +188,9 @@ function main() {
   }
   const cli = playwrightCli(suite);
   const rel = path.relative(root, suite) || '.';
-  const baseUrl = suiteBaseUrl(suite);
-  if (baseUrl && looksLikeProd(baseUrl)) {
-    console.log(`Refused: the suite's base URL looks like production (${new URL(baseUrl).origin}). Re-runs create test data — point baseURL at a test environment (its name contains test, qa, stage, uat, dev or sandbox) and \`retry\`.`);
+  const guard = prodCheck(suiteTargets(suite), opts.target);
+  if (!guard.ok) {
+    console.log(`Refused: ${guard.why}. Re-runs can create test data, so production must be ruled out first. Point baseURL at a test environment (or set its env variable), or state the test URL: \`/qa rerun … <test-url> yes\`.`);
     return 1;
   }
   console.log(`# QA rerun — ${opts.group ? `group ${opts.group}` : opts.test}\n\nSuite: ${rel} · ${targets.length} test(s) · ${opts.times} run(s) each · no retries\n`);
@@ -166,7 +219,7 @@ function main() {
     });
     const data = readJson(out) || (() => { try { return JSON.parse(r.stdout); } catch { return null; } })();
     try { fs.unlinkSync(out); } catch { /* none */ }
-    const results = data ? fromPlaywrightJson(data).filter((x) => !lastTitle(t.title) || x.title.endsWith(lastTitle(t.title))) : [];
+    const results = data ? fromPlaywrightJson(data).filter((x) => sameTest(x, t)) : [];
     const v = verdict(results, t);
     if (!data && r.error) v.note = `run did not start: ${r.error.message}`;
     rows.push({ title: t.title, file: t.file, original: t.kind, runs: results.length, ...v });

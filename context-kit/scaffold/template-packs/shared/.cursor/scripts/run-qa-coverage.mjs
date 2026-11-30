@@ -30,7 +30,10 @@ export function testsIn(text, file) {
     while (end < lines.length && end < i + 7 && !/\btest(?:\.\w+)?\s*\(\s*['"`]/.test(lines[end])) end += 1;
     const near = lines.slice(i, end).join('\n');
     const ann = [...near.matchAll(/type\s*:\s*['"`](?:issue|testcase|test case|tms|test)['"`]\s*,\s*description\s*:\s*['"`]([^'"`]+)['"`]/gi)].map((a) => a[1]);
-    const ids = [...new Set([...(m[2].match(ID) || []), ...ann.flatMap((a) => a.match(ID) || [a])])];
+    // Playwright tag option, scoped to this test: { tag: '@PROJ-1' } or { tag: ['@PROJ-1', '@smoke'] }.
+    const tagBlock = near.match(/\btag\s*:\s*(\[[\s\S]*?\]|(['"`])[^'"`]+\2)/);
+    const tags = tagBlock ? [...tagBlock[1].matchAll(/(['"`])([^'"`]+)\1/g)].map((t) => t[2].replace(/^@/, '')) : [];
+    const ids = [...new Set([...(m[2].match(ID) || []), ...ann.flatMap((a) => a.match(ID) || [a]), ...tags.flatMap((t) => t.match(ID) || [])])];
     out.push({ file, line: i + 1, title: m[2], ids });
   });
   return out;
@@ -70,7 +73,8 @@ export function compare(cases, tests) {
   const used = new Set();
   const rows = cases.map((c) => {
     let hits = c.id ? byId.get(c.id) || [] : [];
-    if (!hits.length && c.name) {
+    // Name matching is only a fallback for cases without an ID — an explicit ID must match exactly.
+    if (!c.id && c.name) {
       const w = words(c.name);
       hits = tests.filter((t) => { const tw = words(t.title); return w && tw && (tw === w || tw.includes(w) || w.includes(tw)); });
     }

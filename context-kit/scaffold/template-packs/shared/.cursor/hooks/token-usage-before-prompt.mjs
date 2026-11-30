@@ -298,6 +298,8 @@ function classifyQa(prompt, command) {
     }
     const times = rest.findIndex((p) => /^(?:x|times=)?\d+x?$/i.test(p) && /x|times/i.test(p));
     if (times >= 0) args.push('--times', rest.splice(times, 1)[0].replace(/\D/g, ''));
+    const url = rest.findIndex((p) => /^https?:\/\//i.test(p));
+    if (url >= 0) args.push('--target', rest.splice(url, 1)[0]);
     const dir = rest.findIndex((p) => /^--dir$/i.test(p));
     if (dir >= 0) args.push('--dir', ...rest.splice(dir, 2).slice(1));
     if (!args.includes('--group') && rest.length) args.push('--test', rest.join(' ').replace(/^["']|["']$/g, ''));
@@ -393,12 +395,14 @@ export function classifyPrompt(prompt, last = null) {
         scriptArgsList: ['commit', 'push', 'pr'].map((step) => [...COMMIT_CHOICES[step].run]),
       };
     }
+    // Preview both the commit and the PR (title + description) before anything is approved.
     return {
       continue: false,
       command,
-      action: 'run',
-      scriptArgs: [...COMMIT_CHOICES.commit.show],
-      next: 'Preview only. Reply `/ship yes` to commit, push, and open the PR. It never merges.',
+      action: 'sequence',
+      preview: true,
+      scriptArgsList: [[...COMMIT_CHOICES.commit.show], ['.cursor/scripts/run-create-pr.mjs']],
+      done: 'Preview only. Reply `/ship yes` to commit, push, and open the PR. It never merges.',
     };
   }
   if (command === '/commit') {
@@ -526,7 +530,7 @@ export function resolveBlocked(decision, run = runScript) {
         break;
       }
     }
-    if (!failed) chunks.push('Commit, push, and PR finished.');
+    if (!failed) chunks.push(decision.done || 'Commit, push, and PR finished.');
     return chunks.join('\n\n');
   }
   if (decision.action === 'run') {

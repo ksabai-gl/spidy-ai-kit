@@ -145,8 +145,31 @@ async function runBitbucket(opts) {
   await createBitbucketPullRequest({ host, project, repo, branch, base, title, body });
 }
 
+/** An open PR for this branch already exists → report it (new commits are already on it); never create a second. */
+export async function findOpenGitHubPr({ api, owner, branch, headers }) {
+  const res = await fetch(`${api}/pulls?head=${encodeURIComponent(`${owner}:${branch}`)}&state=open`, { headers, signal: AbortSignal.timeout(20000) });
+  if (!res.ok) return null;
+  const list = await res.json();
+  return Array.isArray(list) && list[0] ? list[0].html_url || `#${list[0].number}` : null;
+}
+
+export async function findOpenBitbucketPr({ api, branch, headers }) {
+  const res = await fetch(`${api}?at=${encodeURIComponent(`refs/heads/${branch}`)}&state=OPEN&direction=OUTGOING`, { headers, signal: AbortSignal.timeout(20000) });
+  if (!res.ok) return null;
+  const pr = (await res.json()).values?.[0];
+  return pr ? pr.links?.self?.[0]?.href || `#${pr.id}` : null;
+}
+
+function reportExisting(url) {
+  console.log(`Pull request already open: ${url}`);
+  console.log('The pushed commits are already on it. Its title and description were not changed.');
+  process.exit(0);
+}
+
 async function createGitHubPullRequest({ host, owner, repo, branch, base, title, body: description }) {
   const url = `${githubApiBase(host)}/repos/${owner}/${repo}/pulls`;
+  const existing = await findOpenGitHubPr({ api: `${githubApiBase(host)}/repos/${owner}/${repo}`, owner, branch, headers: { Authorization: `Bearer ${githubToken()}`, Accept: 'application/vnd.github+json', 'User-Agent': 'ai-kit-run-create-pr' } });
+  if (existing) reportExisting(existing);
   const response = await fetch(url, {
     method: 'POST',
     signal: AbortSignal.timeout(30000),
@@ -179,6 +202,8 @@ async function createGitHubPullRequest({ host, owner, repo, branch, base, title,
 
 async function createBitbucketPullRequest({ host, project, repo, branch, base, title, body: description }) {
   const url = `${host}/rest/api/1.0/projects/${project}/repos/${repo}/pull-requests`;
+  const existing = await findOpenBitbucketPr({ api: url, branch, headers: { Authorization: `Bearer ${process.env.BITBUCKET_TOKEN}`, Accept: 'application/json' } });
+  if (existing) reportExisting(existing);
   const response = await fetch(url, {
     method: 'POST',
     signal: AbortSignal.timeout(30000),
@@ -208,7 +233,10 @@ async function createBitbucketPullRequest({ host, project, repo, branch, base, t
   process.exit(0);
 }
 
-main().catch((error) => {
-  console.error(error?.message || error);
-  process.exit(1);
-});
+const entry = process.argv[1] ? process.argv[1].replace(/\\/g, '/') : '';
+if (entry.endsWith('run-create-pr.mjs')) {
+  main().catch((error) => {
+    console.error(error?.message || error);
+    process.exit(1);
+  });
+}

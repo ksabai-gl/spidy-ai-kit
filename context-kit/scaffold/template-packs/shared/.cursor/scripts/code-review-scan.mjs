@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { redactSnippet } from './code-review-redact.mjs';
 import { countBySeverity, mergeAdvice, scoreFromCounts } from './code-review-score.mjs';
+import { runMeta } from './run-meta.mjs';
 
 const SECRET_LINE = /(?:password|passwd|secret|api[_-]?key|private[_-]?key|access[_-]?token)\s*[:=]\s*(['"`])(?:(?!\1).){8,}\1/i;
 const URL_CREDS = /:\/\/[^/\s'"`:]+:[^/\s'"`@]+@/;
@@ -81,6 +82,17 @@ function gitText(args) {
   return result.status === 0 ? (result.stdout || '').trim() : '';
 }
 
+/**
+ * Lines are compared from where this branch started (merge-base with the PR base) to the files on disk,
+ * so committed, staged and unstaged changes are all scanned together. No merge-base (base branch missing):
+ * HEAD → disk, which still covers staged + unstaged together.
+ */
+let DIFF_BASE = 'HEAD';
+
+export function diffBaseFor(base) {
+  return gitText(['merge-base', 'HEAD', base]) || 'HEAD';
+}
+
 function changedFiles(base) {
   const chunks = [
     gitText(['diff', '--name-only', `${base}...HEAD`]),
@@ -101,7 +113,7 @@ function addedLines(file) {
     const text = readText(file);
     return text.split(/\r?\n/).map((textLine, index) => ({ line: index + 1, text: textLine }));
   }
-  const diff = gitText(['diff', '-U0', '--', file]) || gitText(['diff', '-U0', '--cached', '--', file]);
+  const diff = gitText(['diff', '-U0', DIFF_BASE, '--', file]);
   const lines = [];
   let next = 0;
   for (const row of diff.split(/\r?\n/)) {
@@ -121,7 +133,7 @@ function addedLines(file) {
 /** Lines removed by the change (tracked files only), with their old line numbers. */
 function removedLines(file) {
   if (git(['ls-files', '--error-unmatch', file]).status !== 0) return [];
-  const diff = gitText(['diff', '-U0', '--', file]) || gitText(['diff', '-U0', '--cached', '--', file]);
+  const diff = gitText(['diff', '-U0', DIFF_BASE, '--', file]);
   const lines = [];
   let old = 0;
   for (const row of diff.split(/\r?\n/)) {
@@ -207,11 +219,40 @@ function finding(file, line, severity, fixGate, rule, text, area) {
   };
 }
 
+/** Resolve a relative import to a file on disk (.ts/.tsx/.js/.mjs/.cjs or index.*). */
+export function resolveImport(fromFile, spec, exists = (f) => fs.existsSync(path.join(process.cwd(), f))) {
+  if (!spec.startsWith('.')) return null;
+  const base = path.posix.normalize(path.posix.join(path.posix.dirname(fromFile.replace(/\\/g, '/')), spec));
+  for (const c of [base, ...['.ts', '.tsx', '.js', '.mjs', '.cjs', '.jsx'].map((e) => base + e), ...['ts', 'js'].map((e) => `${base}/index.${e}`)]) {
+    if (exists(c)) return c;
+  }
+  return null;
+}
+
+/**
+ * Playwright code: imports Playwright or drives a page — directly, or through a fixture / page object it
+ * imports (two levels), e.g. `import { test } from '../fixtures'` where the fixture extends @playwright/test.
+ */
+export function usesPlaywright(file, read = readText, depth = 2, seen = new Set()) {
+  if (seen.has(file)) return false;
+  seen.add(file);
+  const text = read(file) || '';
+  if (PW_FILE.test(text)) return true;
+  if (depth <= 0) return false;
+  // With a custom reader (tests, in-memory sources) a file exists when the reader returns text for it.
+  const exists = read === readText ? undefined : (f) => Boolean(read(f));
+  for (const m of text.matchAll(/(?:import|export)\s[^'"`]*?from\s*['"`]([^'"`]+)['"`]|require\(\s*['"`]([^'"`]+)['"`]\s*\)/g)) {
+    const target = resolveImport(file, m[1] || m[2], exists);
+    if (target && usesPlaywright(target, read, depth - 1, seen)) return true;
+  }
+  return false;
+}
+
 function isPlaywrightFile(file, area) {
   if (!/\.[cm]?[jt]sx?$/i.test(file)) return false;
   if (area === 'Automation') return true;
-  // Specs, and page objects / fixtures / helpers that use Playwright (import it or drive a page).
-  return PW_FILE.test(readText(file) || '');
+  // Specs, page objects, fixtures and helpers that use Playwright — directly or via a fixture they import.
+  return usesPlaywright(file);
 }
 
 function scanFile(file) {
@@ -345,6 +386,7 @@ function main() {
     console.log('code-review-scan.mjs [--base master]');
     process.exit(0);
   }
+  DIFF_BASE = diffBaseFor(opts.base);
   const files = changedFiles(opts.base);
   const findings = files.flatMap(scanFile);
   const shared = files.filter((file) => SHARED_FILE.test(file) && !EXAMPLE_FILE.test(file));
@@ -360,7 +402,7 @@ function main() {
   };
   const dir = path.join(process.cwd(), '.cursor', 'last-run');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'code-review-scan.json'), JSON.stringify(doc, null, 2));
+  fs.writeFileSync(path.join(dir, 'code-review-scan.json'), JSON.stringify({ ...doc, ...runMeta() }, null, 2));
   printReport(doc);
 }
 

@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PW_FILE, PW_FRAGILE_LOCATOR } from './code-review-scan.mjs';
+import { PW_FRAGILE_LOCATOR, usesPlaywright } from './code-review-scan.mjs';
 import { buildReverseGraph, impactOf, listCode, readAliases } from './run-qa-impact.mjs';
 
 export function reasonOf(line) {
@@ -33,11 +33,11 @@ export function scanText(text) {
   return out;
 }
 
-export function locatorHealth(files, read, rev) {
+export function locatorHealth(files, read, rev, isPw = (f) => usesPlaywright(f, read)) {
   const rows = [];
   for (const f of files) {
     const text = read(f);
-    if (!PW_FILE.test(text)) continue;
+    if (!isPw(f)) continue;
     const hits = scanText(text);
     if (!hits.length) continue;
     const imp = impactOf([f], files, rev)[0];
@@ -76,7 +76,7 @@ function main() {
     return cache.get(f);
   };
   const rev = buildReverseGraph(all, read, readAliases(root));
-  const pwFiles = scope.filter((f) => PW_FILE.test(read(f)));
+  const pwFiles = scope.filter((f) => usesPlaywright(f, read));
   const rows = locatorHealth(pwFiles, read, rev);
   fs.mkdirSync(path.join(root, '.cursor', 'last-run'), { recursive: true });
   fs.writeFileSync(path.join(root, '.cursor', 'last-run', 'qa-locators.json'), `${JSON.stringify({ at: new Date().toISOString(), rows }, null, 2)}\n`);

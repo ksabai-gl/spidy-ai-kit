@@ -893,7 +893,7 @@ test('qa rerun compares runs and never calls a single pass a fix', async () => {
   assert.equal(verdict([pass, pass, pass], { kind: 'timing' }).status, 'Not reproduced');
   assert.equal(verdict([fail('net::ERR_CONNECTION_REFUSED')], {}).status, 'Environment-related');
   assert.equal(verdict([], {}).status, 'Inconclusive');
-  assert.deepEqual(argsFor({ title: 'Orders › saves (order)', file: 'orders/list.spec.ts' }, 3), ['test', 'list.spec', '-g', 'saves \\(order\\)', '--retries=0', '--repeat-each=3', '--reporter=json']);
+  assert.deepEqual(argsFor({ title: 'Orders › saves (order)', file: 'orders/list.spec.ts' }, 3), ['test', 'orders/list\\.spec\\.ts', '-g', 'saves \\(order\\)', '--retries=0', '--repeat-each=3', '--reporter=json']);
   const triage = { groups: [{ id: 2, kind: 'timing', error: 'x', tests: [{ title: 'a', file: 'f.spec.ts' }] }] };
   assert.equal(targetsFrom({ group: 2 }, triage)[0].kind, 'timing');
   assert.equal(targetsFrom({ group: 9 }, triage).length, 0);
@@ -957,13 +957,20 @@ test('guardrail: code review flags removed or changed assertions in tests', () =
   fs.writeFileSync(spec, ["import { test, expect } from '@playwright/test';", "test('saves', async ({ page }) => {", "  await expect(page.getByText('Saved')).toBeVisible();", '  await expect(page.getByRole(\'row\')).toHaveCount(3);', '});', ''].join('\n'));
   git(cwd, ['add', '.']);
   git(cwd, ['commit', '-qm', 'spec']);
+  git(cwd, ['branch', '-f', 'master']); // the spec is on the base branch
   fs.writeFileSync(spec, ["import { test, expect } from '@playwright/test';", "test('saves', async ({ page }) => {", "  await expect(page.getByText('Draft')).toBeVisible();", '});', ''].join('\n'));
-  const scan = runNode('code-review-scan.mjs', [], cwd);
-  assert.equal(scan.status, 0, scan.stderr || scan.stdout);
-  const json = JSON.parse(fs.readFileSync(path.join(cwd, '.cursor', 'last-run', 'code-review-scan.json'), 'utf8'));
-  const hits = json.findings.filter((f) => f.rule === 'assertion-removed-or-changed');
+  const hitsNow = () => {
+    const scan = runNode('code-review-scan.mjs', [], cwd);
+    assert.equal(scan.status, 0, scan.stderr || scan.stdout);
+    const json = JSON.parse(fs.readFileSync(path.join(cwd, '.cursor', 'last-run', 'code-review-scan.json'), 'utf8'));
+    assert.equal(json.branch, 'feature/ATS-33-assert');
+    return json.findings.filter((f) => f.rule === 'assertion-removed-or-changed');
+  };
+  const hits = hitsNow();
   assert.equal(hits.length, 2);
   assert.ok(hits.every((h) => h.severity === 'High'));
+  git(cwd, ['commit', '-qam', 'change spec']);
+  assert.equal(hitsNow().length, 2, 'committed branch changes are still compared with the base');
 });
 
 test('guardrails: secrets masked, production refused, scope warning, agent deny list', async () => {
@@ -1005,7 +1012,8 @@ test('qa history: one line per report, flaky candidates, always failing, recurri
   const { appendHistory } = await import('./run-qa-triage.mjs');
   const { readHistory, analyse, formatHistory } = await import('./run-qa-history.mjs');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-history-'));
-  const run = (failed, flaky, id) => ({ at: '2026-11-0' + id, report: 'r.json', reportId: String(id), counts: { total: 10, failed: failed.length, flaky: flaky.length }, passRate: 100 - failed.length * 10, failed, flaky, groups: [{ key: 'locator | x | p.ts:1', kind: 'locator / UI change', tests: failed.length, error: 'e' }] });
+  const all = ['a::A', 'b::B', 'c::C'];
+  const run = (failed, flaky, id) => ({ at: '2026-11-0' + id, report: 'r.json', reportId: String(id), counts: { total: 10, failed: failed.length, flaky: flaky.length }, passRate: 100 - failed.length * 10, failed, flaky, passed: all.filter((k) => !failed.includes(k) && !flaky.includes(k)), groups: [{ key: 'locator | x | p.ts:1', kind: 'locator / UI change', tests: failed.length, error: 'e' }] });
   assert.equal(appendHistory(run(['a::A', 'b::B'], [], 1), root), true);
   assert.equal(appendHistory(run(['a::A', 'b::B'], [], 1), root), false, 'same report recorded once');
   appendHistory(run(['a::A'], ['c::C'], 2), root);
@@ -1018,6 +1026,11 @@ test('qa history: one line per report, flaky candidates, always failing, recurri
   assert.ok(a.flakyCandidates.some((t) => t.key === 'b::B'), 'B flips F P F P');
   assert.ok(a.flakyCandidates.some((t) => t.key === 'c::C'), 'C flaky twice');
   assert.equal(a.recurring.length, 1);
+  assert.deepEqual(a.flakyCandidates.find((t) => t.key === 'b::B').runsSeen, ['F', 'P', 'F', 'P']);
+  // A test missing from a run is absent, not an assumed pass.
+  const gaps = analyse([{ failed: ['d::D'] }, { failed: [] }, { failed: ['d::D'] }]);
+  assert.deepEqual(gaps.alwaysFailing.map((t) => [t.key, t.runsSeen.join('')]), [['d::D', 'F-F']]);
+  assert.equal(gaps.flakyCandidates.length, 0);
   assert.match(formatHistory(runs), /Pass rate 80% → 90%/);
   assert.match(formatHistory([]), /No history yet/);
 });
@@ -1072,7 +1085,7 @@ test('PR description: plan steps, files, and last check results — "not run" wh
   git(cwd, ['add', 'src']);
   git(cwd, ['commit', '-qm', 'feat: save']);
   fs.mkdirSync(path.join(cwd, '.cursor', 'last-run'), { recursive: true });
-  fs.writeFileSync(path.join(cwd, '.cursor', 'last-run', 'code-review-scan.json'), JSON.stringify({ score: { total: 92, target: 85 }, merge: { mergeRecommendation: 'OK TO MERGE' } }));
+  fs.writeFileSync(path.join(cwd, '.cursor', 'last-run', 'code-review-scan.json'), JSON.stringify({ branch: 'feature/ATS-40-save', score: { total: 92, target: 85 }, merge: { mergeRecommendation: 'OK TO MERGE' } }));
   const prev = process.cwd();
   process.chdir(cwd);
   let body;
@@ -1117,4 +1130,130 @@ test('PR review comments: open ones listed, resolved / outdated counted, secrets
   assert.match(text, /`src\/save\.ts:12` — copilot/);
   assert.doesNotMatch(text, /abc12345/);
   assert.doesNotMatch(text, /old comment/);
+});
+
+test('review fixes: rerun guard, exact test match, Playwright helpers, report status', async () => {
+  const { suiteTargets, prodCheck, sameTest } = await import('./run-qa-rerun.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'targets-'));
+  const cfg = (body) => fs.writeFileSync(path.join(dir, 'playwright.config.ts'), body);
+  cfg("export default { use: { baseURL: process.env.QA_URL || 'https://qa.example.com' }, projects: [{ use: { baseURL: 'https://app.example.com' } }] };\n");
+  const t = suiteTargets(dir, {});
+  assert.deepEqual(t.urls, ['https://qa.example.com', 'https://app.example.com'], 'every baseURL, fallback used when unset');
+  assert.equal(prodCheck(t).ok, false, 'one production URL refuses the run');
+  cfg('export default { use: { baseURL: process.env.QA_URL } };\n');
+  assert.match(prodCheck(suiteTargets(dir, {})).why, /cannot be verified/);
+  assert.equal(prodCheck(suiteTargets(dir, {}), 'https://qa.example.com').ok, true, 'a stated test URL is accepted');
+  assert.equal(prodCheck(suiteTargets(dir, {}), 'https://shop.example.com').ok, false);
+  assert.equal(prodCheck(suiteTargets(dir, { QA_URL: 'https://qa.example.com' })).ok, true);
+  cfg('export default { use: { baseURL: getUrl() } };\n');
+  assert.equal(prodCheck(suiteTargets(dir, {})).ok, false, 'unknown expressions fail closed');
+
+  const target = { title: 'Orders › saves', file: 'tests/orders.spec.ts', project: 'chromium', exact: true };
+  assert.equal(sameTest({ title: 'Orders › saves', file: 'tests/orders.spec.ts', project: 'chromium' }, target), true);
+  assert.equal(sameTest({ title: 'Refunds › saves', file: 'tests/refunds.spec.ts', project: 'chromium' }, target), false);
+  assert.equal(sameTest({ title: 'Orders › saves', file: 'tests/orders.spec.ts', project: 'firefox' }, target), false);
+
+  const { usesPlaywright, resolveImport } = await import('./code-review-scan.mjs');
+  const src = {
+    'fixtures/base.ts': "import { test as base } from '@playwright/test';\nexport const test = base.extend({});",
+    'tests/a.spec.ts': "import { test } from '../fixtures/base';\ntest('x', async () => {});",
+    'src/util.ts': 'export const a = 1;',
+  };
+  const read = (f) => src[f.replace(/\\/g, '/')] ?? '';
+  assert.equal(resolveImport('tests/a.spec.ts', '../fixtures/base', (f) => f in src), 'fixtures/base.ts');
+  assert.equal(usesPlaywright('tests/a.spec.ts', read), true, 'found through a fixture import');
+  assert.equal(usesPlaywright('src/util.ts', read), false);
+
+  const { buildMaintenance } = await import('./run-qa-report.mjs');
+  const m = buildMaintenance({ triage: { report: 'r.json', counts: { total: 3, passed: 1, failed: 2, flaky: 0 }, groups: [] } }, []);
+  assert.equal(m.rows.find((r) => r[0] === 'Run report (triage)')[1], 'fail');
+});
+
+test('review fixes: PR body freshness, PR reuse, comment paging and threads, GitHub API base', async () => {
+  const { provenance } = await import('./pr-body.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prov-'));
+  fs.mkdirSync(path.join(root, '.cursor', 'last-run'), { recursive: true });
+  const rel = '.cursor/last-run/code-review-scan.json';
+  assert.equal(provenance(root, rel, 'b', []).state, 'not run');
+  fs.writeFileSync(path.join(root, rel), '{}');
+  assert.match(provenance(root, rel, 'b', []).state, /not verified/);
+  fs.writeFileSync(path.join(root, rel), JSON.stringify({ branch: 'other' }));
+  assert.match(provenance(root, rel, 'b', []).state, /stale — ran on other/);
+  fs.writeFileSync(path.join(root, rel), JSON.stringify({ branch: 'b' }));
+  fs.writeFileSync(path.join(root, 'a.ts'), '1');
+  assert.equal(provenance(root, rel, 'b', ['a.ts']).state, 'current');
+  const later = new Date(Date.now() + 60_000);
+  fs.utimesSync(path.join(root, 'a.ts'), later, later);
+  assert.match(provenance(root, rel, 'b', ['a.ts']).state, /stale — a\.ts changed/);
+
+  const { findOpenGitHubPr, findOpenBitbucketPr } = await import('./run-create-pr.mjs');
+  const realFetch = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (url) => { seen.push(url); return { ok: true, json: async () => (url.includes('pulls') ? [{ number: 7, html_url: 'https://gh/pr/7' }] : { values: [] }) }; };
+  try {
+    assert.equal(await findOpenGitHubPr({ api: 'https://api/repos/o/r', owner: 'o', branch: 'feature/x', headers: {} }), 'https://gh/pr/7');
+    assert.match(seen[0], /head=o%3Afeature%2Fx&state=open/);
+    assert.equal(await findOpenBitbucketPr({ api: 'https://bb/pull-requests', branch: 'feature/x', headers: {} }), null);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+
+  const { nextLink, fromGitHub } = await import('./run-pr-comments.mjs');
+  assert.equal(nextLink('<https://api/x?page=2>; rel="next", <https://api/x?page=5>; rel="last"'), 'https://api/x?page=2');
+  assert.equal(nextLink('<https://api/x?page=1>; rel="prev"'), null);
+  const threads = new Map([[1, { resolved: true, outdated: false }], [2, { resolved: false, outdated: true }]]);
+  const c = fromGitHub({ inline: [{ id: 1, user: { login: 'a' }, path: 'f', line: 1, position: 1, body: 'x' }, { id: 2, user: { login: 'b' }, path: 'f', line: 2, position: 2, body: 'y' }, { id: 3, user: { login: 'c' }, path: 'f', line: 3, position: 3, body: 'z' }], threads });
+  assert.deepEqual(c.map((x) => x.state), ['resolved', 'outdated', 'open']);
+
+  const { githubApiBase } = await import('./git-host.mjs');
+  const prev = process.env.GITHUB_API_URL;
+  try {
+    process.env.GITHUB_API_URL = 'https://github.example.com';
+    assert.equal(githubApiBase('github.com'), 'https://github.example.com/api/v3', 'env value is normalised too');
+    delete process.env.GITHUB_API_URL;
+    assert.equal(githubApiBase('github.com'), 'https://api.github.com');
+  } finally {
+    if (prev === undefined) delete process.env.GITHUB_API_URL; else process.env.GITHUB_API_URL = prev;
+  }
+});
+
+test('review fixes: coverage tags and ID-only match, impact of config and branch, newest report, CSV delimiter', async () => {
+  const { testsIn, compare } = await import('./run-qa-coverage.mjs');
+  const tests = testsIn("test('saves', { tag: ['@smoke', '@SHOP-201'] }, async () => {});\ntest('SHOP-202 refunds', async () => {});", 'tests/a.spec.ts');
+  assert.deepEqual(tests.map((x) => x.ids), [['SHOP-201'], ['SHOP-202']]);
+  const r = compare([{ id: 'SHOP-203', name: 'refunds', type: 'Automated' }], tests);
+  assert.equal(r.rows[0].status, 'not automated', 'a case with an ID is not matched by name');
+
+  const { impactOf, suiteSpecs, baseBranch } = await import('./run-qa-impact.mjs');
+  const files = ['ui/playwright.config.ts', 'ui/tests/a.spec.ts', 'ui/tests/b.spec.ts', 'api/tests/c.spec.ts'];
+  assert.deepEqual(suiteSpecs('ui/playwright.config.ts', files), ['ui/tests/a.spec.ts', 'ui/tests/b.spec.ts']);
+  const row = impactOf(['ui/playwright.config.ts'], files, new Map())[0];
+  assert.deepEqual([row.specs.length, row.risk], [2, 'High']);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'impact-base-'));
+  assert.equal(baseBranch(['node', 'x'], root), 'master');
+  fs.writeFileSync(path.join(root, '.ai-kit.json'), JSON.stringify({ prBase: 'develop' }));
+  assert.equal(baseBranch(['node', 'x'], root), 'develop');
+  assert.equal(baseBranch(['node', 'x', '--base', 'release'], root), 'release');
+
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'impact-branch-'));
+  initRepo(cwd, 'feature/ATS-50-impact');
+  fs.mkdirSync(path.join(cwd, 'tests'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'tests', 'a.spec.ts'), "test('a', () => {});\n");
+  git(cwd, ['add', '.']);
+  git(cwd, ['commit', '-qm', 'spec']);
+  const run = runNode('run-qa-impact.mjs', [], cwd);
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /tests\/a\.spec\.ts/, 'committed branch changes are included');
+
+  const { findReport, parseCsv, csvDelimiter } = await import('./run-qa-triage.mjs');
+  const rep = fs.mkdtempSync(path.join(os.tmpdir(), 'newest-'));
+  fs.writeFileSync(path.join(rep, 'results.json'), '{}');
+  const old = new Date(Date.now() - 3_600_000);
+  fs.utimesSync(path.join(rep, 'results.json'), old, old);
+  fs.mkdirSync(path.join(rep, 'test-results'));
+  fs.writeFileSync(path.join(rep, 'test-results', 'run-2.xml'), '<testsuites/>');
+  assert.equal(findReport(rep).replace(/\\/g, '/'), 'test-results/run-2.xml');
+  assert.equal(csvDelimiter('Name;Status\nSaves, then shows a toast;passed\n'), ';');
+  assert.deepEqual(parseCsv('Name;Status\nSaves, then shows a toast;passed\n'), [['Name', 'Status'], ['Saves, then shows a toast', 'passed']]);
+  assert.deepEqual(parseCsv('"a;b",c\n1,2\n')[0], ['a;b', 'c']);
 });
