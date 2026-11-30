@@ -57,6 +57,26 @@ Import `test` and `expect` from the repo's fixtures file when one exists, otherw
 ## 8. Prove it (in the preview and after writing)
 
 - Preview table includes **Fails when** for each expect — the broken behaviour that would turn it red. No answer = drop the expect.
-- Run command: the suite's own script, with `--retries=0 --repeat-each=3` added for the new spec only. Example: `npx playwright test ui-tests/jobs.spec.ts --retries=0 --repeat-each=3`.
+- Run command: the suite's own script, with `--retries=0 --repeat-each=3` added for the new spec only. Example: `npx playwright test ui-tests/orders.spec.ts --retries=0 --repeat-each=3`.
 - The run must show the new tests **ran**: "0 tests" / "No tests found" / skipped > 0 is a failure, not a pass.
 - `/code-review` flags un-awaited, always-true, non-retrying and conditional assertions as findings.
+
+## 9. Config and test data shared between modules
+
+One site runs many modules. A setting one test needs can break another.
+
+- **Set the precondition inside the test (or a fixture) and restore it after.** A test that makes a field mandatory, or changes a sort, grouping or saved template, puts the old value back in `afterEach` / fixture teardown — even when the test fails.
+- Prefer **dedicated test data**: its own record, saved view, template, or user, created by the test or a setup script, instead of the site's default.
+- Never assume order (grouping, list sort, "first row"). Set it, or find the row by a unique value.
+- Before changing a shared page object, fixture, helper or setup file, run `/qa impact` and re-run every module it lists with `--retries=0`.
+- A config change on the test site itself (not in code) is written down in the fix preview and in the PR, so other module owners know.
+
+## 10. Keeping the suite green (`/qa triage` → `/qa fix`)
+
+- Check setup first when many tests fail at once: `/qa preflight` (URL, login file, env names, installs).
+- Triage groups are **suspected** causes. `/qa rerun group <n> yes` confirms them with no retries; fix only **reproducible** failures.
+- Fix the **highest-priority group first** — one locator or config fix often clears several tests.
+- Fix only **test-side** causes: locator / UI change, config / test data, timing. **Flaky** (passes on re-run) and **environment** failures are reported, not patched. An **assertion** failure with the element found may be a real product bug: the expected value stays, a person decides.
+- A fix is done only when the failing tests **and** every spec from `/qa impact` pass with `--retries=0`.
+- Between releases: `/qa history` shows flaky candidates and recurring failures; `/qa locators` lists fragile locators to replace before the next UI change breaks them.
+- Put the test-case ID in the test title or a `{ type: 'issue', description: '<ID>' }` annotation, so `/qa coverage` can match it exactly.

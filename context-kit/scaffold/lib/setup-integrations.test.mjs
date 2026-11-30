@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  githubApiBase,
   normalizeTransports,
   parseTransport,
   atlassianMcpSkipReason,
@@ -75,4 +76,13 @@ test('atlassianMcpSkipReason explains Server Jira', () => {
 test('sanitizeJiraEmail rejects token-like strings', () => {
   assert.equal(sanitizeJiraEmail('you@company.com'), 'you@company.com');
   assert.equal(sanitizeJiraEmail('NzI5MzQ4MzEyOTk3OgJJzQnASAfev1HUBnnBr2l/yZDW'), null);
+});
+
+test('GitHub verify uses the REST API host, not the website', () => {
+  assert.equal(githubApiBase('https://github.com'), 'https://api.github.com');
+  assert.equal(githubApiBase('https://github.com/'), 'https://api.github.com');
+  assert.equal(githubApiBase(''), 'https://api.github.com');
+  assert.equal(githubApiBase('https://api.github.com'), 'https://api.github.com');
+  assert.equal(githubApiBase('https://ghe.example.com'), 'https://ghe.example.com/api/v3');
+  assert.equal(githubApiBase('https://ghe.example.com/api/v3'), 'https://ghe.example.com/api/v3');
 });

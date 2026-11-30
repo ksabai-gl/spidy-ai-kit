@@ -24,5 +24,7 @@ Apply this section only when this repo is the shared Playwright + TypeScript reg
 
 [CONFIRM] team folders · page-object path · how a spec is named · run command.
 
+[CONFIRM] run report for `/qa triage`: Playwright JSON (`--reporter=json` output path) or the CSV the pipeline writes (Excel: Save As CSV).
+
 One critical path. The nightly Excel report stays in the pipeline. Do not create that file.
 

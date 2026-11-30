@@ -7,7 +7,7 @@
     "fetch-confluence-page.mjs": "243dc177a5bf6bc6d78d9b10ba639dfcd94f0659867e2e076c30fcde6dc641da",
     "fetch-jira-issue.mjs": "1d7a2d05a3c66382e067206aeecfa4e42b0785c49bb92ec43e60465f58e839d3",
     "forward-cli.mjs": "4cf4129c608176dd649ad07c132f0d74dd1d885f28309c7f2a0ac57345acd8fa",
-    "integration-lib.mjs": "0e6427157515126761060208759f716829a0b103456c559723a083120b441fc2",
-    "setup-integrations.mjs": "12c9334b512c7543755d7c8efb24fb07b4db85f11728bc53fc7821431e0fab61"
+    "integration-lib.mjs": "c68ecd8f32365f95e352e39a8f66bca5834f5e7b5d9da9e91a2ce5a1bb411120",
+    "setup-integrations.mjs": "0c1a2cd934fa49c05546ea52309781fc472d4de1d6613ad6f217850ac50b18a9"
   }
 }

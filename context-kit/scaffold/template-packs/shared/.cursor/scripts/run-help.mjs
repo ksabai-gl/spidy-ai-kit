@@ -46,7 +46,8 @@ Type /help <command> for details · /help flow for the chain.`;
 const LIST = `Daily (agent mode):
   /ticket   Plan → code → tests, a yes before every write
   /check    Gate → review → report (script, no model)
-  /ship     Commit → push → PR (script, never merges)
+  /ship     Commit → push → PR (script, never merges) · /ship comments reads PR review comments
+  /ticket <KEY> review   Preview fixes for open PR review comments
   /help     This list (Claude Code: /kit-help — its built-in /help takes the name)
   Plain words work too: "work on ATS-123", "only API tests", "raise the PR".
   "check my changes", "ship it", "run affected tests" are answered by the hook with no model turn.
@@ -54,6 +55,15 @@ const LIST = `Daily (agent mode):
 QA:
   /qa <KEY> [unit|integration|e2e|ui|api|regression|cd|all]
   /qa affected · /qa cd · /qa report   (scripts, no model)
+  /qa triage [report]   Group + rank failed tests (script)   "triage the failures"
+  /qa fix group <n>     Fix failing tests, test-side only (agent)
+  /qa impact            Which specs use the changed files (script)
+  /qa rerun group <n>   Re-run with no retries: reproducible or flaky? (script)
+  /qa preflight         Check URL, login file, env, installs before a run (script)
+  /qa history           Pass-rate trend, flaky candidates, recurring failures (script)
+  /qa locators          Fragile locators across the suite, ranked by impact (script)
+  /qa coverage [csv]    Which test cases are automated (script)
+  /qa <KEY> ui from-recording   Recording → page objects + spec
 
 Setup:
   /setup    integrations · context · sync · sync-all

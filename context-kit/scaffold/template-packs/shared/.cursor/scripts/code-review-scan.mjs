@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { redactSnippet } from './code-review-redact.mjs';
 import { countBySeverity, mergeAdvice, scoreFromCounts } from './code-review-score.mjs';
+import { runMeta } from './run-meta.mjs';
 
 const SECRET_LINE = /(?:password|passwd|secret|api[_-]?key|private[_-]?key|access[_-]?token)\s*[:=]\s*(['"`])(?:(?!\1).){8,}\1/i;
 const URL_CREDS = /:\/\/[^/\s'"`:]+:[^/\s'"`@]+@/;
@@ -29,7 +30,9 @@ const PW_UNAWAITED = /^\s*expect\([^;]*\)\s*\.(?:not\.)?(?:toBeVisible|toBeHidde
 const PW_ALWAYS_TRUE = /expect\([^;]*\b(?:locator|getBy[A-Z]\w*)\([^;]*\)\)\s*\.(?:toBeTruthy|toBeDefined|not\.toBeNull|not\.toBeUndefined)\(/;
 const PW_NO_RETRY = /expect\(\s*await\s+[^;]*\.(?:isVisible|isHidden|isEnabled|isDisabled|isChecked|textContent|innerText|inputValue|count)\(\s*\)\s*\)/;
 const PW_CONDITIONAL = /\bif\s*\(\s*!?\s*await\s+[^;]*\.(?:isVisible|isHidden|isEnabled|count)\(/;
-const PW_FILE = /@playwright\/test|\bpage\.(?:goto|getBy\w+|locator)\(/;
+// Fragile locators: break when the page layout or build changes.
+export const PW_FRAGILE_LOCATOR = /:nth-(?:child|of-type)\(|\.nth\(\s*\d+\s*\)|(?:locator|\$\$?)\(\s*['"`](?:xpath=|\/\/|\(\/\/)|(?:locator|\$\$?)\(\s*['"`][^'"`]*(?:\s*>\s*[^'"`>]+){3,}['"`]|(?:locator|\$\$?)\(\s*['"`][^'"`]*(?:#|\[id=['"]?)[A-Za-z_-]*(?:\d{4,}|[a-f0-9]{8,}|:r[0-9a-z]+:)|(?:locator|\$\$?)\(\s*['"`][^'"`]*\.(?:css|sc|jss|makeStyles|emotion)-[a-z0-9]{4,}/i;
+export const PW_FILE = /['"]@playwright\/test['"]|['"]playwright['"]|\bpage\.(?:goto|getBy\w+|locator)\(/;
 const PAUSE = /\bpage\.pause\s*\(|\bcy\.pause\s*\(/;
 const SECRET_FILE = /(^|\/)\.env$|\.(pem|p12|key)$|(^|\/)(id_rsa|credentials\.json)$/i;
 const EXAMPLE_FILE = /\.(example|sample|template)$/i;
@@ -40,6 +43,7 @@ const CHECKS = [
   { area: 'All', item: 'No hardcoded secret or secret file', rules: ['hardcoded-secret', 'secret-file', 'url-credentials'] },
   { area: 'All', item: 'No weak test (assert true / expect true)', rules: ['weak-test'] },
   { area: 'All', item: 'No skipped or .only test', rules: ['skipped-or-only-test'] },
+  { area: 'All', item: 'No assertion removed or expected value changed without a confirmed requirement change', rules: ['assertion-removed-or-changed'] },
   { area: 'All', item: 'No debugger statement', rules: ['debugger'] },
   { area: 'Frontend', item: 'No unsafe HTML (dangerouslySetInnerHTML, innerHTML, javascript: URL)', rules: ['unsafe-html'] },
   { area: 'Frontend', item: 'No eval in UI code', rules: ['eval'] },
@@ -50,6 +54,7 @@ const CHECKS = [
   { area: 'Automation', item: 'No fixed sleep or waitForTimeout', rules: ['fixed-wait'] },
   { area: 'Automation', item: 'No pause left in the suite', rules: ['paused-test'] },
   { area: 'Automation', item: 'Playwright checks can fail (awaited, retrying, not always-true, not conditional)', rules: ['unawaited-assertion', 'always-true-assertion', 'non-retrying-assertion', 'conditional-assertion'] },
+  { area: 'Automation', item: 'Stable locators (no nth / index, XPath, deep CSS chains, generated IDs or classes)', rules: ['fragile-locator'] },
   { area: 'API testing', item: 'No user:password embedded in a URL', rules: ['url-credentials'] },
   { area: 'API testing', item: 'No skipped API test', rules: ['skipped-or-only-test'] },
 ];
@@ -77,6 +82,17 @@ function gitText(args) {
   return result.status === 0 ? (result.stdout || '').trim() : '';
 }
 
+/**
+ * Lines are compared from where this branch started (merge-base with the PR base) to the files on disk,
+ * so committed, staged and unstaged changes are all scanned together. No merge-base (base branch missing):
+ * HEAD → disk, which still covers staged + unstaged together.
+ */
+let DIFF_BASE = 'HEAD';
+
+export function diffBaseFor(base) {
+  return gitText(['merge-base', 'HEAD', base]) || 'HEAD';
+}
+
 function changedFiles(base) {
   const chunks = [
     gitText(['diff', '--name-only', `${base}...HEAD`]),
@@ -97,7 +113,7 @@ function addedLines(file) {
     const text = readText(file);
     return text.split(/\r?\n/).map((textLine, index) => ({ line: index + 1, text: textLine }));
   }
-  const diff = gitText(['diff', '-U0', '--', file]) || gitText(['diff', '-U0', '--cached', '--', file]);
+  const diff = gitText(['diff', '-U0', DIFF_BASE, '--', file]);
   const lines = [];
   let next = 0;
   for (const row of diff.split(/\r?\n/)) {
@@ -112,6 +128,38 @@ function addedLines(file) {
     }
   }
   return lines;
+}
+
+/** Lines removed by the change (tracked files only), with their old line numbers. */
+function removedLines(file) {
+  if (git(['ls-files', '--error-unmatch', file]).status !== 0) return [];
+  const diff = gitText(['diff', '-U0', DIFF_BASE, '--', file]);
+  const lines = [];
+  let old = 0;
+  for (const row of diff.split(/\r?\n/)) {
+    const hunk = row.match(/^@@ -(\d+)(?:,\d+)? \+\d+(?:,\d+)? @@/);
+    if (hunk) {
+      old = Number(hunk[1]);
+      continue;
+    }
+    if (row.startsWith('-') && !row.startsWith('---')) {
+      lines.push({ line: old, text: row.slice(1) });
+      old += 1;
+    }
+  }
+  return lines;
+}
+
+const ASSERTION = /\bexpect\s*\(|\bassert(?:That|Equals|True|False|_?equal)?\s*[(.]|\bassert\s+\S|\.should\(|\bverify\s*\(/;
+
+/**
+ * An assertion line that the change removed and did not add back word-for-word: either deleted or its
+ * expected value changed. A person must confirm the requirement changed — never just to get green.
+ */
+export function changedAssertions(removed, added) {
+  const norm = (t) => t.replace(/\s+/g, ' ').trim();
+  const kept = new Set(added.map((r) => norm(r.text)));
+  return removed.filter((r) => ASSERTION.test(r.text) && !r.text.trim().startsWith('//') && !kept.has(norm(r.text)));
 }
 
 function readText(file) {
@@ -171,10 +219,40 @@ function finding(file, line, severity, fixGate, rule, text, area) {
   };
 }
 
+/** Resolve a relative import to a file on disk (.ts/.tsx/.js/.mjs/.cjs or index.*). */
+export function resolveImport(fromFile, spec, exists = (f) => fs.existsSync(path.join(process.cwd(), f))) {
+  if (!spec.startsWith('.')) return null;
+  const base = path.posix.normalize(path.posix.join(path.posix.dirname(fromFile.replace(/\\/g, '/')), spec));
+  for (const c of [base, ...['.ts', '.tsx', '.js', '.mjs', '.cjs', '.jsx'].map((e) => base + e), ...['ts', 'js'].map((e) => `${base}/index.${e}`)]) {
+    if (exists(c)) return c;
+  }
+  return null;
+}
+
+/**
+ * Playwright code: imports Playwright or drives a page — directly, or through a fixture / page object it
+ * imports (two levels), e.g. `import { test } from '../fixtures'` where the fixture extends @playwright/test.
+ */
+export function usesPlaywright(file, read = readText, depth = 2, seen = new Set()) {
+  if (seen.has(file)) return false;
+  seen.add(file);
+  const text = read(file) || '';
+  if (PW_FILE.test(text)) return true;
+  if (depth <= 0) return false;
+  // With a custom reader (tests, in-memory sources) a file exists when the reader returns text for it.
+  const exists = read === readText ? undefined : (f) => Boolean(read(f));
+  for (const m of text.matchAll(/(?:import|export)\s[^'"`]*?from\s*['"`]([^'"`]+)['"`]|require\(\s*['"`]([^'"`]+)['"`]\s*\)/g)) {
+    const target = resolveImport(file, m[1] || m[2], exists);
+    if (target && usesPlaywright(target, read, depth - 1, seen)) return true;
+  }
+  return false;
+}
+
 function isPlaywrightFile(file, area) {
   if (!/\.[cm]?[jt]sx?$/i.test(file)) return false;
   if (area === 'Automation') return true;
-  return isTestFile(file) && PW_FILE.test(readText(file) || '');
+  // Specs, page objects, fixtures and helpers that use Playwright — directly or via a fixture they import.
+  return usesPlaywright(file);
 }
 
 function scanFile(file) {
@@ -185,7 +263,13 @@ function scanFile(file) {
   if (SECRET_FILE.test(file) && !EXAMPLE_FILE.test(file)) {
     findings.push(finding(file, 1, 'Critical', 'mandatory', 'secret-file', 'Secret file is in the change.', area));
   }
-  for (const row of addedLines(file)) {
+  const added = addedLines(file);
+  if (isTestFile(file) || playwright) {
+    for (const row of changedAssertions(removedLines(file), added)) {
+      findings.push(finding(file, row.line, 'High', 'mandatory', 'assertion-removed-or-changed', `removed or changed: ${row.text.trim()} — confirm the requirement changed`, area));
+    }
+  }
+  for (const row of added) {
     const text = row.text;
     if (!text.trim() || text.trim().startsWith('//') || text.trim().startsWith('#')) continue;
     const hit = matchLine(file, area, text, playwright);
@@ -231,6 +315,9 @@ function matchLine(file, area, text, playwright = false) {
   }
   if (playwright && PW_CONDITIONAL.test(text)) {
     return { severity: 'Medium', fixGate: 'mandatory', rule: 'conditional-assertion' };
+  }
+  if (playwright && PW_FRAGILE_LOCATOR.test(text)) {
+    return { severity: 'Medium', fixGate: 'recommended', rule: 'fragile-locator' };
   }
   if (area === 'Automation' && FIXED_WAIT.test(text)) {
     return { severity: 'High', fixGate: 'mandatory', rule: 'fixed-wait' };
@@ -299,6 +386,7 @@ function main() {
     console.log('code-review-scan.mjs [--base master]');
     process.exit(0);
   }
+  DIFF_BASE = diffBaseFor(opts.base);
   const files = changedFiles(opts.base);
   const findings = files.flatMap(scanFile);
   const shared = files.filter((file) => SHARED_FILE.test(file) && !EXAMPLE_FILE.test(file));
@@ -314,7 +402,7 @@ function main() {
   };
   const dir = path.join(process.cwd(), '.cursor', 'last-run');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'code-review-scan.json'), JSON.stringify(doc, null, 2));
+  fs.writeFileSync(path.join(dir, 'code-review-scan.json'), JSON.stringify({ ...doc, ...runMeta() }, null, 2));
   printReport(doc);
 }
 

@@ -56,9 +56,9 @@ test('code review scan flags Playwright checks that always pass', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'review-pw-'));
   initRepo(cwd, 'feature/ATS-31-ui');
   fs.mkdirSync(path.join(cwd, 'ui-tests'), { recursive: true });
-  fs.writeFileSync(path.join(cwd, 'ui-tests', 'jobs.spec.ts'), [
+  fs.writeFileSync(path.join(cwd, 'ui-tests', 'orders.spec.ts'), [
     "import { test, expect } from '@playwright/test';",
-    "test('jobs', async ({ page }) => {",
+    "test('orders', async ({ page }) => {",
     "  expect(page.getByRole('heading')).toBeVisible();",
     "  expect(page.locator('#save')).toBeTruthy();",
     "  expect(await page.getByText('Saved').isVisible()).toBe(true);",
@@ -74,12 +74,12 @@ test('code review scan flags Playwright checks that always pass', () => {
   assert.equal(scan.status, 0, scan.stderr || scan.stdout);
   const json = JSON.parse(fs.readFileSync(path.join(cwd, '.cursor', 'last-run', 'code-review-scan.json'), 'utf8'));
   const rules = json.findings.map((f) => `${f.location.replace(/\\/g, '/')} ${f.rule}`);
-  assert.ok(rules.includes('ui-tests/jobs.spec.ts:3 unawaited-assertion'), rules.join('\n'));
-  assert.ok(rules.includes('ui-tests/jobs.spec.ts:4 always-true-assertion'), rules.join('\n'));
-  assert.ok(rules.includes('ui-tests/jobs.spec.ts:5 non-retrying-assertion'), rules.join('\n'));
-  assert.ok(rules.includes('ui-tests/jobs.spec.ts:6 conditional-assertion'), rules.join('\n'));
-  assert.ok(rules.includes('ui-tests/jobs.spec.ts:9 skipped-or-only-test'), rules.join('\n'));
-  assert.ok(!rules.some((r) => r.startsWith('ui-tests/jobs.spec.ts:7 ')), 'awaited web-first check is fine');
+  assert.ok(rules.includes('ui-tests/orders.spec.ts:3 unawaited-assertion'), rules.join('\n'));
+  assert.ok(rules.includes('ui-tests/orders.spec.ts:4 always-true-assertion'), rules.join('\n'));
+  assert.ok(rules.includes('ui-tests/orders.spec.ts:5 non-retrying-assertion'), rules.join('\n'));
+  assert.ok(rules.includes('ui-tests/orders.spec.ts:6 conditional-assertion'), rules.join('\n'));
+  assert.ok(rules.includes('ui-tests/orders.spec.ts:9 skipped-or-only-test'), rules.join('\n'));
+  assert.ok(!rules.some((r) => r.startsWith('ui-tests/orders.spec.ts:7 ')), 'awaited web-first check is fine');
   assert.ok(!rules.some((r) => r.includes('Button.test.tsx')), 'Testing Library unit test is not Playwright');
   assert.match(scan.stdout, /\| Automation \| Playwright checks can fail/);
 });
@@ -776,4 +776,484 @@ test('cd env maps the URL to the names the repo reads', async () => {
   assert.equal(env.HOST, 'https://qa1.example.test');
   assert.equal(env.SERVER_PORT, '8443');
   assert.equal(env.BASE_URL, 'https://qa1.example.test:8443');
+});
+
+test('qa triage groups failures by cause, cleans errors, and keeps flaky apart', async () => {
+  const { fromPlaywrightJson, fromCsv, fromJunit, triage, cleanError, kindOf, formatTriage } = await import('./run-qa-triage.mjs');
+  const fail = (title, message, stack = '') => ({ title, file: 'tests/orders/list.spec.ts', line: 1, tests: [{ status: 'unexpected', results: [{ status: 'failed', error: { message, stack } }] }] });
+  const data = { suites: [{ title: 'list.spec.ts', file: 'tests/orders/list.spec.ts', specs: [
+    fail('a', "\u001b[31mError: locator.click: Timeout 30000ms exceeded.\u001b[39m\nCall log:\n  - waiting for getByRole('button', { name: 'Save' })\n<div>dom</div>", 'at OrdersPage.save (pages/OrdersPage.ts:42:15)'),
+    fail('b', "Error: locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Save' })", 'at OrdersPage.save (pages/OrdersPage.ts:42:15)'),
+    { title: 'c', file: 'tests/orders/list.spec.ts', tests: [{ status: 'flaky', results: [{ status: 'failed', error: { message: 'Error: Timeout 5000ms exceeded' } }, { status: 'passed' }] }] },
+    { title: 'd', file: 'tests/orders/list.spec.ts', tests: [{ status: 'expected', results: [{ status: 'passed' }] }] },
+  ] }] };
+  const r = triage(fromPlaywrightJson(data));
+  assert.equal(r.counts.failed, 2);
+  assert.equal(r.counts.flaky, 1);
+  assert.equal(r.groups[0].tests.length, 2);
+  assert.equal(r.groups[0].kind, 'locator / UI change');
+  assert.equal(r.groups[0].where, 'pages/OrdersPage.ts:42');
+  assert.equal(r.groups.at(-1).kind, 'flaky');
+  assert.doesNotMatch(cleanError(data.suites[0].specs[0].tests[0].results[0].error.message), /dom|\u001b|Call log/);
+  assert.equal(kindOf('Expected: "Saved"\nReceived: "Draft"'), 'assertion — possible defect');
+  assert.equal(kindOf('net::ERR_CONNECTION_REFUSED'), 'environment');
+  assert.equal(kindOf('Field Email is required'), 'config / test data');
+  const text = formatTriage(r, 'results.json');
+  assert.match(text, /What next\?/);
+  assert.match(text, /1\. `\/qa rerun group 1 yes`/);
+  assert.match(text, /2\. `\/qa fix group 1` — recommended fix/);
+
+  const csv = fromCsv('Module,Test Case,Status,Error Message\nProfile,TC1,Fail,"waiting for getByLabel(\'First name\')"\nProfile,TC2,Failed,"waiting for getByLabel(\'First name\')"\nOrders,TC3,Pass,\n');
+  const rc = triage(csv);
+  assert.equal(rc.counts.passed, 1);
+  assert.equal(rc.groups.length, 1);
+  assert.equal(rc.groups[0].modules[0], 'Profile');
+
+  const junit = fromJunit('<testsuites><testsuite><testcase name="t1" classname="x"><failure message="Timeout">waiting for locator(\'#save\')</failure></testcase><testcase name="t2" classname="x"/></testsuite></testsuites>');
+  assert.equal(junit.filter((t) => t.status === 'failed').length, 1);
+  assert.equal(junit.filter((t) => t.status === 'passed').length, 1);
+});
+
+test('qa impact follows imports and aliases to specs and rates the risk', async () => {
+  const { buildReverseGraph, impactOf } = await import('./run-qa-impact.mjs');
+  const src = {
+    'pages/LoginPage.ts': 'export class LoginPage {}',
+    'fixtures/base.ts': "import { LoginPage } from '../pages/LoginPage';",
+    'tests/orders/a.spec.ts': "import { test } from '../../fixtures/base';",
+    'tests/profile/b.spec.ts': "import { LoginPage } from '@pages/LoginPage';",
+    'tests/profile/c.spec.ts': "import x from './helper';",
+    'tests/profile/helper.ts': 'export default 1;',
+  };
+  const files = Object.keys(src);
+  const rev = buildReverseGraph(files, (f) => src[f], [{ prefix: '@pages/', target: 'pages/' }]);
+  const [page, helper] = impactOf(['pages/LoginPage.ts', 'tests/profile/helper.ts'], files, rev);
+  assert.deepEqual(page.specs, ['tests/orders/a.spec.ts', 'tests/profile/b.spec.ts']);
+  assert.equal(page.risk, 'High');
+  assert.deepEqual(helper.specs, ['tests/profile/c.spec.ts']);
+  assert.equal(helper.risk, 'Low');
+  assert.equal(impactOf(['fixtures/base.ts'], files, rev)[0].risk, 'High');
+});
+
+test('code review flags fragile Playwright locators and keeps stable ones', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'review-loc-'));
+  initRepo(cwd, 'feature/ATS-32-loc');
+  fs.mkdirSync(path.join(cwd, 'pages'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'pages', 'OrdersPage.ts'), [
+    "import { Page } from '@playwright/test';",
+    'export class OrdersPage {',
+    '  constructor(private page: Page) {}',
+    "  row = () => this.page.locator('table tr:nth-child(3)');",
+    "  first = () => this.page.getByRole('row').nth(2);",
+    "  save = () => this.page.locator('//div[2]/span/button');",
+    "  menu = () => this.page.locator('div.app > div.main > ul.list > li > a');",
+    "  field = () => this.page.locator('#input-123456');",
+    "  styled = () => this.page.locator('.css-1x2ab3c');",
+    "  ok1 = () => this.page.getByRole('button', { name: 'Save' });",
+    "  ok2 = () => this.page.getByTestId('order-row');",
+    "  ok3 = () => this.page.locator('#save-button');",
+    '}',
+  ].join('\n') + '\n');
+  const scan = runNode('code-review-scan.mjs', [], cwd);
+  assert.equal(scan.status, 0, scan.stderr || scan.stdout);
+  const json = JSON.parse(fs.readFileSync(path.join(cwd, '.cursor', 'last-run', 'code-review-scan.json'), 'utf8'));
+  const lines = json.findings.filter((f) => f.rule === 'fragile-locator').map((f) => Number(f.location.split(':').pop()));
+  assert.deepEqual(lines, [4, 5, 6, 7, 8, 9]);
+  assert.match(scan.stdout, /\| Automation \| Stable locators/);
+});
+
+test('triage adds confidence, priority and why from counted facts only', async () => {
+  const { scoreGroup, kindOf } = await import('./run-qa-triage.mjs');
+  const t = (title, module) => ({ title, module, file: `tests/${module}/a.spec.ts` });
+  const shared = scoreGroup({ kind: 'locator / UI change', locator: "getByRole('button')", where: 'pages/OrdersPage.ts:42', modules: ['orders', 'profile'], tests: [t('a', 'orders'), t('b', 'orders'), t('c', 'profile')] });
+  assert.equal(shared.confidence, 'High');
+  assert.equal(shared.priority, 'P1');
+  assert.equal(shared.shared, true);
+  assert.equal(shared.status, 'suspected');
+  assert.match(shared.why, /3 tests · 2 modules · shared code/);
+  const one = scoreGroup({ kind: 'timing', where: 'tests/orders/a.spec.ts:9', modules: ['orders'], tests: [t('a', 'orders')] });
+  assert.equal(one.priority, 'P3');
+  assert.equal(one.confidence, 'Low');
+  assert.equal(scoreGroup({ kind: 'assertion — possible defect', modules: ['x'], tests: [t('a', 'x')] }).priority, 'Decide (bug?)');
+  assert.equal(scoreGroup({ kind: 'unknown', modules: ['x'], tests: [t('a', 'x')] }).confidence, 'Low');
+  assert.equal(scoreGroup({ kind: 'timing', modules: ['x'], tests: [{ title: 'checkout @smoke', module: 'x', file: '' }] }).priority, 'P1');
+  assert.equal(kindOf('page.goto: net::ERR_CONNECTION_REFUSED'), 'environment');
+  assert.equal(kindOf('Response status 503 from /api/orders'), 'network / API');
+  assert.equal(kindOf('Expected URL /home, redirected to login page'), 'auth / session');
+  assert.equal(kindOf('something odd happened'), 'unknown');
+});
+
+test('qa rerun compares runs and never calls a single pass a fix', async () => {
+  const { verdict, argsFor, targetsFrom } = await import('./run-qa-rerun.mjs');
+  const fail = (m) => ({ status: 'failed', rawError: m });
+  const pass = { status: 'passed', rawError: '' };
+  const loc = "locator.click: Timeout 30000ms exceeded. waiting for getByRole('button')";
+  assert.equal(verdict([fail(loc), fail(loc), fail(loc)], { kind: 'locator / UI change' }).status, 'Reproducible failure');
+  assert.equal(verdict([fail('Expected: 1 Received: 2'), fail('Expected: 1 Received: 2')], { kind: 'locator / UI change' }).status, 'Reproducible — different error');
+  assert.equal(verdict([fail(loc), pass, fail(loc)], { kind: 'locator / UI change' }).status, 'Intermittent / flaky');
+  assert.equal(verdict([pass, pass, pass], { kind: 'timing' }).status, 'Not reproduced');
+  assert.equal(verdict([fail('net::ERR_CONNECTION_REFUSED')], {}).status, 'Environment-related');
+  assert.equal(verdict([], {}).status, 'Inconclusive');
+  assert.deepEqual(argsFor({ title: 'Orders › saves (order)', file: 'orders/list.spec.ts' }, 3), ['test', 'orders/list\\.spec\\.ts', '-g', 'saves \\(order\\)', '--retries=0', '--repeat-each=3', '--reporter=json']);
+  const triage = { groups: [{ id: 2, kind: 'timing', error: 'x', tests: [{ title: 'a', file: 'f.spec.ts' }] }] };
+  assert.equal(targetsFrom({ group: 2 }, triage)[0].kind, 'timing');
+  assert.equal(targetsFrom({ group: 9 }, triage).length, 0);
+});
+
+test('qa preflight checks generic prerequisites and never prints values', async () => {
+  const { preflight, formatPreflight, readConfig, envNames } = await import('./run-qa-preflight.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-'));
+  fs.mkdirSync(path.join(root, 'ui-tests', 'tests'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'ui-tests', 'playwright.config.ts'), "export default { testDir: './tests', use: { baseURL: process.env.APP_URL_PF, storageState: 'auth/user.json' } };\n");
+  fs.writeFileSync(path.join(root, 'ui-tests', 'tests', 'a.spec.ts'), "const p = process.env.SECRET_PW_PF;\n");
+  const cfg = readConfig(fs.readFileSync(path.join(root, 'ui-tests', 'playwright.config.ts'), 'utf8'));
+  assert.equal(cfg.baseURLEnv, 'APP_URL_PF');
+  assert.deepEqual(envNames(["process.env.A_B; process.env['C_D']; process.env.CI"]), ['A_B', 'C_D']);
+  const r = await preflight({ root });
+  const byCheck = Object.fromEntries(r.rows.map((x) => [x.check, x]));
+  assert.equal(byCheck['Playwright config'].result, 'ok');
+  assert.equal(byCheck['Test folder'].result, 'ok');
+  assert.equal(byCheck['Base URL'].result, 'missing');
+  assert.equal(byCheck['Saved login (storageState)'].result, 'missing');
+  assert.match(byCheck['Env variables'].note, /SECRET_PW_PF/);
+  process.env.SECRET_PW_PF = 'do-not-print-me';
+  const text = formatPreflight(await preflight({ root }), root);
+  delete process.env.SECRET_PW_PF;
+  assert.doesNotMatch(text, /do-not-print-me/);
+  assert.match(text, /Nothing was changed/);
+});
+
+test('qa report adds suite sections only when those scripts ran', async () => {
+  const { buildMaintenance } = await import('./run-qa-report.mjs');
+  assert.deepEqual(buildMaintenance({}), { rows: [], md: [] });
+  const m = buildMaintenance({
+    triage: { report: 'results.json', passRate: 50, counts: { total: 4, passed: 2, failed: 2, flaky: 0, skipped: 0 }, groups: [{ id: 1, kind: 'locator / UI change', tests: [{}, {}], modules: ['orders'], confidence: 'High', priority: 'P2', status: 'confirmed (re-run)', error: 'e', where: 'pages/A.ts:1' }] },
+    rerun: { group: 1, times: 3, summary: { reproducible: 2, flaky: 0, notReproduced: 0, environment: 0, inconclusive: 0 }, rows: [{ title: 't1', original: 'locator / UI change', status: 'Reproducible failure', note: 'failed 3/3' }] },
+    impact: { rows: [{ file: 'pages/A.ts', specs: ['a.spec.ts'], modules: ['orders'], risk: 'Low', shared: false }] },
+    preflight: { rows: [{ check: 'Base URL', result: 'missing' }] },
+  }, ['docs/reports/qa-fix-group-1-preview.md']);
+  assert.equal(m.rows.length, 4);
+  const md = m.md.join('\n');
+  assert.match(md, /## Failure groups \(prioritised\)/);
+  assert.match(md, /confirmed \(re-run\)/);
+  assert.match(md, /## Verification \(before → after re-run\)/);
+  assert.match(md, /## Regression impact/);
+  assert.match(md, /qa-fix-group-1-preview\.md/);
+});
+
+test('triage keeps the page snapshot and screenshot paths for test-fixer', async () => {
+  const { fromPlaywrightJson, triage } = await import('./run-qa-triage.mjs');
+  const data = { suites: [{ title: 'a.spec.ts', file: 'orders/a.spec.ts', specs: [{ title: 'saves', file: 'orders/a.spec.ts', tests: [{ status: 'unexpected', results: [{ status: 'failed', error: { message: "locator.click: Timeout 30000ms exceeded. waiting for getByRole('button', { name: 'Save' })" }, attachments: [{ name: 'screenshot', path: 'test-results/a/test-failed-1.png' }, { name: 'error-context', path: 'test-results/a/error-context.md' }, { name: 'trace', path: 'test-results/a/trace.zip' }] }] }] }] }] };
+  const t = triage(fromPlaywrightJson(data)).groups[0].tests[0];
+  assert.equal(t.context, 'test-results/a/error-context.md');
+  assert.equal(t.screenshot, 'test-results/a/test-failed-1.png');
+  assert.equal(t.trace, 'test-results/a/trace.zip');
+});
+
+test('guardrail: code review flags removed or changed assertions in tests', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'review-assert-'));
+  initRepo(cwd, 'feature/ATS-33-assert');
+  fs.mkdirSync(path.join(cwd, 'tests'), { recursive: true });
+  const spec = path.join(cwd, 'tests', 'orders.spec.ts');
+  fs.writeFileSync(spec, ["import { test, expect } from '@playwright/test';", "test('saves', async ({ page }) => {", "  await expect(page.getByText('Saved')).toBeVisible();", '  await expect(page.getByRole(\'row\')).toHaveCount(3);', '});', ''].join('\n'));
+  git(cwd, ['add', '.']);
+  git(cwd, ['commit', '-qm', 'spec']);
+  git(cwd, ['branch', '-f', 'master']); // the spec is on the base branch
+  fs.writeFileSync(spec, ["import { test, expect } from '@playwright/test';", "test('saves', async ({ page }) => {", "  await expect(page.getByText('Draft')).toBeVisible();", '});', ''].join('\n'));
+  const hitsNow = () => {
+    const scan = runNode('code-review-scan.mjs', [], cwd);
+    assert.equal(scan.status, 0, scan.stderr || scan.stdout);
+    const json = JSON.parse(fs.readFileSync(path.join(cwd, '.cursor', 'last-run', 'code-review-scan.json'), 'utf8'));
+    assert.equal(json.branch, 'feature/ATS-33-assert');
+    return json.findings.filter((f) => f.rule === 'assertion-removed-or-changed');
+  };
+  const hits = hitsNow();
+  assert.equal(hits.length, 2);
+  assert.ok(hits.every((h) => h.severity === 'High'));
+  git(cwd, ['commit', '-qam', 'change spec']);
+  assert.equal(hitsNow().length, 2, 'committed branch changes are still compared with the base');
+});
+
+test('guardrails: secrets masked, production refused, scope warning, agent deny list', async () => {
+  const { cleanError } = await import('./run-qa-triage.mjs');
+  const masked = cleanError('Error: 401 https://bob:hunter2@test.example.com/a?token=abc123 Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N password=Secret123 ghp_abcdefghijklmnop1234');
+  for (const secret of ['hunter2', 'abc123', 'eyJhbGci', 'Secret123', 'ghp_abcdefghijklmnop1234']) assert.doesNotMatch(masked, new RegExp(secret));
+
+  const { suiteBaseUrl } = await import('./run-qa-rerun.mjs');
+  const { looksLikeProd } = await import('./run-cd-tests.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prodguard-'));
+  fs.writeFileSync(path.join(dir, 'playwright.config.ts'), "export default { use: { baseURL: 'https://app.example.com' } };\n");
+  assert.equal(suiteBaseUrl(dir), 'https://app.example.com');
+  assert.equal(looksLikeProd(suiteBaseUrl(dir)), true);
+  fs.writeFileSync(path.join(dir, 'playwright.config.ts'), 'export default { use: { baseURL: process.env.PF_URL } };\n');
+  assert.equal(suiteBaseUrl(dir, { PF_URL: 'https://qa.example.com' }), 'https://qa.example.com');
+  const r = runNode('run-qa-rerun.mjs', ['--test', 'x', '--dir', dir, '--apply'], dir, { PF_URL: 'https://shop.example.com' });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /Refused: .*production/);
+
+  const { preflight } = await import('./run-qa-preflight.mjs');
+  fs.mkdirSync(path.join(dir, 'tests'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'tests', 'a.spec.ts'), '\n');
+  const pre = await preflight({ root: dir, dir, url: 'https://shop.example.com' });
+  assert.match(pre.rows.find((x) => x.check === 'Base URL').note, /looks like production — refused, not contacted/);
+
+  const { planPaths, scopeCheck } = await import('./run-check.mjs');
+  const plan = planPaths('| `src/api/save.ts` | edit |\n| `src/ui/Form.tsx:12` | edit |');
+  assert.deepEqual(scopeCheck(['src/api/save.ts', 'src/util/x.ts', 'tests/a.spec.ts'], plan, false).files, ['src/util/x.ts']);
+  assert.equal(scopeCheck(['src/api/save.ts', 'tests/a.spec.ts'], plan, false).ok, true);
+  assert.equal(scopeCheck(['src/x.ts', 'tests/a.spec.ts'], null, true).why, 'test-only task changed product code');
+  assert.equal(scopeCheck(['src/x.ts'], null, false), null);
+
+  const settings = JSON.parse(fs.readFileSync(path.join(scriptsDir, '..', '..', '.claude', 'settings.json'), 'utf8'));
+  for (const rule of ['Bash(git push:*)', 'Bash(rm -rf:*)', 'Bash(npm install:*)', 'Bash(curl:*)', 'Read(./.env)', 'Read(~/.ai-kit/**)']) assert.ok(settings.permissions.deny.includes(rule), rule);
+  assert.ok(settings.hooks.UserPromptSubmit, 'hooks kept');
+});
+
+test('qa history: one line per report, flaky candidates, always failing, recurring groups', async () => {
+  const { appendHistory } = await import('./run-qa-triage.mjs');
+  const { readHistory, analyse, formatHistory } = await import('./run-qa-history.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-history-'));
+  const all = ['a::A', 'b::B', 'c::C'];
+  const run = (failed, flaky, id) => ({ at: '2026-11-0' + id, report: 'r.json', reportId: String(id), counts: { total: 10, failed: failed.length, flaky: flaky.length }, passRate: 100 - failed.length * 10, failed, flaky, passed: all.filter((k) => !failed.includes(k) && !flaky.includes(k)), groups: [{ key: 'locator | x | p.ts:1', kind: 'locator / UI change', tests: failed.length, error: 'e' }] });
+  assert.equal(appendHistory(run(['a::A', 'b::B'], [], 1), root), true);
+  assert.equal(appendHistory(run(['a::A', 'b::B'], [], 1), root), false, 'same report recorded once');
+  appendHistory(run(['a::A'], ['c::C'], 2), root);
+  appendHistory(run(['a::A', 'b::B'], ['c::C'], 3), root);
+  appendHistory(run(['a::A'], [], 4), root);
+  const runs = readHistory(root);
+  assert.equal(runs.length, 4);
+  const a = analyse(runs);
+  assert.deepEqual(a.alwaysFailing.map((t) => t.key), ['a::A']);
+  assert.ok(a.flakyCandidates.some((t) => t.key === 'b::B'), 'B flips F P F P');
+  assert.ok(a.flakyCandidates.some((t) => t.key === 'c::C'), 'C flaky twice');
+  assert.equal(a.recurring.length, 1);
+  assert.deepEqual(a.flakyCandidates.find((t) => t.key === 'b::B').runsSeen, ['F', 'P', 'F', 'P']);
+  // A test missing from a run is absent, not an assumed pass.
+  const gaps = analyse([{ failed: ['d::D'] }, { failed: [] }, { failed: ['d::D'] }]);
+  assert.deepEqual(gaps.alwaysFailing.map((t) => [t.key, t.runsSeen.join('')]), [['d::D', 'F-F']]);
+  assert.equal(gaps.flakyCandidates.length, 0);
+  assert.match(formatHistory(runs), /Pass rate 80% → 90%/);
+  assert.match(formatHistory([]), /No history yet/);
+});
+
+test('qa locators ranks fragile locators by how many specs they can break', async () => {
+  const { scanText, locatorHealth } = await import('./run-qa-locators.mjs');
+  const { buildReverseGraph } = await import('./run-qa-impact.mjs');
+  assert.deepEqual(scanText("import { Page } from '@playwright/test';\nconst a = page.locator('tr:nth-child(2)');\n// page.locator('//old')\nconst b = page.getByRole('button');").map((h) => [h.line, h.reason]), [[2, 'index / nth']]);
+  const src = {
+    'pages/A.ts': "import { Page } from '@playwright/test';\nexport const x = (page) => page.locator('//div[2]/a');",
+    'pages/B.ts': "import { Page } from '@playwright/test';\nexport const y = (page) => page.locator('#id-123456');\nexport const z = (page) => page.locator('.css-1x2ab3c');",
+    'tests/a.spec.ts': "import { x } from '../pages/A';\nimport { y } from '../pages/B';",
+    'tests/b.spec.ts': "import { x } from '../pages/A';",
+  };
+  const files = Object.keys(src);
+  const rows = locatorHealth(files, (f) => src[f], buildReverseGraph(files, (f) => src[f]));
+  assert.deepEqual(rows.map((r) => [r.file, r.hits.length, r.specs]), [['pages/A.ts', 1, 2], ['pages/B.ts', 2, 1]]);
+  assert.deepEqual(rows[1].hits.map((h) => h.reason), ['generated ID', 'generated class']);
+});
+
+test('qa coverage reads IDs from titles and annotations and matches cases by ID or name', async () => {
+  const { testsIn, readCases, compare } = await import('./run-qa-coverage.mjs');
+  const tests = testsIn([
+    "test('SHOP-101 saves an order @smoke', async () => {});",
+    "test('shows an error for an empty cart', async () => {",
+    "  test.info().annotations.push({ type: 'issue', description: 'SHOP-T7' });",
+    '});',
+    "test('no id here', async () => {});",
+  ].join('\n'), 'tests/orders.spec.ts');
+  assert.deepEqual(tests.map((t) => t.ids), [['SHOP-101'], ['SHOP-T7'], []]);
+  const cases = readCases('Test case id,Summary,Step,Type\nSHOP-101,Saves an order,1,Automated\nSHOP-101,Saves an order,2,Automated\nSHOP-102,Refund an order,1,Automated\nSHOP-103,Visual check,1,Manual\n');
+  assert.equal(cases.length, 3, 'one row per case, not per step');
+  assert.equal(cases[0].name, 'Saves an order', 'the ID column is not reused as the name');
+  const byName = readCases('Test case,Step,Action\nShows an error for an empty cart,1,open cart\n');
+  const r = compare([...cases, ...byName], tests);
+  assert.deepEqual(r.rows.map((x) => x.status), ['automated', 'not automated', 'manual (by design)', 'automated']);
+  assert.deepEqual(r.extra.map((t) => t.title), ['no id here']);
+});
+
+test('PR description: plan steps, files, and last check results — "not run" when missing', async () => {
+  const { planSummary, buildPrBody } = await import('./pr-body.mjs');
+  const p = planSummary('# Plan\n| Scope | IN |\n| Export button | OUT |\n1. Add the save call\n2. Show the toast\n');
+  assert.deepEqual(p.steps, ['1. Add the save call', '2. Show the toast']);
+  assert.deepEqual(p.out, ['Export button']);
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'prbody-'));
+  initRepo(cwd, 'feature/ATS-40-save');
+  fs.mkdirSync(path.join(cwd, 'src'), { recursive: true });
+  fs.mkdirSync(path.join(cwd, 'docs', 'reports'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'src', 'save.ts'), 'export const a = 1;\n');
+  fs.writeFileSync(path.join(cwd, 'src', 'save.test.ts'), 'test("x", () => {});\n');
+  fs.writeFileSync(path.join(cwd, 'docs', 'reports', 'ATS-40-plan.md'), '1. Add the save call\n');
+  git(cwd, ['add', 'src']);
+  git(cwd, ['commit', '-qm', 'feat: save']);
+  fs.mkdirSync(path.join(cwd, '.cursor', 'last-run'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, '.cursor', 'last-run', 'code-review-scan.json'), JSON.stringify({ branch: 'feature/ATS-40-save', score: { total: 92, target: 85 }, merge: { mergeRecommendation: 'OK TO MERGE' } }));
+  const prev = process.cwd();
+  process.chdir(cwd);
+  let body;
+  try {
+    const base = spawnSync('git', ['rev-list', '--max-parents=0', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+    body = buildPrBody({ root: cwd, base, branch: 'feature/ATS-40-save', jiraHost: 'https://jira.example.com' });
+  } finally {
+    process.chdir(prev);
+  }
+  assert.match(body, /\[ATS-40\]\(https:\/\/jira\.example\.com\/browse\/ATS-40\)/);
+  assert.match(body, /1\. Add the save call/);
+  assert.match(body, /Code: `src\/save\.ts`/);
+  assert.match(body, /Tests: `src\/save\.test\.ts`/);
+  assert.match(body, /\| Code review \| 92 \/ 100 \(target 85\) · OK TO MERGE \|/);
+  assert.match(body, /\| Quality gate \| not run \|/);
+  assert.match(body, /A person reviews and merges/);
+});
+
+test('PR review comments: open ones listed, resolved / outdated counted, secrets masked', async () => {
+  const { fromGitHub, fromBitbucket, formatComments } = await import('./run-pr-comments.mjs');
+  const gh = fromGitHub({
+    inline: [
+      { id: 1, user: { login: 'copilot' }, path: 'src/save.ts', line: 12, position: 3, body: 'Handle the error case. token=abc12345' },
+      { id: 2, user: { login: 'dev' }, path: 'src/save.ts', line: 12, position: 3, body: 'Will do', in_reply_to_id: 1 },
+      { id: 3, user: { login: 'rev' }, path: 'src/old.ts', line: null, position: null, body: 'old comment' },
+    ],
+    reviews: [{ id: 9, user: { login: 'rev' }, state: 'CHANGES_REQUESTED', body: 'Please add a test.' }, { id: 10, user: { login: 'x' }, state: 'APPROVED', body: '' }],
+    conversation: [],
+  });
+  assert.equal(gh.length, 3);
+  assert.equal(gh[0].replies.length, 1);
+  assert.equal(gh[1].state, 'outdated');
+  const bb = fromBitbucket([
+    { action: 'COMMENTED', commentAnchor: { path: 'src/a.ts', line: 4 }, comment: { id: 5, text: 'Rename this', author: { displayName: 'Ann' }, state: 'OPEN' } },
+    { action: 'COMMENTED', comment: { id: 6, text: 'Done?', author: { displayName: 'Bob' }, state: 'RESOLVED' } },
+    { action: 'COMMENTED', comment: { id: 7, text: 'Add docs', author: { displayName: 'Cy' }, severity: 'BLOCKER', state: 'OPEN' } },
+    { action: 'APPROVED' },
+  ]);
+  assert.deepEqual(bb.map((c) => [c.kind, c.state]), [['inline', 'open'], ['conversation', 'resolved'], ['task', 'open']]);
+  const text = formatComments({ id: 7, title: 'Save order', url: 'https://example/pr/7' }, gh);
+  assert.match(text, /open 2 · resolved 0 · outdated 1/);
+  assert.match(text, /`src\/save\.ts:12` — copilot/);
+  assert.doesNotMatch(text, /abc12345/);
+  assert.doesNotMatch(text, /old comment/);
+});
+
+test('review fixes: rerun guard, exact test match, Playwright helpers, report status', async () => {
+  const { suiteTargets, prodCheck, sameTest } = await import('./run-qa-rerun.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'targets-'));
+  const cfg = (body) => fs.writeFileSync(path.join(dir, 'playwright.config.ts'), body);
+  cfg("export default { use: { baseURL: process.env.QA_URL || 'https://qa.example.com' }, projects: [{ use: { baseURL: 'https://app.example.com' } }] };\n");
+  const t = suiteTargets(dir, {});
+  assert.deepEqual(t.urls, ['https://qa.example.com', 'https://app.example.com'], 'every baseURL, fallback used when unset');
+  assert.equal(prodCheck(t).ok, false, 'one production URL refuses the run');
+  cfg('export default { use: { baseURL: process.env.QA_URL } };\n');
+  assert.match(prodCheck(suiteTargets(dir, {})).why, /cannot be verified/);
+  assert.equal(prodCheck(suiteTargets(dir, {}), 'https://qa.example.com').ok, true, 'a stated test URL is accepted');
+  assert.equal(prodCheck(suiteTargets(dir, {}), 'https://shop.example.com').ok, false);
+  assert.equal(prodCheck(suiteTargets(dir, { QA_URL: 'https://qa.example.com' })).ok, true);
+  cfg('export default { use: { baseURL: getUrl() } };\n');
+  assert.equal(prodCheck(suiteTargets(dir, {})).ok, false, 'unknown expressions fail closed');
+
+  const target = { title: 'Orders › saves', file: 'tests/orders.spec.ts', project: 'chromium', exact: true };
+  assert.equal(sameTest({ title: 'Orders › saves', file: 'tests/orders.spec.ts', project: 'chromium' }, target), true);
+  assert.equal(sameTest({ title: 'Refunds › saves', file: 'tests/refunds.spec.ts', project: 'chromium' }, target), false);
+  assert.equal(sameTest({ title: 'Orders › saves', file: 'tests/orders.spec.ts', project: 'firefox' }, target), false);
+
+  const { usesPlaywright, resolveImport } = await import('./code-review-scan.mjs');
+  const src = {
+    'fixtures/base.ts': "import { test as base } from '@playwright/test';\nexport const test = base.extend({});",
+    'tests/a.spec.ts': "import { test } from '../fixtures/base';\ntest('x', async () => {});",
+    'src/util.ts': 'export const a = 1;',
+  };
+  const read = (f) => src[f.replace(/\\/g, '/')] ?? '';
+  assert.equal(resolveImport('tests/a.spec.ts', '../fixtures/base', (f) => f in src), 'fixtures/base.ts');
+  assert.equal(usesPlaywright('tests/a.spec.ts', read), true, 'found through a fixture import');
+  assert.equal(usesPlaywright('src/util.ts', read), false);
+
+  const { buildMaintenance } = await import('./run-qa-report.mjs');
+  const m = buildMaintenance({ triage: { report: 'r.json', counts: { total: 3, passed: 1, failed: 2, flaky: 0 }, groups: [] } }, []);
+  assert.equal(m.rows.find((r) => r[0] === 'Run report (triage)')[1], 'fail');
+});
+
+test('review fixes: PR body freshness, PR reuse, comment paging and threads, GitHub API base', async () => {
+  const { provenance } = await import('./pr-body.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prov-'));
+  fs.mkdirSync(path.join(root, '.cursor', 'last-run'), { recursive: true });
+  const rel = '.cursor/last-run/code-review-scan.json';
+  assert.equal(provenance(root, rel, 'b', []).state, 'not run');
+  fs.writeFileSync(path.join(root, rel), '{}');
+  assert.match(provenance(root, rel, 'b', []).state, /not verified/);
+  fs.writeFileSync(path.join(root, rel), JSON.stringify({ branch: 'other' }));
+  assert.match(provenance(root, rel, 'b', []).state, /stale — ran on other/);
+  fs.writeFileSync(path.join(root, rel), JSON.stringify({ branch: 'b' }));
+  fs.writeFileSync(path.join(root, 'a.ts'), '1');
+  assert.equal(provenance(root, rel, 'b', ['a.ts']).state, 'current');
+  const later = new Date(Date.now() + 60_000);
+  fs.utimesSync(path.join(root, 'a.ts'), later, later);
+  assert.match(provenance(root, rel, 'b', ['a.ts']).state, /stale — a\.ts changed/);
+
+  const { findOpenGitHubPr, findOpenBitbucketPr } = await import('./run-create-pr.mjs');
+  const realFetch = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (url) => { seen.push(url); return { ok: true, json: async () => (url.includes('pulls') ? [{ number: 7, html_url: 'https://gh/pr/7' }] : { values: [] }) }; };
+  try {
+    assert.equal(await findOpenGitHubPr({ api: 'https://api/repos/o/r', owner: 'o', branch: 'feature/x', headers: {} }), 'https://gh/pr/7');
+    assert.match(seen[0], /head=o%3Afeature%2Fx&state=open/);
+    assert.equal(await findOpenBitbucketPr({ api: 'https://bb/pull-requests', branch: 'feature/x', headers: {} }), null);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+
+  const { nextLink, fromGitHub } = await import('./run-pr-comments.mjs');
+  assert.equal(nextLink('<https://api/x?page=2>; rel="next", <https://api/x?page=5>; rel="last"'), 'https://api/x?page=2');
+  assert.equal(nextLink('<https://api/x?page=1>; rel="prev"'), null);
+  const threads = new Map([[1, { resolved: true, outdated: false }], [2, { resolved: false, outdated: true }]]);
+  const c = fromGitHub({ inline: [{ id: 1, user: { login: 'a' }, path: 'f', line: 1, position: 1, body: 'x' }, { id: 2, user: { login: 'b' }, path: 'f', line: 2, position: 2, body: 'y' }, { id: 3, user: { login: 'c' }, path: 'f', line: 3, position: 3, body: 'z' }], threads });
+  assert.deepEqual(c.map((x) => x.state), ['resolved', 'outdated', 'open']);
+
+  const { githubApiBase } = await import('./git-host.mjs');
+  const prev = process.env.GITHUB_API_URL;
+  try {
+    process.env.GITHUB_API_URL = 'https://github.example.com';
+    assert.equal(githubApiBase('github.com'), 'https://github.example.com/api/v3', 'env value is normalised too');
+    delete process.env.GITHUB_API_URL;
+    assert.equal(githubApiBase('github.com'), 'https://api.github.com');
+  } finally {
+    if (prev === undefined) delete process.env.GITHUB_API_URL; else process.env.GITHUB_API_URL = prev;
+  }
+});
+
+test('review fixes: coverage tags and ID-only match, impact of config and branch, newest report, CSV delimiter', async () => {
+  const { testsIn, compare } = await import('./run-qa-coverage.mjs');
+  const tests = testsIn("test('saves', { tag: ['@smoke', '@SHOP-201'] }, async () => {});\ntest('SHOP-202 refunds', async () => {});", 'tests/a.spec.ts');
+  assert.deepEqual(tests.map((x) => x.ids), [['SHOP-201'], ['SHOP-202']]);
+  const r = compare([{ id: 'SHOP-203', name: 'refunds', type: 'Automated' }], tests);
+  assert.equal(r.rows[0].status, 'not automated', 'a case with an ID is not matched by name');
+
+  const { impactOf, suiteSpecs, baseBranch } = await import('./run-qa-impact.mjs');
+  const files = ['ui/playwright.config.ts', 'ui/tests/a.spec.ts', 'ui/tests/b.spec.ts', 'api/tests/c.spec.ts'];
+  assert.deepEqual(suiteSpecs('ui/playwright.config.ts', files), ['ui/tests/a.spec.ts', 'ui/tests/b.spec.ts']);
+  const row = impactOf(['ui/playwright.config.ts'], files, new Map())[0];
+  assert.deepEqual([row.specs.length, row.risk], [2, 'High']);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'impact-base-'));
+  assert.equal(baseBranch(['node', 'x'], root), 'master');
+  fs.writeFileSync(path.join(root, '.ai-kit.json'), JSON.stringify({ prBase: 'develop' }));
+  assert.equal(baseBranch(['node', 'x'], root), 'develop');
+  assert.equal(baseBranch(['node', 'x', '--base', 'release'], root), 'release');
+
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'impact-branch-'));
+  initRepo(cwd, 'feature/ATS-50-impact');
+  fs.mkdirSync(path.join(cwd, 'tests'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'tests', 'a.spec.ts'), "test('a', () => {});\n");
+  git(cwd, ['add', '.']);
+  git(cwd, ['commit', '-qm', 'spec']);
+  const run = runNode('run-qa-impact.mjs', [], cwd);
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /tests\/a\.spec\.ts/, 'committed branch changes are included');
+
+  const { findReport, parseCsv, csvDelimiter } = await import('./run-qa-triage.mjs');
+  const rep = fs.mkdtempSync(path.join(os.tmpdir(), 'newest-'));
+  fs.writeFileSync(path.join(rep, 'results.json'), '{}');
+  const old = new Date(Date.now() - 3_600_000);
+  fs.utimesSync(path.join(rep, 'results.json'), old, old);
+  fs.mkdirSync(path.join(rep, 'test-results'));
+  fs.writeFileSync(path.join(rep, 'test-results', 'run-2.xml'), '<testsuites/>');
+  assert.equal(findReport(rep).replace(/\\/g, '/'), 'test-results/run-2.xml');
+  assert.equal(csvDelimiter('Name;Status\nSaves, then shows a toast;passed\n'), ';');
+  assert.deepEqual(parseCsv('Name;Status\nSaves, then shows a toast;passed\n'), [['Name', 'Status'], ['Saves, then shows a toast', 'passed']]);
+  assert.deepEqual(parseCsv('"a;b",c\n1,2\n')[0], ['a;b', 'c']);
 });

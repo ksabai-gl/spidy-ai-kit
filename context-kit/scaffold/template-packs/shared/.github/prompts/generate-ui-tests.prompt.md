@@ -18,8 +18,21 @@ This command does **not** use `run-tests.mjs`. The preview prints the script alr
 3. If this repo has no such folder, **stop**. Do not create a framework.
 4. If this repo is the shared regression repo, **stop**. Use `/generate-regression`.
 5. One screen from the ticket. Mock the API the way the nearest spec already mocks it.
+6. **New module, no page object yet:** create one next to the existing page objects, copying the nearest one's shape (constructor, fixtures, locator style, naming). Say in the preview which file it copies.
 
 Read at most **2** specs and **2** page objects.
+
+## From a recording (`from-recording`)
+
+Input: code from Playwright's recorder (VS Code "Record new" or `npx playwright codegen`), pasted or as a file path. The recording is raw steps, not a test.
+
+1. Map each step to an **existing** page-object method first. Add a method only when none fits. Locators go in the page object, never in the spec. A **new screen or module** with no page object gets a new page-object file next to the others, copying their shape (constructor, locator style, naming).
+2. Rate every locator: **good** = `getByRole` with name, `getByLabel`, `getByTestId`; **weak** = CSS class, `nth()`, XPath, long text that changes, generated IDs. For each weak one, ask for a `data-testid` (or a stable role / label) in the preview - do not guess one. The app's source may be needed to confirm a test ID; say so.
+3. Replace the hard-coded URL with `page.goto('/path')` (config `baseURL`). Replace typed credentials with the login helper or `storageState`. Replace typed test data with unique data and cleanup.
+4. A recording has no real checks. Ask which outcome proves the screen works, then add awaited web-first `expect`s with a **Fails when** for each.
+5. Drop recorder noise: duplicate clicks, focus clicks, waits.
+
+The preview adds a **Locators** table: step · recorded locator · rating · proposed locator or question.
 
 ## Rules
 

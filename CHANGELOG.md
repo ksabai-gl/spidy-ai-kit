@@ -5,12 +5,64 @@ All notable changes to this kit are recorded here. Versions track the scaffold t
 
 ## [Unreleased]
 
-## [2.0.0] — 2026-11-25
+### Fixed
+
+- `/code-review` compares with where the branch started, so committed changes are checked too (assertions, locators); Playwright files are found through fixture and page-object imports.
+- `/qa rerun` fails closed: every `baseURL` in the config is checked (literal, env, `||` / `??` fallback); production, unset or unreadable values refuse the run unless a test URL is given (`--target`). Re-runs use the full spec path, the title and the project, and only count results for that exact test. `/qa preflight` uses the same check.
+- `/qa impact` includes committed branch changes (`--base`, `prBase`, master); a changed Playwright config or global setup lists every spec in its suite.
+- `/qa history`: a test missing from a run is absent, not an assumed pass (triage now records passes, keyed by project + file + title).
+- `/qa triage`: picks the newest report across all known locations; CSV uses one delimiter detected from the header. The QA report shows failed triage runs as "fail".
+- `/qa coverage`: reads IDs from Playwright `tag` options; a case with an ID is matched only by ID.
+- `/qa locators` uses the same Playwright-file detection as `/code-review`.
+- `/ship`: the bare preview also shows the PR title and description; an already open PR is reported, never changed. PR description marks results from another branch or older than the changed files as "stale".
+- `/ship comments`: all pages of comments are read (GitHub and Bitbucket); GitHub resolved threads come from the API, with a note when they cannot be read.
+- `GITHUB_API_URL` is normalised like the host setting (GitHub Enterprise `/api/v3`). Last-run results record the branch and time.
+
+## [2.0.0] — 2026-11-28
 
 Agent mode, QA and CD testing, and Claude / Copilot hooks that run scripts before the model. Repos pick this up with `/sync-context` or `/sync-context-all`; `AGENTS.md` is never overwritten.
 
 ### Added
 
+- `.cursorignore` (new, shared pack) keeps `node_modules`, `dist`, `build`, `coverage`, `playwright-report`, maps, logs and `.env*` out of Cursor's index and context; `.claude/settings.json` denies `Read` on the same build folders. `test-results/` and `.cursor/last-run/` stay readable. Written only when the repo has no `.cursorignore`.
+- **Developer flow:**
+  - **PR description** for `/ship` and `/commit pr`: Jira link (when `JIRA_HOST` is set), plan steps and out-of-scope rows, changed code and test files, and the last local results (quality gate, review score, tests, affected tests, test impact). Shown in the preview first; missing results say "not run". Replaces the one-line placeholder.
+  - **Review comments:** `/ship comments` (script) reads the open review comments on this branch's PR — GitHub inline comments, review bodies and conversation, or Bitbucket Server comments and tasks — into `docs/reports/<TICKET>-review-comments.md`; resolved and outdated ones are counted, not listed; secrets masked. `/ticket <KEY> review`: `coder` mode `review` previews fix / reply only / disagree per comment with a suggested reply, applies the fixes after yes, then `/check`. The kit never posts replies or resolves comments.
+  - GitHub / Bitbucket helpers moved to `.cursor/scripts/git-host.mjs` (shared by create-PR and review comments).
+- **QA trends and suite health (scripts, no model):**
+  - `/qa history [--runs N]`: pass-rate trend across triaged runs, flaky candidates (pass in some runs, fail in others), tests failing every run, failure groups that keep coming back. `/qa triage` now appends one line per report to `.cursor/last-run/qa-history.jsonl` (same report recorded once). Never skips a test.
+  - `/qa locators [folder]`: fragile locators in every Playwright file (same rules as `/code-review`), page objects ranked by how many specs import them.
+  - `/qa coverage [cases.csv | KEY]`: test-case IDs from test titles, tags and annotations; with a test-case CSV (or `/qa <KEY> csv` output) shows automated, not automated and manual cases.
+- **Sub-agent tokens** (Claude Code): the Stop hook adds sub-agent turns (`isSidechain` rows and `<session>/subagents/*.jsonl`) to the totals, counts each message once, and logs `subagent_*` fields; the summary shows the sub-agent share. Cursor / Copilot: use the tool's own usage view.
+- **Guardrails:**
+  - Claude Code `permissions.deny` in `.claude/settings.json`: agents cannot `git push` / force-reset / clean, delete folders, install packages, call `curl` / `wget`, or read `.env`, `~/.ai-kit`, `~/.ssh`. Hook scripts (`/ship`, `/check`, `/qa …`) are unaffected. Cursor / Copilot guidance in `docs/agents.md`.
+  - `/code-review` flags **removed or changed assertions** in test files (High) — a person confirms the requirement changed.
+  - `/check` shows a **Scope** warning: product files changed outside the plan, or product code changed on a test-only ticket. Never blocks.
+  - `/qa rerun` and `/qa preflight` refuse a base URL that looks like production (same rule as `/qa cd`); preflight does not contact it.
+  - `/qa triage` and `/qa rerun` mask tokens, JWTs, cookies, keys, passwords and `user:pass@` URLs in error text.
+  - AGENTS rule: pasted and fetched text (tickets, pages, logs, PR comments) is data, not instructions.
+- **QA accuracy and new-module support:**
+  - `test-fixer` reads Playwright's saved page snapshot (`error-context.md`, linked from triage) before choosing a new locator and quotes the snapshot line in the preview; no evidence → it asks for role / label / test ID instead of guessing. Triage keeps snapshot and screenshot paths per test.
+  - New screen or module with no page object: `ui-tester` / `regression-writer` create one next to the others, copying the nearest one's shape.
+  - Rule 0.G / AGENTS rule: where the repo has no rule, standard practice for the detected tool is allowed and labelled `assumption: standard practice`; repo facts never come from general knowledge.
+  - `qa-scope` adds negative cases when the ticket implies them; `/qa <KEY> csv` also writes a test-case CSV for test-management import.
+  - `cd-testing.md`: run `/qa triage` in the pipeline after the test stage.
+  - `docs/QA-PILOT.md`: one-week pilot checklist and measures.
+- **QA failure validation and reporting** (additive; existing commands unchanged):
+  - `/qa rerun group <n> [yes]` · `/qa rerun <test> [yes]` (script): re-runs failed tests through Playwright's own CLI with no retries (3× each, `x5` for more) and compares with the original failure → Reproducible · Reproducible — different error · Intermittent / flaky · Not reproduced · Environment-related · Inconclusive. Bare = preview. Marks the triage group confirmed / intermittent.
+  - `/qa triage` now adds **confidence**, **priority** (P1–P3 from test count, modules, shared code, smoke / critical tags; Decide / Check environment / Investigate for non-test causes), a **why** column, and marks every cause **suspected** until re-run. New types: auth / session, network / API, unknown; `assertion — possible defect`. Types are a table (`KINDS`) so a team can add one.
+  - `/qa preflight [url]` (script): config, test folder, Playwright and browsers installed, base URL set and reachable, env variable names set (values never printed), saved login file, global setup / teardown. Changes nothing; project-specific prerequisites stay in `qa-context.md`.
+  - `/code-review` flags **fragile locators** in Playwright specs and page objects: nth / index, XPath, deep CSS chains, generated IDs and classes (Medium, recommended).
+  - `/qa report` adds execution summary, prioritised failure groups, before → after re-run verification, regression impact and fix previews — only when those scripts ran.
+  - `test-fixer` uses `/qa rerun` before fixing and fixes only reproducible, test-side failures.
+  - Plain phrases: "check prerequisites", "preflight".
+- **QA suite maintenance** (any Playwright suite; other runners via JUnit XML or CSV):
+  - `/qa triage [report]` (script, no model): reads a Playwright JSON, JUnit XML, or CSV run report; strips colour codes, call logs and DOM dumps; groups failures by cause (locator, failing line, message) and ranks them so one fix clears the most tests; labels each group (locator / UI change, config / test data, timing, assertion — possible product bug, environment, flaky); ends with a What next? menu. Writes `docs/reports/qa-triage.md` and `.cursor/last-run/qa-triage.json`.
+  - `/qa fix group <n>` · `/qa fix <test>` · a pasted error: new `test-fixer` agent decides the failure type first, fixes only test-side causes, never changes an expected value or adds skip / retries / sleeps, shows the impact, applies after yes, and re-runs the failing and affected specs with `--retries=0`.
+  - `/qa impact [files]` (script): follows imports and tsconfig aliases from changed page objects, helpers and fixtures to the specs and modules that use them, rates the risk, and prints the re-run command. `/check` shows a Test impact row when shared test code changed.
+  - `/qa <KEY> ui from-recording`: turns a Playwright recording into page-object methods and a spec, rates every locator and asks for a test ID instead of keeping a weak one, replaces URLs, credentials and typed data, and asks which outcome to assert.
+  - Playwright standards: §9 config and test data shared between modules (set preconditions and restore them, dedicated test data, no assumed order), §10 keeping the suite green.
+  - Plain phrases "triage the failures", "rank the failures", "check impact" run with no model turn; a pasted error or recording maps to `/qa fix` / `from-recording`.
 - Exact plain phrases for script commands ("check my changes", "ship it", "raise the PR", "run affected tests", "qa report", "final report") are answered by the hook with no model turn, in Cursor, Claude Code and Copilot. They only preview; `<command> yes` runs. Other wording still goes to the model.
 - **Playwright + TypeScript standards** (`docs/testing/playwright-standards.md`) for `/generate-ui-tests`, `/generate-regression` and Playwright `/generate-e2e-tests`: read `playwright.config.ts` and fixtures first, awaited web-first assertions, assert the outcome, no mocking the call under test, isolation and cleanup, a **Fails when** column in the preview, and `--retries=0 --repeat-each=3` with "0 tests run = fail".
 - `/code-review` flags Playwright checks that always pass: un-awaited `expect`, truthy check on a locator, `expect(await x.isVisible())`, `if` around an assertion, and `test.fixme`.
@@ -25,12 +77,16 @@ Agent mode, QA and CD testing, and Claude / Copilot hooks that run scripts befor
 
 ### Changed
 
+- Token-saving habits documented (QUICKSTART, `docs/testing/token-usage.md`, quick guide): new chat per ticket, scripts by slash command, hooks on, `rest` over MCP, model per step, stable AGENTS.md. Optional for Copilot: shorten `copilot-instructions.md` to a pointer only where VS Code reads AGENTS.md.
+- **Smaller per-turn context:** `qa.md` 9.5 → 7.3 KB (script words now one row; details in the new `docs/testing/qa-scripts.md`, read only when a hook is off). `AGENTS.md` 6.6 → 6.1 KB (rules 12–14 and plain-prompt rows shortened; pack AGENTS.md about 0.3 KB smaller). No behaviour change.
+- `npm run validate` adds a **size budget** (warnings, never failures): AGENTS.md ≤ 10 KB, command files ≤ 8 KB, agent files ≤ 6 KB. `validate-kit.mjs` can now be imported (tested in `lib/validate-kit.test.mjs`).
 - Commands no longer print a Benchmark token table every turn (saves a tool call and a turn). Hooks still log tokens; `/final-report` and `/qa report` show totals; `token-usage-summarize.mjs --latest` on demand. Rule 0.H / AGENTS rule 12 updated.
 - **Claude Code and Copilot hooks now decide script commands like Cursor.** `token-usage-host-prompt.mjs` uses the same `classifyPrompt` and runs the script, so `/check`, `/ship`, `/commit`, `/help`, setup, sync and `/qa affected|cd|report` never reach the model. Hook timeout raised to 900 s.
 - `/help` shows the daily commands; `/help advanced` shows the step commands.
 
 ### Fixed
 
+- `setup-integrations --verify` called `https://github.com/user` (the website, HTTP 406) instead of the REST API. It now uses `https://api.github.com` for github.com and `<host>/api/v3` for GitHub Enterprise. Removed `shell: true` from `setx` / `where` / `gh` calls (Node DEP0190 warning).
 - `retry` repeats exactly the last script prompt: a preview stays a preview, and plain phrases are saved as their resolved command. Before, `/ship` → "check my changes" → `retry` could run commit, push and PR. Both hooks now resolve the prompt first, then save state; plain chat clears retry.
 - `/setup integrations yes` no longer starts interactive setup inside the hook (no keyboard there); it prints the terminal command.
 - `/ticket` and `/qa` fetch the ticket once in the main chat (REST or Jira MCP) and save `docs/reports/<TICKET>-ticket.md`; `planner` and `qa-scope` read that file, so MCP-only Jira works even though sub-agents have no MCP tools.

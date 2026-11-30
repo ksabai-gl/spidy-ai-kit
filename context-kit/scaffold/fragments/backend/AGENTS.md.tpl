@@ -38,8 +38,10 @@ A request without a slash command follows the same path. Say the mapping in one 
 | a ticket key, a pasted ticket, "work on / fix / implement …" | `/ticket` |
 | "plan only", "analyze this ticket" | `/analyze-ticket` |
 | "test this", "only API / UI / regression / CD tests" | `/qa <KEY> <layer>` |
+| a run report, a pasted test error, "fix the failing tests", a pasted recording | `/qa triage` · `/qa fix` · `/qa <KEY> ui from-recording` |
 | "lint", "run the tests", "check my code", "review it" | `/check` — a script. Do not run lint or tests as a model turn |
 | "commit", "push", "raise the PR" | `/ship` — a script |
+| "fix the review comments" | `/ship comments` → `/ticket <KEY> review` |
 | "set up Jira / GitHub", "refresh the kit" | `/setup` |
 | a question about the code | answer it — no command |
 

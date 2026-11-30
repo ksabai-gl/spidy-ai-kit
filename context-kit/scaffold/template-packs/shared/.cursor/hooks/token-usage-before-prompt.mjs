@@ -280,6 +280,45 @@ function classifyQa(prompt, command) {
     const next = args.length === 1 ? 'Preview only. Reply `/qa cd <test-env-url> yes` to run the default suites against a test environment.' : null;
     return { continue: false, command, action: 'run', scriptArgs: args, next };
   }
+  if (head === 'triage') {
+    // Reading a report changes nothing, so it runs straight away (no `yes` needed).
+    const args = ['.cursor/scripts/run-qa-triage.mjs', ...parts.slice(1).filter((p) => !RUN_CONFIRM.test(p))];
+    return { continue: false, command, action: 'run', scriptArgs: args, next: null };
+  }
+  if (head === 'rerun') {
+    // Re-running tests touches the test site, so bare = preview, `yes` = run.
+    const rest = parts.slice(1).filter((p) => !RUN_CONFIRM.test(p));
+    const args = ['.cursor/scripts/run-qa-rerun.mjs'];
+    if (/^group$/i.test(rest[0] || '') && /^\d+$/.test(rest[1] || '')) {
+      args.push('--group', rest[1]);
+      rest.splice(0, 2);
+    } else if (/^\d+$/.test(rest[0] || '')) {
+      args.push('--group', rest[0]);
+      rest.splice(0, 1);
+    }
+    const times = rest.findIndex((p) => /^(?:x|times=)?\d+x?$/i.test(p) && /x|times/i.test(p));
+    if (times >= 0) args.push('--times', rest.splice(times, 1)[0].replace(/\D/g, ''));
+    const url = rest.findIndex((p) => /^https?:\/\//i.test(p));
+    if (url >= 0) args.push('--target', rest.splice(url, 1)[0]);
+    const dir = rest.findIndex((p) => /^--dir$/i.test(p));
+    if (dir >= 0) args.push('--dir', ...rest.splice(dir, 2).slice(1));
+    if (!args.includes('--group') && rest.length) args.push('--test', rest.join(' ').replace(/^["']|["']$/g, ''));
+    if (apply) args.push('--apply');
+    return { continue: false, command, action: 'run', scriptArgs: args, next: apply ? null : 'Preview only. Reply `/qa rerun … yes` to re-run with no retries.' };
+  }
+  const READ_ONLY = { history: 'run-qa-history.mjs', locators: 'run-qa-locators.mjs', coverage: 'run-qa-coverage.mjs' };
+  if (READ_ONLY[head]) {
+    const args = [`.cursor/scripts/${READ_ONLY[head]}`, ...parts.slice(1).filter((p) => !RUN_CONFIRM.test(p))];
+    return { continue: false, command, action: 'run', scriptArgs: args, next: null };
+  }
+  if (head === 'preflight') {
+    const args = ['.cursor/scripts/run-qa-preflight.mjs', ...parts.slice(1).filter((p) => !RUN_CONFIRM.test(p))];
+    return { continue: false, command, action: 'run', scriptArgs: args, next: null };
+  }
+  if (head === 'impact') {
+    const args = ['.cursor/scripts/run-qa-impact.mjs', ...parts.slice(1).filter((p) => !RUN_CONFIRM.test(p))];
+    return { continue: false, command, action: 'run', scriptArgs: args, next: null };
+  }
   if (head === 'report') {
     const args = ['.cursor/scripts/run-qa-report.mjs'];
     if (apply) args.push('--pdf');
@@ -301,6 +340,14 @@ const PLAIN_PHRASES = new Map([
     .map((p) => [p, '/ship']),
   ...['run affected tests', 'run the affected tests', 'affected tests'].map((p) => [p, '/qa affected']),
   ...['qa report', 'make the qa report', 'create the qa report'].map((p) => [p, '/qa report']),
+  ...['triage', 'triage the failures', 'triage failures', 'triage the run', 'group the failures', 'rank the failures', 'analyse the failures', 'analyze the failures', 'which failures first']
+    .map((p) => [p, '/qa triage']),
+  ...['pr comments', 'review comments', 'show pr comments', 'show review comments', 'fetch review comments', 'get review comments'].map((p) => [p, '/ship comments']),
+  ...['qa history', 'show the trend', 'show flaky tests', 'which tests are flaky', 'flaky tests'].map((p) => [p, '/qa history']),
+  ...['check locators', 'locator health', 'find fragile locators', 'which locators are fragile'].map((p) => [p, '/qa locators']),
+  ...['automation coverage', 'which test cases are automated', 'what is automated'].map((p) => [p, '/qa coverage']),
+  ...['preflight', 'check prerequisites', 'check the prerequisites', 'check test setup', 'is the test setup ready'].map((p) => [p, '/qa preflight']),
+  ...['impact', 'check impact', 'impact check', 'what does this change affect', 'which specs use this'].map((p) => [p, '/qa impact']),
   ...['final report', 'make the final report', 'create the final report'].map((p) => [p, '/final-report']),
   ...['kit help', 'show commands', 'list commands'].map((p) => [p, '/help']),
 ]);
@@ -335,6 +382,10 @@ export function classifyPrompt(prompt, last = null) {
   }
   if (command === '/ship') {
     const rest = remainder(prompt, command);
+    if (/^comments\b/i.test(rest)) {
+      const pr = rest.match(/\b(\d+)\b/);
+      return { continue: false, command, action: 'run', scriptArgs: ['.cursor/scripts/run-pr-comments.mjs', ...(pr ? ['--pr', pr[1]] : [])], next: null };
+    }
     if (/^address\b/i.test(rest)) return { continue: true, command, action: 'address' };
     if (words(rest).some((p) => RUN_CONFIRM.test(p))) {
       return {
@@ -344,12 +395,14 @@ export function classifyPrompt(prompt, last = null) {
         scriptArgsList: ['commit', 'push', 'pr'].map((step) => [...COMMIT_CHOICES[step].run]),
       };
     }
+    // Preview both the commit and the PR (title + description) before anything is approved.
     return {
       continue: false,
       command,
-      action: 'run',
-      scriptArgs: [...COMMIT_CHOICES.commit.show],
-      next: 'Preview only. Reply `/ship yes` to commit, push, and open the PR. It never merges.',
+      action: 'sequence',
+      preview: true,
+      scriptArgsList: [[...COMMIT_CHOICES.commit.show], ['.cursor/scripts/run-create-pr.mjs']],
+      done: 'Preview only. Reply `/ship yes` to commit, push, and open the PR. It never merges.',
     };
   }
   if (command === '/commit') {
@@ -477,7 +530,7 @@ export function resolveBlocked(decision, run = runScript) {
         break;
       }
     }
-    if (!failed) chunks.push('Commit, push, and PR finished.');
+    if (!failed) chunks.push(decision.done || 'Commit, push, and PR finished.');
     return chunks.join('\n\n');
   }
   if (decision.action === 'run') {

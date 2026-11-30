@@ -11,6 +11,8 @@ Follow `.github/prompts/generate-ui-tests.prompt.md` exactly (scope, read caps, 
 
 Inputs, first hit wins: `docs/reports/<TICKET>-test-scope.md` (QA), then `docs/reports/<TICKET>-changes.md`, then `docs/reports/<TICKET>-plan.md`. Test only what those files name.
 
+With `from-recording`, the main chat passes the recorded code (or its file path); follow the command's **From a recording** section and add the Locators table to the preview.
+
 - Never edit product code. A test that fails against existing code stays failing.
 - The runner must already exist in this repo. None -> return `N/A` with the path you searched.
 - Do not run tests. The main chat runs them with a script.

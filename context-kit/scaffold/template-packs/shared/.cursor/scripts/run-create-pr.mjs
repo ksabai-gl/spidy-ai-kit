@@ -11,7 +11,16 @@
  * Bitbucket needs BITBUCKET_TOKEN. Host / project / repo come from env when set,
  * otherwise from `git remote get-url origin`.
  */
-import { spawnSync } from 'node:child_process';
+import {
+  detectHost,
+  git,
+  githubApiBase,
+  githubToken,
+  gitOut,
+  parseGitHubRemote,
+  resolveBitbucketCoords,
+} from './git-host.mjs';
+import { buildPrBody } from './pr-body.mjs';
 
 function parseArgs(argv) {
   const opts = { apply: false, base: null, help: false };
@@ -21,67 +30,6 @@ function parseArgs(argv) {
     else if (argv[i] === '--help' || argv[i] === '-h') opts.help = true;
   }
   return opts;
-}
-
-function git(args) {
-  return spawnSync('git', ['-c', 'credential.helper=', '-c', 'core.askPass=', ...args], {
-    cwd: process.cwd(),
-    encoding: 'utf8',
-    timeout: 20_000,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'Never' },
-  });
-}
-
-function gitOut(args) {
-  const result = git(args);
-  return result.status === 0 ? (result.stdout || '').trim() : '';
-}
-
-function parseGitHubRemote(remote) {
-  if (!remote) return { host: '', owner: '', repo: '' };
-  const ssh = remote.match(/git@([^:]+):([^/]+)\/(.+?)(?:\.git)?$/);
-  if (ssh) return { host: `https://${ssh[1]}`, owner: ssh[2], repo: ssh[3] };
-  const https = remote.match(/https?:\/\/([^/]+)\/([^/]+)\/(.+?)(?:\.git)?$/);
-  if (https) return { host: `https://${https[1]}`, owner: https[2], repo: https[3] };
-  return { host: '', owner: '', repo: '' };
-}
-
-/** Parse Bitbucket Server/DC remote → { host, project, repo }. */
-function parseBitbucketRemote(remote) {
-  if (!remote) return { host: '', project: '', repo: '' };
-  const ssh = remote.match(/ssh:\/\/git@([^/:]+)(?::\d+)?\/(?:scm\/)?([^/]+)\/([^/.]+)/);
-  if (ssh) return { host: `https://${ssh[1]}`, project: ssh[2].toUpperCase(), repo: ssh[3] };
-  const https = remote.match(/https?:\/\/([^/]+)\/(?:scm\/)?([^/]+)\/([^/.]+)/);
-  if (https) return { host: `https://${https[1]}`, project: https[2].toUpperCase(), repo: https[3] };
-  return { host: '', project: '', repo: '' };
-}
-
-function detectHost(remote) {
-  const url = remote || '';
-  if (/github\.com/i.test(url)) return 'github';
-  if (/bitbucket/i.test(url) || /\/scm\//i.test(url)) return 'bitbucket';
-  if (!url) return process.env.BITBUCKET_HOST ? 'bitbucket' : 'unknown';
-  if (/^git@[^:]+:[^/]+\/[^/]+/.test(url)) return 'github';
-  if (/^https?:\/\/[^/]+\/[^/]+\/[^/]+/.test(url) && !process.env.BITBUCKET_HOST) return 'github';
-  return 'bitbucket';
-}
-
-function githubToken() {
-  return process.env.GITHUB_TOKEN || process.env.GITHUB_PERSONAL_ACCESS_TOKEN || '';
-}
-
-function githubApiBase(host) {
-  if (process.env.GITHUB_API_URL) return process.env.GITHUB_API_URL.replace(/\/$/, '');
-  if (/github\.com$/i.test(String(host || '').replace(/^https?:\/\//, ''))) return 'https://api.github.com';
-  return `${host}/api/v3`;
-}
-
-function resolveBitbucketCoords() {
-  const fromRemote = parseBitbucketRemote(gitOut(['remote', 'get-url', 'origin']));
-  const host = (process.env.BITBUCKET_HOST || fromRemote.host || '').replace(/\/$/, '');
-  const project = process.env.BITBUCKET_PROJECT || fromRemote.project || '';
-  const repo = process.env.BITBUCKET_REPO || fromRemote.repo || '';
-  return { host, project, repo };
 }
 
 async function main() {
@@ -118,6 +66,11 @@ async function runGitHub(opts, remote) {
   console.log(`Host: GitHub (${host || 'https://github.com'})`);
   console.log(`Repo: ${owner && repo ? `${owner}/${repo}` : '(set a GitHub origin remote)'}`);
   console.log('Does not merge.');
+  const body = buildPrBody({ base, branch });
+  console.log('');
+  console.log('Description:');
+  console.log('');
+  console.log(body);
 
   if (!branch || branch === base || branch === 'master' || branch === 'main') {
     console.error(`Refusing to open a PR from ${branch || 'a detached HEAD'}.`);
@@ -140,7 +93,7 @@ async function runGitHub(opts, remote) {
     console.error('Could not resolve GitHub owner/repo from the origin remote.');
     process.exit(1);
   }
-  await createGitHubPullRequest({ host, owner, repo, branch, base, title });
+  await createGitHubPullRequest({ host, owner, repo, branch, base, title, body });
 }
 
 async function runBitbucket(opts) {
@@ -159,6 +112,11 @@ async function runBitbucket(opts) {
   console.log(`Host: ${host || '(set BITBUCKET_HOST or use a Bitbucket origin remote)'}`);
   console.log(`Project / repo: ${project || '?'} / ${repo || '?'} (env or git remote)`);
   console.log('Does not merge.');
+  const body = buildPrBody({ base, branch });
+  console.log('');
+  console.log('Description:');
+  console.log('');
+  console.log(body);
 
   if (!branch || branch === base || branch === 'master' || branch === 'main') {
     console.error(`Refusing to open a PR from ${branch || 'a detached HEAD'}.`);
@@ -184,11 +142,34 @@ async function runBitbucket(opts) {
     process.exit(1);
   }
 
-  await createBitbucketPullRequest({ host, project, repo, branch, base, title });
+  await createBitbucketPullRequest({ host, project, repo, branch, base, title, body });
 }
 
-async function createGitHubPullRequest({ host, owner, repo, branch, base, title }) {
+/** An open PR for this branch already exists → report it (new commits are already on it); never create a second. */
+export async function findOpenGitHubPr({ api, owner, branch, headers }) {
+  const res = await fetch(`${api}/pulls?head=${encodeURIComponent(`${owner}:${branch}`)}&state=open`, { headers, signal: AbortSignal.timeout(20000) });
+  if (!res.ok) return null;
+  const list = await res.json();
+  return Array.isArray(list) && list[0] ? list[0].html_url || `#${list[0].number}` : null;
+}
+
+export async function findOpenBitbucketPr({ api, branch, headers }) {
+  const res = await fetch(`${api}?at=${encodeURIComponent(`refs/heads/${branch}`)}&state=OPEN&direction=OUTGOING`, { headers, signal: AbortSignal.timeout(20000) });
+  if (!res.ok) return null;
+  const pr = (await res.json()).values?.[0];
+  return pr ? pr.links?.self?.[0]?.href || `#${pr.id}` : null;
+}
+
+function reportExisting(url) {
+  console.log(`Pull request already open: ${url}`);
+  console.log('The pushed commits are already on it. Its title and description were not changed.');
+  process.exit(0);
+}
+
+async function createGitHubPullRequest({ host, owner, repo, branch, base, title, body: description }) {
   const url = `${githubApiBase(host)}/repos/${owner}/${repo}/pulls`;
+  const existing = await findOpenGitHubPr({ api: `${githubApiBase(host)}/repos/${owner}/${repo}`, owner, branch, headers: { Authorization: `Bearer ${githubToken()}`, Accept: 'application/vnd.github+json', 'User-Agent': 'ai-kit-run-create-pr' } });
+  if (existing) reportExisting(existing);
   const response = await fetch(url, {
     method: 'POST',
     signal: AbortSignal.timeout(30000),
@@ -202,7 +183,7 @@ async function createGitHubPullRequest({ host, owner, repo, branch, base, title 
       title,
       head: branch,
       base,
-      body: 'Opened by run-create-pr.mjs. Does not merge.',
+      body: description || 'Opened by run-create-pr.mjs. Does not merge.',
     }),
   });
   const text = await response.text();
@@ -219,8 +200,10 @@ async function createGitHubPullRequest({ host, owner, repo, branch, base, title 
   process.exit(0);
 }
 
-async function createBitbucketPullRequest({ host, project, repo, branch, base, title }) {
+async function createBitbucketPullRequest({ host, project, repo, branch, base, title, body: description }) {
   const url = `${host}/rest/api/1.0/projects/${project}/repos/${repo}/pull-requests`;
+  const existing = await findOpenBitbucketPr({ api: url, branch, headers: { Authorization: `Bearer ${process.env.BITBUCKET_TOKEN}`, Accept: 'application/json' } });
+  if (existing) reportExisting(existing);
   const response = await fetch(url, {
     method: 'POST',
     signal: AbortSignal.timeout(30000),
@@ -230,7 +213,7 @@ async function createBitbucketPullRequest({ host, project, repo, branch, base, t
     },
     body: JSON.stringify({
       title,
-      description: 'Opened by run-create-pr.mjs. Does not merge.',
+      description: description || 'Opened by run-create-pr.mjs. Does not merge.',
       fromRef: { id: `refs/heads/${branch}`, repository: { slug: repo, project: { key: project } } },
       toRef: { id: `refs/heads/${base}`, repository: { slug: repo, project: { key: project } } },
     }),
@@ -250,7 +233,10 @@ async function createBitbucketPullRequest({ host, project, repo, branch, base, t
   process.exit(0);
 }
 
-main().catch((error) => {
-  console.error(error?.message || error);
-  process.exit(1);
-});
+const entry = process.argv[1] ? process.argv[1].replace(/\\/g, '/') : '';
+if (entry.endsWith('run-create-pr.mjs')) {
+  main().catch((error) => {
+    console.error(error?.message || error);
+    process.exit(1);
+  });
+}

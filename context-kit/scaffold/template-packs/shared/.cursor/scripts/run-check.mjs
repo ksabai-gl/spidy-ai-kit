@@ -65,6 +65,68 @@ function section(title, result) {
   console.log('');
 }
 
+const NOT_PRODUCT = /(^|\/)(tests?|__tests__|e2e|specs?|ui-tests|playwright|cypress|docs|\.cursor|\.claude|\.github|tools\/ai-kit)\/|\.(spec|test)\.[cm]?[jt]sx?$|_test\.(go|py)$|^test_.*\.py$|Tests?\.(java|cs)$|\.md$|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/i;
+
+function gitLines(args) {
+  const r = spawnSync('git', args, { cwd: process.cwd(), encoding: 'utf8' });
+  return r.status === 0 ? r.stdout.split(/\r?\n/).map((x) => x.trim()).filter(Boolean) : [];
+}
+
+/** Paths named in a plan file (backticked, with a folder or an extension). */
+export function planPaths(text) {
+  return [...new Set([...String(text).matchAll(/`([^`\s]+\/[^`\s]+|[^`\s/]+\.[A-Za-z]{1,5})`/g)].map((m) => m[1].replace(/^\.\//, '').replace(/:\d+$/, '')))];
+}
+
+/**
+ * Scope warning (never blocks): product files changed outside the plan, or any product file changed
+ * when the ticket has only a test scope. Null when there is no plan / test-scope file.
+ */
+export function scopeCheck(changed, plan, testScopeOnly) {
+  const product = changed.filter((f) => !NOT_PRODUCT.test(f.replace(/\\/g, '/')));
+  if (testScopeOnly) return product.length ? { ok: false, files: product, why: 'test-only task changed product code' } : { ok: true, files: [] };
+  if (!plan) return null;
+  const inPlan = (f) => plan.some((p) => f === p || f.endsWith(`/${p}`) || p.endsWith(`/${f}`));
+  const outside = product.filter((f) => !inPlan(f));
+  return outside.length ? { ok: false, files: outside, why: 'outside the plan' } : { ok: true, files: [] };
+}
+
+function readScope(base) {
+  const branch = gitLines(['rev-parse', '--abbrev-ref', 'HEAD'])[0] || '';
+  const ticket = (branch.match(/[A-Z][A-Z0-9]+-\d+/) || [])[0];
+  if (!ticket) return null;
+  const dir = path.join(process.cwd(), 'docs', 'reports');
+  const planFile = path.join(dir, `${ticket}-plan.md`);
+  const scopeFile = path.join(dir, `${ticket}-test-scope.md`);
+  const plan = fs.existsSync(planFile) ? planPaths(fs.readFileSync(planFile, 'utf8')) : null;
+  const testOnly = !plan && fs.existsSync(scopeFile);
+  if (!plan && !testOnly) return null;
+  const mb = gitLines(['merge-base', 'HEAD', base || 'master'])[0];
+  const changed = [...new Set([
+    ...(mb ? gitLines(['diff', '--name-only', `${mb}...HEAD`]) : []),
+    ...gitLines(['diff', '--name-only']),
+    ...gitLines(['diff', '--name-only', '--cached']),
+    ...gitLines(['ls-files', '--others', '--exclude-standard']),
+  ])];
+  return scopeCheck(changed, plan, testOnly);
+}
+
+/** Short impact line when shared test code (page objects, helpers, fixtures) changed; null otherwise. */
+export function readImpact(result, cwd = process.cwd()) {
+  if (!result || result.code !== 0) return null;
+  try {
+    const data = JSON.parse(fs.readFileSync(path.join(cwd, '.cursor', 'last-run', 'qa-impact.json'), 'utf8'));
+    const rows = (data.rows || []).filter((r) => !/\.(spec|test)\.[cm]?[jt]sx?$/i.test(r.file) && r.specs.length);
+    if (!rows.length) return null;
+    const order = { High: 0, Medium: 1, Low: 2 };
+    const risk = rows.reduce((a, r) => (order[r.risk] < order[a] ? r.risk : a), 'Low');
+    const specs = new Set(rows.flatMap((r) => r.specs));
+    const modules = new Set(rows.flatMap((r) => r.modules));
+    return `${risk} · ${specs.size} spec(s) in ${modules.size} module(s) use the changed files — /qa impact for the list`;
+  } catch {
+    return null;
+  }
+}
+
 function main() {
   const opts = parseArgs(process.argv);
   if (opts.help) {
@@ -101,10 +163,15 @@ function main() {
   const report = run('run-final-report.mjs', opts.apply ? ['--pdf', ...baseArgs] : baseArgs);
   section('3. Final report', report);
 
+  const impact = readImpact(run('run-qa-impact.mjs', []));
+  const scope = readScope(opts.base);
+
   console.log('| Step | Result |');
   console.log('|---|---|');
   console.log(`| Gate | ${gate.code === 0 ? 'pass' : 'waived'} |`);
   console.log(`| Review | ${review ? `${review.score} / 100 (target ${review.target}) · High ${review.counts.High} · ${review.merge}` : 'see above'} |`);
+  if (impact) console.log(`| Test impact | ${impact} |`);
+  if (scope) console.log(`| Scope | ${scope.ok ? 'ok — only planned files changed' : `warning: ${scope.files.length} file(s) ${scope.why}: ${scope.files.slice(0, 5).join(', ')}${scope.files.length > 5 ? ' …' : ''}`} |`);
   console.log(`| Report | ${report.code === 0 ? (opts.apply ? 'PDF written' : 'summary only — /check yes writes the PDFs') : 'failed'} |`);
   console.log('');
   console.log('_Source: terminal scripts (exit codes, not AI judgment)._');

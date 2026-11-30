@@ -31,10 +31,20 @@ Lost? `/help`. Step commands: `/help advanced`.
 
 ## Tips that save tokens and rework
 
-- Start a new chat after the plan is saved — `/ticket ATS-123 continue` picks up from the files.
-- Never ask the chat to lint, test, commit, or open the PR. Use `/check` and `/ship`.
-- Use your strongest approved model for planning; scripts need none.
+- **New chat per ticket**, and again after the plan is saved — `/ticket ATS-123 continue` picks up from the files. Every model turn re-sends the whole chat.
+- **Scripts by slash command or exact phrase** (`/check yes`, `/ship yes`, "check my changes"): the hook answers with 0 tokens. Never ask the chat to lint, test, commit, or open the PR.
+- **Keep hooks on**: Copilot → turn on agent hooks (Preview); Claude Code → trust the folder.
+- **Pick `rest`, not MCP**, in `/setup integrations` — each MCP server sends its tool list on every prompt.
+- **Small ticket (≤ 3 files)?** Reply `yes all` at the plan stop.
+- Close unrelated editor tabs; do not attach whole folders. Claude Code: `/compact` when a chat gets long.
+- Do not edit `AGENTS.md` mid-day — a stable prompt start gets cheaper cache hits.
+- **Model per step** (approved models only): strongest for `planner` and `/qa fix` analysis; a medium model for `coder` and the testers (Cursor agents use `model: inherit` — set it there); none for scripts.
+- **Fill every `[CONFIRM]`** in `AGENTS.md` and `docs/testing/qa-context.md` (N/A where a layer does not exist) and keep both short — agents stop searching for facts that should be written down.
+- **Generated folders stay out of AI context:** the kit adds `.cursorignore` (Cursor) and `Read` denies in `.claude/settings.json` (Claude Code) for `node_modules`, `dist`, `coverage`, `playwright-report`. Copilot: ask an admin for GitHub content exclusion on the same folders. `test-results/` stays readable for `/qa fix`.
+- **Name the exact test or file**, run `/qa triage` instead of pasting long logs, fix a group rather than test by test, and paste only the ticket's headline and acceptance criteria.
+- Open one repo per workspace; turn off MCP servers and extensions you do not use.
 - Wrong plan? Say so in one line before any code exists.
+- See where tokens go: `/final-report`, or `node .cursor/hooks/token-usage-summarize.mjs`.
 
 ## Which tool
 

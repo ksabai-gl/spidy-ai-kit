@@ -16,6 +16,19 @@ export function isAtlassianCloud(host) {
   return /atlassian\.net/i.test(String(host || ''));
 }
 
+/**
+ * REST API base for a GitHub host. github.com (website URL) → https://api.github.com;
+ * GitHub Enterprise Server → <host>/api/v3; an api.* or /api/v3 URL is used as is.
+ */
+export function githubApiBase(host) {
+  const h = String(host || '').trim().replace(/\/+$/, '');
+  if (!h) return 'https://api.github.com';
+  const bare = h.replace(/^https?:\/\//i, '').toLowerCase();
+  if (bare === 'github.com' || bare === 'www.github.com' || bare === 'api.github.com') return 'https://api.github.com';
+  if (/\/api\/v3$/i.test(h) || /^https?:\/\/api\./i.test(h)) return h;
+  return `${/^https?:\/\//i.test(h) ? h : `https://${h}`}/api/v3`;
+}
+
 export function isBitbucketCloudHost(host) {
   return /bitbucket\.org/i.test(String(host || ''));
 }

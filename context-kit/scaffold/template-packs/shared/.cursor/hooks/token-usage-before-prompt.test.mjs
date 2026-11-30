@@ -269,7 +269,9 @@ test('/check prints the script and yes runs gate, review and report', () => {
 test('/ship previews the commit and yes runs commit, push and PR', () => {
   const shown = classifyPrompt('/ship');
   assert.equal(shown.continue, false);
-  assert.deepEqual(shown.scriptArgs, ['.cursor/scripts/run-commit.mjs']);
+  // Bare /ship previews the commit AND the PR description; nothing is applied.
+  assert.deepEqual(shown.scriptArgsList, [['.cursor/scripts/run-commit.mjs'], ['.cursor/scripts/run-create-pr.mjs']]);
+  assert.match(shown.done, /Preview only/);
   const yes = classifyPrompt('/ship yes');
   assert.equal(yes.action, 'sequence');
   assert.equal(yes.scriptArgsList.length, 3);
@@ -344,7 +346,7 @@ test('retry reruns the last script command without the model', () => {
   assert.deepEqual(classifyPrompt('retry', { command: '/generate-unit-tests', retry_prompt: '/generate-unit-tests run yes' }).scriptArgs, ['.cursor/scripts/run-tests.mjs']);
   // A preview stays a preview: retry after bare /ship must not commit or push.
   const afterPreview = classifyPrompt('retry', { command: '/ship', retry_prompt: '/ship' });
-  assert.notEqual(afterPreview.action, 'sequence');
+  assert.ok(!(afterPreview.scriptArgsList || []).some((a) => a.includes('--apply')));
   // No saved script prompt (e.g. plain chat came last) → the model handles retry.
   assert.equal(classifyPrompt('retry', { command: '/ship', retry_prompt: null }).continue, true);
   assert.deepEqual(classifyPrompt('/quality-gate retry').scriptArgs, ['.cursor/scripts/run-quality-gate.mjs', '--base', 'master']);
@@ -364,7 +366,7 @@ test('exact plain phrases act like the bare script command (no model, nothing ru
     assert.equal(d.continue, false, p);
     assert.equal(d.plainPhrase, true, p);
     assert.ok(!(d.scriptArgs || []).includes('--apply'), `${p} must only preview`);
-    assert.ok(d.action !== 'sequence', `${p} must not run the ship sequence`);
+    assert.ok(!(d.scriptArgsList || []).some((args) => args.includes('--apply')), `${p} must not apply anything`);
   }
   for (const p of ['check the login page', 'fix the check button', 'ship the feature flag for FLAI-1', 'yes', 'work on FLAI-123']) {
     assert.equal(plainPhraseCommand(p), null, p);
@@ -379,7 +381,7 @@ test('state is resolved before it is saved, so retry repeats the right thing', a
   state = nextCurrent(state, classifyPrompt('check my changes', state), 'check my changes');
   assert.equal(state.command, '/check');
   assert.equal(state.retry_prompt, '/check');
-  assert.notEqual(classifyPrompt('retry', state).action, 'sequence');
+  assert.ok(!(classifyPrompt('retry', state).scriptArgsList || []).some((a) => a.includes('--apply')));
   // Plain chat keeps the command for token attribution but clears retry.
   state = nextCurrent(state, classifyPrompt('what does the save handler do', state), 'what does the save handler do');
   assert.equal(state.command, '/check');
@@ -399,4 +401,54 @@ test('interactive setup is printed for the terminal, never run in the hook', asy
   assert.match(message, /setup-integrations\.mjs --all --interactive --verify/);
   assert.match(message, /terminal/);
   assert.equal(nextCurrent(null, decision, '/setup integrations yes').retry_prompt, null);
+});
+
+test('/qa triage and /qa impact are scripts; /qa fix goes to the agent', () => {
+  assert.deepEqual(classifyPrompt('/qa triage').scriptArgs, ['.cursor/scripts/run-qa-triage.mjs']);
+  assert.deepEqual(classifyPrompt('/qa triage reports/run.csv').scriptArgs, ['.cursor/scripts/run-qa-triage.mjs', 'reports/run.csv']);
+  assert.deepEqual(classifyPrompt('/qa impact pages/A.ts').scriptArgs, ['.cursor/scripts/run-qa-impact.mjs', 'pages/A.ts']);
+  assert.deepEqual(classifyPrompt('triage the failures').scriptArgs, ['.cursor/scripts/run-qa-triage.mjs']);
+  assert.equal(classifyPrompt('/qa fix group 1').continue, true);
+  assert.equal(classifyPrompt('/qa ATS-1 ui from-recording').continue, true);
+});
+
+test('/qa rerun previews then runs; /qa preflight runs at once', () => {
+  assert.deepEqual(classifyPrompt('/qa rerun group 2').scriptArgs, ['.cursor/scripts/run-qa-rerun.mjs', '--group', '2']);
+  assert.deepEqual(classifyPrompt('/qa rerun group 2 yes').scriptArgs, ['.cursor/scripts/run-qa-rerun.mjs', '--group', '2', '--apply']);
+  assert.deepEqual(classifyPrompt('/qa rerun Saves order yes').scriptArgs, ['.cursor/scripts/run-qa-rerun.mjs', '--test', 'Saves order', '--apply']);
+  assert.deepEqual(classifyPrompt('/qa preflight').scriptArgs, ['.cursor/scripts/run-qa-preflight.mjs']);
+  assert.deepEqual(classifyPrompt('check prerequisites').scriptArgs, ['.cursor/scripts/run-qa-preflight.mjs']);
+});
+
+test('sub-agent tokens are counted once and reported separately (Claude Code)', async () => {
+  const { extractTokensFromTranscript } = await import('./token-usage-lib.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tx-'));
+  const main = path.join(dir, 'session1.jsonl');
+  const row = (id, i, o, extra = {}) => JSON.stringify({ timestamp: '2026-11-28T10:00:05Z', message: { id, model: 'claude-x', usage: { input_tokens: i, output_tokens: o } }, ...extra });
+  fs.writeFileSync(main, [row('m1', 100, 10), row('s1', 50, 5, { isSidechain: true })].join('\n'));
+  fs.mkdirSync(path.join(dir, 'session1', 'subagents'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'session1', 'subagents', 'agent-a.jsonl'), [row('s1', 50, 5), row('s2', 200, 20)].join('\n'));
+  const t = extractTokensFromTranscript(main, { sinceIso: '2026-11-28T10:00:00Z' });
+  assert.equal(t.input_tokens, 350, 'm1 + s1 once + s2');
+  assert.equal(t.output_tokens, 35);
+  assert.equal(t.subagent_total_tokens, 275);
+  assert.equal(t.model, 'claude-x');
+  const old = extractTokensFromTranscript(main, { sinceIso: '2026-11-28T11:00:00Z' });
+  assert.equal(old, null, 'rows before this turn are ignored');
+});
+
+test('/qa history, locators and coverage are read-only scripts', () => {
+  assert.deepEqual(classifyPrompt('/qa history').scriptArgs, ['.cursor/scripts/run-qa-history.mjs']);
+  assert.deepEqual(classifyPrompt('/qa locators pages').scriptArgs, ['.cursor/scripts/run-qa-locators.mjs', 'pages']);
+  assert.deepEqual(classifyPrompt('/qa coverage cases.csv').scriptArgs, ['.cursor/scripts/run-qa-coverage.mjs', 'cases.csv']);
+  assert.deepEqual(classifyPrompt('show flaky tests').scriptArgs, ['.cursor/scripts/run-qa-history.mjs']);
+  assert.equal(classifyPrompt('test coverage').continue, true, 'ambiguous words still go to the model');
+});
+
+test('/ship comments reads PR review comments as a script', () => {
+  assert.deepEqual(classifyPrompt('/ship comments').scriptArgs, ['.cursor/scripts/run-pr-comments.mjs']);
+  assert.deepEqual(classifyPrompt('/ship comments 42').scriptArgs, ['.cursor/scripts/run-pr-comments.mjs', '--pr', '42']);
+  assert.deepEqual(classifyPrompt('show review comments').scriptArgs, ['.cursor/scripts/run-pr-comments.mjs']);
+  assert.equal(classifyPrompt('/ticket ATS-1 review').continue, true);
+  assert.equal(classifyPrompt('/ship yes').action, 'sequence');
 });
