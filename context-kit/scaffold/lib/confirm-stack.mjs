@@ -32,6 +32,7 @@ const PACK_BUILDS = {
   'spa-vitest-selenium': ['node'],
   'generic-frontend': ['node'],
   'spa-vitest-only': ['node'],
+  'qa-automation': ['node'],
   'static-make-docker': ['make-docker'],
 };
 
@@ -47,7 +48,8 @@ export function describeStack(profile) {
   if (profile.buildSystem === 'maven' || profile.buildSystem === 'gradle') {
     stack = `Java (${profile.buildSystem})`;
   } else if (profile.buildSystem === 'node') {
-    stack = backend ? (profile.repoType === 'node-library' ? 'Node library' : 'Node API') : 'frontend';
+    stack = backend ? (profile.repoType === 'node-library' ? 'Node library' : 'Node API')
+      : profile.templatePack === 'qa-automation' ? `QA automation (${profile.testing?.e2e || 'tests'})` : 'frontend';
   } else if (profile.buildSystem === 'python') {
     stack = profile.stack?.databricksBundle || profile.stack?.pyspark || profile.stack?.databricks
       ? 'Python (Databricks)'
@@ -58,7 +60,7 @@ export function describeStack(profile) {
   else if (profile.buildSystem === 'go') stack = 'Go';
   else if (profile.buildSystem === 'make-docker') stack = 'static HTML/JS';
   return {
-    side: backend ? 'backend' : profile.buildSystem === 'make-docker' ? 'static' : 'frontend',
+    side: backend ? 'backend' : profile.buildSystem === 'make-docker' ? 'static' : pack === 'qa-automation' ? 'qa' : 'frontend',
     stack,
     pack,
   };
@@ -105,6 +107,10 @@ export async function confirmStack(repo, scaffoldRoot, opts, ask) {
       profile.suggestedSkills = [];
       if (opts.profile === 'node-service') profile.repoType = 'node-service';
       if (opts.profile === 'node-library') profile.repoType = 'node-library';
+    }
+    if (opts.profile === 'qa-automation') {
+      profile.repoType = 'qa-automation';
+      profile.suggestedSkills = [];
     }
     return { profile, pending: false };
   }

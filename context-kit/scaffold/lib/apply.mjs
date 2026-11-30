@@ -11,6 +11,29 @@ export function isProtectedContextFile(relTarget) {
   return false;
 }
 
+/** Where the kit's own AGENTS rules go when the repo keeps its own AGENTS.md. */
+export const KIT_AGENTS = 'docs/ai-kit-agents.md';
+const KIT_RULE = '.cursor/rules/ai-kit.mdc';
+
+/** True when the repo has its own AGENTS.md that the kit did not write (no kit marker). */
+export function hasOwnAgents(root) {
+  const f = path.join(root, 'AGENTS.md');
+  if (!fs.existsSync(f)) return false;
+  return !/ai-context-kit/.test(fs.readFileSync(f, 'utf8'));
+}
+
+/**
+ * Next to a repo's own AGENTS.md, the kit rules are written to docs/ai-kit-agents.md and loaded by the tools:
+ * new CLAUDE.md includes it, new copilot-instructions links it, and a Cursor rule always applies it.
+ */
+function linkKitAgents(relTarget, content) {
+  if (relTarget === 'CLAUDE.md') return content.replace('@AGENTS.md', `@AGENTS.md\n@${KIT_AGENTS}`);
+  if (relTarget === '.github/copilot-instructions.md') {
+    return content.replace(/\n/, `\n\n> This repo keeps its own \`AGENTS.md\`. The AI kit commands and rules are in [\`${KIT_AGENTS}\`](../${KIT_AGENTS}).\n`);
+  }
+  return content;
+}
+
 export function applyGeneration(scaffoldRoot, profile, { force = false, overwriteAgents = false } = {}) {
   const { packId, files, vars } = planGeneration(scaffoldRoot, profile);
   const root = profile.repoPath;
@@ -18,8 +41,15 @@ export function applyGeneration(scaffoldRoot, profile, { force = false, overwrit
   const skipped = [];
   const protectedSkipped = [];
   const overwritten = [];
+  const ownAgents = !overwriteAgents && hasOwnAgents(root);
+  const entries = [...files.entries()];
+  if (ownAgents) {
+    const agentsSrc = files.get('AGENTS.md');
+    if (agentsSrc) entries.push([KIT_AGENTS, agentsSrc]);
+    entries.push([KIT_RULE, null]);
+  }
 
-  for (const [relTarget, srcPath] of files.entries()) {
+  for (const [relTarget, srcPath] of entries) {
     if (relTarget.endsWith('.pack.md') || relTarget === 'README.pack.md') continue;
     const targetPath = path.join(root, relTarget);
     const exists = fs.existsSync(targetPath);
@@ -33,7 +63,10 @@ export function applyGeneration(scaffoldRoot, profile, { force = false, overwrit
       continue;
     }
 
-    const content = renderTemplate(fs.readFileSync(srcPath, 'utf8'), vars);
+    let content = srcPath
+      ? renderTemplate(fs.readFileSync(srcPath, 'utf8'), vars)
+      : `---\ndescription: AI kit commands and rules for this repo (the repo keeps its own AGENTS.md).\nalwaysApply: true\n---\n\nFollow \`${KIT_AGENTS}\` for the AI kit slash commands, approval rules and plain-prompt mapping. Where it differs from \`AGENTS.md\` on code conventions, \`AGENTS.md\` wins.\n`;
+    if (ownAgents) content = linkKitAgents(relTarget, content);
     const dir = ensureParentDir(targetPath, { force });
     if (!dir.ok) {
       skipped.push(`${relTarget} (${dir.reason})`);
@@ -47,11 +80,11 @@ export function applyGeneration(scaffoldRoot, profile, { force = false, overwrit
   const scaffoldDir = path.join(root, '.scaffold-ai-context');
   fs.mkdirSync(scaffoldDir, { recursive: true });
   fs.writeFileSync(path.join(scaffoldDir, 'profile.json'), JSON.stringify(profile, null, 2));
-  const report = buildReport(profile, { packId, created, skipped, protectedSkipped, overwritten, vars });
+  const report = buildReport(profile, { packId, created, skipped, protectedSkipped, overwritten, vars, ownAgents });
   fs.writeFileSync(path.join(scaffoldDir, 'report.md'), report);
   created.push('.scaffold-ai-context/profile.json', '.scaffold-ai-context/report.md');
 
-  return { packId, created, skipped, protectedSkipped, overwritten };
+  return { packId, created, skipped, protectedSkipped, overwritten, ownAgents };
 }
 
 /**
@@ -86,7 +119,7 @@ function ensureParentDir(targetPath, { force = false } = {}) {
   return { ok: true };
 }
 
-function buildReport(profile, { packId, created, skipped, protectedSkipped, overwritten, vars }) {
+function buildReport(profile, { packId, created, skipped, protectedSkipped, overwritten, vars, ownAgents = false }) {
   const protectedBlock = protectedSkipped.length
     ? protectedSkipped.map((f) => `- ${f}`).join('\n')
     : '- none';
@@ -113,7 +146,11 @@ ${skipped.length ? skipped.map((f) => `- ${f}`).join('\n') : '- none'}
 ## Protected (kept). Use --overwrite-agents only if you intend to replace them
 ${protectedBlock}
 
-## Confirm manually
+${ownAgents ? `## Your AGENTS.md was kept
+
+The kit rules are in \`${KIT_AGENTS}\`. A new \`CLAUDE.md\` includes it, a new Copilot file links it, and \`${KIT_RULE}\` makes Cursor apply it. If \`CLAUDE.md\` already existed, add the line \`@${KIT_AGENTS}\` to it.
+
+` : ''}## Confirm manually
 ${(profile.confirm || []).length ? profile.confirm.map((c) => `- ${c}`).join('\n') : '- review AGENTS.md [CONFIRM] placeholders'}
 
 ## Skills generated (detected for this stack: ${vars.SKILLS_SUGGESTED})

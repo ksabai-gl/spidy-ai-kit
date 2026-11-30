@@ -9,15 +9,17 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { defaultBase, ticketKey as branchTicket } from './run-meta.mjs';
 
 function parseArgs(argv) {
-  const opts = { base: 'master', pdf: false, markdownOnly: false };
+  const opts = { base: null, pdf: false, markdownOnly: false };
   for (let i = 2; i < argv.length; i++) {
     if (argv[i] === '--base') opts.base = argv[++i] || opts.base;
     else if (argv[i] === '--pdf') opts.pdf = true;
     else if (argv[i] === '--markdown-only') opts.markdownOnly = true;
     else if (argv[i] === '--help' || argv[i] === '-h') opts.help = true;
   }
+  if (!opts.base) opts.base = defaultBase();
   return opts;
 }
 
@@ -69,8 +71,7 @@ function latestPlan() {
 function ticketKey(planPath) {
   if (planPath) return path.basename(planPath).replace(/-plan\.md$/i, '');
   const branch = gitText(['branch', '--show-current']);
-  const match = branch.match(/[A-Z][A-Z0-9]+-\d+/);
-  return match ? match[0] : '';
+  return branchTicket(branch) || '';
 }
 
 function planResult(text) {

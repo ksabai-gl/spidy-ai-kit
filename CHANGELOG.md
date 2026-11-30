@@ -5,8 +5,24 @@ All notable changes to this kit are recorded here. Versions track the scaffold t
 
 ## [Unreleased]
 
+### Added
+
+- **QA automation repos** (`qa-automation` pack): detected when a repo has a UI test runner (Playwright, Cypress, WebdriverIO — dependency or root config) and no app framework, or only a runner config with no `package.json`. Gets a test-repo `AGENTS.md` (`/qa` first, locator / assertion / environment rules), a testing doc, the suite's own run command and `testDir`, and no UI app guidance (components, hooks, stories, Vitest). `--profile qa-automation` forces it; unclear Node repos with a test runner offer it as a choice.
+- A repo's **own `AGENTS.md`** (no kit marker) is kept; the kit rules go to `docs/ai-kit-agents.md`, included by a new `CLAUDE.md`, linked from a new Copilot file, and applied in Cursor by `.cursor/rules/ai-kit.mdc`.
+- `/qa rerun` and `/qa preflight` support suites that pick the site by an environment name: the value from the repo's `package.json` test script (e.g. `ENVIRONMENT=stage`) is used, `env=<name>` chooses another; production names (also set in the shell) are refused.
+
+
 ### Fixed
 
+- PR base defaults to the remote's default branch (`origin/HEAD`) for all repo types, not `master`. The profile shows `github:` for GitHub remotes and no longer asks for Bitbucket details there.
+- `/qa triage` finds reports one or two folders down (e.g. `test-results/results/results.xml`) and skips history and non-report JSON. `/qa rerun` ignores commented-out `baseURL` lines. `/qa preflight` reads `require.resolve('./global-setup')`.
+- Copilot instructions and the shared `AGENTS.md` show the detected stack instead of always "React".
+- **Base branch everywhere:** `/ship`, `/commit push`, `/commit pr`, `/quality-gate`, `/code-review`, `/qa affected` and the final report use the repo's PR base (`prBase`, else `origin/HEAD`) when `--base` is not given. Before, a repo based on `develop` got PRs opened against `master`, and pushing from `develop` was not refused.
+- tsconfig `paths` were not read when the file had `/*` inside strings (`"@src/*"`), so `/qa impact` and `/qa locators` missed alias imports. `/code-review` and `/qa locators` now also follow alias imports to find Playwright files.
+- Ticket keys in branch names accept test-case keys and lower case (`feature/ats-t123-…` → `ATS-T123`); test-case keys are not linked as Jira issues.
+- `/ship` fills the repo's own PR template when it has one (kit summary under Summary, `Jira ID:` filled); other sections stay for the author.
+- `/check` gate: prefers `lint:changed` / `lint:diff` / `lint:ci`; treats a `tsc --noEmit` script (e.g. `compile`) as the typecheck; runs the repo's read-only `*:check` scripts (a failure warns, since whole-repo checks can already fail on the base); never runs a `test` script that starts the UI suite.
+- `/qa affected` adds tests that import a changed file through page objects, fixtures and aliases; runs a test repo's own suite script when there is no `test` script, against test environments only. A long selection runs its folders so the command fits every shell. Modules are named after the last test folder (`tests/specs/Orders` → Orders). `/qa cd` finds Jenkinsfiles under `.jenkins/` and `Jenkinsfile.<name>`.
 - `/code-review` compares with where the branch started, so committed changes are checked too (assertions, locators); Playwright files are found through fixture and page-object imports.
 - `/qa rerun` fails closed: every `baseURL` in the config is checked (literal, env, `||` / `??` fallback); production, unset or unreadable values refuse the run unless a test URL is given (`--target`). Re-runs use the full spec path, the title and the project, and only count results for that exact test. `/qa preflight` uses the same check.
 - `/qa impact` includes committed branch changes (`--base`, `prBase`, master); a changed Playwright config or global setup lists every spec in its suite.

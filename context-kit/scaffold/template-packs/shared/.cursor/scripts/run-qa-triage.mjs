@@ -33,27 +33,48 @@ export function parseArgs(argv) {
   return opts;
 }
 
+/** True when a file looks like a run report: Playwright JSON (`"suites"`), JUnit XML (`<testsuite`), or CSV. */
+export function looksLikeReport(file) {
+  if (/\.csv$/i.test(file)) return true;
+  let head = '';
+  try {
+    const fd = fs.openSync(file, 'r');
+    const buf = Buffer.alloc(65536);
+    head = buf.subarray(0, fs.readSync(fd, buf, 0, buf.length, 0)).toString('utf8');
+    fs.closeSync(fd);
+  } catch { return false; }
+  return /\.xml$/i.test(file) ? /<testsuites?\b/.test(head) : /"suites"\s*:/.test(head);
+}
+
+const NOT_REPORT = /history|qa-triage|last-run|trace|summary|\.last-run/i;
+const SKIP_SUB = new Set(['data', 'trace', 'traces', 'attachments', 'screenshots', 'videos', 'blob-report', 'node_modules']);
+
+/** Report files in a folder and its sub-folders (two levels), skipping histories and attachments. */
+function reportFiles(dir, depth = 2) {
+  const out = [];
+  let entries = [];
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  for (const e of entries) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) {
+      if (depth > 0 && !SKIP_SUB.has(e.name) && !e.name.startsWith('.')) out.push(...reportFiles(full, depth - 1));
+    } else if (e.isFile() && /\.(json|xml|csv)$/i.test(e.name) && !NOT_REPORT.test(e.name)) out.push(full);
+  }
+  return out;
+}
+
 /** Newest report among the known locations and the report folders, so an old file never wins. */
 export function findReport(root = process.cwd()) {
   let best = null;
+  const consider = (abs) => {
+    const t = fs.statSync(abs).mtimeMs;
+    if ((!best || t > best.t) && looksLikeReport(abs)) best = { rel: path.relative(root, abs), t };
+  };
   for (const rel of CANDIDATES) {
     const abs = path.join(root, rel);
-    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) continue;
-    const t = fs.statSync(abs).mtimeMs;
-    if (!best || t > best.t) best = { rel, t };
+    if (fs.existsSync(abs) && fs.statSync(abs).isFile()) consider(abs);
   }
-  for (const dir of REPORT_DIRS) {
-    const abs = path.join(root, dir);
-    if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) continue;
-    for (const name of fs.readdirSync(abs)) {
-      if (!/\.(json|xml|csv)$/i.test(name) || /qa-triage/i.test(name)) continue;
-      const file = path.join(abs, name);
-      if (!fs.statSync(file).isFile()) continue;
-      const t = fs.statSync(file).mtimeMs;
-      const rel = path.relative(root, file);
-      if (!best || t > best.t) best = { rel, t };
-    }
-  }
+  for (const dir of REPORT_DIRS) for (const f of reportFiles(path.join(root, dir))) consider(f);
   return best ? best.rel : null;
 }
 
@@ -138,7 +159,7 @@ export function signatureOf(f) {
 
 function moduleOf(file, fallback) {
   const parts = String(file || '').replace(/\\/g, '/').split('/').filter(Boolean);
-  const i = parts.findIndex((p) => /^(tests?|e2e|specs?|ui-tests|playwright)$/i.test(p));
+  const i = parts.findLastIndex((p) => /^(tests?|e2e|specs?|ui-tests|playwright)$/i.test(p));
   const after = i >= 0 ? parts.slice(i + 1, -1) : parts.slice(0, -1);
   return after[0] || fallback || 'root';
 }

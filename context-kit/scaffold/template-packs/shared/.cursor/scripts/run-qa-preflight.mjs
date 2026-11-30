@@ -16,7 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { looksLikeProd } from './run-cd-tests.mjs';
-import { findSuiteDir, playwrightCli, suiteTargets } from './run-qa-rerun.mjs';
+import { envSelection, findSuiteDir, playwrightCli, prodCheck, stripComments, suiteTargets } from './run-qa-rerun.mjs';
 
 const OK = 'ok';
 const WARN = 'check';
@@ -31,9 +31,17 @@ export function configFile(dir) {
 }
 
 /** Values read from the config text (no execution). */
-export function readConfig(text) {
+/** A config path as Node resolves it: as written, or with a .ts / .js / .mjs / .cjs extension. */
+export function resolveFile(dir, f) {
+  const base = path.resolve(dir, f);
+  return ['', '.ts', '.js', '.mjs', '.cjs', '.mts', '.cts'].map((e) => base + e).find((p) => fs.existsSync(p) && fs.statSync(p).isFile()) || null;
+}
+
+export function readConfig(raw) {
+  const text = stripComments(raw);
+  // `key: './x'` or `key: require.resolve('./x')`
   const str = (key) => {
-    const m = text.match(new RegExp(`\\b${key}\\s*:\\s*(['"\`])([^'"\`]+)\\1`));
+    const m = text.match(new RegExp(`\\b${key}\\s*:\\s*(?:require\\.resolve\\(\\s*)?(['"\`])([^'"\`]+)\\1`));
     return m ? m[2] : null;
   };
   const baseEnv = text.match(/baseURL\s*:\s*process\.env\.([A-Z0-9_]+)/);
@@ -124,10 +132,13 @@ export async function preflight({ root = process.cwd(), dir = null, url = null }
       add('Base URL reachable', r.ok ? OK : FAIL, `${new URL(u).origin} · ${r.note}`);
     }
   }
-  if (!url && targets.unresolved.length) add('Base URL', FAIL, `cannot verify: ${targets.unresolved.join('; ')}`);
-  else if (!all.length && !targets.found) add('Base URL', WARN, 'no baseURL in the config — tests must use full URLs; pass one: /qa preflight <test-url>');
+  const envSel = url ? null : envSelection(root, null);
+  const envGuard = envSel ? prodCheck(targets, null, envSel) : null;
+  if (envGuard && !prod.length) add('Test environment', envGuard.ok ? OK : FAIL, envGuard.ok ? `${envGuard.note} — the suite picks its site from this` : envGuard.why);
+  else if (!url && targets.unresolved.length) add('Base URL', FAIL, `cannot verify: ${targets.unresolved.join('; ')}`);
+  if (!envGuard && !url && !targets.unresolved.length && !all.length && !targets.found) add('Base URL', WARN, 'no baseURL in the config — tests must use full URLs; pass one: /qa preflight <test-url>');
 
-  const extra = [cfg.globalSetup, cfg.globalTeardown].filter(Boolean).map((f) => read(path.resolve(suite, f)));
+  const extra = [cfg.globalSetup, cfg.globalTeardown].filter(Boolean).map((f) => read(resolveFile(suite, f) || path.resolve(suite, f)));
   const names = envNames([cfgText, ...extra, ...specs.slice(0, 200).map(read)]);
   const fromFile = dotenvNames(suite);
   const missing = names.filter((n) => !process.env[n] && !fromFile.has(n));
@@ -140,7 +151,7 @@ export async function preflight({ root = process.cwd(), dir = null, url = null }
     add('Saved login (storageState)', exists ? OK : made ? WARN : FAIL, exists ? path.relative(root, f) : made ? 'created by globalSetup at run time' : `${cfg.storageState} not found`);
   }
   for (const [label, f] of [['globalSetup', cfg.globalSetup], ['globalTeardown', cfg.globalTeardown]]) {
-    if (f) add(label, fs.existsSync(path.resolve(suite, f)) ? OK : FAIL, f);
+    if (f) add(label, resolveFile(suite, f) ? OK : FAIL, f);
   }
   return { suite, rows };
 }

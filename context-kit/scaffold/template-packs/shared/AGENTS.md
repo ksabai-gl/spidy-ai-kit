@@ -4,7 +4,7 @@
 
 ## Project overview
 
-**{{REPO_TYPE}}** — React {{REACT_VERSION}}, TypeScript, [CONFIRM stack details].
+**{{REPO_TYPE}}** — {{LANGUAGE_LABEL}}, [CONFIRM stack details].
 
 ## Package manager
 

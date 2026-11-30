@@ -16,7 +16,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runMeta } from './run-meta.mjs';
+import { defaultBase, runMeta } from './run-meta.mjs';
 
 const TEST_FILE = /(\.|_)(test|spec)\.[cm]?[jt]sx?$|(^|\/)test_[^/]+\.py$|_test\.(py|go)$|(Test|Tests|IT)\.(java|kt|cs)$|\.(cy|e2e)\.[jt]sx?$/;
 const API_HINT = /(^|\/)(api|apis|subsystem|contract|contracts|integration-tests?|rest)(\/|[._-])/i;
@@ -28,7 +28,7 @@ const KIT_FILE = /^(tools\/ai-kit\/|\.scaffold-ai-context\/|docs\/|AGENTS\.md$|C
 const CODE_FILE = /\.(m?[jt]sx?|py|go|java|kt|cs|php|rb)$/;
 
 export function parseArgs(argv) {
-  const opts = { apply: false, full: false, area: null, base: 'master', help: false };
+  const opts = { apply: false, full: false, area: null, base: null, help: false };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--apply') opts.apply = true;
@@ -37,6 +37,7 @@ export function parseArgs(argv) {
     else if (a === '--base') opts.base = argv[++i] || opts.base;
     else if (a === '--help' || a === '-h') opts.help = true;
   }
+  if (!opts.base) opts.base = defaultBase();
   return opts;
 }
 
@@ -140,7 +141,45 @@ function persist(entry) {
   }
 }
 
-function main() {
+/**
+ * JS / TS repos: add the tests that import a changed file, directly or through page objects, fixtures and
+ * tsconfig aliases (the /qa impact import graph). Name matching alone misses `@src/…` imports.
+ */
+export async function addImportedBy(picked, uncovered, changedSource, root) {
+  const js = changedSource.filter((f) => /\.[cm]?[jt]sx?$/i.test(f));
+  if (!js.length) return uncovered;
+  const { listCode, buildReverseGraph, readAliases, impactOf } = await import('./run-qa-impact.mjs');
+  const files = listCode(root);
+  const cache = new Map();
+  const read = (f) => {
+    if (!cache.has(f)) { try { cache.set(f, fs.readFileSync(path.join(root, f), 'utf8')); } catch { cache.set(f, ''); } }
+    return cache.get(f);
+  };
+  const rows = impactOf(js, files, buildReverseGraph(files, read, readAliases(root)));
+  const covered = new Set();
+  for (const r of rows) {
+    for (const spec of r.specs) {
+      if (!picked.has(spec)) picked.set(spec, `imports ${r.file}`);
+      covered.add(r.file);
+    }
+  }
+  return uncovered.filter((f) => !covered.has(f));
+}
+
+/**
+ * Keep the command short enough for every shell (Windows cmd stops near 8 KB): past ~6 KB of paths, run
+ * their folders instead, moving up one level at a time. A folder can hold a few more specs than selected.
+ */
+export function shortList(tests, max = 6000) {
+  let list = [...new Set(tests)];
+  for (let up = 0; list.join(' ').length > max && up < 6; up++) {
+    list = [...new Set(list.map((t) => (t.includes('/') ? t.slice(0, t.lastIndexOf('/')) : t)))];
+    list = list.filter((d) => !list.some((o) => o !== d && d.startsWith(`${o}/`)));
+  }
+  return list;
+}
+
+async function main() {
   const opts = parseArgs(process.argv);
   if (opts.help) {
     console.log('select-affected-tests.mjs [--apply] [--full] [--area api|ui|unit] [--base <branch>]');
@@ -150,7 +189,9 @@ function main() {
   const runner = detectRunner(root);
   const changed = changedFiles(opts.base);
   const tests = trackedTests();
-  const { picked, uncovered, changedSource } = selectTests(changed, tests, (f) => fs.readFileSync(path.join(root, f), 'utf8'));
+  const sel = selectTests(changed, tests, (f) => fs.readFileSync(path.join(root, f), 'utf8'));
+  const { picked, changedSource } = sel;
+  const uncovered = runner === 'node' ? await addImportedBy(picked, sel.uncovered, changedSource, root) : sel.uncovered;
   let selected = [...picked.keys()];
   if (opts.area) selected = selected.filter((t) => areaOf(t) === opts.area);
 
@@ -187,13 +228,14 @@ function main() {
     persist({ ts: new Date().toISOString(), selected: [], uncovered, code: 0, ran: false });
     process.exit(0);
   }
-  const cmd = commandFor(runner, selected, opts.full);
+  const cmd = commandFor(runner, shortList(selected), opts.full);
   if (!cmd) {
     console.log('No known test runner at the repo root. Run the selected tests with the repo\'s own command.');
     process.exit(1);
   }
   if (!opts.apply) {
-    console.log(`Run: \`${cmd.join(' ')}\``);
+    const shown = cmd.join(' ');
+    console.log(`Run: \`${shown.length > 400 ? `${cmd.slice(0, 4).join(' ')} … (${cmd.length - 4} paths)` : shown}\``);
     console.log('');
     console.log('Reply `/qa affected yes` to run it, `/qa affected full yes` for the whole suite.');
     persist({ ts: new Date().toISOString(), selected, uncovered, command: cmd.join(' '), ran: false });

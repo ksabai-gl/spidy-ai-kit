@@ -3,7 +3,7 @@
 > **Canonical rules live in [`AGENTS.md`](../AGENTS.md).** Keep this file in sync when AGENTS changes.  
 > Copilot agent prompts are **full procedures** under [`.github/prompts/`](prompts/) — same content and slash names as Cursor (`.cursor/commands/`). Do **not** treat prompts as stubs that only link to Cursor files.
 
-**{{REPO_TYPE}}** — React {{REACT_VERSION}}, TypeScript. Package manager: **{{PACKAGE_MANAGER}}**. Reference: **{{REFERENCE_REPO}}**.
+**{{REPO_TYPE}}** — {{LANGUAGE_LABEL}}. Package manager: **{{PACKAGE_MANAGER}}**. Reference: **{{REFERENCE_REPO}}**.
 
 ## How to run slash commands in Copilot
 

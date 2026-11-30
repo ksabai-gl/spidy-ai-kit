@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runMeta } from './run-meta.mjs';
+import { defaultBase, runMeta } from './run-meta.mjs';
 import { changedFiles as branchChanges } from './select-affected-tests.mjs';
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', 'playwright-report', 'test-results', '.cursor', '.claude', '.github', 'docs']);
@@ -36,10 +36,28 @@ export function listCode(root) {
   return out;
 }
 
+/** tsconfig is JSON with comments and trailing commas. Strips both outside strings (`"@src/*"` stays). */
+export function parseJsonc(text) {
+  let out = '';
+  let str = false;
+  const s = String(text || '');
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (str) {
+      out += c;
+      if (c === '\\') { out += s[++i] || ''; continue; }
+      if (c === '"') str = false;
+    } else if (c === '"') { str = true; out += c; }
+    else if (c === '/' && s[i + 1] === '/') { while (i < s.length && s[i] !== '\n') i++; out += '\n'; }
+    else if (c === '/' && s[i + 1] === '*') { i += 2; while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) i++; i++; }
+    else out += c;
+  }
+  return JSON.parse(out.replace(/,(\s*[}\]])/g, '$1'));
+}
+
 export function readAliases(root) {
   try {
-    const raw = fs.readFileSync(path.join(root, 'tsconfig.json'), 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
-    const cfg = JSON.parse(raw);
+    const cfg = parseJsonc(fs.readFileSync(path.join(root, 'tsconfig.json'), 'utf8'));
     const base = (cfg.compilerOptions && cfg.compilerOptions.baseUrl) || '.';
     const paths = (cfg.compilerOptions && cfg.compilerOptions.paths) || {};
     return Object.entries(paths).map(([k, v]) => ({ prefix: k.replace(/\*$/, ''), target: path.posix.join(base, String(v[0] || '').replace(/\*$/, '')) }));
@@ -76,7 +94,8 @@ export function buildReverseGraph(files, read, aliases = []) {
 
 export function moduleOf(file) {
   const parts = file.split('/');
-  const i = parts.findIndex((p) => /^(tests?|e2e|specs?|ui-tests|playwright)$/i.test(p));
+  // The last test folder in the path, so tests/specs/Orders/a.spec.ts is module Orders, not specs.
+  const i = parts.findLastIndex((p) => /^(tests?|e2e|specs?|ui-tests|playwright)$/i.test(p));
   const after = i >= 0 ? parts.slice(i + 1, -1) : parts.slice(0, -1);
   return after[0] || 'root';
 }
@@ -127,7 +146,7 @@ export function baseBranch(argv = process.argv, root = process.cwd()) {
       if (value && !value.includes('CONFIRM')) return value;
     } catch { /* try the next file */ }
   }
-  return 'master';
+  return defaultBase(root);
 }
 
 function changedFiles(base) {

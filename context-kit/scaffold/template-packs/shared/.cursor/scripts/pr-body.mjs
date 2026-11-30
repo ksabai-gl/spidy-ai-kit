@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { gitOut } from './git-host.mjs';
 import { maskSecrets } from './run-qa-triage.mjs';
+import { isTestCaseKey, ticketKey } from './run-meta.mjs';
 
 const TEST = /(^|\/)(tests?|__tests__|e2e|specs?|ui-tests|playwright|cypress)\/|\.(spec|test)\.[cm]?[jt]sx?$|_test\.(go|py)$|(^|\/)test_[^/]*\.py$|Tests?\.(java|cs)$/i;
 
@@ -15,7 +16,7 @@ function readJson(root, rel) {
 }
 
 export function ticketFrom(branch) {
-  return (String(branch || '').match(/[A-Z][A-Z0-9]+-\d+/) || [])[0] || null;
+  return ticketKey(branch);
 }
 
 /** Numbered steps and OUT-of-scope rows from a plan file. */
@@ -81,10 +82,31 @@ export function prFiles(base) {
   ])].filter((f) => !/^(\.cursor|\.claude|\.github|docs\/reports)\//.test(f));
 }
 
+const TEMPLATES = ['.github/pull_request_template.md', '.github/PULL_REQUEST_TEMPLATE.md', 'pull_request_template.md', 'PULL_REQUEST_TEMPLATE.md', 'docs/pull_request_template.md'];
+
+/**
+ * The repo's own PR template, when it has one, filled where the kit knows the answer: the kit summary goes
+ * under the first Summary / Description heading (or on top), and an empty `Jira ID:` / `Ticket:` line gets
+ * the key. Every other section stays for the author to fill.
+ */
+export function withTemplate(root, body, ticket) {
+  const rel = TEMPLATES.find((f) => fs.existsSync(path.join(root, f)));
+  if (!rel) return body;
+  let t = fs.readFileSync(path.join(root, rel), 'utf8').replace(/\r\n/g, '\n');
+  if (ticket) t = t.replace(/^(\s*(?:Jira(?: ID| issue| key)?|Ticket)\s*:)[ \t]*$/im, `$1 ${ticket}`);
+  const lines = t.split('\n');
+  const at = lines.findIndex((l) => /^#{1,3}\s*(summary|description|what (?:changed|does)|changes)\b/i.test(l));
+  if (at < 0) return `${body}\n\n---\n\n${t.trim()}\n`;
+  let i = at + 1;
+  while (i < lines.length && (!lines[i].trim() || /^\s*<!--[\s\S]*-->\s*$/.test(lines[i]))) i++;
+  lines.splice(i, 0, body, '');
+  return lines.join('\n');
+}
+
 export function buildPrBody({ root = process.cwd(), base = 'master', branch = gitOut(['branch', '--show-current']), jiraHost = process.env.JIRA_HOST || '' } = {}) {
   const ticket = ticketFrom(branch);
   const lines = [];
-  if (ticket) lines.push(`**Ticket:** ${jiraHost ? `[${ticket}](${jiraHost.replace(/\/$/, '')}/browse/${ticket})` : ticket}`, '');
+  if (ticket) lines.push(`**Ticket:** ${jiraHost && !isTestCaseKey(ticket) ? `[${ticket}](${jiraHost.replace(/\/$/, '')}/browse/${ticket})` : ticket}`, '');
   const planFile = ticket ? path.join(root, 'docs', 'reports', `${ticket}-plan.md`) : null;
   const plan = planFile && fs.existsSync(planFile) ? planSummary(fs.readFileSync(planFile, 'utf8')) : null;
   if (plan && plan.steps.length) lines.push('## What changed', '', ...plan.steps, '');
@@ -100,5 +122,5 @@ export function buildPrBody({ root = process.cwd(), base = 'master', branch = gi
   }
   lines.push('## Checks (local script runs)', '', '| Check | Result |', '|---|---|', ...checksSummary(root, { branch, changed: files }).map(([k, v]) => `| ${k} | ${v} |`), '');
   lines.push('_Opened by the AI kit. Results come from local scripts, not CI. A person reviews and merges._');
-  return maskSecrets(lines.join('\n'));
+  return maskSecrets(withTemplate(root, lines.join('\n'), ticket));
 }

@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { executeTask, planChecks, usesTypeScript } from './detect-checks.mjs';
+import { ticketKey } from './run-meta.mjs';
 
 const NEVER = [
   /(^|\/)\.env($|\.)/i,
@@ -65,10 +66,6 @@ function changedFiles() {
   return [...new Set(lines.map((line) => line.trim()).filter(Boolean))];
 }
 
-function ticketKey(branch) {
-  const match = branch.match(/[A-Z][A-Z0-9]+-\d+/i);
-  return match ? match[0].toUpperCase() : null;
-}
 
 function commitType(files, branch) {
   if (files.length && files.every((file) => /\.(test|spec)\./.test(file))) return 'test';

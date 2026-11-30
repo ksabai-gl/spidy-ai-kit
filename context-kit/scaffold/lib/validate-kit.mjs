@@ -91,6 +91,14 @@ function syntheticProfile(packId) {
       dockerDown: isStatic ? 'docker-compose down' : undefined,
     },
     templatePack: packId,
+    ...(packId === 'qa-automation' ? {
+      repoType: 'qa-automation',
+      testing: { unit: 'none', integration: 'none', e2e: 'playwright' },
+      scripts: ['lint', 'test'],
+      scriptCommands: { lint: 'eslint .', test: 'playwright test' },
+      suggestedSkills: [],
+      srcTopLevel: ['src/pages', 'tests'],
+    } : {}),
   };
 }
 

@@ -13,10 +13,11 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { runMeta } from './run-meta.mjs';
 
 function parseArgs(argv) {
-  const opts = { files: [], script: 'test', help: false, timeoutMs: 600_000, env: null, ci: false };
+  const opts = { files: [], script: null, help: false, timeoutMs: 600_000, env: null, ci: false };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--help' || a === '-h') opts.help = true;
@@ -66,7 +67,28 @@ function persistLastRun(entry) {
   }
 }
 
-function main() {
+const UI_SUITE = /\b(playwright\s+test|cypress\s+run|wdio)\b/;
+const ODD_MODE = /--last-failed|merge-reports|show-report|codegen|--ui\b|--debug\b/;
+const PROD_ASSIGN = /\b(ENV|ENVIRONMENT|TEST_ENV|TARGET_ENV|APP_ENV|STAGE|TEST_ENVIRONMENT)=(prod|production|prd|live)\b/i;
+
+/** No `test` script: a test repo's own suite script (test:e2e, e2e, else the first plain `playwright test` one). */
+export function suiteScript(scripts) {
+  const ok = (name) => UI_SUITE.test(String(scripts[name] || '')) && !ODD_MODE.test(String(scripts[name]));
+  return ['test:e2e', 'e2e'].find(ok) || Object.keys(scripts).find(ok) || null;
+}
+
+/** A UI suite must run against a test environment, the same rule as /qa rerun. Returns null when fine. */
+export async function uiSuiteRefusal(root, command, envUrl) {
+  if (!UI_SUITE.test(String(command))) return null;
+  if (PROD_ASSIGN.test(String(command))) return 'the script selects production';
+  const { findSuiteDir, suiteTargets, envSelection, prodCheck } = await import('./run-qa-rerun.mjs');
+  const suite = findSuiteDir(root);
+  if (!suite) return null;
+  const guard = prodCheck(suiteTargets(suite), envUrl, envUrl ? null : envSelection(root, null));
+  return guard.ok ? null : guard.why;
+}
+
+async function main() {
   const opts = parseArgs(process.argv);
   if (opts.help) {
     console.log(`run-tests.mjs
@@ -83,8 +105,15 @@ function main() {
   const root = process.cwd();
   const pm = detectPm(root);
   const pkg = readPkg(root);
+  if (!opts.script) opts.script = pkg?.scripts?.test ? 'test' : (pkg?.scripts && suiteScript(pkg.scripts)) || 'test';
   if (!pm || !pkg?.scripts?.[opts.script]) {
     console.log(`# Tests\n\nNo script \`${opts.script}\` in package.json (pm=${pm}).\n`);
+    process.exit(1);
+  }
+
+  const refused = await uiSuiteRefusal(root, pkg.scripts[opts.script], opts.env);
+  if (refused) {
+    console.log(`# Tests\n\nRefused: ${refused}. UI suites run against a test environment only. Pass one with \`--env <test-url>\`, or name it: \`/qa rerun … env=<name>\`.\n`);
     process.exit(1);
   }
 
@@ -149,4 +178,5 @@ function main() {
   process.exit(code === 0 ? 0 : 1);
 }
 
-main();
+const entry = process.argv[1] ? path.resolve(process.argv[1]) : '';
+if (entry === fileURLToPath(import.meta.url)) main();

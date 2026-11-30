@@ -13,6 +13,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ticketKey } from './run-meta.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -28,8 +29,7 @@ export function parseArgs(argv) {
 }
 
 export function ticketFromBranch(branch) {
-  const m = String(branch || '').match(/[A-Z][A-Z0-9]+-\d+/);
-  return m ? m[0] : null;
+  return ticketKey(branch);
 }
 
 function branchName() {

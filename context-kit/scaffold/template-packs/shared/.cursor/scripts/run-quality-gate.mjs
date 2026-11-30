@@ -14,8 +14,9 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { executeTask, planChecks, taskApplies, usesTypeScript } from './detect-checks.mjs';
-import { runMeta } from './run-meta.mjs';
+import { defaultBase, runMeta } from './run-meta.mjs';
 
 function parseArgs(argv) {
   const opts = { base: null, skipAudit: false, json: false, help: false, timeoutMs: 600_000 };
@@ -71,11 +72,7 @@ function detectBase(explicit) {
   if (explicit) return explicit;
   const saved = savedBase();
   if (saved) return saved;
-  for (const b of ['origin/master', 'origin/main', 'origin/develop', 'master', 'main', 'develop']) {
-    const r = run('git', ['rev-parse', '--verify', b], { timeoutMs: 10_000 });
-    if (r.code === 0) return b.replace(/^origin\//, '');
-  }
-  return 'master';
+  return defaultBase();
 }
 
 function changedFiles(base) {
@@ -153,7 +150,30 @@ function typecheckInstallCommand(pm) {
 
 
 function typecheckName(scripts) {
-  return ['typecheck', 'type-check', 'check-types'].find((name) => scripts[name]) || null;
+  return ['typecheck', 'type-check', 'check-types'].find((name) => scripts[name])
+    || Object.keys(scripts).find((name) => /\btsc\b[^&|;]*--noEmit/.test(String(scripts[name])))
+    || null;
+}
+
+/** The repo's lint for changed code when it has one (what CI runs), else `lint`. */
+export function lintName(scripts) {
+  return ['lint:changed', 'lint:diff', 'lint:ci'].find((name) => scripts[name]) || (scripts.lint ? 'lint' : null);
+}
+
+/** A `test` script that runs a UI suite (Playwright, Cypress, WebdriverIO) is not a gate step. */
+export function testRunsUiSuite(scripts) {
+  return /\b(playwright\s+test|cypress\s+run|wdio)\b/.test(String(scripts.test || ''));
+}
+
+/**
+ * Read-only checks the repo defines as `<name>:check` (generated files, registries, types…), except the
+ * format check already run and anything that writes (`--write`, `--fix`).
+ */
+export function repoCheckScripts(scripts, used = []) {
+  return Object.keys(scripts)
+    .filter((name) => /:check$/.test(name) && !used.includes(name))
+    .filter((name) => !/^(format|prettier|lint|type|types|typecheck)(:|$)/.test(name))
+    .filter((name) => !/--write\b|--fix\b/.test(String(scripts[name])));
 }
 
 /** Check-only script the repo already defined. A write script is not the gate. */
@@ -318,10 +338,11 @@ function main() {
   const needAudit = !opts.skipAudit && files.some(isLockfile);
 
   // lint — only the repo's own script. A missing script is a skip, not a failure.
+  const lintScript = lintName(scripts);
   if (!needLint) push('lint', '—', 'skipped', 'no lintable files in diff');
-  else if (!scripts.lint) push('lint', '—', 'skipped', 'no lint script in package.json', installCommand(pm));
+  else if (!lintScript) push('lint', '—', 'skipped', 'no lint script in package.json', installCommand(pm));
   else {
-    const { cmd, args } = pmRun(pm, 'lint');
+    const { cmd, args } = pmRun(pm, lintScript);
     const r = run(cmd, args, { timeoutMs: opts.timeoutMs });
     push('lint', r.cmd, r.code === 0 ? 'pass' : 'fail', `exit ${r.code} · ${r.ms}ms`);
     rows[rows.length - 1].output = r.out;
@@ -357,11 +378,21 @@ function main() {
     rows[rows.length - 1].output = r.out;
   }
 
+  // the repo's own `*:check` scripts (e.g. generated files or a page registry up to date)
+  for (const name of repoCheckScripts(scripts, [formatScript])) {
+    const { cmd, args } = pmRun(pm, name);
+    const r = run(cmd, args, { timeoutMs: Math.min(opts.timeoutMs, 180_000) });
+    // Whole-repo checks can already fail on the base branch, so they warn instead of failing the gate.
+    push(name, r.cmd, r.code === 0 ? 'pass' : 'warn', r.code === 0 ? `exit 0 · ${r.ms}ms` : `exit ${r.code} · ${r.ms}ms — repo check; fix before the PR if your change caused it`);
+    rows[rows.length - 1].output = r.out;
+  }
+
   runExtra();
 
   // test
   if (!needTest) push('test', '—', 'skipped', 'no test-relevant files in diff');
   else if (!scripts.test) push('test', '—', 'skipped', 'no test script in package.json');
+  else if (testRunsUiSuite(scripts)) push('test', '—', 'skipped', 'the test script runs the UI suite — use /qa impact, then /qa rerun or your suite command');
   else {
     const { cmd, args } = pmRun(pm, 'test');
     const r = run(cmd, args, { timeoutMs: opts.timeoutMs });
@@ -426,7 +457,7 @@ function main() {
       command: r.command,
       result: r.result,
       evidence: r.evidence,
-      output: r.result === 'fail' && r.output ? clip(r.output, 8000) : undefined,
+      output: (r.result === 'fail' || r.result === 'warn') && r.output ? clip(r.output, 8000) : undefined,
     })),
   });
 
@@ -478,4 +509,4 @@ function main() {
   process.exit(failed ? 1 : 0);
 }
 
-main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

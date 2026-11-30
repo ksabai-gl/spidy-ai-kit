@@ -21,6 +21,7 @@ import {
   resolveBitbucketCoords,
 } from './git-host.mjs';
 import { buildPrBody } from './pr-body.mjs';
+import { defaultBase } from './run-meta.mjs';
 
 function parseArgs(argv) {
   const opts = { apply: false, base: null, help: false };
@@ -52,7 +53,7 @@ async function main() {
 
 async function runGitHub(opts, remote) {
   const branch = gitOut(['branch', '--show-current']);
-  const base = opts.base || 'master';
+  const base = opts.base || defaultBase();
   const title = gitOut(['log', '-1', '--format=%s']) || branch;
   const onOrigin = git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']).status === 0;
   const { host, owner, repo } = parseGitHubRemote(remote);
@@ -98,7 +99,7 @@ async function runGitHub(opts, remote) {
 
 async function runBitbucket(opts) {
   const branch = gitOut(['branch', '--show-current']);
-  const base = opts.base || (branch.startsWith('hotfix/') ? 'master' : 'master');
+  const base = opts.base || defaultBase();
   const title = gitOut(['log', '-1', '--format=%s']) || branch;
   const onOrigin = git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']).status === 0;
   const { host, project, repo } = resolveBitbucketCoords();

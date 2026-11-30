@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { detectHost, githubApiBase, githubToken, gitOut, parseGitHubRemote, resolveBitbucketCoords } from './git-host.mjs';
 import { maskSecrets } from './run-qa-triage.mjs';
+import { ticketKey } from './run-meta.mjs';
 
 const clean = (t) => maskSecrets(String(t || '').replace(/\r\n/g, '\n').trim()).slice(0, 1500);
 
@@ -133,7 +134,7 @@ async function main() {
   const args = process.argv.slice(2);
   const prArg = args.includes('--pr') ? args[args.indexOf('--pr') + 1] : null;
   const branch = gitOut(['branch', '--show-current']);
-  const ticket = (branch.match(/[A-Z][A-Z0-9]+-\d+/) || [])[0] || branch.replace(/[^\w.-]+/g, '-') || 'pr';
+  const ticket = ticketKey(branch) || branch.replace(/[^\w.-]+/g, '-') || 'pr';
   const remote = gitOut(['remote', 'get-url', 'origin']);
   let pr;
   let comments;

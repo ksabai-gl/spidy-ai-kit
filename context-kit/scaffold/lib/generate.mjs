@@ -335,7 +335,8 @@ function buildNodeQualityGateChecklist(profile) {
   if (scripts.includes('lint')) lines.push(`- [ ] \`${run} lint\``);
   const formatScript = profile.qualityGate?.formatScript;
   if (formatScript) lines.push(`- [ ] \`${run} ${formatScript}\``);
-  const typecheckScript = ['typecheck', 'type-check', 'check-types'].find((name) => scripts.includes(name));
+  const typecheckScript = ['typecheck', 'type-check', 'check-types'].find((name) => scripts.includes(name))
+    || scripts.find((name) => /\btsc\b[^&|;]*--noEmit/.test(String(profile.scriptCommands?.[name] || '')));
   if (typecheckScript) lines.push(`- [ ] \`${run} ${typecheckScript}\``);
   if (scripts.includes('test')) lines.push(`- [ ] \`${run} test\` (must pass)`);
   if (scripts.includes('build')) lines.push(`- [ ] \`${run} build\``);
@@ -434,7 +435,25 @@ function otherBackendTestCommands(profile) {
   };
 }
 
+/**
+ * A test repo's run command, from its own scripts: `test` when it runs the runner, else the first script
+ * that runs it without extra modes (last-failed, merge, report, show, codegen), else `npx <runner>`.
+ */
+export function qaRunCommand(profile) {
+  const run = runPrefix(profile.packageManager);
+  const runner = { playwright: /playwright\s+test/, cypress: /cypress\s+run/, selenium: /\bwdio\b/ }[profile.testing.e2e];
+  const cmds = profile.scriptCommands || {};
+  const ok = (name) => runner && runner.test(String(cmds[name] || '')) && !/--last-failed|merge-reports|show-report|codegen|--ui\b|--debug\b/.test(String(cmds[name]));
+  const name = ['test', 'test:e2e', 'e2e'].find(ok) || Object.keys(cmds).find(ok);
+  if (name) return `${run} ${name}`.trim();
+  return { playwright: 'npx playwright test', cypress: 'npx cypress run', selenium: 'npx wdio run wdio.conf.ts' }[profile.testing.e2e] || '[CONFIRM test command]';
+}
+
 function nodeTestCommands(profile) {
+  if (profile.repoType === 'qa-automation') {
+    const e2eCmd = qaRunCommand(profile);
+    return { testImport: 'the fixtures and page objects already in this repo', unitCmd: 'N/A (test repo)', e2eCmd, integrationCmd: 'N/A (test repo)', buildCmd: 'N/A (test repo)' };
+  }
   const nodeBackend = profile.repoType === 'node-service' || profile.repoType === 'node-library';
   const run = runPrefix(profile.packageManager);
   const testImport = nodeBackend
@@ -528,7 +547,7 @@ export function buildTemplateVars(profile) {
     );
   }
   if (!jvm && !pythonProfile && profile.testing.e2e !== 'none') {
-    testingLayers.push(`| **E2e/subsystem** | ${profile.testing.e2e} | e2e folder | \`${e2eCmd}\` |`);
+    testingLayers.push(`| **E2e/subsystem** | ${profile.testing.e2e} | ${profile.testing.testDir ? `\`${profile.testing.testDir}/\`` : 'e2e folder'} | \`${e2eCmd}\` |`);
   }
 
   const languageLabel = staticProfile
@@ -545,6 +564,8 @@ export function buildTemplateVars(profile) {
             ? `Go${profile.stack.go ? ` ${profile.stack.go}` : ''}`
             : profile.repoType === 'node-service' || profile.repoType === 'node-library'
               ? (profile.language === 'typescript' ? 'Node.js + TypeScript' : 'Node.js')
+            : profile.repoType === 'qa-automation'
+              ? `${{ playwright: 'Playwright', cypress: 'Cypress', selenium: 'WebdriverIO / Selenium' }[profile.testing.e2e] || 'UI test'} + ${profile.language === 'typescript' ? 'TypeScript' : 'JavaScript'}`
               : `React ${profile.stack.react || '[CONFIRM]'}, TypeScript`;
 
   return {
@@ -631,7 +652,9 @@ export function formatProfileYaml(profile) {
       : [`formatScript: ${profile.qualityGate?.formatScript || 'none'}`]),
     `hasSonar: ${profile.qualityGate?.hasSonar ? 'yes' : 'no'}`,
     `prBase: ${profile.prBase}`,
-    `bitbucket: ${profile.git.bitbucketProject}/${profile.git.bitbucketRepo}`,
+    profile.git.host === 'github'
+      ? `github: ${(String(profile.git.remote || '').match(/github[^/:]*[/:]([^/]+\/[^/.]+)/) || [])[1] || `${profile.git.bitbucketProject}/${profile.git.bitbucketRepo}`}`
+      : `bitbucket: ${profile.git.bitbucketProject}/${profile.git.bitbucketRepo}`,
     `suggestedSkills: [${profile.suggestedSkills.join(', ')}]`,
     `existingContext:`,
     `  AGENTS.md: ${profile.existingContext.agentsMd}`,

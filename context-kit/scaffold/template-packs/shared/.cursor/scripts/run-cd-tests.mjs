@@ -86,6 +86,16 @@ export function findCiFiles(root) {
   const found = CI_FILES.filter((f) => fs.existsSync(path.join(root, f)));
   const wf = path.join(root, '.github', 'workflows');
   if (fs.existsSync(wf)) for (const f of fs.readdirSync(wf)) if (/\.ya?ml$/.test(f)) found.push(`.github/workflows/${f}`);
+  // Jenkinsfile.<name> at the root, or Jenkinsfiles under .jenkins/ or jenkins/ (one level of folders).
+  try { for (const f of fs.readdirSync(root)) if (/^Jenkinsfile\..+/.test(f)) found.push(f); } catch { /* none */ }
+  for (const dir of ['.jenkins', 'jenkins']) {
+    const abs = path.join(root, dir);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) continue;
+    for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
+      if (e.isFile() && /^Jenkinsfile/.test(e.name)) found.push(`${dir}/${e.name}`);
+      else if (e.isDirectory()) for (const f of fs.readdirSync(path.join(abs, e.name))) if (/^Jenkinsfile/.test(f)) found.push(`${dir}/${e.name}/${f}`);
+    }
+  }
   const ci = path.join(root, 'ci');
   if (fs.existsSync(ci) && fs.statSync(ci).isDirectory()) for (const f of fs.readdirSync(ci)) found.push(`ci/${f}`);
   return found;
@@ -101,7 +111,7 @@ export function looksLikeProd(url) {
 export function stagePreview(ciFiles) {
   const line = 'node .cursor/scripts/run-cd-tests.mjs --apply --env "$TEST_BASE_URL"';
   const blocks = [];
-  if (ciFiles.some((f) => f === 'Jenkinsfile' || f.startsWith('ci/'))) {
+  if (ciFiles.some((f) => /(^|\/)Jenkinsfile/.test(f) || f.startsWith('ci/'))) {
     blocks.push(['Jenkins (Jenkinsfile or ci/ template)', [
       "stage('CD tests') {",
       '  steps {',

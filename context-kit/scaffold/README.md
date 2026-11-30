@@ -88,9 +88,12 @@ Every repo also gets a `/setup-context` command (`.github/prompts/setup-context.
 | `spa-vitest-selenium` | SPA + Selenium (minimal) |
 | `spa-vitest-only` | SPA, no e2e detected |
 | `static-make-docker` | Legacy HTML/JS admin — Makefile + Docker (no package.json) |
+| `qa-automation` | Test-automation repo: Playwright / Cypress / WebdriverIO and no app code (also a runner config with no package.json). `/qa` first, no UI app guidance. Force: `--profile qa-automation` |
 | `generic-frontend` | Fallback |
 
 ---
+
+A repo that already has its **own** `AGENTS.md` (no kit marker) keeps it. The kit rules go to `docs/ai-kit-agents.md`; a new `CLAUDE.md` includes it, a new Copilot file links it, and `.cursor/rules/ai-kit.mdc` makes Cursor apply it.
 
 ## After apply
 
@@ -157,6 +160,7 @@ context-kit/scaffold/
   template-packs/
     shared/                    # All repos
     spa-vitest-playwright/     # E2e extras
+    qa-automation/             # Test-only repos: QA AGENTS.md, testing doc, excludes UI app rules
     dc-vitest/
     dotnet/ go/ php/ ...       # pack-meta.json + deltas; commands from fragments/backend
     ...

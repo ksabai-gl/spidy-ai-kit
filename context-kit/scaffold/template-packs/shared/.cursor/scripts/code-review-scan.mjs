@@ -12,7 +12,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { redactSnippet } from './code-review-redact.mjs';
 import { countBySeverity, mergeAdvice, scoreFromCounts } from './code-review-score.mjs';
-import { runMeta } from './run-meta.mjs';
+import { defaultBase, runMeta } from './run-meta.mjs';
+import { readAliases } from './run-qa-impact.mjs';
 
 const SECRET_LINE = /(?:password|passwd|secret|api[_-]?key|private[_-]?key|access[_-]?token)\s*[:=]\s*(['"`])(?:(?!\1).){8,}\1/i;
 const URL_CREDS = /:\/\/[^/\s'"`:]+:[^/\s'"`@]+@/;
@@ -60,11 +61,12 @@ const CHECKS = [
 ];
 
 function parseArgs(argv) {
-  const opts = { base: 'master' };
+  const opts = { base: null };
   for (let i = 2; i < argv.length; i++) {
     if (argv[i] === '--base') opts.base = argv[++i] || opts.base;
     else if (argv[i] === '--help' || argv[i] === '-h') opts.help = true;
   }
+  if (!opts.base) opts.base = defaultBase();
   return opts;
 }
 
@@ -220,9 +222,21 @@ function finding(file, line, severity, fixGate, rule, text, area) {
 }
 
 /** Resolve a relative import to a file on disk (.ts/.tsx/.js/.mjs/.cjs or index.*). */
-export function resolveImport(fromFile, spec, exists = (f) => fs.existsSync(path.join(process.cwd(), f))) {
-  if (!spec.startsWith('.')) return null;
-  const base = path.posix.normalize(path.posix.join(path.posix.dirname(fromFile.replace(/\\/g, '/')), spec));
+let ALIASES = null;
+/** tsconfig `paths` of this repo (read once), e.g. `@tests/*` → `tests/`. */
+function repoAliases() {
+  if (!ALIASES) ALIASES = readAliases(process.cwd());
+  return ALIASES;
+}
+
+export function resolveImport(fromFile, spec, exists = (f) => fs.existsSync(path.join(process.cwd(), f)), aliases = repoAliases()) {
+  let base;
+  if (spec.startsWith('.')) base = path.posix.normalize(path.posix.join(path.posix.dirname(fromFile.replace(/\\/g, '/')), spec));
+  else {
+    const a = aliases.find((x) => spec.startsWith(x.prefix));
+    if (!a) return null;
+    base = path.posix.normalize(path.posix.join(a.target, spec.slice(a.prefix.length)));
+  }
   for (const c of [base, ...['.ts', '.tsx', '.js', '.mjs', '.cjs', '.jsx'].map((e) => base + e), ...['ts', 'js'].map((e) => `${base}/index.${e}`)]) {
     if (exists(c)) return c;
   }
@@ -233,7 +247,7 @@ export function resolveImport(fromFile, spec, exists = (f) => fs.existsSync(path
  * Playwright code: imports Playwright or drives a page — directly, or through a fixture / page object it
  * imports (two levels), e.g. `import { test } from '../fixtures'` where the fixture extends @playwright/test.
  */
-export function usesPlaywright(file, read = readText, depth = 2, seen = new Set()) {
+export function usesPlaywright(file, read = readText, depth = 2, seen = new Set(), aliases) {
   if (seen.has(file)) return false;
   seen.add(file);
   const text = read(file) || '';
@@ -242,8 +256,8 @@ export function usesPlaywright(file, read = readText, depth = 2, seen = new Set(
   // With a custom reader (tests, in-memory sources) a file exists when the reader returns text for it.
   const exists = read === readText ? undefined : (f) => Boolean(read(f));
   for (const m of text.matchAll(/(?:import|export)\s[^'"`]*?from\s*['"`]([^'"`]+)['"`]|require\(\s*['"`]([^'"`]+)['"`]\s*\)/g)) {
-    const target = resolveImport(file, m[1] || m[2], exists);
-    if (target && usesPlaywright(target, read, depth - 1, seen)) return true;
+    const target = resolveImport(file, m[1] || m[2], exists, aliases ?? (read === readText ? repoAliases() : []));
+    if (target && usesPlaywright(target, read, depth - 1, seen, aliases)) return true;
   }
   return false;
 }

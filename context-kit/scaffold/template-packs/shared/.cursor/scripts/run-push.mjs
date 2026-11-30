@@ -7,6 +7,7 @@
  *   node .cursor/scripts/run-push.mjs --apply --base master
  */
 import { spawnSync } from 'node:child_process';
+import { defaultBase } from './run-meta.mjs';
 
 const NEVER = [
   /(^|\/)\.env($|\.)/i,
@@ -28,12 +29,13 @@ const KIT = [
 ];
 
 function parseArgs(argv) {
-  const opts = { apply: false, base: 'master', help: false };
+  const opts = { apply: false, base: null, help: false };
   for (let i = 2; i < argv.length; i++) {
     if (argv[i] === '--apply') opts.apply = true;
     else if (argv[i] === '--base') opts.base = argv[++i] || opts.base;
     else if (argv[i] === '--help' || argv[i] === '-h') opts.help = true;
   }
+  if (!opts.base) opts.base = defaultBase();
   return opts;
 }
 

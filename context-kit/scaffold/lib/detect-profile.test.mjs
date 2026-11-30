@@ -110,3 +110,59 @@ test('Claude commands are the procedure, not a pointer at Cursor files', () => {
     assert.match(text, /^---\r?\ndescription: .+\r?\n---/, `${file} needs a description`);
   }
 });
+
+test('a test-automation repo is qa-automation: from package.json, or from a runner config alone', async () => {
+  const { enrichProfileWithPack } = await import('./detect-profile.mjs');
+  const { buildTemplateVars, qaRunCommand } = await import('./generate.mjs');
+  const qa = tempRepo({
+    'package.json': JSON.stringify({ scripts: { 'test:stage': 'cross-env ENVIRONMENT=stage playwright test', 'rerun:failed': 'playwright test --last-failed', lint: 'eslint .' }, devDependencies: { '@playwright/test': '1.48.0', axios: '1.0.0' } }),
+    'package-lock.json': '{}',
+    'playwright.config.ts': "export default { testDir: './tests' /* , testDir: './old' */ };\n",
+    'tests/a.spec.ts': '',
+    'src/pages/LoginPage.ts': '',
+  });
+  const bare = tempRepo({ 'playwright.config.ts': "export default { testDir: './e2e' };\n", 'e2e/a.spec.ts': '' });
+  const app = tempRepo({ 'package.json': JSON.stringify({ dependencies: { react: '18.2.0' }, devDependencies: { '@playwright/test': '1.48.0' } }), 'playwright.config.ts': '', 'src/components/A.tsx': '' });
+  try {
+    const p = enrichProfileWithPack(detectProfile(qa));
+    assert.deepEqual([p.repoType, p.templatePack, p.testing.e2e, p.testing.testDir], ['qa-automation', 'qa-automation', 'playwright', 'tests']);
+    assert.equal(stackDecision(p).confident, true, 'no question for a clear test repo');
+    assert.ok(p.srcTopLevel.includes('tests') && p.srcTopLevel.includes('src/pages'));
+    assert.equal(qaRunCommand(p), 'npm run test:stage', 'the repo script that runs the suite, not --last-failed');
+    const vars = buildTemplateVars(p);
+    assert.equal(vars.LANGUAGE_LABEL, 'Playwright + JavaScript');
+    assert.match(vars.TESTING_LAYERS_TABLE, /`tests\/`/);
+    const b = enrichProfileWithPack(detectProfile(bare));
+    assert.deepEqual([b.templatePack, b.manifestFile], ['qa-automation', 'none']);
+    assert.ok(b.confirm.some((c) => /No package\.json/.test(c)));
+    assert.notEqual(enrichProfileWithPack(detectProfile(app)).templatePack, 'qa-automation', 'an app with Playwright is not a test repo');
+    assert.ok(fs.existsSync(path.join(packsRoot, 'qa-automation', 'AGENTS.md')));
+  } finally {
+    remove(qa);
+    remove(bare);
+    remove(app);
+  }
+});
+
+test('the kit keeps a repo\'s own AGENTS.md and loads its rules from docs/ai-kit-agents.md', async () => {
+  const { enrichProfileWithPack } = await import('./detect-profile.mjs');
+  const { applyGeneration } = await import('./apply.mjs');
+  const scaffoldRoot = path.resolve(packsRoot, '..');
+  const own = tempRepo({
+    'AGENTS.md': '# Our own rules\n',
+    'package.json': JSON.stringify({ scripts: { test: 'playwright test' }, devDependencies: { '@playwright/test': '1.48.0' } }),
+    'playwright.config.ts': "export default { testDir: './tests' };\n",
+    'tests/a.spec.ts': '',
+  });
+  try {
+    const r = applyGeneration(scaffoldRoot, enrichProfileWithPack(detectProfile(own)));
+    assert.equal(r.ownAgents, true);
+    assert.equal(fs.readFileSync(path.join(own, 'AGENTS.md'), 'utf8'), '# Our own rules\n', 'never overwritten');
+    assert.match(fs.readFileSync(path.join(own, 'docs', 'ai-kit-agents.md'), 'utf8'), /Test automation repo/);
+    assert.match(fs.readFileSync(path.join(own, 'CLAUDE.md'), 'utf8'), /@AGENTS\.md\n@docs\/ai-kit-agents\.md/);
+    assert.match(fs.readFileSync(path.join(own, '.cursor', 'rules', 'ai-kit.mdc'), 'utf8'), /alwaysApply: true/);
+    assert.equal(fs.existsSync(path.join(own, '.cursor', 'rules', 'components.mdc')), false, 'no UI app rules in a test repo');
+  } finally {
+    remove(own);
+  }
+});

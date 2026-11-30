@@ -14,6 +14,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { defaultBase, ticketKey } from './run-meta.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -92,7 +93,7 @@ export function scopeCheck(changed, plan, testScopeOnly) {
 
 function readScope(base) {
   const branch = gitLines(['rev-parse', '--abbrev-ref', 'HEAD'])[0] || '';
-  const ticket = (branch.match(/[A-Z][A-Z0-9]+-\d+/) || [])[0];
+  const ticket = ticketKey(branch);
   if (!ticket) return null;
   const dir = path.join(process.cwd(), 'docs', 'reports');
   const planFile = path.join(dir, `${ticket}-plan.md`);
@@ -100,7 +101,7 @@ function readScope(base) {
   const plan = fs.existsSync(planFile) ? planPaths(fs.readFileSync(planFile, 'utf8')) : null;
   const testOnly = !plan && fs.existsSync(scopeFile);
   if (!plan && !testOnly) return null;
-  const mb = gitLines(['merge-base', 'HEAD', base || 'master'])[0];
+  const mb = gitLines(['merge-base', 'HEAD', base || defaultBase()])[0];
   const changed = [...new Set([
     ...(mb ? gitLines(['diff', '--name-only', `${mb}...HEAD`]) : []),
     ...gitLines(['diff', '--name-only']),

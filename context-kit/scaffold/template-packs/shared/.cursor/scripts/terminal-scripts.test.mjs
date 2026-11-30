@@ -1257,3 +1257,109 @@ test('review fixes: coverage tags and ID-only match, impact of config and branch
   assert.deepEqual(parseCsv('Name;Status\nSaves, then shows a toast;passed\n'), [['Name', 'Status'], ['Saves, then shows a toast', 'passed']]);
   assert.deepEqual(parseCsv('"a;b",c\n1,2\n')[0], ['a;b', 'c']);
 });
+
+test('test repos that pick the site by environment name: rerun, preflight, nested reports', async () => {
+  const { suiteTargets, scriptEnv, envSelection, prodCheck } = await import('./run-qa-rerun.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'envsel-'));
+  fs.writeFileSync(path.join(dir, 'playwright.config.ts'), "export default {\n  globalSetup: require.resolve('./global-setup'),\n  use: {\n    // baseURL: config.appBaseUrl,\n  },\n};\n");
+  fs.writeFileSync(path.join(dir, 'global-setup.ts'), 'export default async () => {};\n');
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ scripts: { 'test:staging': 'cross-env ENVIRONMENT=stage playwright test', 'test:prod': 'cross-env ENVIRONMENT=prod playwright test' } }));
+  const t = suiteTargets(dir, {});
+  assert.deepEqual([t.found, t.unresolved.length], [false, 0], 'a commented-out baseURL is ignored');
+  assert.deepEqual(scriptEnv(dir), { name: 'ENVIRONMENT', value: 'stage', script: 'test:staging' }, 'production scripts never count');
+  assert.equal(prodCheck(t, null, envSelection(dir, null, {}), {}).ok, true);
+  assert.deepEqual(prodCheck(t, null, envSelection(dir, null, {}), {}).env, { ENVIRONMENT: 'stage' });
+  assert.equal(prodCheck(t, null, envSelection(dir, 'sandbox', {}), {}).env.ENVIRONMENT, 'sandbox');
+  assert.equal(prodCheck(t, null, envSelection(dir, 'prod', {}), {}).ok, false);
+  assert.equal(prodCheck(t, null, envSelection(dir, null, { ENVIRONMENT: 'production' }), { ENVIRONMENT: 'production' }).ok, false, 'a production value in the shell refuses');
+  assert.equal(prodCheck({ urls: [], unresolved: [], found: false }, null, null, { TEST_ENV: 'prod' }).ok, false);
+
+  const { preflight } = await import('./run-qa-preflight.mjs');
+  fs.mkdirSync(path.join(dir, 'tests'));
+  fs.writeFileSync(path.join(dir, 'tests', 'a.spec.ts'), '\n');
+  const pre = await preflight({ root: dir, dir });
+  const by = Object.fromEntries(pre.rows.map((x) => [x.check, x]));
+  assert.equal(by.globalSetup.result, 'ok', 'require.resolve path without extension');
+  assert.match(by['Test environment'].note, /ENVIRONMENT=stage/);
+
+  const { findReport } = await import('./run-qa-triage.mjs');
+  const rep = fs.mkdtempSync(path.join(os.tmpdir(), 'nested-'));
+  fs.mkdirSync(path.join(rep, 'test-results', 'results'), { recursive: true });
+  fs.writeFileSync(path.join(rep, 'test-results', 'results', 'results.xml'), '<testsuites><testsuite name="a"/></testsuites>');
+  const old = new Date(Date.now() - 60_000);
+  fs.utimesSync(path.join(rep, 'test-results', 'results', 'results.xml'), old, old);
+  fs.writeFileSync(path.join(rep, 'test-results', 'test-history.json'), '{"suites": []}');
+  fs.writeFileSync(path.join(rep, 'test-results', 'other.json'), '{"runs": []}');
+  assert.equal(findReport(rep).replace(/\\/g, '/'), 'test-results/results/results.xml', 'history and non-report JSON are skipped');
+});
+
+test('test-repo conventions: test-case keys, PR template, base branch, gate steps, aliases, affected, suite script', async () => {
+  const { ticketKey, isTestCaseKey, defaultBase } = await import('./run-meta.mjs');
+  assert.equal(ticketKey('feature/ats-t123-requisition-approval'), 'ATS-T123');
+  assert.equal(ticketKey('fix/TXTE-T45-login'), 'TXTE-T45');
+  assert.equal(ticketKey('feature/ATS-40-save'), 'ATS-40');
+  assert.equal(ticketKey('release/v1-2'), null, 'a version is not a key');
+  assert.deepEqual([isTestCaseKey('ATS-T123'), isTestCaseKey('ATS-40')], [true, false]);
+
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'base-'));
+  initRepo(repo, 'feature/x');
+  git(repo, ['branch', 'develop']);
+  git(repo, ['update-ref', 'refs/remotes/origin/develop', 'develop']);
+  git(repo, ['symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/develop']);
+  assert.equal(defaultBase(repo), 'develop', 'origin/HEAD, not a hard-coded master');
+  fs.writeFileSync(path.join(repo, '.ai-kit.json'), JSON.stringify({ prBase: 'main' }));
+  assert.equal(defaultBase(repo), 'main', 'prBase wins');
+
+  const { withTemplate } = await import('./pr-body.mjs');
+  fs.mkdirSync(path.join(repo, '.github'), { recursive: true });
+  fs.writeFileSync(path.join(repo, '.github', 'pull_request_template.md'), '## Summary\n\n<!-- what and why -->\n\n## Jira\n\nJira ID:\n\n## Test evidence\n\n<!-- runs -->\n');
+  const filled = withTemplate(repo, 'KIT BODY', 'ATS-T123');
+  assert.match(filled, /## Summary\n\n<!-- what and why -->\n\nKIT BODY\n/);
+  assert.match(filled, /Jira ID: ATS-T123/);
+  assert.match(filled, /## Test evidence/, 'other sections stay for the author');
+  assert.equal(withTemplate(fs.mkdtempSync(path.join(os.tmpdir(), 'notpl-')), 'KIT BODY', null), 'KIT BODY');
+
+  const { lintName, testRunsUiSuite, repoCheckScripts } = await import('./run-quality-gate.mjs');
+  assert.equal(lintName({ lint: 'eslint .', 'lint:ci': 'node scripts/lint-ci.mjs' }), 'lint:ci');
+  assert.equal(lintName({ lint: 'eslint .' }), 'lint');
+  assert.equal(testRunsUiSuite({ test: 'playwright test' }), true);
+  assert.equal(testRunsUiSuite({ test: 'vitest run' }), false);
+  assert.deepEqual(repoCheckScripts({ 'kb:check': 'node a --check', 'registry:check': 'node b --check', 'format:check': 'prettier --check .', 'x:check': 'tool --fix' }, ['format:check']), ['kb:check', 'registry:check']);
+
+  const { parseJsonc } = await import('./run-qa-impact.mjs');
+  assert.deepEqual(parseJsonc('{ // c\n "paths": { "@src/*": ["./src/*"], }, /* b */ "include": ["tests/**/*.ts",] }').paths, { '@src/*': ['./src/*'] });
+
+  const { addImportedBy } = await import('./select-affected-tests.mjs');
+  const proj = fs.mkdtempSync(path.join(os.tmpdir(), 'affected-alias-'));
+  fs.writeFileSync(path.join(proj, 'tsconfig.json'), '{ "compilerOptions": { "paths": { "@src/*": ["./src/*"] } } }');
+  fs.mkdirSync(path.join(proj, 'src', 'components'), { recursive: true });
+  fs.mkdirSync(path.join(proj, 'tests', 'specs', 'Orders'), { recursive: true });
+  fs.writeFileSync(path.join(proj, 'src', 'components', 'button.component.ts'), 'export class Button {}');
+  fs.writeFileSync(path.join(proj, 'src', 'pages', 'x.ts').replace('pages', 'components'), "import { Button } from './button.component';");
+  fs.writeFileSync(path.join(proj, 'tests', 'specs', 'Orders', 'a.spec.ts'), "import { x } from '@src/components/x';");
+  const picked = new Map();
+  const left = await addImportedBy(picked, ['src/components/button.component.ts'], ['src/components/button.component.ts'], proj);
+  assert.deepEqual([...picked.keys()], ['tests/specs/Orders/a.spec.ts'], 'found through an alias and a page object');
+  assert.deepEqual(left, []);
+  const { moduleOf } = await import('./run-qa-impact.mjs');
+  assert.equal(moduleOf('tests/specs/Orders/a.spec.ts'), 'Orders');
+
+  const { suiteScript, uiSuiteRefusal } = await import('./run-tests.mjs');
+  assert.equal(suiteScript({ 'rerun:failed': 'playwright test --last-failed', 'test:staging': 'cross-env ENVIRONMENT=stage playwright test' }), 'test:staging');
+  assert.equal(await uiSuiteRefusal(proj, 'vitest run'), null);
+  assert.match(await uiSuiteRefusal(proj, 'cross-env ENVIRONMENT=prod playwright test'), /production/);
+
+  const { findCiFiles } = await import('./run-cd-tests.mjs');
+  fs.mkdirSync(path.join(proj, '.jenkins', 'workflows'), { recursive: true });
+  fs.writeFileSync(path.join(proj, '.jenkins', 'workflows', 'Jenkinsfile.nightly'), '');
+  assert.ok(findCiFiles(proj).includes('.jenkins/workflows/Jenkinsfile.nightly'));
+});
+
+test('a long affected list runs folders so the command fits every shell', async () => {
+  const { shortList } = await import('./select-affected-tests.mjs');
+  const many = Array.from({ length: 300 }, (_, i) => `tests/specs/area${i % 3}/sub${i % 7}/spec-number-${i}.spec.ts`);
+  const short = shortList(many);
+  assert.ok(short.join(' ').length <= 6000);
+  assert.ok(many.every((t) => short.some((d) => t === d || t.startsWith(`${d}/`))), 'every selected spec is still covered');
+  assert.deepEqual(shortList(['a/b.spec.ts']), ['a/b.spec.ts'], 'short lists stay as files');
+});

@@ -22,7 +22,7 @@ test('/quality-gate yes runs the script and does not call the model', () => {
   const result = classifyPrompt('/quality-gate yes');
   assert.equal(result.continue, false);
   assert.equal(result.action, 'run');
-  assert.deepEqual(result.scriptArgs, ['.cursor/scripts/run-quality-gate.mjs', '--base', 'master']);
+  assert.deepEqual(result.scriptArgs, ['.cursor/scripts/run-quality-gate.mjs']);
 });
 
 test('/quality-gate run it runs the script and does not call the model', () => {
@@ -349,7 +349,7 @@ test('retry reruns the last script command without the model', () => {
   assert.ok(!(afterPreview.scriptArgsList || []).some((a) => a.includes('--apply')));
   // No saved script prompt (e.g. plain chat came last) → the model handles retry.
   assert.equal(classifyPrompt('retry', { command: '/ship', retry_prompt: null }).continue, true);
-  assert.deepEqual(classifyPrompt('/quality-gate retry').scriptArgs, ['.cursor/scripts/run-quality-gate.mjs', '--base', 'master']);
+  assert.deepEqual(classifyPrompt('/quality-gate retry').scriptArgs, ['.cursor/scripts/run-quality-gate.mjs']);
   assert.equal(classifyPrompt('/generate-unit-tests retry').action, 'run');
   assert.equal(classifyPrompt('retry', { command: '/ticket' }).continue, true);
   assert.equal(classifyPrompt('retry', null).continue, true);
@@ -416,6 +416,8 @@ test('/qa rerun previews then runs; /qa preflight runs at once', () => {
   assert.deepEqual(classifyPrompt('/qa rerun group 2').scriptArgs, ['.cursor/scripts/run-qa-rerun.mjs', '--group', '2']);
   assert.deepEqual(classifyPrompt('/qa rerun group 2 yes').scriptArgs, ['.cursor/scripts/run-qa-rerun.mjs', '--group', '2', '--apply']);
   assert.deepEqual(classifyPrompt('/qa rerun Saves order yes').scriptArgs, ['.cursor/scripts/run-qa-rerun.mjs', '--test', 'Saves order', '--apply']);
+  assert.deepEqual(classifyPrompt('/qa rerun group 2 https://qa.example.com yes').scriptArgs, ['.cursor/scripts/run-qa-rerun.mjs', '--group', '2', '--target', 'https://qa.example.com', '--apply']);
+  assert.deepEqual(classifyPrompt('/qa rerun group 2 env=sandbox yes').scriptArgs, ['.cursor/scripts/run-qa-rerun.mjs', '--group', '2', '--env', 'sandbox', '--apply']);
   assert.deepEqual(classifyPrompt('/qa preflight').scriptArgs, ['.cursor/scripts/run-qa-preflight.mjs']);
   assert.deepEqual(classifyPrompt('check prerequisites').scriptArgs, ['.cursor/scripts/run-qa-preflight.mjs']);
 });

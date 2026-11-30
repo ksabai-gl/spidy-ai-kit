@@ -5,7 +5,9 @@
  *   node .cursor/scripts/run-qa-rerun.mjs --group 1             preview: which tests, which command
  *   node .cursor/scripts/run-qa-rerun.mjs --group 1 --apply     run them (default 3 times each)
  *   node .cursor/scripts/run-qa-rerun.mjs --test "saves order" --apply
- *   options: --times N (1-10) · --dir <suite folder with playwright.config>
+ *   options: --times N (1-10) · --dir <suite folder with playwright.config> · --target <test URL>
+ *            · --env <name>  test environment for suites that pick the site by an env variable
+ *              (e.g. ENVIRONMENT=stage in a package.json test script)
  *
  * Status per test: Reproducible failure · Reproducible — different error · Intermittent / flaky ·
  * Not reproduced · Environment-related · Inconclusive. Nothing is edited. The original evidence stays in
@@ -21,7 +23,7 @@ import { looksLikeProd } from './run-cd-tests.mjs';
 import { cleanError, fromPlaywrightJson, kindOf } from './run-qa-triage.mjs';
 
 export function parseArgs(argv) {
-  const opts = { group: null, test: null, times: 3, dir: null, target: null, apply: false, help: false };
+  const opts = { group: null, test: null, times: 3, dir: null, target: null, env: null, apply: false, help: false };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--group') opts.group = Number(argv[++i]);
@@ -29,6 +31,7 @@ export function parseArgs(argv) {
     else if (a === '--times') opts.times = Math.min(10, Math.max(1, Number(argv[++i]) || 3));
     else if (a === '--dir') opts.dir = argv[++i] || null;
     else if (a === '--target') opts.target = argv[++i] || null;
+    else if (a === '--env') opts.env = argv[++i] || null;
     else if (a === '--apply') opts.apply = true;
     else if (a === '--help' || a === '-h') opts.help = true;
   }
@@ -65,7 +68,6 @@ export function playwrightCli(suiteDir) {
   return null;
 }
 
-/** The URL the suite will hit: config baseURL (literal or env), or the usual env names. */
 /**
  * Every URL the suite can reach from its config: each `baseURL:` (top level and per project). A literal is
  * used as is; `process.env.X` uses X when set, else its `|| '…'` / `?? '…'` fallback; anything else (an
@@ -73,7 +75,7 @@ export function playwrightCli(suiteDir) {
  */
 export function suiteTargets(suiteDir, env = process.env) {
   const cfg = fs.readdirSync(suiteDir).find((f) => CONFIG.test(f));
-  const text = cfg ? fs.readFileSync(path.join(suiteDir, cfg), 'utf8') : '';
+  const text = stripComments(cfg ? fs.readFileSync(path.join(suiteDir, cfg), 'utf8') : '');
   const urls = [];
   const unresolved = [];
   for (const m of text.matchAll(/baseURL\s*:\s*([^,}\n]+)/g)) {
@@ -93,6 +95,46 @@ export function suiteTargets(suiteDir, env = process.env) {
   return { urls: [...new Set(urls)], unresolved, found: /baseURL\s*:/.test(text) };
 }
 
+/** Config text without comments, so a commented-out `// baseURL: …` is not read as the real one. */
+export function stripComments(text) {
+  return String(text || '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split('\n')
+    .map((l) => l.replace(/(^|[^:'"`\\])\/\/.*$/, '$1'))
+    .join('\n');
+}
+
+/** Variables suites commonly use to pick the environment, and environment names that mean production. */
+const ENV_VARS = /^(ENV|ENVIRONMENT|TEST_ENV|TARGET_ENV|APP_ENV|STAGE|TEST_ENVIRONMENT)$/i;
+const PROD_ENV = /^(prod|production|prd|live)$/i;
+
+/**
+ * How the repo's own test script picks the environment: `cross-env ENVIRONMENT=stage playwright test` →
+ * { name: 'ENVIRONMENT', value: 'stage', script: 'test:staging' }. Only non-production values count;
+ * a `test` script wins over others. Returns null when no script sets one.
+ */
+export function scriptEnv(root) {
+  let scripts = {};
+  try { scripts = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts || {}; } catch { return null; }
+  const found = [];
+  for (const [script, cmd] of Object.entries(scripts)) {
+    if (!/playwright\s+test/.test(String(cmd))) continue;
+    for (const m of String(cmd).matchAll(/\b([A-Z][A-Z0-9_]*)=([\w.-]+)/g)) {
+      if (ENV_VARS.test(m[1]) && !PROD_ENV.test(m[2])) found.push({ name: m[1], value: m[2], script });
+    }
+  }
+  return found.find((f) => f.script === 'test') || found[0] || null;
+}
+
+/** The environment this re-run will use: --env (with the script's variable), else the repo's test script. */
+export function envSelection(root, wanted, env = process.env) {
+  const fromScript = scriptEnv(root);
+  if (!fromScript) return wanted ? { name: null, value: wanted, script: null } : null;
+  const name = fromScript.name;
+  if (env[name] && !wanted) return { name, value: env[name], script: 'shell' };
+  return { ...fromScript, value: wanted || fromScript.value, script: wanted ? '--env' : fromScript.script };
+}
+
 /** First reachable URL (kept for callers that need one value). */
 export function suiteBaseUrl(suiteDir, env = process.env) {
   const t = suiteTargets(suiteDir, env);
@@ -104,13 +146,19 @@ export function suiteBaseUrl(suiteDir, env = process.env) {
  * config has none (tests then carry their own URLs). `--target <test-url>` is the person stating the URL
  * the suite will hit; it must not look like production either.
  */
-export function prodCheck(targets, declared) {
+export function prodCheck(targets, declared, envSel = null, env = process.env) {
+  const prodVar = Object.keys(env).find((k) => ENV_VARS.test(k) && PROD_ENV.test(String(env[k])));
+  if (prodVar && !(envSel && envSel.name === prodVar && !PROD_ENV.test(envSel.value))) return { ok: false, why: `${prodVar}=${env[prodVar]} selects production` };
+  if (envSel && PROD_ENV.test(String(envSel.value))) return { ok: false, why: `environment "${envSel.value}" is production` };
+  if (envSel && !envSel.name) return { ok: false, why: `--env ${envSel.value} given, but no package.json test script shows which variable picks the environment` };
   const prod = targets.urls.filter((u) => looksLikeProd(u));
   if (prod.length) return { ok: false, why: `the suite's base URL looks like production (${prod.map((u) => { try { return new URL(u).origin; } catch { return u; } }).join(', ')})` };
   if (declared) {
     if (!/^https?:\/\//i.test(declared) || looksLikeProd(declared)) return { ok: false, why: `--target ${declared} is not a test-environment URL` };
     return { ok: true };
   }
+  // The suite picks its site from an environment name (as its own test script does), not from baseURL.
+  if (envSel && envSel.name) return { ok: true, env: { [envSel.name]: envSel.value }, note: `${envSel.name}=${envSel.value} (from ${envSel.script})` };
   if (targets.unresolved.length) return { ok: false, why: `the base URL cannot be verified (${targets.unresolved.join('; ')})` };
   if (!targets.found) return { ok: false, why: 'the config has no baseURL, so the URLs the tests use cannot be verified' };
   return { ok: true };
@@ -188,12 +236,13 @@ function main() {
   }
   const cli = playwrightCli(suite);
   const rel = path.relative(root, suite) || '.';
-  const guard = prodCheck(suiteTargets(suite), opts.target);
+  const envSel = envSelection(root, opts.env);
+  const guard = prodCheck(suiteTargets(suite), opts.target, envSel);
   if (!guard.ok) {
-    console.log(`Refused: ${guard.why}. Re-runs can create test data, so production must be ruled out first. Point baseURL at a test environment (or set its env variable), or state the test URL: \`/qa rerun … <test-url> yes\`.`);
+    console.log(`Refused: ${guard.why}. Re-runs can create test data, so production must be ruled out first. Point baseURL at a test environment (or set its env variable), state the test URL (\`/qa rerun … <test-url> yes\`), or name the test environment (\`/qa rerun … env=<name> yes\`).`);
     return 1;
   }
-  console.log(`# QA rerun — ${opts.group ? `group ${opts.group}` : opts.test}\n\nSuite: ${rel} · ${targets.length} test(s) · ${opts.times} run(s) each · no retries\n`);
+  console.log(`# QA rerun — ${opts.group ? `group ${opts.group}` : opts.test}\n\nSuite: ${rel} · ${targets.length} test(s) · ${opts.times} run(s) each · no retries${guard.note ? ` · ${guard.note}` : ''}\n`);
   if (!opts.apply) {
     for (const t of targets.slice(0, 10)) console.log(`- ${t.title}${t.file ? ` (${t.file})` : ''}`);
     if (targets.length > 10) console.log(`- … ${targets.length - 10} more`);
@@ -215,7 +264,7 @@ function main() {
       encoding: 'utf8',
       timeout: 540_000,
       maxBuffer: 16 * 1024 * 1024,
-      env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: out, CI: process.env.CI || '' },
+      env: { ...process.env, ...(guard.env || {}), PLAYWRIGHT_JSON_OUTPUT_NAME: out, CI: process.env.CI || '' },
     });
     const data = readJson(out) || (() => { try { return JSON.parse(r.stdout); } catch { return null; } })();
     try { fs.unlinkSync(out); } catch { /* none */ }

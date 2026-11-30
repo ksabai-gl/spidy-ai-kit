@@ -31,7 +31,8 @@ const TEST_RUN = new Set([
   '/generate-e2e-tests',
 ]);
 
-const QUALITY_GATE_ARGS = ['.cursor/scripts/run-quality-gate.mjs', '--base', 'master'];
+// No --base: the gate uses the repo's PR base (prBase, else origin/HEAD), not a hard-coded master.
+const QUALITY_GATE_ARGS = ['.cursor/scripts/run-quality-gate.mjs'];
 const TEST_RUN_ARGS = ['.cursor/scripts/run-tests.mjs'];
 const RUN_CONFIRM = /^(yes|y|run it|yes run|go ahead and run|retry)$/i;
 const COMMIT_CHOICES = {
@@ -300,6 +301,8 @@ function classifyQa(prompt, command) {
     if (times >= 0) args.push('--times', rest.splice(times, 1)[0].replace(/\D/g, ''));
     const url = rest.findIndex((p) => /^https?:\/\//i.test(p));
     if (url >= 0) args.push('--target', rest.splice(url, 1)[0]);
+    const envWord = rest.findIndex((p) => /^env=\S+$/i.test(p));
+    if (envWord >= 0) args.push('--env', rest.splice(envWord, 1)[0].slice(4));
     const dir = rest.findIndex((p) => /^--dir$/i.test(p));
     if (dir >= 0) args.push('--dir', ...rest.splice(dir, 2).slice(1));
     if (!args.includes('--group') && rest.length) args.push('--test', rest.join(' ').replace(/^["']|["']$/g, ''));

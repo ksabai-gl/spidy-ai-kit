@@ -113,6 +113,32 @@ function getMajor(version) {
   return m ? m[1] : null;
 }
 
+/** UI test runner configs at the repo root. */
+const TEST_CONFIGS = {
+  playwright: /^playwright\.config\.[cm]?[jt]s$/,
+  cypress: /^cypress\.config\.[cm]?[jt]s$|^cypress\.json$/,
+  selenium: /^wdio\.conf\.[cm]?[jt]s$/,
+};
+
+/** The runner whose config sits at the root (playwright, cypress, selenium), or null. */
+export function rootTestConfig(root) {
+  let names = [];
+  try { names = fs.readdirSync(root); } catch { return null; }
+  for (const [tool, re] of Object.entries(TEST_CONFIGS)) if (names.some((n) => re.test(n))) return tool;
+  return null;
+}
+
+/** `testDir` from a root playwright.config (comments ignored), e.g. `tests`. */
+export function playwrightTestDir(root) {
+  let names = [];
+  try { names = fs.readdirSync(root); } catch { return null; }
+  const cfg = names.find((n) => TEST_CONFIGS.playwright.test(n));
+  if (!cfg) return null;
+  const text = (readText(path.join(root, cfg)) || '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const m = text.match(/\btestDir\s*:\s*(['"`])([^'"`]+)\1/);
+  return m ? m[2].replace(/^\.\//, '').replace(/\/$/, '') : null;
+}
+
 function listTopLevelDirs(root, sub = 'src') {
   const full = path.join(root, sub);
   if (!dirExists(root, sub)) return [];
@@ -724,6 +750,12 @@ export function detectProfile(repoPath, options = {}) {
   const root = path.resolve(repoPath);
   const build = detectBuildSystem(root);
   const forcedStatic = options.profile === 'static-make-docker';
+  // A test-automation repo with a runner config but no package.json yet: treat it as a Node test repo.
+  const qaOnly = !build.primary && !forcedStatic && rootTestConfig(root);
+  if (qaOnly) {
+    build.primary = 'node';
+    build.present = ['node'];
+  }
 
   if (!build.primary && !forcedStatic) {
     throw new Error(
@@ -736,7 +768,9 @@ export function detectProfile(repoPath, options = {}) {
 
   const remote = tryGit(root, 'remote get-url origin');
   const bb = parseBitbucketRemote(remote);
-  const defaultBranch = tryGit(root, 'symbolic-ref refs/remotes/origin/HEAD')?.replace('refs/remotes/origin/', '')
+  // origin/HEAD is the branch PRs go to; the checked-out branch is only a fallback guess.
+  const originHead = tryGit(root, 'symbolic-ref refs/remotes/origin/HEAD')?.replace('refs/remotes/origin/', '') || null;
+  const defaultBranch = originHead
     || tryGit(root, 'branch --show-current')
     || 'develop';
 
@@ -753,6 +787,8 @@ export function detectProfile(repoPath, options = {}) {
     bitbucketProject: bb.project,
     bitbucketRepo: bb.repo,
     defaultBranch,
+    originHead,
+    host: /github/i.test(remote || '') ? 'github' : remote ? 'bitbucket' : null,
   };
 
   if (options.buildSystem) {
@@ -778,7 +814,7 @@ export function detectProfile(repoPath, options = {}) {
   if (primary === 'make-docker') {
     return detectStaticProfile(root, common, { forced: forcedStatic && !build.primary });
   }
-  if (primary === 'node') return detectNodeProfile(root, common);
+  if (primary === 'node') return detectNodeProfile(root, common, { noManifest: Boolean(qaOnly) });
   if (primary === 'python') return detectPythonProfile(root, common);
   if (primary === 'dotnet' || primary === 'go' || primary === 'php') {
     return detectOtherBackendProfile(root, common);
@@ -878,13 +914,15 @@ function detectStaticProfile(root, common, { forced = false } = {}) {
   return profile;
 }
 
-function detectNodeProfile(root, common) {
-  const pkg = readJson(path.join(root, 'package.json'));
+function detectNodeProfile(root, common, { noManifest = false } = {}) {
+  const pkg = readJson(path.join(root, 'package.json')) || {};
   const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
 
   const unitRunners = detectAllFromDeps(deps, TEST_RUNNERS);
   const e2eTools = detectAllFromDeps(deps, E2E_TOOLS);
   const unitTest = unitRunners[0] || 'none';
+  const configTool = rootTestConfig(root);
+  if (configTool && !e2eTools.includes(configTool)) e2eTools.unshift(configTool);
   const e2eTest = e2eTools[0] || 'none';
 
   const hasTypeScript = fileExists(root, 'tsconfig.json');
@@ -912,8 +950,15 @@ function detectNodeProfile(root, common) {
   // Order matters: each branch below only runs if every earlier one missed,
   // so a stronger/more specific signal (router, server framework, bin entry)
   // must be checked before the broad "has a src folder" fallback wins by default.
+  // A test-automation repo: a UI test runner (config or dependency) and nothing that builds an app.
+  const hasAppFramework = hasReact || hasRouter || hasServerFramework || hasStorybook
+    || ['vue', '@angular/core', 'svelte', 'next', 'nuxt', 'vite', 'webpack'].some((d) => deps[d]);
+  const isQaAutomation = e2eTest !== 'none' && !hasAppFramework && !hasBrowserEntry && !pkg.bin
+    && (configTool || ['tests', 'test', 'e2e', 'specs'].some((d) => dirExists(root, d)));
+
   let repoType = 'unknown';
-  if (hasStorybook && !hasRouter && folders.components) repoType = 'dc-library';
+  if (isQaAutomation) repoType = 'qa-automation';
+  else if (hasStorybook && !hasRouter && folders.components) repoType = 'dc-library';
   else if (hasRouter && (folders.routes || hasBrowserEntry)) repoType = 'spa';
   else if (hasServerFramework && !hasReact) repoType = 'node-service';
   else if (Boolean(pkg.bin) && !hasBrowserEntry) repoType = 'node-library';
@@ -930,6 +975,8 @@ function detectNodeProfile(root, common) {
     referenceRepo = '[CONFIRM — similar backend/BFF service in your org]';
   } else if (repoType === 'node-library') {
     referenceRepo = '[CONFIRM — similar Node CLI/library in your org]';
+  } else if (repoType === 'qa-automation') {
+    referenceRepo = '[CONFIRM — the product repos this suite tests]';
   }
 
   const suggestedSkills = [];
@@ -939,6 +986,7 @@ function detectNodeProfile(root, common) {
   if (hasI18n) suggestedSkills.push('i18n-extraction');
 
   const scripts = pkg.scripts || {};
+  if (noManifest) common.confirm.push('No package.json — add one with the test runner so `npx playwright test` (or your runner) can run');
 
   return {
     ...common,
@@ -946,7 +994,7 @@ function detectNodeProfile(root, common) {
     repoType,
     referenceRepo,
     language: hasTypeScript ? 'typescript' : 'javascript',
-    manifestFile: 'package.json',
+    manifestFile: noManifest ? 'none' : 'package.json',
     packageManager: detectPackageManager(root),
     stack: {
       react: getMajor(deps.react),
@@ -972,11 +1020,16 @@ function detectNodeProfile(root, common) {
       e2eTools,
       vitestConfig: fileExists(root, 'vitest.config.ts') || fileExists(root, 'vite.config.ts'),
       playwrightConfig: fileExists(root, 'playwright.config.js') || fileExists(root, 'playwright.config.ts'),
+      testDir: playwrightTestDir(root),
     },
     folders,
-    srcTopLevel: listTopLevelDirs(root, 'src'),
+    // A test repo keeps specs, data and config at the top level as well as under src/.
+    srcTopLevel: repoType === 'qa-automation'
+      ? [...listRepoDirs(root).filter((d) => !['src', 'node_modules', 'playwright-report', 'test-results', 'blob-report', 'docs', 'allure-results'].includes(d)), ...listTopLevelDirs(root, 'src')]
+      : listTopLevelDirs(root, 'src'),
     modules: [],
     scripts: Object.keys(scripts),
+    scriptCommands: scripts,
     commands: {},
     qualityGate: {
       formatScript: detectFormatScript(Object.keys(scripts)),
@@ -1216,6 +1269,7 @@ export function resolveTemplatePack(profile) {
   }
   if (repoType === 'node-service') return 'node-service';
   if (repoType === 'node-library') return 'node-library';
+  if (repoType === 'qa-automation') return 'qa-automation';
   if (testing.e2e === 'playwright') return 'spa-vitest-playwright';
   return 'generic-frontend';
 }
@@ -1246,7 +1300,7 @@ export function enrichProfileWithPack(profile) {
     ? profile.git.defaultBranch || 'master'
     : profile.repoType === 'spa'
       ? (profile.git.defaultBranch === 'master' ? 'develop' : profile.git.defaultBranch) || 'develop'
-      : 'master');
+      : profile.git.originHead || 'master');
 
   if (profile.testing.unit === 'none' && profile.testing.e2e === 'none' && profile.testing.integration === 'none') {
     profile.confirm.push('No test runner detected — add testing section manually');
@@ -1254,7 +1308,7 @@ export function enrichProfileWithPack(profile) {
   if (profile.repoType === 'unknown') {
     profile.confirm.push('Repo type unclear — confirm dc-library vs spa vs node-service vs node-library vs frontend');
   }
-  if (profile.git.bitbucketHost === '[CONFIRM]' || profile.git.bitbucketProject === '[CONFIRM]') {
+  if (profile.git.host !== 'github' && (profile.git.bitbucketHost === '[CONFIRM]' || profile.git.bitbucketProject === '[CONFIRM]')) {
     profile.confirm.push('Bitbucket host/project/repo — fill in /commit pr or set BITBUCKET_HOST');
   }
 
@@ -1288,9 +1342,10 @@ export function stackDecision(profile, options = {}) {
   if (present.length > 1 && !options.ignoreOtherManifests) {
     reasons.push(`Found more than one stack: ${present.join(', ')}.`);
   }
+  const isQa = profile.repoType === 'qa-automation';
 
   const signals = profile.stack?.signals || {};
-  const nodeUnclear = profile.buildSystem === 'node' && (
+  const nodeUnclear = profile.buildSystem === 'node' && !isQa && (
     (signals.hasReact && signals.hasServerFramework)
     || profile.repoType === 'unknown'
     || (profile.repoType === 'frontend' && !profile.stack?.react)
@@ -1332,6 +1387,11 @@ export function stackDecision(profile, options = {}) {
     if (!signals.hasReact) {
       choices.push({
         buildSystem: 'node', side: 'backend', label: 'Backend — Node library or CLI', pack: 'node-library', repoType: 'node-library',
+      });
+    }
+    if (profile.testing?.e2e && profile.testing.e2e !== 'none') {
+      choices.push({
+        buildSystem: 'node', side: 'qa', label: 'QA automation — test repo only', pack: 'qa-automation', repoType: 'qa-automation',
       });
     }
   }
