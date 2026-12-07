@@ -1,9 +1,0 @@
----
-description: React hooks under src/hooks. Follow the Claude skill.
-globs: src/hooks/**
-alwaysApply: false
----
-
-# Hooks — {{REPO_NAME}}
-
-Follow `.claude/skills/hooks/SKILL.md`. Unit-test a hook with `/generate-unit-tests`.

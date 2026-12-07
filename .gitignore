@@ -1,36 +1,29 @@
-# Local documentation — keep on disk, do not commit
-context-kit/docs/
-
-# --- ai-context-kit integration secrets (PAT / MCP) ---
-# Added by context-kit/scripts/ensure-integration-gitignore.mjs — do not commit tokens.
-integrations.env
-integrations.config.json
-**/.ai-kit/
-.env.integrations
-*.integrations.env
-.cursor/mcp.json
-mcp.json.bak.*
-**/mcp.json.bak.*
-# --- end ai-context-kit integration secrets ---
 # OS files
 .DS_Store
 Thumbs.db
 
 # Dependencies
 node_modules/
-venv/
-__pycache__/
 
 # Build artifacts
 dist/
 build/
 *.log
 
-# Environment
+# Environment and integration secrets — never commit tokens
 .env
 .env.local
+.env.integrations
+*.integrations.env
+integrations.env
+integrations.config.json
+.cursor/mcp.json
+mcp.json.bak.*
+**/mcp.json.bak.*
 
-# Per-user AI usage logs and last script runs — never commit
+# Review and token-usage output written when the kit runs inside this repo
+review-reports/
+reports/
 .cursor/token-usage/*.jsonl
 .cursor/token-usage/*.json
 .cursor/last-run/*.json

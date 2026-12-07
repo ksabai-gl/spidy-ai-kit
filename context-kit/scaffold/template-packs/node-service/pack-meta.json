@@ -1,7 +1,0 @@
-{
-  "fragments": "backend",
-  "vars": {
-    "BACKEND_SCOPE_LINE": "the server entry, routes, controllers, and services under `src/`. Do not plan `src/components` or Storybook.",
-    "UNIT_TEST_INTRO": "Run `{{UNIT_TEST_CMD}}` from `{{MANIFEST_FILE}}`. Do not use React Testing Library or MSW unless this repo already does."
-  }
-}

@@ -1,4 +1,0 @@
-# Local last-run script output (read by `address`, /check, /qa report). Keep the folder; do not commit output.
-*
-!.gitignore
-!README.md

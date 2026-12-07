@@ -1,9 +1,0 @@
----
-description: UI components under src/components. Follow the Claude skill.
-globs: src/components/**
-alwaysApply: false
----
-
-# Components — {{REPO_NAME}}
-
-Follow `.claude/skills/components/SKILL.md`. No hard-coded UI strings. Tests import from **{{TEST_IMPORT}}**.

@@ -1,7 +1,0 @@
-{
-  "fragments": "backend",
-  "vars": {
-    "BACKEND_SCOPE_LINE": "the library entry in `{{MANIFEST_FILE}}` (`bin` or `main`). Not a UI tree.",
-    "UNIT_TEST_INTRO": "Run `{{UNIT_TEST_CMD}}`. Do not add a browser runner."
-  }
-}

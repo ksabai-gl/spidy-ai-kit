@@ -1,9 +1,0 @@
----
-description: Storybook stories under src/stories. Follow the Claude skill.
-globs: src/stories/**
-alwaysApply: false
----
-
-# Stories — {{REPO_NAME}}
-
-Follow `.claude/skills/stories/SKILL.md`. Match the Storybook patterns already in this repo.

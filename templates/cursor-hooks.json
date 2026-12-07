@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeSubmitPrompt": [
+      {
+        "command": "node <ai-kit>/hooks/token-usage-before-prompt.mjs"
+      }
+    ],
+    "stop": [
+      {
+        "command": "node <ai-kit>/hooks/token-usage-stop.mjs"
+      }
+    ]
+  }
+}

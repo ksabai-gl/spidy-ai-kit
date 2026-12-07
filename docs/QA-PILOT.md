@@ -4,8 +4,8 @@ One or two QA engineers, one week, their real automation repo. The goal is evide
 
 ## Before day 1 (30 minutes)
 
-- [ ] Install the kit on the automation repo: `node scaffold-ai-context.mjs --repo <repo> --apply` (from `ai-kit/context-kit/scaffold`).
-- [ ] Fill `docs/testing/qa-context.md` → **UI tests** / **Regression**: suite folder, `playwright.config.ts`, fixtures file, page-object folder, login helper or `storageState`, run command, run report path.
+- [ ] Install the kit once on your machine: `node install.mjs` (in the ai-kit repo), then restart the editor. Nothing is copied into the automation repo.
+- [ ] Optional: copy `~/.ai-kit/templates/qa-context.md` to the repo as `docs/testing/qa-context.md` and fill **UI tests** / **Regression** (suite folder, `playwright.config.ts`, fixtures file, page-object folder, login helper or `storageState`, run command, run report path). Without it the commands read `playwright.config.*`, `package.json` and `AGENTS.md`.
 - [ ] Add a JSON reporter next to the existing ones (`--reporter=json,html` or `PLAYWRIGHT_JSON_OUTPUT_NAME`), so `/qa triage` can read every run.
 - [ ] `/qa preflight` shows no **missing** rows.
 - [ ] Record the baseline from the last normal week: failures fixed, hours spent, how many fixes needed rework.
@@ -26,7 +26,7 @@ One or two QA engineers, one week, their real automation repo. The goal is evide
 |---|---|---|
 | Time to fix one failure group | the tester's notes, before vs with the kit | lower |
 | Tests recovered per fix | `/qa report` before → after table | higher |
-| Tokens per fix | `node .cursor/hooks/token-usage-summarize.mjs` (tool's own usage view for sub-agents) | lower |
+| Tokens per fix | `node <ai-kit>/hooks/token-usage-summarize.mjs` (tool's own usage view for sub-agents) | lower |
 | Fixes accepted without rework | count | high |
 | **Wrong fixes** — a real bug hidden, an assertion weakened, a flaky test patched | review every fix | **0** |
 | Questions the agent asked per fix | count | low |

@@ -1,0 +1,18 @@
+{
+  "name": "klearcom-ai-kit",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Klearcom QA AI kit: global slash commands, agents, rules and the code-review kit for Claude Code and Cursor",
+  "type": "module",
+  "bin": {
+    "klearcom-ai-kit": "./install.mjs"
+  },
+  "scripts": {
+    "install-kit": "node install.mjs",
+    "validate": "node scripts/validate-kit.mjs",
+    "test": "node scripts/validate-kit.mjs && node --test --test-concurrency=1 tests/*.test.mjs && node --test --test-concurrency=1 code-review/tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
