@@ -15,12 +15,16 @@ Writes to `~/.ai-kit` (scripts, rules, docs, code-review kit), `~/.claude/{comma
 | Task | Command |
 |---|---|
 | Update | `git pull` then `node install.mjs --update` |
-| Remove (kit files only) | `node install.mjs --uninstall` |
+| Remove (kit files and the guardrail hook) | `node install.mjs --uninstall` |
+| Guardrails (on by default, Claude Code) | blocks protected-branch pushes, skipped hooks, secrets, production hosts, review-agent edits; see [docs/guardrails.md](docs/guardrails.md). `--no-guardrails` leaves them out; `--guardrails-cursor` adds the Cursor hook |
+| Token optimizer (on by default, Claude Code) | measures tokens per command (`node ~/.ai-kit/hooks/token-meter.mjs --report`), blocks wasteful whole-file and whole-diff reads, and gives reviews a compact brief; see [docs/token-optimizer.md](docs/token-optimizer.md). `--no-token-meter` leaves the meter out |
+| Review evals (before a kit release) | `node scripts/run-evals.mjs --case <id> --run-dir <run folder>`; see [evals/README.md](evals/README.md) |
 | One tool only | `--tool claude` or `--tool cursor` |
 | Copilot in one repo | `--copilot <repo>` |
 | Token-usage hooks (printed, never applied) | `--with-hooks` |
 | Pre-push review hook / CI workflow | `--with-hook <repo>` · `--with-ci <repo>` (`--unhook <repo>` removes) |
-| Check this machine and repo | `/doctor` or `node ~/.ai-kit/scripts/run-doctor.mjs` |
+| Check this machine and repo | `/doctor`, `npm run doctor` or `node ~/.ai-kit/scripts/run-doctor.mjs` |
+| Dashboard (reviews, trends, tests, health in the browser) | `/dashboard` or `npm run dashboard`; see [docs/dashboard.md](docs/dashboard.md) |
 
 ## Commands
 
@@ -35,10 +39,15 @@ Writes to `~/.ai-kit` (scripts, rules, docs, code-review kit), `~/.claude/{comma
 | `/pr-code-review <url>` · `/re-review` · `/review-report` · `/address-review` · `/verify-functional` | Code-review kit; PDF reports |
 | `/ship` | Commit → push → GitHub PR. Never merges |
 | `/setup` · `/help` | Connect Jira / GitHub, command list |
+| `/dashboard` | Open the kit dashboard in the browser |
 
 ## Which rules apply
 
 The nearest repo `AGENTS.md` wins. Otherwise the kit detects the repo: UI (`pages/` + `playwright.config.*`) gets `rules/klearcom-core.md` + `klearcom-ui.md`; API (`src/modules/` + `src/schemas/`) gets core + `klearcom-api.md`; anything else gets core + `rules/generic.md`. See [rules/README.md](./rules/README.md).
+
+### Using the kit for another project
+
+Klearcom is the default and needs no setup. For another project, copy `templates/project.example.json` to `~/.ai-kit/project.json`, set its name, rule files (put them in `rules/`), repo prefixes and hosts, and run `/doctor` to check the **Project** row. Production hosts in this file are added to the guardrails, never replacing the Klearcom ones.
 
 ## Hybrid model
 
@@ -52,6 +61,7 @@ Scripts do everything deterministic; the model designs, writes and judges. See [
 | `rules/` | Klearcom core, UI, API, generic |
 | `scripts/`, `hooks/` | Deterministic steps (`run-*.mjs`), validator, doctor |
 | `code-review/` | Review kit (scan, lenses, overlays, PDF) |
+| `dashboard/` | Local web dashboard (`server.mjs` + `public/`) |
 | `docs/` | [QUICKSTART](./docs/QUICKSTART.md), [QA pilot](./docs/QA-PILOT.md), command rules, integrations |
 | `tests/` | `npm test` (validator, kit tests, code-review tests) |
 

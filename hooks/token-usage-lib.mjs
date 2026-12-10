@@ -128,6 +128,7 @@ export function detectHookHost(payload = {}) {
  * Claude Code keeps next to it (`<session>/subagents/*.jsonl`). They are added to the totals and also
  * reported as `subagent_*` so the main chat and the agents can be told apart. Each message counts once.
  */
+/** Add the usage rows of one transcript; `seen` (Map: message id → its numbers so far) spans the sub-agent files too. */
 function sumUsageRows(raw, sinceMs, seen, bucket, forceSide = false) {
   for (const line of raw.split(/\r?\n/)) {
     const t = line.trim();
@@ -150,18 +151,20 @@ function sumUsageRows(raw, sinceMs, seen, bucket, forceSide = false) {
     const cr = usage.cache_read_input_tokens ?? usage.cache_read_tokens ?? usage.cacheReadTokens ?? usage.cachedTokens;
     const cw = usage.cache_creation_input_tokens ?? usage.cache_write_tokens ?? usage.cacheWriteTokens;
     if (typeof i !== 'number' && typeof o !== 'number' && typeof cr !== 'number' && typeof cw !== 'number') continue;
-    const id = row.message?.id || row.requestId || row.uuid || null;
-    if (id) {
-      if (seen.has(id)) continue;
-      seen.add(id);
-    }
     const side = forceSide || row.isSidechain === true;
     const target = side ? bucket.side : bucket.main;
     target.found = true;
-    if (typeof i === 'number') target.input += i;
-    if (typeof o === 'number') target.output += o;
-    if (typeof cr === 'number') target.cacheRead += cr;
-    if (typeof cw === 'number') target.cacheWrite += cw;
+    const now = { input: typeof i === 'number' ? i : 0, output: typeof o === 'number' ? o : 0, cacheRead: typeof cr === 'number' ? cr : 0, cacheWrite: typeof cw === 'number' ? cw : 0 };
+    // Claude Code writes one row per content block of a reply, all with the same message id, and the output count
+    // grows while the reply streams: count each reply once, with its largest (final) numbers.
+    const id = row.message?.id || row.requestId || row.uuid || null;
+    const prev = id ? seen.get(id) : null;
+    const add = prev ? Object.fromEntries(Object.keys(now).map((k) => [k, Math.max(0, now[k] - prev[k])])) : now;
+    if (id) seen.set(id, prev ? Object.fromEntries(Object.keys(now).map((k) => [k, Math.max(now[k], prev[k])])) : now);
+    target.input += add.input;
+    target.output += add.output;
+    target.cacheRead += add.cacheRead;
+    target.cacheWrite += add.cacheWrite;
     const m = row.model || row.message?.model || row.message?.message?.model || row.data?.model || null;
     if (m && !side) bucket.model = m;
     if (side) bucket.sideFiles.add(forceSide ? 'file' : 'sidechain');
@@ -189,7 +192,7 @@ export function extractTokensFromTranscript(transcriptPath, { sinceIso } = {}) {
   const sinceMs = sinceIso ? Date.parse(sinceIso) : NaN;
   const blank = () => ({ found: false, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
   const bucket = { main: blank(), side: blank(), model: null, sideFiles: new Set() };
-  const seen = new Set();
+  const seen = new Map();
   sumUsageRows(raw, sinceMs, seen, bucket);
   const files = subagentTranscripts(transcriptPath);
   for (const f of files) {

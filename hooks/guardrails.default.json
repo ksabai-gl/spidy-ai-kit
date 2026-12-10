@@ -1,0 +1,46 @@
+{
+  "protectedBranches": [
+    "master",
+    "main",
+    "develop"
+  ],
+  "productionHosts": [
+    "klearcom.net",
+    "klearcom.com"
+  ],
+  "nonProductionHosts": [
+    "stage.klearcom.net",
+    "stageapi.klearcom.net"
+  ],
+  "reviewAgents": [
+    "pr-reviewer"
+  ],
+  "fixtureMaxLines": 500,
+  "disposableDirs": [
+    "node_modules",
+    "test-results",
+    "playwright-report",
+    "blob-report",
+    "allure-results",
+    "allure-report",
+    "coverage",
+    "dist",
+    "build",
+    ".cache"
+  ],
+  "largeFileLines": 1500,
+  "rules": {
+    "M1": "deny",
+    "M2": "deny",
+    "M3": "deny",
+    "M4": "deny",
+    "M5": "deny",
+    "M6": "deny",
+    "M8": "deny",
+    "R1": "ask",
+    "R2": "ask",
+    "T1": "deny",
+    "T2": "deny",
+    "T3": "deny"
+  }
+}

@@ -15,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lastRunDir } from './lib/last-run.mjs';
 import { defaultBase, runMeta } from './run-meta.mjs';
 import { changedFiles as branchChanges } from './select-affected-tests.mjs';
 
@@ -189,7 +190,7 @@ function main() {
   };
   const rev = buildReverseGraph(files, read, readAliases(root));
   const rows = impactOf(changed, files, rev);
-  fs.mkdirSync(path.join(root, '.cursor', 'last-run'), { recursive: true });
+  lastRunDir(root);
   fs.writeFileSync(path.join(root, '.cursor', 'last-run', 'qa-impact.json'), `${JSON.stringify({ at: new Date().toISOString(), ...runMeta(), rows }, null, 2)}\n`);
   console.log(formatImpact(rows));
   return 0;

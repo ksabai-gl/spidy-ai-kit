@@ -17,6 +17,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lastRunDir } from './lib/last-run.mjs';
 
 const CD_SCRIPT = /(^|[:_-])(smoke|subsystem|acceptance|sanity|post-?deploy)([:_-]|$)/i;
 const NOT_CD = /(watch|coverage|lint|build|format|dev|start|serve|debug|update|ui-mode)/i;
@@ -153,7 +154,7 @@ export function cdEnv(url, config) {
 
 function persist(entry) {
   try {
-    const dir = path.join(process.cwd(), '.cursor', 'last-run');
+    const dir = lastRunDir(process.cwd());
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'cd.json'), JSON.stringify(entry, null, 2));
   } catch {

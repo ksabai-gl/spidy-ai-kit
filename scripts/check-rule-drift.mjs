@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isMain, parseArgs, usageError } from './lib/args.mjs';
+import { loadProject } from './lib/project.mjs';
 import { detectKind, exists, gitRoot, isDir, nearestAgents, norm, readText, resolveRulesDir, ruleFilesFor } from './lib/repo.mjs';
 
 const USAGE = 'usage: check-rule-drift.mjs [--repo <path>] [--rules-dir <dir>] [--kind ui|api|generic|auto] [--min-run 8] [--json] '
@@ -97,10 +98,13 @@ export function checkDrift({ repo = process.cwd(), rulesDir = null, kind = 'auto
     return res;
   }
   const text = readText(agents);
-  const { files } = ruleFilesFor(k, rules.dir);
+  const project = loadProject(env);
+  const { files } = ruleFilesFor(k, rules.dir, project);
   const globalFiles = files.length ? files : fs.readdirSync(rules.dir).filter((f) => f.endsWith('.md')).map((f) => norm(path.join(rules.dir, f)));
-  if (!POINTER.test(text)) {
-    res.findings.push({ type: 'missing-pointer', severity: 'warn', line: 1, detail: `AGENTS.md has no pointer to the global rules (~/.ai-kit/rules/${k === 'generic' ? 'klearcom-core.md' : `klearcom-core.md + klearcom-${k}.md`}). Add one line so agents load them.` });
+  const r = project.rules;
+  const named = [r.core, r.ui, r.api].some((f) => text.toLowerCase().includes(f.toLowerCase()));
+  if (!POINTER.test(text) && !named) {
+    res.findings.push({ type: 'missing-pointer', severity: 'warn', line: 1, detail: `AGENTS.md has no pointer to the global rules (~/.ai-kit/rules/${k === 'generic' || !r[k] ? r.core : `${r.core} + ${r[k]}`}). Add one line so agents load them.` });
   }
   const glines = [];
   const gparas = [];

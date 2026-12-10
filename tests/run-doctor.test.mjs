@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
-import { manifestCheck, runDoctor } from '../scripts/run-doctor.mjs';
+import { manifestCheck, runDoctor, tokenMeterCheck } from '../scripts/run-doctor.mjs';
+import fs from 'node:fs';
 import { kitVersion } from '../scripts/lib/repo.mjs';
 import { cleanup, makeApiRepo, makeGenericRepo, makeKitHome, makeUiRepo, run } from './fixtures/make-repos.mjs';
 
 const POINTER = '\nGlobal rules: ~/.ai-kit/rules/klearcom-core.md and klearcom-ui.md apply.\n';
 const status = (res, check) => res.rows.find((r) => r.check === check)?.status;
-const envFor = (home) => ({ ...process.env, AI_KIT_HOME: home });
+// Claude settings come from the temp home too, so a guardrail hook installed on this machine does not leak in.
+const envFor = (home) => ({ ...process.env, AI_KIT_HOME: home, CLAUDE_HOME: path.join(home, '.claude') });
 
 test('kit install: no manifest FAILs, matching version PASSes, an older install WARNs', () => {
   const none = makeKitHome();
@@ -109,15 +111,34 @@ test('CLI: markdown table, --json, exit 1 on a FAIL, exit 2 on a missing repo', 
   const home = makeKitHome();
   const ui = makeUiRepo();
   try {
-    const out = run('run-doctor.mjs', ['--repo', ui], { AI_KIT_HOME: home });
+    const out = run('run-doctor.mjs', ['--repo', ui], { AI_KIT_HOME: home, CLAUDE_HOME: path.join(home, '.claude') });
     assert.equal(out.status, 1, 'no manifest in the temp home is a FAIL');
     assert.match(out.stdout, /\| Check \| Status \| Detail \| Fix \|/);
     assert.match(out.stdout, /Kit install \| FAIL/);
-    const j = run('run-doctor.mjs', ['--repo', ui, '--json'], { AI_KIT_HOME: home });
+    const j = run('run-doctor.mjs', ['--repo', ui, '--json'], { AI_KIT_HOME: home, CLAUDE_HOME: path.join(home, '.claude') });
     assert.equal(JSON.parse(j.stdout).totals.fail, 1);
-    assert.equal(run('run-doctor.mjs', ['--repo', path.join(ui, 'nope')], { AI_KIT_HOME: home }).status, 2);
+    assert.equal(run('run-doctor.mjs', ['--repo', path.join(ui, 'nope')], { AI_KIT_HOME: home, CLAUDE_HOME: path.join(home, '.claude') }).status, 2);
     assert.equal(run('run-doctor.mjs', ['--bogus']).status, 2);
   } finally {
     cleanup(home, ui);
+  }
+});
+
+test('token meter: WARN when the hook is missing, PASS with the number of logged turns', () => {
+  const home = makeKitHome();
+  try {
+    const env = envFor(home);
+    assert.equal(tokenMeterCheck(env).status, 'WARN');
+    const claude = path.join(home, '.claude');
+    fs.mkdirSync(claude, { recursive: true });
+    const cmd = (ev) => ({ hooks: [{ type: 'command', command: `node "x/hooks/token-meter.mjs" --event ${ev}` }] });
+    fs.writeFileSync(path.join(claude, 'settings.json'), JSON.stringify({ hooks: { UserPromptSubmit: [cmd('prompt')], Stop: [cmd('stop')] } }));
+    fs.mkdirSync(path.join(home, 'token-usage'), { recursive: true });
+    fs.writeFileSync(path.join(home, 'token-usage', 'log.jsonl'), '{}\n{}\n');
+    const r = tokenMeterCheck(env);
+    assert.equal(r.status, 'PASS');
+    assert.match(r.detail, /2 turn\(s\) logged/);
+  } finally {
+    cleanup(home);
   }
 });

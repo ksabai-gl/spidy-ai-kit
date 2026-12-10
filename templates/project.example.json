@@ -1,0 +1,20 @@
+{
+  "_comment": "Copy to ~/.ai-kit/project.json to use the kit for another project. Leave a key out to keep the Klearcom default.",
+  "name": "Acme",
+  "rules": {
+    "core": "acme-core.md",
+    "ui": "acme-ui.md",
+    "api": "acme-api.md",
+    "generic": "generic.md"
+  },
+  "reviewOverlay": null,
+  "repoMatch": {
+    "prefixes": ["acme-"],
+    "names": [],
+    "keywords": ["acme"]
+  },
+  "productionHosts": ["acme.com"],
+  "nonProductionHosts": ["staging.acme.com"],
+  "stageHint": "staging.acme.com",
+  "ticketSystem": "jira"
+}

@@ -110,7 +110,38 @@ test('--with-ci copies the workflow into a repo; --with-hooks only prints', () =
     const r = run(sb, '--with-ci', repo, '--with-hooks');
     assert.equal(r.status, 0, r.stderr + r.stdout);
     assert.ok(fs.existsSync(path.join(repo, '.github', 'workflows')), 'ci not copied');
-    assert.ok(!fs.existsSync(path.join(sb.claude, 'settings.json')), 'settings must not be edited');
+    // Token-usage hooks are only printed; the settings get the guardrail entry and the measure-only token meter.
+    const s = JSON.parse(fs.readFileSync(path.join(sb.claude, 'settings.json'), 'utf8'));
+    assert.deepEqual(Object.keys(s.hooks).sort(), ['PreToolUse', 'Stop', 'UserPromptSubmit']);
+    assert.equal(s.hooks.PreToolUse.length, 1);
+    assert.match(s.hooks.PreToolUse[0].hooks[0].command, /hooks\/guardrails\.mjs/);
+    assert.match(s.hooks.UserPromptSubmit[0].hooks[0].command, /hooks\/token-meter\.mjs" --event prompt$/);
+    assert.match(s.hooks.Stop[0].hooks[0].command, /hooks\/token-meter\.mjs" --event stop$/);
+    assert.ok(!JSON.stringify(s).includes('token-usage-host'), 'the printed hooks are not applied');
     assert.match(r.stdout, /not applied/);
+    assert.match(r.stdout, /"UserPromptSubmit": \[\s*\{\s*"hooks": \[/, 'printed snippet uses the Claude Code entry shape');
+  } finally { cleanup(sb); }
+});
+
+test('--no-guardrails --no-token-meter leaves editor settings alone; --uninstall removes our entries only', () => {
+  const sb = sandbox();
+  try {
+    assert.equal(run(sb, '--no-guardrails', '--no-token-meter').status, 0);
+    assert.ok(!fs.existsSync(path.join(sb.claude, 'settings.json')), 'settings must not be edited');
+    assert.equal(run(sb).status, 0);
+    assert.ok(fs.readFileSync(path.join(sb.claude, 'settings.json'), 'utf8').includes('guardrails.mjs'));
+    assert.equal(manifest(sb).guardrails.length, 1);
+    assert.equal(manifest(sb).tokenMeter.length, 1);
+    // A user's own Stop hook survives install and uninstall.
+    const file = path.join(sb.claude, 'settings.json');
+    const mine = JSON.parse(fs.readFileSync(file, 'utf8'));
+    mine.hooks.Stop.unshift({ hooks: [{ type: 'command', command: 'echo mine' }] });
+    fs.writeFileSync(file, JSON.stringify(mine));
+    assert.equal(run(sb).status, 0);
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).hooks.Stop.length, 2, 'refresh does not duplicate');
+    assert.equal(run(sb, '--uninstall').status, 0);
+    const after = fs.readFileSync(file, 'utf8');
+    assert.ok(!after.includes('guardrails.mjs') && !after.includes('token-meter.mjs'));
+    assert.deepEqual(JSON.parse(after).hooks, { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }] });
   } finally { cleanup(sb); }
 });

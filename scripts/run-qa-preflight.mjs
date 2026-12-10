@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lastRunDir } from './lib/last-run.mjs';
 import { looksLikeProd } from './run-cd-tests.mjs';
 import { envSelection, findSuiteDir, playwrightCli, prodCheck, stripComments, suiteTargets } from './run-qa-rerun.mjs';
 
@@ -178,7 +179,7 @@ async function main() {
   const result = await preflight({ dir, url });
   const text = formatPreflight(result);
   console.log(text);
-  fs.mkdirSync(path.join(process.cwd(), '.cursor', 'last-run'), { recursive: true });
+  lastRunDir(process.cwd());
   fs.writeFileSync(path.join(process.cwd(), '.cursor', 'last-run', 'qa-preflight.json'), `${JSON.stringify({ at: new Date().toISOString(), ...result }, null, 2)}\n`);
   return result.rows.some((r) => r.result === FAIL) ? 1 : 0;
 }

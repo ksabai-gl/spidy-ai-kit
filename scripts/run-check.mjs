@@ -16,6 +16,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lastRunDir } from './lib/last-run.mjs';
 import { defaultBase, gitRef, ticketKey } from './run-meta.mjs';
 import { updateNotice } from './update-check.mjs';
 
@@ -159,6 +160,7 @@ function main() {
   if (gate.code !== 0) console.log('**Gate waived by the user — recorded.**\n');
 
   const scanBase = opts.base || gitRef(defaultBase());
+  lastRunDir(process.cwd());
   const scan = run(REVIEW_SCAN, ['--repo', process.cwd(), '--local', '--base', scanBase, '--markdown', '--json-out', SCAN_JSON]);
   section('2. Code review scan', scan);
   const review = readScanCounts();

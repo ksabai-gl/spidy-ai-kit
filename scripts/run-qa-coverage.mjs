@@ -13,6 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lastRunDir } from './lib/last-run.mjs';
 import { listCode } from './run-qa-impact.mjs';
 import { parseCsv } from './run-qa-triage.mjs';
 
@@ -132,7 +133,7 @@ function main() {
     cmp = compare(readCases(fs.readFileSync(path.resolve(root, file), 'utf8')), tests);
     source = file;
   }
-  fs.mkdirSync(path.join(root, '.cursor', 'last-run'), { recursive: true });
+  lastRunDir(root);
   fs.writeFileSync(path.join(root, '.cursor', 'last-run', 'qa-coverage.json'), `${JSON.stringify({ at: new Date().toISOString(), source, tests: tests.length, rows: cmp?.rows || null }, null, 2)}\n`);
   console.log(formatCoverage(tests, cmp, source));
   return 0;

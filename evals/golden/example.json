@@ -1,0 +1,14 @@
+{
+  "template": true,
+  "id": "my-case",
+  "status": "seed",
+  "note": "Template. Copy to your own cases folder (see evals/README.md), rename, and fill in. Not scored.",
+  "prUrl": "https://github.com/<org>/<repo>/pull/<number>",
+  "expectMerge": "MERGE WITH WAIVERS",
+  "minRecall": 0.8,
+  "lineSlack": 15,
+  "baselineTokens": 0,
+  "expect": [
+    { "id": "short-name", "file": "path/in/repo.ts", "lines": [10, 20], "severity": "High" }
+  ]
+}

@@ -8,6 +8,8 @@
  * Exit: 0 no FAIL (WARN allowed) · 1 at least one FAIL · 2 usage/path error. AI_KIT_HOME overrides ~/.ai-kit.
  */
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { isMain, parseArgs, usageError } from './lib/args.mjs';
 import { checkDrift } from './check-rule-drift.mjs';
@@ -15,6 +17,7 @@ import {
   KIT_ROOT, aiKitHome, baseUrlHost, classifyHost, detectKind, envNames, exists, gitRoot, isDir, kitVersion, norm,
   readJson, resolveRulesDir, ruleFilesFor,
 } from './lib/repo.mjs';
+import { loadProject } from './lib/project.mjs';
 
 const USAGE = 'usage: run-doctor.mjs [--repo <path>] [--json]';
 
@@ -46,6 +49,40 @@ export function manifestCheck(env = process.env) {
   return row('Kit install', 'PASS', `version ${installed}`);
 }
 
+const MANDATORY_GUARDS = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6'];
+
+/** Guardrail hook present in Claude Code settings, its script installed, and no mandatory rule switched off. */
+export function guardrailsCheck(env = process.env) {
+  const home = aiKitHome(env);
+  const claudeHome = env.CLAUDE_HOME || path.join(env.AI_KIT_USER_HOME || os.homedir(), '.claude');
+  const settings = readJson(path.join(claudeHome, 'settings.json'));
+  const entries = Array.isArray(settings?.hooks?.PreToolUse) ? settings.hooks.PreToolUse : [];
+  const on = entries.some((e) => JSON.stringify(e).includes('hooks/guardrails.mjs'));
+  if (!on) return row('Guardrails', 'WARN', 'guardrail hook is not in Claude Code settings', 'Run: node install.mjs --update (from the ai-kit folder)');
+  if (!exists(path.join(home, 'hooks', 'guardrails.mjs'))) return row('Guardrails', 'FAIL', 'hook is configured but hooks/guardrails.mjs is missing', 'Run: node install.mjs --update');
+  const user = readJson(env.AI_KIT_GUARDRAILS_CONFIG || path.join(home, 'guardrails.json'));
+  const off = MANDATORY_GUARDS.filter((r) => user?.rules?.[r] === 'off');
+  if (off.length) return row('Guardrails', 'WARN', `mandatory rule(s) switched off: ${off.join(', ')}`, `Remove them from ${norm(path.join(home, 'guardrails.json'))}`);
+  return row('Guardrails', 'PASS', 'on (Claude Code)');
+}
+
+/** Token meter: the measure-only hook in Claude Code settings, and how many turns it has logged. */
+export function tokenMeterCheck(env = process.env) {
+  const home = aiKitHome(env);
+  const claudeHome = env.CLAUDE_HOME || path.join(env.AI_KIT_USER_HOME || os.homedir(), '.claude');
+  const settings = readJson(path.join(claudeHome, 'settings.json'));
+  const hooks = settings?.hooks || {};
+  const on = ['UserPromptSubmit', 'Stop'].every((ev) => JSON.stringify(hooks[ev] || []).includes('hooks/token-meter.mjs'));
+  if (!on) return row('Token meter', 'WARN', 'token meter is not in Claude Code settings', 'Run: node install.mjs --update (from the ai-kit folder)');
+  let turns = 0;
+  try {
+    turns = fs.readFileSync(env.AI_KIT_TOKEN_LOG || path.join(home, 'token-usage', 'log.jsonl'), 'utf8').split(/\r?\n/).filter(Boolean).length;
+  } catch {
+    /* no log yet */
+  }
+  return row('Token meter', 'PASS', `on — ${turns} turn(s) logged`, turns ? `See usage: node ${norm(path.join(home, 'hooks', 'token-meter.mjs'))} --report` : '');
+}
+
 function ghCheck() {
   const r = spawnSync('gh', ['auth', 'status'], { encoding: 'utf8', timeout: 8000, windowsHide: true });
   if (r.error && r.error.code === 'ENOENT') return row('GitHub CLI', 'WARN', 'gh is not installed', 'Install GitHub CLI (needed for /ship PRs and PR reviews)');
@@ -57,20 +94,22 @@ function ghCheck() {
 export function runDoctor({ repo = process.cwd(), env = process.env } = {}) {
   const given = path.resolve(repo);
   if (!isDir(given)) return { error: `repo path not found: ${repo}` };
-  const rows = [nodeCheck(), manifestCheck(env), ghCheck()];
+  const rows = [nodeCheck(), manifestCheck(env), guardrailsCheck(env), tokenMeterCheck(env), ghCheck()];
   const top = gitRoot(given);
   rows.push(top ? row('Git repo', 'PASS', norm(top)) : row('Git repo', 'WARN', 'not inside a git repository', 'Open the repo folder (changed-file checks need git)'));
 
   const { kind, evidence } = detectKind(given);
+  const project = loadProject(env);
+  rows.push(row('Project', 'PASS', `${project.name} (${project.source === 'default' ? 'built-in default' : project.source})`));
   const rules = resolveRulesDir(env);
   if (!rules) rows.push(row('Rules', 'FAIL', 'global rules not found', 'Run: node install.mjs'));
   else {
-    const { files } = ruleFilesFor(kind, rules.dir);
+    const { files } = ruleFilesFor(kind, rules.dir, project);
     rows.push(row('Rules', files.length ? 'PASS' : 'FAIL', `${kind} → ${files.map((f) => path.basename(f)).join(' + ') || 'no rule files'} (${rules.source})`,
       files.length ? '' : 'Reinstall the kit: node install.mjs --update'));
   }
   rows.push(row('Repo kind', kind === 'generic' ? 'WARN' : 'PASS', `${kind} — ${evidence.join(', ')}`,
-    kind === 'generic' ? 'Not a Klearcom UI/API layout: only the core rules apply' : ''));
+    kind === 'generic' ? `Not a ${project.name} UI/API layout: only the core rules apply` : ''));
 
   const example = envNames(path.join(given, '.env.example'));
   const local = envNames(path.join(given, '.env'));
