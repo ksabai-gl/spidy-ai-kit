@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hostOf } from './redact.mjs';
+import { loadProject } from './project.mjs';
 
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
 /** The kit checkout this script lives in (scripts/lib → kit root). */
@@ -144,20 +145,22 @@ export function resolveRulesDir(env = process.env) {
   if (env.AI_KIT_HOME) candidates.push({ dir: path.join(env.AI_KIT_HOME, 'rules'), source: 'AI_KIT_HOME' });
   candidates.push({ dir: path.join(os.homedir(), '.ai-kit', 'rules'), source: 'home' });
   candidates.push({ dir: path.join(KIT_ROOT, 'rules'), source: 'kit' });
-  for (const c of candidates) if (exists(path.join(c.dir, 'klearcom-core.md'))) return { ...c, dir: norm(path.resolve(c.dir)) };
+  const core = loadProject(env).rules.core;
+  for (const c of candidates) if (exists(path.join(c.dir, core))) return { ...c, dir: norm(path.resolve(c.dir)) };
   return null;
 }
 
 /** Rule files for a repo kind: core always, then UI or API, or the generic fallback. */
-export function ruleFilesFor(kind, rulesDir) {
+export function ruleFilesFor(kind, rulesDir, project = loadProject()) {
   if (!rulesDir) return { files: [], fallback: null };
   const f = (n) => norm(path.join(rulesDir, n));
-  const files = [f('klearcom-core.md')];
+  const r = project.rules;
+  const files = [f(r.core)];
   let fallback = null;
-  if (kind === 'ui' && exists(f('klearcom-ui.md'))) files.push(f('klearcom-ui.md'));
-  else if (kind === 'api' && exists(f('klearcom-api.md'))) files.push(f('klearcom-api.md'));
+  if (kind === 'ui' && exists(f(r.ui))) files.push(f(r.ui));
+  else if (kind === 'api' && exists(f(r.api))) files.push(f(r.api));
   else if (kind === 'generic') {
-    if (exists(f('generic.md'))) files.push(f('generic.md'));
+    if (exists(f(r.generic))) files.push(f(r.generic));
     else {
       const std = norm(path.join(rulesDir, '..', 'docs', 'testing', 'playwright-standards.md'));
       if (exists(std)) fallback = std;

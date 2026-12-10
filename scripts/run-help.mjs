@@ -30,6 +30,7 @@ Code review kit:
 
 Setup:
   /doctor               Check machine + repo readiness (Node, install, gh, env names, drift)
+  /dashboard            Open the kit dashboard in the browser (reviews, trends, tests, health)
   /setup integrations   Jira / Confluence / GitHub tokens (~/.ai-kit/) — node <ai-kit>/scripts/setup-integrations.mjs
 
 Fixes / undo:

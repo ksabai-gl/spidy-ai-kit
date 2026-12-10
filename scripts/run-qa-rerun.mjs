@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lastRunDir } from './lib/last-run.mjs';
 import { looksLikeProd } from './run-cd-tests.mjs';
 import { cleanError, fromPlaywrightJson, kindOf } from './run-qa-triage.mjs';
 
@@ -296,7 +297,7 @@ function main() {
   const count = (s) => rows.filter((x) => x.status === s).length;
   const summary = { reproducible: count('Reproducible failure') + count('Reproducible — different error'), flaky: count('Intermittent / flaky'), notReproduced: count('Not reproduced'), environment: count('Environment-related'), inconclusive: count('Inconclusive') };
   fs.mkdirSync(path.dirname(triageFile), { recursive: true });
-  fs.writeFileSync(path.join(root, '.cursor', 'last-run', 'qa-rerun.json'), `${JSON.stringify({ at: new Date().toISOString(), group: opts.group, test: opts.test, times: opts.times, summary, rows }, null, 2)}\n`);
+  fs.writeFileSync(path.join(lastRunDir(root), 'qa-rerun.json'), `${JSON.stringify({ at: new Date().toISOString(), group: opts.group, test: opts.test, times: opts.times, summary, rows }, null, 2)}\n`);
   if (triage && opts.group) {
     const g = triage.groups.find((x) => x.id === opts.group);
     g.rerun = { at: new Date().toISOString(), times: opts.times, summary };

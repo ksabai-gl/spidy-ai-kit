@@ -15,6 +15,7 @@ import {
   dirtyKey, envNames, exists, gitRoot, isDir, kitVersion, nearestAgents, norm, readJson, resolveRulesDir,
   ruleFilesFor, sha1, walk,
 } from './lib/repo.mjs';
+import { loadProject } from './lib/project.mjs';
 
 const USAGE = 'usage: run-context.mjs [--repo <path>] [--json] [--no-cache] [--base <ref>] [--max-bytes <n>]';
 const SCRIPT_RE = /^(lint|check|test|typecheck|tsc|format|prettier|eslint|verify|env)\b/i;
@@ -74,8 +75,9 @@ export function buildContext(repoArg = process.cwd(), { noCache = false, base: b
       kindInfo = up;
     }
   }
+  const project = loadProject(env);
   const rulesDir = resolveRulesDir(env);
-  const stamp = rulesDir ? `${rulesDir.dir}:${fs.statSync(path.join(rulesDir.dir, 'klearcom-core.md')).mtimeMs}` : 'norules';
+  const stamp = rulesDir ? `${project.name}:${rulesDir.dir}:${fs.statSync(path.join(rulesDir.dir, project.rules.core)).mtimeMs}` : 'norules';
   const dirty = top ? dirtyKey(root) : null;
   const key = sha1([dirty || sha1(`${root}:${fs.statSync(root).mtimeMs}`), stamp, baseArg || '', kitVersion() || ''].join('|'));
   const cacheFile = path.join(aiKitHome(env), 'cache', `context-${sha1(norm(root)).slice(0, 12)}.json`);
@@ -87,7 +89,7 @@ export function buildContext(repoArg = process.cwd(), { noCache = false, base: b
   const pkg = readJson(path.join(root, 'package.json'));
   const base = baseArg || (top ? defaultBase(root) : null);
   const ch = top ? changedFiles(root, base) : { staged: [], unstaged: [], untracked: [], committed: [], all: [] };
-  const rf = ruleFilesFor(kindInfo.kind, rulesDir?.dir);
+  const rf = ruleFilesFor(kindInfo.kind, rulesDir?.dir, project);
   const hostInfo = baseUrlHost(root);
   const example = envNames(path.join(root, '.env.example'));
   const local = envNames(path.join(root, '.env'));

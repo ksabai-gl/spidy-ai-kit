@@ -15,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lastRunDir } from './lib/last-run.mjs';
 
 const CANDIDATES = [
   'test-results/results.json', 'playwright-report/results.json', 'results.json', 'report.json',
@@ -446,7 +447,7 @@ export function appendHistory(entry, root = process.cwd(), keep = 30) {
 function writeOut(result, file, text) {
   const root = process.cwd();
   try { appendHistory(historyEntry(result, file, fs.statSync(path.resolve(root, file)))); } catch { /* history is optional */ }
-  fs.mkdirSync(path.join(root, '.cursor', 'last-run'), { recursive: true });
+  lastRunDir(root);
   const { passedKeys, ...saved } = result;
   fs.writeFileSync(path.join(root, '.cursor', 'last-run', 'qa-triage.json'), `${JSON.stringify({ report: file, at: new Date().toISOString(), ...saved }, null, 2)}\n`);
   fs.mkdirSync(path.join(root, 'docs', 'reports'), { recursive: true });

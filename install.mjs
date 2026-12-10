@@ -14,10 +14,18 @@
  *   node install.mjs --with-ci <repo>      copy the GitHub Action that reviews every PR into <repo>/.github/workflows (opt-in)
  *   node install.mjs --no-git-ignore       do not add .cursor/last-run and .cursor/token-usage to your global git ignore
  *   node install.mjs --reports-dir <dir>   central folder for review reports (code-review kit)
- *   node install.mjs --uninstall           remove only the files this installer wrote (tracked in the manifest)
+ *   node install.mjs --uninstall           remove only the files this installer wrote (tracked in the manifest) and the guardrail hook
+ *   node install.mjs --no-guardrails       install without the guardrail hook (and remove it if it is there)
+ *   node install.mjs --guardrails-cursor   also add the guardrail hook to ~/.cursor/hooks.json (opt-in: Cursor's hook format is not verified)
+ *   node install.mjs --no-token-meter      install without the token meter (and remove it if it is there)
+ *
+ * Guardrails (on by default): hooks/guardrails.mjs runs before every Bash / PowerShell / Read / Edit / Write / Grep /
+ * WebFetch call in Claude Code and blocks or asks on protected-branch pushes, skipped hooks, secrets, production hosts
+ * and repo changes by the read-only review agent. Only its own entry in ~/.claude/settings.json is added or removed;
+ * the first change keeps a copy as settings.json.ai-kit-backup. Rules and levels: docs/guardrails.md.
  *
  * Where things go (each folder can be moved with an env var, which the tests use):
- *   ~/.ai-kit/            scripts, hooks, docs, rules, templates, commands, agents, code-review     (AI_KIT_HOME)
+ *   ~/.ai-kit/            scripts, hooks, docs, rules, templates, commands, agents, code-review, dashboard (AI_KIT_HOME)
  *   ~/.claude/commands    one file per command, <ai-kit> rendered to the absolute path              (CLAUDE_HOME)
  *   ~/.claude/agents      one file per agent
  *   ~/.cursor/commands    same commands for Cursor                                                  (CURSOR_HOME)
@@ -36,7 +44,7 @@ import { fileURLToPath } from 'node:url';
 import { validate } from './scripts/validate-kit.mjs';
 
 const KIT = path.dirname(fileURLToPath(import.meta.url));
-const COPY_DIRS = ['scripts', 'hooks', 'docs', 'rules', 'templates', 'commands', 'agents', 'code-review'];
+const COPY_DIRS = ['scripts', 'hooks', 'docs', 'rules', 'templates', 'commands', 'agents', 'code-review', 'dashboard'];
 const SKIP_NAMES = new Set(['.git', 'node_modules', '.DS_Store', 'Thumbs.db']);
 const SKIP_EXT = /\.(swp|swo|log)$/i;
 const RENDER_EXT = /\.(md|json|mjs)$/i;
@@ -179,8 +187,8 @@ function hooksSnippet(homes) {
   return {
     claude: {
       hooks: {
-        UserPromptSubmit: [{ type: 'command', command: q('token-usage-host-prompt.mjs'), timeout: 900 }],
-        Stop: [{ type: 'command', command: q('token-usage-host-stop.mjs'), timeout: 30 }],
+        UserPromptSubmit: [{ hooks: [{ type: 'command', command: q('token-usage-host-prompt.mjs'), timeout: 900 }] }],
+        Stop: [{ hooks: [{ type: 'command', command: q('token-usage-host-stop.mjs'), timeout: 30 }] }],
       },
     },
     cursor: {
@@ -191,6 +199,163 @@ function hooksSnippet(homes) {
       },
     },
   };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Guardrails: a PreToolUse hook in ~/.claude/settings.json (and, opt-in, ~/.cursor/hooks.json). Only entries whose
+// command runs hooks/guardrails.mjs are ever added or removed; every other setting is left exactly as it was.
+// ---------------------------------------------------------------------------------------------------------------
+
+const GUARD_MARK = 'hooks/guardrails.mjs';
+export const GUARD_MATCHER = 'Bash|PowerShell|Read|Edit|Write|MultiEdit|NotebookEdit|Grep|WebFetch';
+const CURSOR_EVENTS = ['beforeShellExecution', 'beforeReadFile'];
+
+export function guardrailCommand(homes, host = 'claude') {
+  return `node "${fwd(path.join(homes.aiHome, 'hooks', 'guardrails.mjs'))}"${host === 'cursor' ? ' --host cursor' : ''}`;
+}
+
+function readSettings(file) {
+  if (!fs.existsSync(file)) return { exists: false, data: {} };
+  try {
+    const text = fs.readFileSync(file, 'utf8');
+    return { exists: true, data: text.trim() ? JSON.parse(text) : {} };
+  } catch {
+    return { exists: true, data: null };
+  }
+}
+
+const isOurs = (entry) => JSON.stringify(entry || {}).includes(GUARD_MARK);
+
+function writeSettings(file, data, existed) {
+  if (existed && !fs.existsSync(`${file}.ai-kit-backup`)) fs.copyFileSync(file, `${file}.ai-kit-backup`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
+}
+
+/** Add (or refresh) the guardrail hook. Returns the settings files it changed. */
+export function applyGuardrails(homes, opts, say = console.log) {
+  const changed = [];
+  const dry = Boolean(opts['dry-run']);
+  if (['claude', 'both'].includes(opts.tool)) {
+    const file = path.join(homes.claudeHome, 'settings.json');
+    const { exists, data } = readSettings(file);
+    if (!data) say(`  ! guardrails not added: ${file} is not valid JSON (fix it, then re-run)`);
+    else {
+      data.hooks = data.hooks && typeof data.hooks === 'object' ? data.hooks : {};
+      const list = (Array.isArray(data.hooks.PreToolUse) ? data.hooks.PreToolUse : []).filter((e) => !isOurs(e));
+      list.push({ matcher: GUARD_MATCHER, hooks: [{ type: 'command', command: guardrailCommand(homes), timeout: 15 }] });
+      data.hooks.PreToolUse = list;
+      if (!dry) writeSettings(file, data, exists);
+      changed.push(file);
+      say(`  ✓ guardrails ${dry ? 'would be ' : ''}on for Claude Code (${file})`);
+    }
+  }
+  if (opts['guardrails-cursor'] && ['cursor', 'both'].includes(opts.tool)) {
+    const file = path.join(homes.cursorHome, 'hooks.json');
+    const { exists, data } = readSettings(file);
+    if (!data) say(`  ! Cursor guardrails not added: ${file} is not valid JSON`);
+    else {
+      data.version = data.version || 1;
+      data.hooks = data.hooks && typeof data.hooks === 'object' ? data.hooks : {};
+      for (const ev of CURSOR_EVENTS) {
+        const list = (Array.isArray(data.hooks[ev]) ? data.hooks[ev] : []).filter((e) => !isOurs(e));
+        list.push({ command: guardrailCommand(homes, 'cursor') });
+        data.hooks[ev] = list;
+      }
+      if (!dry) writeSettings(file, data, exists);
+      changed.push(file);
+      say(`  ✓ guardrails ${dry ? 'would be ' : ''}on for Cursor (${file}) — Cursor's hook format is not verified yet; check the first block`);
+    }
+  }
+  return changed;
+}
+
+/** Remove only the guardrail entries; drop containers this left empty. */
+export function removeGuardrails(homes, say = console.log, dry = false) {
+  const removed = [];
+  for (const [file, events] of [[path.join(homes.claudeHome, 'settings.json'), ['PreToolUse']], [path.join(homes.cursorHome, 'hooks.json'), CURSOR_EVENTS]]) {
+    const { exists, data } = readSettings(file);
+    if (!exists || !data || !data.hooks) continue;
+    let touched = false;
+    for (const ev of events) {
+      if (!Array.isArray(data.hooks[ev])) continue;
+      const keep = data.hooks[ev].filter((e) => !isOurs(e));
+      if (keep.length === data.hooks[ev].length) continue;
+      touched = true;
+      if (keep.length) data.hooks[ev] = keep;
+      else delete data.hooks[ev];
+    }
+    if (!touched) continue;
+    if (!Object.keys(data.hooks).length) delete data.hooks;
+    removed.push(file);
+    if (dry) {
+      say(`  would remove the guardrail hook from ${file}`);
+      continue;
+    }
+    const onlyVersion = Object.keys(data).every((k) => k === 'version');
+    if (file.endsWith('hooks.json') && onlyVersion) fs.rmSync(file, { force: true });
+    else fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
+    say(`  ✓ guardrail hook removed from ${file}`);
+  }
+  return removed;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Token meter: UserPromptSubmit + Stop hooks in ~/.claude/settings.json that only measure (never block). Only entries
+// whose command runs hooks/token-meter.mjs are ever added or removed.
+// ---------------------------------------------------------------------------------------------------------------
+
+const METER_MARK = 'hooks/token-meter.mjs';
+const METER_EVENTS = { UserPromptSubmit: 'prompt', Stop: 'stop' };
+const isMeter = (entry) => JSON.stringify(entry || {}).includes(METER_MARK);
+
+export function meterCommand(homes, event) {
+  return `node "${fwd(path.join(homes.aiHome, 'hooks', 'token-meter.mjs'))}" --event ${event}`;
+}
+
+/** Add (or refresh) the token meter. Returns the settings files it changed. */
+export function applyTokenMeter(homes, opts, say = console.log) {
+  if (!['claude', 'both'].includes(opts.tool)) return [];
+  const dry = Boolean(opts['dry-run']);
+  const file = path.join(homes.claudeHome, 'settings.json');
+  const { exists, data } = readSettings(file);
+  if (!data) {
+    say(`  ! token meter not added: ${file} is not valid JSON (fix it, then re-run)`);
+    return [];
+  }
+  data.hooks = data.hooks && typeof data.hooks === 'object' ? data.hooks : {};
+  for (const [ev, arg] of Object.entries(METER_EVENTS)) {
+    const list = (Array.isArray(data.hooks[ev]) ? data.hooks[ev] : []).filter((e) => !isMeter(e));
+    list.push({ hooks: [{ type: 'command', command: meterCommand(homes, arg), timeout: 30 }] });
+    data.hooks[ev] = list;
+  }
+  if (!dry) writeSettings(file, data, exists);
+  say(`  ✓ token meter ${dry ? 'would be ' : ''}on for Claude Code — see usage: node "${fwd(path.join(homes.aiHome, 'hooks', 'token-meter.mjs'))}" --report`);
+  return [file];
+}
+
+/** Remove only the token-meter entries; drop containers this left empty. */
+export function removeTokenMeter(homes, say = console.log, dry = false) {
+  const file = path.join(homes.claudeHome, 'settings.json');
+  const { exists, data } = readSettings(file);
+  if (!exists || !data || !data.hooks) return [];
+  let touched = false;
+  for (const ev of Object.keys(METER_EVENTS)) {
+    if (!Array.isArray(data.hooks[ev])) continue;
+    const keep = data.hooks[ev].filter((e) => !isMeter(e));
+    if (keep.length === data.hooks[ev].length) continue;
+    touched = true;
+    if (keep.length) data.hooks[ev] = keep;
+    else delete data.hooks[ev];
+  }
+  if (!touched) return [];
+  if (!Object.keys(data.hooks).length) delete data.hooks;
+  if (dry) say(`  would remove the token meter from ${file}`);
+  else {
+    fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
+    say(`  ✓ token meter removed from ${file}`);
+  }
+  return [file];
 }
 
 function globalIgnoreFile(userHome) {
@@ -239,6 +404,8 @@ function removeEmptyDirs(files, stopAt) {
 }
 
 export function uninstall(homes, opts, say = console.log) {
+  removeGuardrails(homes, say, Boolean(opts['dry-run']));
+  removeTokenMeter(homes, say, Boolean(opts['dry-run']));
   const manifest = readManifest(homes.aiHome);
   if (!manifest) {
     say(`No manifest at ${path.join(homes.aiHome, MANIFEST_NAME)} — nothing to uninstall.`);
@@ -263,7 +430,7 @@ export function uninstall(homes, opts, say = console.log) {
   return { removed };
 }
 
-function writeManifest(homes, written) {
+function writeManifest(homes, written, extra = {}) {
   const manifest = {
     schema: 1,
     version: kitVersion(),
@@ -272,6 +439,7 @@ function writeManifest(homes, written) {
     source: fwd(KIT),
     aiHome: fwd(homes.aiHome),
     files: [...new Set(written)].sort(),
+    ...extra,
   };
   fs.mkdirSync(homes.aiHome, { recursive: true });
   fs.writeFileSync(path.join(homes.aiHome, MANIFEST_NAME), `${JSON.stringify(manifest, null, 2)}\n`);
@@ -349,7 +517,17 @@ export function install(opts, homes, say = console.log) {
     for (const f of reviewFiles) if (fs.existsSync(f)) written.push(path.resolve(f));
   }
 
-  if (!dry) writeManifest(homes, written);
+  // Guardrails: on by default; --no-guardrails takes them out again.
+  let guardrails = [];
+  if (opts['no-guardrails']) removeGuardrails(homes, say, dry);
+  else guardrails = applyGuardrails(homes, opts, say).map(fwd);
+
+  // Token meter: on by default (measures only); --no-token-meter takes it out again.
+  let tokenMeter = [];
+  if (opts['no-token-meter']) removeTokenMeter(homes, say, dry);
+  else tokenMeter = applyTokenMeter(homes, opts, say).map(fwd);
+
+  if (!dry) writeManifest(homes, written, { guardrails, tokenMeter });
   return { ok: true, written, skipped };
 }
 

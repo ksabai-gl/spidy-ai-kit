@@ -15,6 +15,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lastRunDir } from './lib/last-run.mjs';
 import { executeTask, planChecks, taskApplies, usesTypeScript } from './detect-checks.mjs';
 import { defaultBase, gitRef, runMeta } from './run-meta.mjs';
 
@@ -251,7 +252,7 @@ function clip(text, max = 2500) {
 /** Best-effort persist so `/quality-gate address` can read this run without a chat re-paste. */
 function persistLastRun(entry) {
   try {
-    const dir = path.join(process.cwd(), '.cursor', 'last-run');
+    const dir = lastRunDir(process.cwd());
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, `${entry.check}.json`), JSON.stringify({ ...entry, ...runMeta() }, null, 2));
   } catch {

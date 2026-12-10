@@ -16,6 +16,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lastRunDir } from './lib/last-run.mjs';
 import { defaultBase, gitRef, runMeta } from './run-meta.mjs';
 
 const TEST_FILE = /(\.|_)(test|spec)\.[cm]?[jt]sx?$|(^|\/)test_[^/]+\.py$|_test\.(py|go)$|(Test|Tests|IT)\.(java|kt|cs)$|\.(cy|e2e)\.[jt]sx?$/;
@@ -136,7 +137,7 @@ export function commandFor(runner, tests, full) {
 
 function persist(entry) {
   try {
-    const dir = path.join(process.cwd(), '.cursor', 'last-run');
+    const dir = lastRunDir(process.cwd());
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'affected.json'), JSON.stringify({ ...entry, ...runMeta() }, null, 2));
   } catch {

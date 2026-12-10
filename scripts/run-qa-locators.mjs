@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lastRunDir } from './lib/last-run.mjs';
 import { PW_FRAGILE_LOCATOR, usesPlaywright } from './playwright-heuristics.mjs';
 import { buildReverseGraph, impactOf, listCode, readAliases } from './run-qa-impact.mjs';
 
@@ -81,7 +82,7 @@ function main() {
   const isPw = (f) => usesPlaywright(f, read, 2, new Set(), aliases);
   const pwFiles = scope.filter(isPw);
   const rows = locatorHealth(pwFiles, read, rev, isPw);
-  fs.mkdirSync(path.join(root, '.cursor', 'last-run'), { recursive: true });
+  lastRunDir(root);
   fs.writeFileSync(path.join(root, '.cursor', 'last-run', 'qa-locators.json'), `${JSON.stringify({ at: new Date().toISOString(), rows }, null, 2)}\n`);
   console.log(formatLocators(rows, pwFiles.length));
   return 0;
