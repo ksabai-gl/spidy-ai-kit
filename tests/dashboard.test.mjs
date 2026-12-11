@@ -868,6 +868,12 @@ test('progress: Excel and CSV import with a guessed mapping, merge keeps comment
   fs.writeFileSync(path.join(repo, '.cursor', 'last-run', 'qa-history.jsonl'), JSON.stringify({ at: '2026-12-09T10:00:00Z', passed: ['c::tests/settings/a.spec.ts::one'], failed: ['c::tests/settings/a.spec.ts::two'], flaky: [] }) + '\n');
   const t = modulesFromTests(repo);
   assert.deepEqual(t.modules.map((m) => [m.name, m.total, m.passed, m.failed]), [['settings', 2, 1, 1]]);
+  // Recorded results (Run history) win when newer than the /qa triage run; flaky counts as blocked.
+  const newer = modulesFromTests(repo, { settings: { passed: 0, failed: 1, flaky: 1, skipped: 0, at: '2026-12-10T08:00:00Z' } });
+  assert.deepEqual(newer.modules.map((m) => [m.passed, m.failed, m.blocked, m.resultsFrom]), [[0, 1, 1, 'run-history']]);
+  assert.deepEqual(newer.fromHistory, ['settings']);
+  const older = modulesFromTests(repo, { settings: { passed: 2, failed: 0, flaky: 0, skipped: 0, at: '2026-12-01T08:00:00Z' } });
+  assert.deepEqual(older.modules.map((m) => [m.passed, m.failed, m.resultsFrom]), [[1, 1, 'triage']], 'an older recorded run does not replace a newer triage run');
   const sy = syncFromTests('Acme', { name: 'r9-repo', path: repo }, env);
   assert.deepEqual([sy.added, sy.updated], [0, 1], 'the tests/settings folder updates the Settings module of the sheet');
   const st = loadProgress('Acme', env).modules.find((m) => m.name === 'Settings');

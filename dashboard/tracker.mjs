@@ -247,8 +247,12 @@ const autoStatus = (m) => (!m.total && !m.passed ? 'Not started' : m.total && m.
 const TEST_RE = /\b(?:test|it)(?:\.(?:only|skip|fixme|fail|slow))?\s*\(\s*['"`]/g;
 const SPEC_RE = /\.(spec|test)\.[cm]?[jt]sx?$/;
 
-/** Modules = the folders under tests/ (or e2e/, specs/); totals = test() calls; results = the last /qa triage run. */
-export function modulesFromTests(repoPath) {
+/**
+ * Modules = the folders under tests/ (or e2e/, specs/); totals = test() calls; results = the last /qa triage run, or,
+ * for a module with recorded runs (Run history, passed in as `recorded`), the latest recorded results when newer.
+ * Flaky results count as blocked (neither passed nor failed).
+ */
+export function modulesFromTests(repoPath, recorded = null) {
   const root = ['tests', 'e2e', 'specs', 'test'].map((d) => path.join(repoPath, d)).find((d) => fs.existsSync(d) && fs.statSync(d).isDirectory());
   if (!root) return { error: 'no tests/, e2e/ or specs/ folder in this repo', modules: [] };
   const counts = new Map();
@@ -300,14 +304,25 @@ export function modulesFromTests(repoPath) {
       res.set(m, r);
     }
   }
+  const triageAt = run?.at ? Date.parse(run.at) || 0 : 0;
+  const fromHistory = [];
   const modules = [...counts.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([name, c]) => {
-      const r = res.get(name) || { passed: 0, failed: 0, blocked: 0 };
-      const m = { name, total: Math.max(c.tests, r.passed + r.failed + r.blocked), passed: r.passed, failed: r.failed, blocked: r.blocked, specFiles: c.files };
+      let r = res.get(name) || { passed: 0, failed: 0, blocked: 0 };
+      let resultsFrom = res.has(name) ? 'triage' : '';
+      let resultsAt = res.has(name) ? run.at : '';
+      const h = recorded?.[name];
+      if (h && (!res.has(name) || (Date.parse(h.at) || 0) >= triageAt)) {
+        r = { passed: h.passed, failed: h.failed, blocked: h.flaky };
+        resultsFrom = 'run-history';
+        resultsAt = h.at;
+        fromHistory.push(name);
+      }
+      const m = { name, total: Math.max(c.tests, r.passed + r.failed + r.blocked), passed: r.passed, failed: r.failed, blocked: r.blocked, specFiles: c.files, resultsFrom, resultsAt };
       return { ...m, status: autoStatus(m) };
     });
-  return { modules, folder: path.relative(repoPath, root), lastRun: run?.at || null };
+  return { modules, folder: path.relative(repoPath, root), lastRun: run?.at || null, fromHistory };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -545,8 +560,8 @@ export function applySheet(project, { sheetId, sheetName, headerRow, map, mode =
 }
 
 /** Fill modules from a repo's test folders and last run. */
-export function syncFromTests(project, repo, env = process.env) {
-  const r = modulesFromTests(repo.path);
+export function syncFromTests(project, repo, env = process.env, recorded = null) {
+  const r = modulesFromTests(repo.path, recorded);
   if (r.error) return r;
   const d = loadProgress(project, env);
   let added = 0;
@@ -555,19 +570,20 @@ export function syncFromTests(project, repo, env = process.env) {
     const name = m.name === '(top level)' ? `${repo.name}` : m.name;
     const old = d.modules.find((x) => x.name.toLowerCase() === name.toLowerCase() && (!x.repo || x.repo === repo.name));
     if (old) {
-      Object.assign(old, { total: m.total, passed: m.passed, failed: m.failed, blocked: m.blocked, repo: repo.name, specFiles: m.specFiles, updated: now() });
+      Object.assign(old, { total: m.total, passed: m.passed, failed: m.failed, blocked: m.blocked, repo: repo.name, specFiles: m.specFiles, resultsFrom: m.resultsFrom, resultsAt: m.resultsAt, updated: now() });
       if (!['Merged', 'Done', 'Blocked', 'In review'].includes(old.status) || (old.status === 'Done' && m.failed)) old.status = autoStatus(old);
       updated++;
     } else {
-      d.modules.push({ id: id('m'), name, repo: repo.name, total: m.total, passed: m.passed, failed: m.failed, blocked: m.blocked, specFiles: m.specFiles, status: m.status, owner: '', start: '', due: '', prs: [], notes: '', comments: [], attachments: [], created: now(), updated: now(), source: 'tests' });
+      d.modules.push({ id: id('m'), name, repo: repo.name, total: m.total, passed: m.passed, failed: m.failed, blocked: m.blocked, specFiles: m.specFiles, resultsFrom: m.resultsFrom, resultsAt: m.resultsAt, status: m.status, owner: '', start: '', due: '', prs: [], notes: '', comments: [], attachments: [], created: now(), updated: now(), source: 'tests' });
       added++;
     }
   }
   d.syncedAt = now();
-  d.syncedFrom = `${repo.name}/${r.folder}${r.lastRun ? ` · last run ${r.lastRun.slice(0, 16).replace('T', ' ')}` : ' · no test run yet'}`;
-  logIt(d, `Synced from ${repo.name}: ${added} added, ${updated} updated`);
+  const results = [r.lastRun ? `/qa triage run ${r.lastRun.slice(0, 16).replace('T', ' ')}` : '', r.fromHistory.length ? `Run history (${r.fromHistory.join(', ')})` : ''].filter(Boolean);
+  d.syncedFrom = `${repo.name}/${r.folder} · ${results.length ? `results from ${results.join(' and ')}` : 'no test run yet'}`;
+  logIt(d, `Synced from ${repo.name}: ${added} added, ${updated} updated${r.fromHistory.length ? `; recorded results for ${r.fromHistory.join(', ')}` : ''}`);
   saveProgress(project, d, env);
-  return { ok: true, added, updated, lastRun: r.lastRun };
+  return { ok: true, added, updated, lastRun: r.lastRun, fromHistory: r.fromHistory };
 }
 
 const h = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

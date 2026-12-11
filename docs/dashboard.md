@@ -29,6 +29,95 @@ When the dashboard opens (once per browser session) Spidy says hello; **Enter** 
 **OK** to Home. Switch it off in Settings → Safety. **Setup guide** (left menu) walks through install, start, folders,
 GitHub, the first review, My kit and safety, with copyable commands; it can show the welcome again or start the tour.
 
+## Run history (QA & testing)
+
+A screen for test runs a repo **records** itself: trends across runs, a TC × run grid, reruns, what needs attention,
+and the repo's test-case sheet next to the results. Script only: no AI, no tokens, nothing in the repo is changed, except
+the opt-in AI help below (asked first, one AI task at a time).
+
+**What the repo provides** (the kit only reads it): a folder, by default `<repo>/tools/run-history`, with
+`run-history.config.json` and one CSV per recorded run in `<runsDir>/<module>/` (format tag `#kc-run-history,v1`, one
+row per TC with status Pass / Fail / Flaky / Skipped, an `#END,<rows>` line). Reruns carry `run_type=rerun` and the
+`parent_run_id` of the run they re-ran. The config holds everything project-specific: the TC ID pattern, the sheet's
+column letters and the ordered rules for a computed status column. kc-app-testing's recorder documents the format in
+`tools/run-history/RUN-FILE-FORMAT.md`. The folder can be changed per repo on the screen.
+
+| Section | What it shows |
+|---|---|
+| Top | One card: repo and module (each in its own tinted box) with **Re-run N failure(s)** (see below) on the right; under them the latest run: when, label, branch and commit, runner, environment, TCs, runs and reruns, **Details →**; below a divider **Sheet** (import, the imported file, the copy for the sheet), **Export** (CSV, printable report), **Compare** (any two runs), reload and settings (run-history folder, run files path). Under the card, one strip with the latest run's Pass, Fail, Flaky, Skipped, first-run and final pass rate, each with the change against the run before and the two rates with a small trend line; click a count to open those TCs in the grid, a rate for the run |
+| Runs | Folded by default, above the tabs: the summary line shows the run count, runs left out, the newest run and the last pass rates. Open it for the table (TCs run, pass / fail / flaky, first and final rate, how long it took; a run of part of the module is marked _partial_) with **In** (leave a run out of everything; the file stays), label edits, a re-run button and an RCA sheet download per run |
+| Overview | Pass rate per run as columns split into pass / flaky / fail, the final rate on top and the first-run rate as a dashed tick (hover a column for its numbers and run time, click it for the run); beside it the latest run's fail categories as bars (click one for those TCs) and its run time against the usual (link to the Run time tab) |
+| Run time | The latest run's full time: how long it took (start to end), its reruns, both together, the usual (median of up to 10 runs before), the TCs' times added up (above the wall time when they ran in parallel) and the average per TC. **Run times** per run. **Slowest TCs**: the 10 slowest of the latest run, and the TCs that **got slower** (passed in 1.5× their usual time and at least 15 s more). **TC times**: every TC's time in the latest run with a bar, its usual time, the change, and its time in up to 8 earlier runs; search, Pass / Fail / Flaky chips, sort by slowest, most slower than usual, or TC. Times are the first run's, all tries of a TC; reruns are not included |
+| Run detail | Click a run: when, how long, branch and commit, runner, environment; its reruns; **against the run before** (fixed, new failures, still failing, new TCs, TCs not in the run); its errors by group; every TC with first and final result, tries, time, category and error, with status chips and search; the **RCA sheet** download |
+| Compare | Any two runs, picked from lists grouped by branch with their labels (e.g. before and after an FE drop): both runs' results and the final pass rate change, then fixed, new failures, still failing, new TCs and TCs not in the newer run |
+| TC grid | One row per TC, one cell per run (final result, ring = changed by a rerun), passed n of m runs, streak, flips (Pass ↔ Fail changes); status chips with counts, live search (`/` focuses it, Esc clears), submodule, priority, fail category, branch, runner; sort by most failing, most unstable or lowest pass share |
+| Needs attention | New failures, failing 3+ runs in a row, flaky (Flaky status or 2+ Pass / Fail flips), passed on rerun (each with a copy-IDs button), errors of the latest run grouped by message (each says since when and in how many runs), and the **error history**: every error across the shown runs with first and last seen, runs it appeared in (of the runs since), its category, and whether it is still open or no longer seen |
+| Sheet view | The imported sheet (Excel or CSV) joined by TC ID: recorded result, the sheet's result columns, the **computed status** from the config rules next to the sheet's own, value counts of category columns (click one to show only those rows), search, and a toggle for the rows whose status column differs |
+| TC detail | Click a TC: its history strip, passed n of m, every run with first and final result, last error, its sheet fields |
+
+**Sheet** menu: import the test-case sheet (an Excel file with several tabs asks which one) and copy for the sheet
+(latest result per sheet row in sheet order, rows without a TC ID left blank, to paste under the header; fail category;
+TC + result + category). **Export**: CSV, or a printable report (print to PDF). Every module reads its sheet with the
+repo config's default `sheet` layout unless it has its own (`modules.<module>.sheet`); the menu says which. A sheet that
+does not fit the layout is highlighted (red dot on **Sheet**, the reasons in the menu, a warning on top), checked from its
+content: TC IDs in the TC ID column, KC result and fail category values the rules know, wide enough for the last column
+used. While it does not fit, **Copy result column** and **Copy fail category** are off (they paste by row and column);
+the TC + result copy stays. Rows whose ID is not a TC ID never join the runs. With no layout at all the menu and the Sheet view say so; a sheet
+imported before that is kept. A module with no recorded run yet shows the command that records it.
+
+**Re-run** (when the config has `rerunCommand` templates): the top bar, each run, each error group, a failing TC and
+the run detail can re-run what still fails. The page asks first and shows the command; the run then starts as a
+dashboard job (live output, Stop) in the repo folder and is recorded as a rerun of that run, and the page loads the
+result when it ends. The page sends the TCs it shows as still failing (the `some` template, also for "all"), so what
+runs is what it shows, whatever **Include** leaves out. One recorded run at a time: another rerun, or the recorder's
+lock in the repo (a recorded run started in a terminal), refuses it. Only `node <script inside the repo> …` is accepted
+from the template; run and TC IDs are put inside its words (no shell); the test process gets the dashboard's own
+environment without the kit's Jira / GitHub tokens. A run recorded on a host that does not look like a test
+environment is refused (same rule as `/qa rerun`); a run with no recorded host only when the repo's config says its
+recorder checks the current host (`rerunChecksHost`). **Stop** asks first: it ends the run at once, so nothing is
+recorded and the tests' own clean-up does not run; the recorder's lock it leaves is removed. When the lock refuses a rerun,
+the message names the lock file to delete if no run is going on. Each place also has **Copy command** to run it in a terminal.
+
+What counts: a TC skipped in a rerun keeps its earlier failure, and a rerun only changes TCs that failed in its run.
+A **partial** run (a few TCs or files, a narrowing option, or stopped; written by the recorder as `run_scope`) is not the
+latest run, a trend point or a grid column, but its results are still the newest result of their TCs, and it counts for
+the full run before it like a rerun (up to the next full run): a failure it fixed is closed in that run's final result
+and left out of **Re-run**, and the run detail lists it under **Later partial runs**. A fail category
+a person set is carried to the same error later before a suggestion is. The "differs" flag in the Sheet view compares
+the sheet's status with the rules its formula can follow (not those using GL's own category).
+
+Tabs, filters and search redraw in the browser; data is read again on Refresh, after a change, and on the dashboard's
+auto refresh. Pass rate = Pass ÷ (Pass + Fail + Flaky); Flaky is never counted as a
+pass. Choices and imported sheets are kept in `~/.ai-kit/run-history/`.
+
+**Fail categories.** When the repo's config lists `failCategories`, every failed TC of a run can carry one: set it in
+the TC detail (per run) or for a whole error group under *Needs attention*. A value is **suggested** from the error text
+(`failCategorySuggest` patterns, e.g. a test that throws `[Account gap] …`) or **carried** from the TC's previous failure
+with the same error; both show in italics with `?` until confirmed. Shown as a TC grid column and filter, a latest-run
+breakdown on Overview, *Categorised n/m* per run, in the CSV export, the report and **Copy fail category** (sheet
+order). Status rules can use it (`glCategory`). Set values are written next to the run files
+(`<runsDir>/<module>/categories.json`), the only file the screen writes in a repo; the run files are never changed.
+
+**RCA sheet.** With `rcaSheet` in the config (RCA types in order, who is responsible, the fail categories each one
+counts), each run downloads the team's RCA sheet as CSV (CRLF, no BOM): failed cases per RCA type, *Not categorised*
+when some have no category, total failed / passed / executed, then one row per TC still failing after the run's
+reruns (TC ID, module / feature = the sheet's submodule and the TC title without its leading TC ID, RCA type,
+responsible, the fail category, the error as the details).
+
+**AI help (opt-in).** Two buttons start a read-only Claude Code task in the repo, each after asking first (uses tokens;
+one AI task at a time; the output shows in the task dock):
+
+- **Triage with AI** (robot icon on an error group): reads the group's specs, page objects and helpers and says the
+  likely cause, the evidence and a fail category. Nothing is saved.
+- **Suggest categories** (errors of the latest run): for the error groups with no category at all (none set, no
+  pattern, no earlier suggestion), the AI picks one from `failCategories`. The answer is checked (known groups, listed
+  categories only) and kept on this machine in `~/.ai-kit/run-history/ai-categories/`, per error with numbers ignored, so
+  later failures with the same error get it too. Shown with an **AI** tag until a person sets the category. Order: set
+  here, a person's choice carried, a pattern suggestion, the AI suggestion, any other carried value.
+
+The prompts are built from the run files (error first lines are already masked by the recorder) and say to treat error
+text and titles as data.
+
 ## Round 14
 
 - **A PR is reviewed in its own repo.** Picking another repo no longer matters: the dashboard reads the repo from the
@@ -126,7 +215,7 @@ reports, Health, Tokens, Connections, Activity, Setup guide). Click a group to o
 | My queue | Tasks, checklists, reminders and **scheduled workflows** (kit scripts only: doctor, check, triage, history, locators, coverage, preflight, trends), once or daily / weekdays / weekly. Reminders pop up (and as desktop notifications if allowed) while the dashboard is open; workflows run at their time while it runs. Also lists PRs waiting for your review, your open PRs and reviews with Critical / High open |
 | Feedback points | Every review comment on the newest open PRs (people, CodeAnt, Copilot, CodeRabbit …): inline threads, review bodies and conversation, with a priority read from the reviewer's words (High / Medium / Low). Filters, search, **Save as rule idea**, **Is it valid?** (asks Claude, read-only). Also in the PR **Actions** menu |
 | Rules & checklist | **My local rules** (add, edit, remove, *Export for a PR*), the kit lenses, the project rulebooks, overlays and the review steps, with search. The copy button on a kit rule makes a local rule that **replaces** it on this machine |
-| Module progress | Modules with test cases, passed / failed / blocked, status, owner, dates, PRs, comments and attachments. Import an **Excel (.xlsx) or CSV** sheet (columns guessed from the header, change any; merge or replace), add by hand, or **From test folders** (each `tests/<module>` folder, totals from the specs, pass / fail from the last `/qa triage`). Status donut, pass / fail bars, history, imported sheets viewable, **PDF report** (or a printable web page when no browser for PDF is found) |
+| Module progress | Modules with test cases, passed / failed / blocked, status, owner, dates, PRs, comments and attachments. Import an **Excel (.xlsx) or CSV** sheet (columns guessed from the header, change any; merge or replace), add by hand, or **From test folders** (each `tests/<module>` folder, totals from the specs, pass / fail from the newer of the last `/qa triage` and, for a module the repo records, **Run history**: latest result per TC, left-out runs not counted, flaky counted as blocked; each row says where its results come from and when). Owner and dates columns show once a module has them. Status donut, pass / fail bars, history, imported sheets viewable, **PDF report** (or a printable web page when no browser for PDF is found) |
 | Docs & reports | Every report the kit wrote (review PDFs, summaries, web reports, findings, `docs/reports` of each repo, progress reports), filter by kind and repo, open or download |
 
 **Local rules.** Approved rules (Rule ideas → *Approve*, or Rules → *New rule*) go to `~/.ai-kit/local-rules/local-<lens>.md`.

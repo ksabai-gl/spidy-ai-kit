@@ -100,6 +100,7 @@ import {
   syncFromTests,
   trackerDir,
 } from './tracker.mjs';
+import { aiCategoryPlan, aiTriagePlan, clearRunLock, compareRuns, hasRunHistory, importRunSheet, moduleResults, rcaSheet, rerunPlan, runDetail, runLock, runLockFile, runHistoryReport, runHistoryView, saveAiCategories, setCategory, setFolder, setInclude, setLabel } from './run-history.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const KIT = path.resolve(HERE, '..');
@@ -1145,7 +1146,7 @@ function runTurn(job, c, cwd, reportsDir) {
   const proc = spawn(c.cmd, c.args, {
     cwd,
     // Reviews started here write to the reports folder this dashboard shows.
-    env: { ...integrationEnv(integrationPaths()), ...extraEnv, ...guardEnv(job, reportsDir), FORCE_COLOR: '0', NO_COLOR: '1', AI_KIT_DASHBOARD: '1' },
+    env: { ...(job.plainEnv ? process.env : integrationEnv(integrationPaths())), ...extraEnv, ...guardEnv(job, reportsDir), FORCE_COLOR: '0', NO_COLOR: '1', AI_KIT_DASHBOARD: '1' },
     windowsHide: true,
     windowsVerbatimArguments: !!c.verbatim,
     detached: process.platform !== 'win32',
@@ -1426,6 +1427,14 @@ function finish(job, code, reportsDir, turnStart) {
       /* measuring never breaks a run */
     }
   }
+  // A screen that started the job reads its answer (Run history stores AI category suggestions).
+  if (typeof job.onDone === 'function') {
+    try {
+      job.onDone(job);
+    } catch (e) {
+      pushLog(job, 'error', `Could not read the answer: ${e.message}`);
+    }
+  }
   for (const l of job.listeners) l({ type: 'end', job: publicJob(job) });
 }
 
@@ -1479,6 +1488,8 @@ function stopJob(job) {
     }
   }
   pushLog(job, 'info', 'Stopped by you.');
+  // A force-ended recorder cannot remove its lock; remove it here (only while it still names this process).
+  if (job.rh?.lockFile && clearRunLock(job.rh.lockFile, pid)) pushLog(job, 'info', 'Removed the recorder lock this run left.');
   return true;
 }
 
@@ -1711,6 +1722,31 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         if (!src) return send(res, 404, { error: 'not found' });
         return send(res, 200, { file: src.file, text: fs.readFileSync(src.file, 'utf8').slice(0, 400_000) });
       }
+      if (p === 'run-history' || p === 'run-history/report' || p === 'run-history/run' || p === 'run-history/compare' || p === 'run-history/rca') {
+        const repo = listRepos(settings.root).find((r) => r.name === q('repo'));
+        if (!repo) return send(res, 400, { error: 'pick one of the listed repos' });
+        if (p === 'run-history/run') {
+          const d = runDetail(repo, String(q('module') || ''), String(q('run') || ''), env);
+          return d.error ? send(res, 400, d) : send(res, 200, d);
+        }
+        if (p === 'run-history/compare') {
+          const d = compareRuns(repo, String(q('module') || ''), String(q('a') || ''), String(q('b') || ''), env);
+          return d.error ? send(res, 400, d) : send(res, 200, d);
+        }
+        if (p === 'run-history/rca') {
+          const d = rcaSheet(repo, String(q('module') || ''), String(q('run') || ''), env);
+          return d.error ? send(res, 400, d) : send(res, 200, d);
+        }
+        const v = runHistoryView(repo, String(q('module') || ''), env);
+        if (p === 'run-history') {
+          // The newest dashboard rerun of this module, so the screen can show it running and reload when it ends.
+          const rj = [...jobs.values()].filter((j) => j.action === 'run-history-rerun' && j.repo === repo.name && j.rh?.module === v.module).pop();
+          // The newest AI category job of this module: the screen loads its suggestions when it ends.
+          const aj = [...jobs.values()].filter((j) => j.rh?.aiCategories && j.repo === repo.name && j.rh.module === v.module).pop();
+          return send(res, 200, { ...v, rerunJob: rj ? { ...publicJob(rj), module: rj.rh.module, runId: rj.rh.runId, count: rj.rh.count } : null, aiJob: aj ? publicJob(aj) : null, withHistory: listRepos(settings.root).filter((r) => hasRunHistory(r, env)).map((r) => r.name) });
+        }
+        return send(res, 200, runHistoryReport(v), TYPES['.html'], { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" });
+      }
       if (p === 'progress') {
         const project = loadProject(env).name;
         const d = loadProgress(project, env);
@@ -1872,7 +1908,7 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
 
     if (req.method === 'POST') {
       // Uploads carry the file (base64): up to 8 MB attachments, 15 MB module files and sheets. Everything else is small.
-      const big = ['uploads', 'progress/attach', 'progress/import'].includes(p);
+      const big = ['uploads', 'progress/attach', 'progress/import', 'run-history/sheet'].includes(p);
       let body = await readBody(req, big ? 22 * 1024 * 1024 : 64 * 1024).catch((e) => ({ __error: e.message }));
       if (body.__error) return send(res, 413, { error: body.__error === 'too large' ? 'the file is too large' : 'the request could not be read' });
       if (p === 'jobs') {
@@ -2076,6 +2112,61 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         const r = exportLocalRules(dest, env);
         return r.error ? send(res, 400, r) : send(res, 200, r);
       }
+      if (p.startsWith('run-history/')) {
+        const repo = listRepos(settings.root).find((r) => r.name === body.repo);
+        if (!repo) return send(res, 400, { error: 'pick one of the listed repos' });
+        if (p === 'run-history/rerun') {
+          // Runs the tests again: asked first on the page, one at a time (a new login ends the other run's sessions).
+          if (body.confirmed !== true) return send(res, 400, { error: 'please confirm first' });
+          const busy = [...jobs.values()].find((j) => j.action === 'run-history-rerun' && j.status === 'running');
+          if (busy) return send(res, 409, { error: `a rerun is already running (${busy.target}); test runs go one at a time, so wait for it or stop it`, jobId: busy.id });
+          // A recorded run started from a terminal (or anywhere) holds the recorder's lock in the repo.
+          const held = runLock(repo, env);
+          if (held) return send(res, 409, { error: `a recorded test run is already running in ${repo.name} (started ${held.startedAt || 'earlier'}, process ${held.pid}); test runs go one at a time. If no run is going on, delete ${held.file}` });
+          const plan = rerunPlan(repo, { module: body.module, runId: body.runId, tcs: body.tcs }, env);
+          if (plan.error) return send(res, 400, plan);
+          // plainEnv: the test process gets the dashboard's own environment, without the kit's Jira / GitHub tokens.
+          const job = newJob('run-history-rerun', plan.label, { repo }, { target: plan.target, plainEnv: true, rh: { module: plan.module, runId: plan.runId, count: plan.count, lockFile: runLockFile(repo, env) } });
+          pushLog(job, 'info', `Running in ${repo.name}: ${plan.shown}\nThe tests run against the environment set in the repo (the recorder checks it is a test host); no AI, no tokens. Stop ends the run at once: it is not recorded, and the tests' own clean-up does not run.`);
+          runTurn(job, { cmd: plan.cmd, args: plan.args }, plan.cwd, settings.reportsDir);
+          return send(res, 200, publicJob(job));
+        }
+        if (p === 'run-history/ai-triage' || p === 'run-history/ai-categories') {
+          // Opt-in AI help: asked first on the page, one AI task at a time, read-only in the repo.
+          if (body.confirmed !== true) return send(res, 400, { error: 'please confirm first' });
+          const running = [...jobs.values()].filter((j) => j.status === 'running');
+          if (running.some((j) => j.ai)) return send(res, 409, { error: 'an AI task is already running; wait for it, stop it, or reply in it (one at a time)' });
+          if (running.length >= 4) return send(res, 409, { error: 'four jobs are running; wait for one to finish' });
+          const ask = { module: String(body.module || ''), runId: String(body.runId || ''), key: String(body.key || '') };
+          const plan = p === 'run-history/ai-triage' ? aiTriagePlan(repo, ask, env) : aiCategoryPlan(repo, ask, env);
+          if (plan.error) return send(res, 400, plan);
+          const c = ctx();
+          const checked = checkParams('ai-ask', { repo: repo.name, task: 'run history', model: c.settings.models?.tests || '' }, c);
+          if (checked.error) return send(res, 400, { error: checked.error });
+          checked.params.task = plan.prompt;
+          const started = startJob('ai-ask', checked.params, c.settings);
+          if (started.error) return send(res, 400, started);
+          const job = jobs.get(started.job.id);
+          job.label = plan.label;
+          if (plan.request) {
+            job.rh = { aiCategories: true, module: plan.request.module };
+            job.onDone = (j) => {
+              if (j.status !== 'done') return;
+              const s = saveAiCategories(repo, plan.request, j.lastResult, env);
+              pushLog(j, 'info', s.saved ? `Saved ${s.saved} AI category suggestion(s) for ${s.of} error group(s). Run history shows them marked AI until a person sets the category.` : 'No usable category suggestion in the answer; nothing saved.');
+            };
+          }
+          return send(res, 200, publicJob(job));
+        }
+        let r;
+        if (p === 'run-history/include') r = setInclude(repo.name, String(body.runId || ''), body.include === true, env);
+        else if (p === 'run-history/label') r = setLabel(repo.name, String(body.runId || ''), body.label, env);
+        else if (p === 'run-history/folder') r = setFolder(repo.name, repo.path, body.folder, env);
+        else if (p === 'run-history/sheet') r = importRunSheet(repo.name, body, env);
+        else if (p === 'run-history/category') r = setCategory(repo, body, env);
+        else r = { error: 'unknown run-history action' };
+        return r.error ? send(res, 400, r) : send(res, 200, r);
+      }
       if (p.startsWith('progress/')) {
         const project = loadProject(env).name;
         let r;
@@ -2092,7 +2183,13 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         else if (p === 'progress/sheet') r = sheetForImport(project, String(body.id || ''), env);
         else if (p === 'progress/sync-tests') {
           const repo = listRepos(settings.root).find((x) => x.name === body.repo);
-          r = repo ? syncFromTests(project, repo, env) : { error: 'pick one of the listed repos' };
+          let recorded = null;
+          try {
+            recorded = repo ? moduleResults(repo, env) : null;
+          } catch {
+            recorded = null; // a broken run-history folder must not stop the sync
+          }
+          r = repo ? syncFromTests(project, repo, env, recorded) : { error: 'pick one of the listed repos' };
         } else if (p === 'progress/pdf') {
           const d = loadProgress(project, env);
           if (!d.modules.length) return send(res, 400, { error: 'add or import modules first' });

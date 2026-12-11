@@ -1,4 +1,5 @@
 // Spidy AI Kit dashboard — the page. Plain JavaScript, no build step. Everything shown comes from the local server.
+import { renderRunHistory } from './run-history.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Helpers
@@ -303,6 +304,7 @@ const NAV = [
     icon: 'test',
     items: [
       ['progress', 'Module progress', 'chart'],
+      ['runhistory', 'Run history', 'trend'],
       ['tests', 'Tests', 'test'],
       ['agents', 'Agents & commands', 'bot'],
     ],
@@ -1494,6 +1496,21 @@ ROUTES.tests = async (view) => {
   $('#repo-pick').onchange = (e) => (pickedRepo = e.target.value);
   $$('[data-run]', view).forEach((b) => (b.onclick = () => openTask(b.dataset.run, { repo: pickedRepo })));
 };
+
+// Run history lives in run-history.js; it gets the page helpers it needs.
+ROUTES.runhistory = (view) =>
+  renderRunHistory(view, {
+    $, $$, esc, icon, api, toast, copy, setTitle, stat, donut, modal, emptyState,
+    repos: () => S.data.repos,
+    repo: () => (repoPicker(), pickedRepo),
+    // A job the screen started (a rerun): list it in the dock and open its live output.
+    showJob: (job, open = true) => {
+      if (!(S.data.jobs || []).some((j) => j.id === job.id)) S.data.jobs = [job, ...(S.data.jobs || [])];
+      if (open) openDrawer(job.id);
+      else drawDock();
+      pollJobs();
+    },
+  });
 
 let healthTab = 'doctor';
 ROUTES.health = async (view) => {
@@ -4177,8 +4194,54 @@ let progStatus = 'all';
 const progGroupKey = (m) => (m.source === 'sheet' ? `file:${m.sourceFile || ''}` : m.source === 'tests' ? `tests:${m.repo || ''}` : 'manual');
 const progGroupLabel = (k) => (k === 'manual' ? 'Added by hand' : k === 'file:' ? 'Imported earlier (file name not recorded)' : k.startsWith('tests:') ? `Test folders · ${k.slice(6)}` : k.slice(5));
 const progClosed = new Set();
+/** Second line of a module row (HTML): repo (not for test-folder rows, the group names it), spec files, where pass / fail come from. */
+const progSub = (m) =>
+  [
+    m.repo && m.source !== 'tests' ? esc(m.repo) : '',
+    m.specFiles ? plural(m.specFiles, 'spec file') : '',
+    m.source === 'tests' ? (m.resultsFrom ? `<span title="${esc(dateStr(m.resultsAt))}">${m.resultsFrom === 'run-history' ? 'Run history' : '/qa triage'} ${esc(ago(m.resultsAt))}</span>` : 'not run yet') : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+// Module progress look (scoped to .mp-root, so no other screen changes): softer cards, pill filters, quiet table head.
+const MP_STYLE = `
+.mp-root{--mp-sh:0 1px 2px rgba(16,24,40,.04),0 8px 24px rgba(16,24,40,.06)}
+.mp-root .card{border-radius:16px;box-shadow:var(--mp-sh)}
+.mp-root .stat{padding:16px 18px}
+.mp-root .stat .label{display:flex;align-items:center;gap:7px}
+.mp-root .g6>.stat:nth-child(3) .label::before,.mp-root .g6>.stat:nth-child(4) .label::before{content:'';width:8px;height:8px;border-radius:2px;background:var(--ok)}
+.mp-root .g6>.stat:nth-child(4) .label::before{background:var(--bad)}
+.mp-root .stat .value{letter-spacing:-.02em}
+.mp-root h2{letter-spacing:-.01em}
+.mp-root .pbar{gap:2px;height:8px;border-radius:999px}
+.mp-root .pbar i:empty[style*="width:0%"]{display:none}
+.mp-root .mod-bars{gap:9px}
+.mp-root .mod-bar{font-size:13px}
+.mp-root .card-head{padding:14px 18px;flex-wrap:wrap}
+.mp-root .card-head .seg{border:0;border-radius:0;overflow:visible;display:flex;flex-wrap:wrap;gap:6px}
+.mp-root .card-head .seg button{border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:500;background:var(--panel)}
+.mp-root .card-head .seg button+button{border-left:1px solid var(--line)}
+.mp-root .card-head .seg button .faint{color:inherit;opacity:.7}
+.mp-root .card-head .seg button:hover{background:var(--panel-2)}
+.mp-root .card-head .seg button.on{background:var(--text);border-color:var(--text);color:var(--panel);font-weight:600}
+.mp-root .search input{border-radius:10px;background:var(--panel-2)}
+.mp-root table.mods th{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--faint)}
+.mp-root table.mods td{padding-top:12px;padding-bottom:12px}
+.mp-root table.mods tbody tr.click:hover td{background:var(--panel-2)}
+.mp-root .grp-row td{font-size:13px}
+.mp-root .chip.st{border:0;padding:2px 10px 2px 8px;gap:6px}
+.mp-root .chip.st::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.mp-root details.card>summary{cursor:pointer;font-weight:600;color:var(--text);font-size:14px}
+.mp-root .legend i{border-radius:3px}
+`;
 ROUTES.progress = async (view) => {
   setTitle('Module progress', 'Modules, test cases, pass / fail and status: from your sheet, by hand, or from the test folders. Local, no AI');
+  if (!document.getElementById('mp-style')) {
+    const st = document.createElement('style');
+    st.id = 'mp-style';
+    st.textContent = MP_STYLE;
+    document.head.append(st);
+  }
   const d = await api('progress');
   const s = d.summary;
   const today = new Date().toISOString().slice(0, 10);
@@ -4192,10 +4255,13 @@ ROUTES.progress = async (view) => {
   }
   const groups = [...byGroup].sort((a, b) => (order.indexOf(a[0]) + 1 || 999) - (order.indexOf(b[0]) + 1 || 999));
   const unused = d.sheets.filter((x) => !d.modules.some((m) => progGroupKey(m) === `file:${x.file}`));
-  view.innerHTML = `
+  const plan = d.modules.some((m) => m.owner || m.start || m.due);
+  const cols = plan ? 9 : 7;
+  view.innerHTML = `<div class="mp-root">
     <div class="row mb"><button class="btn primary" id="pg-add">${icon('plus')} Add module</button><button class="btn" id="pg-import">${icon('upload')} Import Excel / CSV</button><button class="btn" id="pg-tests">${icon('test')} From test folders</button>
-      <span class="spacer"></span><span class="faint small">${d.syncedAt ? `Synced ${ago(d.syncedAt)} · ${esc(d.syncedFrom || '')}` : 'Not synced yet'}${d.updatedAt ? ` · updated ${ago(d.updatedAt)}` : ''}</span>
+      <span class="spacer"></span>
       <button class="btn" id="pg-pdf" ${d.modules.length ? '' : 'disabled'}>${icon('download')} PDF report</button>${d.modules.length || d.sheets.length ? `<button class="btn ghost" id="pg-reset" title="Remove every module, sheet and the history">${icon('trash')} Start again</button>` : ''}</div>
+    <div class="faint small mb" style="margin-top:-6px">${d.syncedAt ? `Synced ${ago(d.syncedAt)} · ${esc(d.syncedFrom || '')}` : 'Not synced yet'}${d.updatedAt ? ` · updated ${ago(d.updatedAt)}` : ''}</div>
     ${d.modules.length ? `
     <div class="grid g6 mb">${stat('Modules', s.modules, `${s.done} done or merged`)}${stat('Test cases', s.total, `${Math.max(0, s.total - s.passed - s.failed - s.blocked)} not run`)}${stat('Passed', s.passed, `${pct(s.passed, s.total)}% of all`)}${stat('Failed', s.failed, s.failed ? 'to fix or triage' : 'none')}${stat('Pass rate', s.passRate === null ? '–' : `${s.passRate}%`, 'passed / (passed + failed)')}${stat('Overdue', s.overdue, 'due date passed, not done')}</div>
     <div class="grid g2 mb" style="grid-template-columns:minmax(280px,1fr) 2fr">
@@ -4203,32 +4269,36 @@ ROUTES.progress = async (view) => {
       <div class="card card-pad"><h2 style="margin:0 0 10px">Pass / fail per module</h2><div class="mod-bars">${d.modules
         .slice(0, 14)
         .map((m) => `<div class="mod-bar"><span class="ellipsis" title="${esc(m.name)}">${esc(m.name)}</span>${passBar(m)}<span class="faint small num">${m.passed}/${m.total}</span></div>`)
-        .join('')}</div><div class="legend row small" style="margin-top:8px;gap:12px"><div><i style="background:var(--ok)"></i>passed</div><div><i style="background:var(--bad)"></i>failed</div><div><i style="background:var(--warn)"></i>blocked</div><div><i style="background:var(--panel-2)"></i>not run</div></div></div>
+        .join('')}</div>${d.modules.length > 14 ? `<div class="faint small" style="margin-top:6px">+${d.modules.length - 14} more in the table below</div>` : ''}<div class="legend row small" style="margin-top:8px;gap:12px"><div><i style="background:var(--ok)"></i>passed</div><div><i style="background:var(--bad)"></i>failed</div><div><i style="background:var(--warn)"></i>blocked / flaky</div><div><i style="background:var(--panel-2)"></i>not run</div></div></div>
     </div>
     <div class="card"><div class="card-head"><div class="seg">${['all', ...d.statuses].map((x) => `<button class="${progStatus === x ? 'on' : ''}" data-ps="${esc(x)}">${x === 'all' ? 'All' : esc(x)} <span class="faint">${x === 'all' ? d.modules.length : s.byStatus[x] || 0}</span></button>`).join('')}</div><span class="spacer"></span><div class="search">${icon('search')}<input id="pg-q" placeholder="Search module, owner, repo" value="${esc(progQuery)}"></div></div>
-      <table class="mods"><thead><tr><th>Module</th><th>Status</th><th style="width:150px">Pass / fail</th><th class="num">Total</th><th class="num">Passed</th><th class="num">Failed</th><th>Owner</th><th>Start → due</th><th></th></tr></thead><tbody>${groups
+      <table class="mods"><thead><tr><th>Module</th><th>Status</th><th style="width:150px">Pass / fail</th><th class="num">Total</th><th class="num">Passed</th><th class="num">Failed</th>${plan ? '<th>Owner</th><th>Start → due</th>' : ''}<th></th></tr></thead><tbody>${groups
         .map(([k, ms]) => {
           const shut = progClosed.has(k);
           const sh = k.startsWith('file:') ? d.sheets.find((x) => `file:${x.file}` === k) : null;
-          return `<tr class="grp-row" data-grp="${esc(k)}"><td colspan="9"><div class="row" style="gap:8px"><span class="grp-caret">${shut ? '▸' : '▾'}</span>${icon(k.startsWith('file:') ? 'docs' : k.startsWith('tests:') ? 'test' : 'edit', 'style="width:15px"')}<b>${esc(progGroupLabel(k))}</b><span class="faint small">${plural(ms.length, 'module')} · ${ms.reduce((a, m) => a + m.passed, 0)}/${ms.reduce((a, m) => a + m.total, 0)} passed${sh ? ` · imported ${ago(sh.at)}` : ''}</span><span class="spacer"></span>${sh ? `<button class="btn sm" data-sheet="${esc(sh.id)}">${icon('edit')} Manage</button>` : ''}<button class="btn sm ghost" data-grp-del="${esc(k)}" title="Remove these ${ms.length} modules">${icon('trash')}</button></div></td></tr>${shut ? '' : ms.map((m) => `<tr class="click" data-mod="${esc(m.id)}"><td><b>${esc(m.name)}</b>${m.repo ? `<div class="faint small">${esc(m.repo)}${m.specFiles ? ` · ${plural(m.specFiles, 'spec file')}` : ''}</div>` : ''}</td><td>${statusChip(m.status)}</td><td>${passBar(m)}</td><td class="num">${m.total}</td><td class="num">${m.passed}</td><td class="num">${m.failed ? `<b style="color:var(--bad)">${m.failed}</b>` : 0}</td><td>${esc(m.owner || '')}</td>
-          <td class="small">${esc(m.start || '')}${m.start || m.due ? ' → ' : ''}${m.due ? `<span style="${m.due < today && !['Done', 'Merged'].includes(m.status) ? 'color:var(--bad);font-weight:600' : ''}">${esc(m.due)}</span>` : ''}</td>
+          return `<tr class="grp-row" data-grp="${esc(k)}"><td colspan="${cols}"><div class="row" style="gap:8px"><span class="grp-caret">${shut ? '▸' : '▾'}</span>${icon(k.startsWith('file:') ? 'docs' : k.startsWith('tests:') ? 'test' : 'edit', 'style="width:15px"')}<b>${esc(progGroupLabel(k))}</b><span class="faint small">${plural(ms.length, 'module')} · ${ms.reduce((a, m) => a + m.passed, 0)}/${ms.reduce((a, m) => a + m.total, 0)} passed${sh ? ` · imported ${ago(sh.at)}` : ''}</span><span class="spacer"></span>${sh ? `<button class="btn sm" data-sheet="${esc(sh.id)}">${icon('edit')} Manage</button>` : ''}<button class="btn sm ghost" data-grp-del="${esc(k)}" title="Remove these ${ms.length} modules">${icon('trash')}</button></div></td></tr>${shut ? '' : ms.map((m) => `<tr class="click" data-mod="${esc(m.id)}"><td><b>${esc(m.name)}</b>${progSub(m) ? `<div class="faint small">${progSub(m)}</div>` : ''}</td><td>${statusChip(m.status)}</td><td>${passBar(m)}</td><td class="num">${m.total}</td><td class="num">${m.passed}</td><td class="num">${m.failed ? `<b style="color:var(--bad)">${m.failed}</b>` : 0}</td>${
+            plan
+              ? `<td>${esc(m.owner || '')}</td>
+          <td class="small">${esc(m.start || '')}${m.start || m.due ? ' → ' : ''}${m.due ? `<span style="${m.due < today && !['Done', 'Merged'].includes(m.status) ? 'color:var(--bad);font-weight:600' : ''}">${esc(m.due)}</span>` : ''}</td>`
+              : ''
+          }
           <td class="num small faint">${(m.comments || []).length ? `${icon('chat', 'style="width:13px;vertical-align:-2px"')} ${m.comments.length}` : ''} ${(m.attachments || []).length ? `${icon('paperclip', 'style="width:13px;vertical-align:-2px"')} ${m.attachments.length}` : ''}</td></tr>`).join('')}`;
         })
-        .join('') || '<tr><td colspan="9" class="muted">No module matches.</td></tr>'}</tbody></table></div>
+        .join('') || `<tr><td colspan="${cols}" class="muted">No module matches.</td></tr>`}</tbody></table></div>
     ${unused.length ? `<div class="card mt"><div class="card-head"><h2>Imported, no modules yet</h2><span class="muted small">open Manage → Change the import to pick the columns</span></div>${unused.map((sh) => `<div class="list-item" style="cursor:default"><div class="grow"><b>${esc(sh.file)}</b><div class="faint small">${esc(sh.sheets.map((x) => `${x.name} (${x.rows.length} rows)`).join(' · '))} · ${ago(sh.at)}</div></div><button class="btn sm" data-sheet="${esc(sh.id)}">${icon('edit')} Manage</button></div>`).join('')}</div>` : ''}
     ${d.log.length ? `<details class="card card-pad mt"><summary class="muted small">History (${d.log.length})</summary>${d.log.slice(0, 40).map((l) => `<div class="small"><span class="faint">${esc(dateStr(l.at))}</span> ${esc(l.what)}</div>`).join('')}</details>` : ''}`
-      : `${unused.length ? `<div class="card mb"><div class="card-head"><h2>Imported, no modules yet</h2><span class="muted small">open Manage → Change the import to pick the columns</span></div>${unused.map((sh) => `<div class="list-item" style="cursor:default"><div class="grow"><b>${esc(sh.file)}</b><div class="faint small">${esc(sh.sheets.map((x) => `${x.name} (${x.rows.length} rows)`).join(' · '))} · ${ago(sh.at)}</div></div><button class="btn sm" data-sheet="${esc(sh.id)}">${icon('edit')} Manage</button></div>`).join('')}</div>` : ''}<div class="card">${emptyState('chart', 'Track your modules here', 'Import the project plan or test plan sheet (Excel / CSV): module, test cases, passed, failed, status, owner, dates. Or add modules by hand, or read them from a repo\'s tests/ folders and its last test run.', '<button class="btn primary" id="pg-import2">Import a sheet</button> <button class="btn" id="pg-tests2">From test folders</button>')}</div>`}`;
+      : `${unused.length ? `<div class="card mb"><div class="card-head"><h2>Imported, no modules yet</h2><span class="muted small">open Manage → Change the import to pick the columns</span></div>${unused.map((sh) => `<div class="list-item" style="cursor:default"><div class="grow"><b>${esc(sh.file)}</b><div class="faint small">${esc(sh.sheets.map((x) => `${x.name} (${x.rows.length} rows)`).join(' · '))} · ${ago(sh.at)}</div></div><button class="btn sm" data-sheet="${esc(sh.id)}">${icon('edit')} Manage</button></div>`).join('')}</div>` : ''}<div class="card">${emptyState('chart', 'Track your modules here', 'Import the project plan or test plan sheet (Excel / CSV): module, test cases, passed, failed, status, owner, dates. Or add modules by hand, or read them from a repo\'s tests/ folders and its last test run.', '<button class="btn primary" id="pg-import2">Import a sheet</button> <button class="btn" id="pg-tests2">From test folders</button>')}</div>`}</div>`;
   const again = () => ROUTES.progress(view);
   $('#pg-add', view).onclick = () => editModule(d, null, again);
   for (const id of ['#pg-import', '#pg-import2']) if ($(id, view)) $(id, view).onclick = () => importProgress(again);
   for (const id of ['#pg-tests', '#pg-tests2'])
     if ($(id, view))
       $(id, view).onclick = () => {
-        const m = modal('Read modules from test folders', `<div class="stack"><label class="field">Repo${repoPicker('pt-r')}</label><p class="muted small" style="margin:0">Each folder under <code>tests/</code> (or <code>e2e/</code>, <code>specs/</code>) becomes a module; the total is the number of tests in its specs, passed / failed come from the last <b>/qa triage</b> run. Modules you already have are updated, their status, comments and files kept.</p></div>`, {
+        const m = modal('Read modules from test folders', `<div class="stack"><label class="field">Repo${repoPicker('pt-r')}</label><p class="muted small" style="margin:0">Each folder under <code>tests/</code> (or <code>e2e/</code>, <code>specs/</code>) becomes a module; the total is the number of tests in its specs, passed / failed come from the newer of the last <b>/qa triage</b> run and, for modules recorded there, <b>Run history</b> (latest result per TC, left-out runs not counted; flaky counts as blocked). Modules you already have are updated, their comments and files kept; their status too, except a <i>Done</i> module with failures goes back to its computed status.</p></div>`, {
           okLabel: 'Read them',
           onOk: async () => {
             const r = await api('progress/sync-tests', { body: { repo: $('#pt-r', m.el).value } });
-            toast(`${r.added} added, ${r.updated} updated${r.lastRun ? '' : ' (no test run yet: run /qa triage for pass / fail)'}`);
+            toast(`${r.added} added, ${r.updated} updated${r.fromHistory?.length ? ` · results from Run history for ${r.fromHistory.join(', ')}` : ''}${r.lastRun || r.fromHistory?.length ? '' : ' (no test run yet: record a run or run /qa triage for pass / fail)'}`);
             again();
           },
         });
