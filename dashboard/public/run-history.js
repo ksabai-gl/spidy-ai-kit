@@ -11,7 +11,8 @@ const TABS = [
   ['runtime', 'Run time'],
   ['sheet', 'Sheet view'],
 ];
-const FILTERS = { q: '', submodule: '', priority: '', latest: '', branch: '', runner: '', cat: '', sort: 'id', sheetQ: '', sheetDiff: false, sheetBy: null, rtQ: '', rtSort: 'time', rtSt: '' };
+// inLatest: the TCs with that final result in the latest run (what a number in the strip counts), not each TC's newest.
+const FILTERS = { q: '', submodule: '', priority: '', latest: '', inLatest: '', branch: '', runner: '', cat: '', sort: 'id', sheetQ: '', sheetDiff: false, sheetBy: null, rtQ: '', rtSort: 'time', rtSt: '' };
 const ui = { repo: '', module: '', tab: 'overview', ...FILTERS };
 try {
   Object.assign(ui, JSON.parse(localStorage.getItem('aikit.runHistory') || '{}'));
@@ -26,7 +27,8 @@ const keep = () => {
   }
 };
 const resetFilters = () => Object.assign(ui, FILTERS);
-const filtersOn = () => ['q', 'submodule', 'priority', 'latest', 'branch', 'runner', 'cat'].some((k) => ui[k]);
+const filtersOn = () => ['q', 'submodule', 'priority', 'latest', 'inLatest', 'branch', 'runner', 'cat'].some((k) => ui[k]);
+const CLEAR = { q: '', latest: '', inLatest: '', cat: '', submodule: '', priority: '', branch: '', runner: '' };
 
 const STYLE = `
 .rh-root{--rh-r:16px;--rh-sh:0 1px 2px rgba(16,24,40,.04),0 8px 24px rgba(16,24,40,.06)}
@@ -793,13 +795,24 @@ function runsHtml(v) {
 
 function gridRows(v) {
   const q = ui.q.trim().toLowerCase();
+  // The TC's entry in the latest shown run (its final result there and that failure's category).
+  const last = (t) => t.timeline[t.timeline.length - 1];
+  const catOk = (t) =>
+    ui.inLatest
+      ? ui.cat === 'none'
+        ? !last(t)?.cat?.value
+        : last(t)?.cat?.value === ui.cat
+      : ui.cat === 'none'
+        ? t.latest === 'Fail' && !t.category?.value
+        : t.category?.value === ui.cat;
   let rows = v.tcs.filter(
     (t) =>
       (!q || `${t.id} ${t.title}`.toLowerCase().includes(q)) &&
       (!ui.submodule || t.submodule === ui.submodule) &&
       (!ui.priority || t.priority === ui.priority) &&
       (!ui.latest || t.latest === ui.latest || (ui.latest === 'none' && !t.latest)) &&
-      (!ui.cat || (ui.cat === 'none' ? t.latest === 'Fail' && !t.category?.value : t.category?.value === ui.cat)),
+      (!ui.inLatest || last(t)?.s === ui.inLatest) &&
+      (!ui.cat || catOk(t)),
   );
   const fails = (t) => t.timeline.filter((x) => x?.s === 'Fail').length;
   if (ui.sort === 'fails') rows = [...rows].sort((a, b) => b.streak - a.streak || fails(b) - fails(a));
@@ -812,7 +825,7 @@ function gridResults(v) {
   const cols = v.grid.map((g, i) => ({ ...g, i })).filter((g) => (!ui.branch || g.branch === ui.branch) && (!ui.runner || g.runner === ui.runner));
   const rows = gridRows(v);
   const cats = v.failCategories.length > 0;
-  return `<div class="faint small" style="margin-bottom:8px">${rows.length} of ${v.tcs.length} TC(s) · ${cols.length} run(s), oldest → newest${filtersOn() ? ' · <a href="#" id="rh-clear">clear filters</a>' : ''}</div>
+  return `<div class="faint small" style="margin-bottom:8px">${rows.length} of ${v.tcs.length} TC(s) · ${cols.length} run(s), oldest → newest${ui.inLatest ? ` · <span class="rh-tag" title="Final result in the latest run (after its reruns), as the number above counts it; a TC's newest result can differ">${esc(ui.inLatest)} in the latest run${ui.cat ? `, ${esc(ui.cat === 'none' ? 'no category' : ui.cat)}` : ''}</span>` : ''}${filtersOn() ? ' · <a href="#" id="rh-clear">clear filters</a>' : ''}</div>
     <div class="card"><div class="rh-scroll"><table class="mods rh-table"><thead><tr><th class="rh-sticky">TC</th><th>Title</th><th>Latest</th>${cats ? '<th>Fail category</th>' : ''}<th>History</th><th class="num" title="Pass in how many of the runs it ran in">Passed</th><th class="num" title="Fail in the last runs in a row">Streak</th><th class="num" title="Changes between Pass and Fail">Flips</th></tr></thead><tbody>
     ${
       rows
@@ -1135,6 +1148,8 @@ function exportCsv(v) {
 // ---------------------------------------------------------------------------------------------------------------
 
 async function reload() {
+  // Only while Run history is on screen: a delayed reload (after Stop, when a job ends) must not replace another screen.
+  if (!S.view?.isConnected || !S.view.querySelector('.rh-root')) return;
   const y = window.scrollY;
   await renderRunHistory(S.view, S.h);
   window.scrollTo(0, y);
@@ -1246,7 +1261,12 @@ function topHtml(v, full) {
       <button id="rh-import">${icon('upload')}${sh || pend ? 'Import again' : 'Import test-case sheet'}<small>.xlsx or .csv, exported from the sheet</small></button>
       ${
         sh
-          ? `<hr><button data-copy="col"${issues.length ? ' disabled' : ''}>${icon('copy')}Copy result column (${esc(L.gl || 'S')})<small>${issues.length ? 'Off: the sheet does not fit the layout, so the rows and column may be wrong' : `Latest result per sheet row, paste at ${esc(L.gl || 'S')}${sh.headerRow + 1}`}</small></button>
+          ? `<hr>${
+              // Only with a result column in the layout: without one there is no cell to name for the paste.
+              L.gl
+                ? `<button data-copy="col"${issues.length ? ' disabled' : ''}>${icon('copy')}Copy result column (${esc(L.gl)})<small>${issues.length ? 'Off: the sheet does not fit the layout, so the rows and column may be wrong' : `Latest result per sheet row, paste at ${esc(L.gl)}${sh.headerRow + 1}`}</small></button>`
+                : ''
+            }
       ${v.failCategories.length ? `<button data-copy="cat"${issues.length ? ' disabled' : ''}>${icon('copy')}Copy fail category<small>${issues.length ? 'Off until the sheet fits the layout' : 'Per sheet row, blank when not failing'}</small></button>` : ''}
       <button data-copy="pairs">${icon('copy')}Copy TC + result + category<small>Tab-separated, to check by eye</small></button>`
           : ''
@@ -1357,7 +1377,7 @@ function paintBody() {
 }
 
 function goGrid(change) {
-  Object.assign(ui, { q: '', latest: '', cat: '', submodule: '', priority: '', branch: '', runner: '' }, change, { tab: 'grid' });
+  Object.assign(ui, CLEAR, change, { tab: 'grid' });
   keep();
   paintBody();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1418,7 +1438,7 @@ function bindRoot() {
       at('.rh-menu')?.removeAttribute('open');
       const k = el.dataset.copy;
       const L = v.sheet.letters;
-      if (k === 'col') copy(v.columnCopy.map((r) => r.status).join('\n')), toast(`Paste at ${L.gl || 'S'}${v.sheet.headerRow + 1}: one line per sheet row, in the order of the imported sheet`);
+      if (k === 'col' && L.gl) copy(v.columnCopy.map((r) => r.status).join('\n')), toast(`Paste at ${L.gl}${v.sheet.headerRow + 1}: one line per sheet row, in the order of the imported sheet`);
       if (k === 'cat') copy(v.columnCopy.map((r) => (r.status === 'Fail' ? r.category : '')).join('\n')), toast(`Paste in row ${v.sheet.headerRow + 1} of the column you keep it in`);
       if (k === 'pairs') copy(v.columnCopy.map((r) => [r.id, r.status, r.status === 'Fail' ? r.category : ''].join('\t')).join('\n'));
       return;
@@ -1431,8 +1451,9 @@ function bindRoot() {
     if ((el = at('[data-tc]'))) return showTc(byId.get(el.dataset.tc));
     if ((el = at('[data-run]'))) return openRun(el.dataset.run);
     if ((el = at('[data-pt]'))) return openRun(v.trend[Number(el.dataset.pt)]?.id);
-    if ((el = at('[data-kpi]'))) return el.dataset.kpi === 'run' ? openRun(v.latestRun.id) : goGrid({ latest: el.dataset.kpi });
-    if ((el = at('[data-catgo]'))) return goGrid({ cat: el.dataset.catgo });
+    // The strip and the category bars count the latest run's final results: open exactly those TCs.
+    if ((el = at('[data-kpi]'))) return el.dataset.kpi === 'run' ? openRun(v.latestRun.id) : goGrid({ inLatest: el.dataset.kpi });
+    if ((el = at('[data-catgo]'))) return goGrid({ inLatest: 'Fail', cat: el.dataset.catgo });
     if ((el = at('[data-goto]'))) {
       e.preventDefault();
       ui.tab = el.dataset.goto;
@@ -1440,7 +1461,7 @@ function bindRoot() {
       paintBody();
       return root.querySelector('#rh-errors')?.scrollIntoView({ behavior: 'smooth' });
     }
-    if ((el = at('[data-fst]'))) return (ui.latest = el.dataset.fst), paintResults();
+    if ((el = at('[data-fst]'))) return (ui.latest = el.dataset.fst), (ui.inLatest = ''), paintResults();
     if ((el = at('[data-copyids]'))) return copy(el.dataset.copyids.split(',').join('\n'));
     if ((el = at('[data-more]'))) return el.replaceWith(...pillNodes(el.dataset.more.split(','), byId));
     if ((el = at('[data-bf]'))) return (ui.sheetBy = { name: el.dataset.bf, value: el.dataset.bv }), paintSheet();
@@ -1448,7 +1469,7 @@ function bindRoot() {
     if (at('#rh-sheetdiff')) return (ui.sheetDiff = !ui.sheetDiff), paintSheet();
     if (at('#rh-clear')) {
       e.preventDefault();
-      Object.assign(ui, { q: '', latest: '', cat: '', submodule: '', priority: '', branch: '', runner: '' });
+      Object.assign(ui, CLEAR);
       keep();
       return paintBody();
     }

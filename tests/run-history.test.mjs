@@ -104,7 +104,8 @@ test('runs, reruns, latest results and what needs attention', () => {
   const n = (s) => v.tcs.filter((x) => x.latest === s).length;
   assert.deepEqual(Object.keys(mr), ['demo']);
   assert.deepEqual([mr.demo.passed, mr.demo.failed, mr.demo.flaky, mr.demo.skipped], [n('Pass'), n('Fail'), n('Flaky'), n('Skipped')]);
-  assert.equal(mr.demo.at, v.runs[0].startedAt, 'the time of the newest result');
+  const ends = v.runs.filter((r) => r.include).map((r) => r.finishedAt || r.startedAt).sort();
+  assert.equal(mr.demo.at, ends[ends.length - 1], 'when the newest counted run ended (compared with the /qa triage time)');
   assert.equal(moduleResults({ name: 'none', path: tmp }, ENV), null, 'no run history: null');
 });
 
@@ -400,6 +401,9 @@ test('review fixes: skipped in a rerun is not fixed, partial runs are not the la
   assert.deepEqual(v.latestRun.final, { total: 4, Pass: 2, Fail: 2, Flaky: 0, Skipped: 0 }, 'TC-1 stays Fail; TC-4 (passed in P1) keeps its result');
   assert.equal(v.latestRun.finalRate, 50);
   assert.deepEqual(v.latestRun.open.sort(), ['TC-1', 'TC-3']);
+  // Skipped in the rerun is not a result: TC-1's newest result stays its failure (grid, sheet copy, Module progress).
+  assert.deepEqual([v.tcs.find((t) => t.id === 'TC-1').latest, v.tcs.find((t) => t.id === 'TC-1').latestRun], ['Fail', 'P1']);
+  assert.equal(moduleResults(repo, ENV).mod.skipped, 0);
 
   // A later run of one TC (partial) is not the latest run or a trend point; its result is still the TC's newest.
   write('P2', '2026-12-02T10:00:00Z', [['TC-3', 'Pass']], { scope: 'partial' });
@@ -454,6 +458,12 @@ test('review fixes: skipped in a rerun is not fixed, partial runs are not the la
   assert.deepEqual([c2.with.id, c2.with.scope, c2.fixed, c2.still, c2.gone], ['P1', 'full', ['TC-3'], [], []]);
   const c5 = runDetail(repo, 'mod', 'P5', ENV).compare;
   assert.deepEqual([c5.with.id, c5.fixed, c5.added], ['P4', ['TC-5'], ['TC-9']]);
+
+  // A category is saved by the run ID the file records, whatever the file is called; reruns have none of their own.
+  fs.renameSync(path.join(runs, 'P4.csv'), path.join(runs, 'p4-copied-in.csv'));
+  assert.deepEqual(setCategory(repo, { module: 'mod', runId: 'P4', tcs: ['TC-5'], value: 'Product defect' }, ENV), { ok: true, count: 1 });
+  assert.ok(setCategory(repo, { module: 'mod', runId: 'P1R1', tcs: ['TC-1'], value: 'Product defect' }, ENV).error);
+  assert.ok(setCategory(repo, { module: '..', runId: 'P4', tcs: ['TC-5'], value: 'Product defect' }, ENV).error, 'no climbing out of the runs folder');
 
   // The recorder's lock: a live process holds it; a gone one does not.
   const lock = path.join(folder, '.local', 'run.lock');
@@ -567,6 +577,14 @@ test('run time and slow TCs, compare any two runs, error history, RCA sheet, AI 
   assert.deepEqual([v.tcs.find((x) => x.id === 'TC-4').category.value, v.tcs.find((x) => x.id === 'TC-4').category.source], ['Product defect', 'ai']);
   assert.equal(v.tcs.find((x) => x.id === 'TC-2').category.value, '', 'an answer with an unknown category is not kept');
   assert.equal(aiCategoryPlan(repo, { module: 'mod', runId: 'R3' }, ENV).count, 1, 'a suggested group is not asked again');
+  // The asked form is plain lines without quotes (on Windows a .cmd shim drops quotes and line breaks from the prompt).
+  assert.match(plan.prompt, /SUGGEST <group id> :: <category> :: /);
+  assert.doesNotMatch(plan.prompt, /```|\{"/);
+  const other = plan.request.groups.find((g) => g !== unknown);
+  const lineAnswer = `Done.\n- \`SUGGEST ${other.id} :: environment issue :: the stage server timed out\`\nSUGGEST g9 :: Product defect :: unknown group`;
+  assert.deepEqual(saveAiCategories(repo, plan.request, lineAnswer, ENV), { saved: 1, of: 2 }, 'case and markdown tolerated; unknown ids dropped');
+  v = runHistoryView(repo, 'mod', ENV);
+  assert.deepEqual([v.tcs.find((x) => x.id === 'TC-2').category.value, v.tcs.find((x) => x.id === 'TC-2').category.why], ['Environment issue', 'the stage server timed out']);
   // A person's choice wins over the AI suggestion.
   setCategory(repo, { module: 'mod', runId: 'R3', tcs: ['TC-4'], value: 'Environment issue' }, ENV);
   v = runHistoryView(repo, 'mod', ENV);

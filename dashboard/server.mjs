@@ -1427,6 +1427,9 @@ function finish(job, code, reportsDir, turnStart) {
       /* measuring never breaks a run */
     }
   }
+  // A stopped recorder left its lock: remove it now that every process of the run has ended (only while the lock still
+  // names the stopped process).
+  if (job.stopped && job.rh?.lockFile && job.rh.stoppedPid && clearRunLock(job.rh.lockFile, job.rh.stoppedPid)) pushLog(job, 'info', 'Removed the recorder lock this run left.');
   // A screen that started the job reads its answer (Run history stores AI category suggestions).
   if (typeof job.onDone === 'function') {
     try {
@@ -1488,8 +1491,9 @@ function stopJob(job) {
     }
   }
   pushLog(job, 'info', 'Stopped by you.');
-  // A force-ended recorder cannot remove its lock; remove it here (only while it still names this process).
-  if (job.rh?.lockFile && clearRunLock(job.rh.lockFile, pid)) pushLog(job, 'info', 'Removed the recorder lock this run left.');
+  // A force-ended recorder cannot remove its lock. finish() removes it once the process tree has closed (not here: its
+  // test workers may still be ending, and a new run must not start before they have).
+  if (job.rh?.lockFile) job.rh.stoppedPid = pid;
   return true;
 }
 

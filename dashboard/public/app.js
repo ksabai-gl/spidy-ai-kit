@@ -4199,7 +4199,9 @@ const progSub = (m) =>
   [
     m.repo && m.source !== 'tests' ? esc(m.repo) : '',
     m.specFiles ? plural(m.specFiles, 'spec file') : '',
-    m.source === 'tests' ? (m.resultsFrom ? `<span title="${esc(dateStr(m.resultsAt))}">${m.resultsFrom === 'run-history' ? 'Run history' : '/qa triage'} ${esc(ago(m.resultsAt))}</span>` : 'not run yet') : '',
+    // No source recorded: "not run yet" only when there are no results either (rows synced before the source was kept
+    // have counts but no source until the next sync).
+    m.source === 'tests' ? (m.resultsFrom ? `<span title="${esc(dateStr(m.resultsAt))}">${m.resultsFrom === 'run-history' ? 'Run history' : '/qa triage'} ${esc(ago(m.resultsAt))}</span>` : m.passed || m.failed || m.blocked ? '' : 'not run yet') : '',
   ]
     .filter(Boolean)
     .join(' · ');

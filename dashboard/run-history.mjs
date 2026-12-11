@@ -143,7 +143,8 @@ export function setCategory(repo, { module, runId, tcs, value }, env = process.e
   if (v && !list.includes(v)) return { error: `not a fail category: ${v}` };
   if (!NAME_OK.test(String(module || '')) || !NAME_OK.test(String(runId || ''))) return { error: 'unknown run' };
   const runsDir = path.resolve(folder, config.runsDir || '.local/runs');
-  if (!fs.existsSync(path.join(runsDir, module, `${runId}.csv`))) return { error: 'unknown run' };
+  // By the run ID the file records (as the screen shows it), not the file name; categories belong to original runs.
+  if (!readRuns(path.join(runsDir, module)).runs.some((r) => r.id === runId && r.type === 'run')) return { error: 'unknown run' };
   const ids = (Array.isArray(tcs) ? tcs : [tcs]).map(String).filter((t) => NAME_OK.test(t));
   if (!ids.length) return { error: 'no TC given' };
   const d = readCategories(runsDir, module);
@@ -465,7 +466,10 @@ export function moduleResults(repo, env = process.env) {
     const c = { passed: 0, failed: 0, flaky: 0, skipped: 0 };
     const key = { Pass: 'passed', Fail: 'failed', Flaky: 'flaky', Skipped: 'skipped' };
     for (const t of v.tcs) if (key[t.latest]) c[key[t.latest]]++;
-    if (c.passed + c.failed + c.flaky + c.skipped) out[m.id] = { ...c, at: v.runs.find((r) => r.include)?.startedAt || v.latestRun.at };
+    // When the newest counted run ended (not started): compared with the /qa triage time, a run that started before a
+    // triage run and ended after it is the newer one.
+    const ends = v.runs.filter((r) => r.include).map((r) => r.finishedAt || r.startedAt).filter(Boolean).sort();
+    if (c.passed + c.failed + c.flaky + c.skipped) out[m.id] = { ...c, at: ends[ends.length - 1] || v.latestRun.finishedAt || v.latestRun.at };
   }
   return out;
 }
@@ -659,9 +663,14 @@ export function runHistoryView(repo, module, env = process.env) {
     rerunS: rerunsOf(p.id).filter(included).reduce((n, r) => n + (secondsBetween(r.startedAt, r.finishedAt) || 0), 0),
   }));
 
-  // Latest result per TC across every included run (reruns count: the newest result wins).
+  // Latest result per TC across every included run (reruns count: the newest result wins). A TC skipped in a rerun or a
+  // partial run got no result there, so it keeps its earlier one (the same rule as a run's final result).
   const latest = new Map();
-  for (const r of all.filter(included)) for (const [tc, row] of statusMap(r)) latest.set(tc, { status: row.status, run: r.id, at: r.startedAt, error: row.error, attempts: row.attempts, title: row.title, spec: row.spec, project: row.project, duration: row.duration });
+  for (const r of all.filter(included))
+    for (const [tc, row] of statusMap(r)) {
+      if (row.status === 'Skipped' && (r.type === 'rerun' || r.scope === 'partial') && latest.has(tc)) continue;
+      latest.set(tc, { status: row.status, run: r.id, at: r.startedAt, error: row.error, attempts: row.attempts, title: row.title, spec: row.spec, project: row.project, duration: row.duration });
+    }
   const lastErr = new Map();
   for (const r of all.filter(included)) for (const row of r.rows) if (row.error) lastErr.set(row.tc, { error: row.error, run: r.id, at: r.startedAt });
 
@@ -1182,14 +1191,15 @@ export function aiCategoryPlan(repo, { module, runId } = {}, env = process.env) 
   const list = groups.slice(0, 20).map((g, i) => ({ id: `g${i + 1}`, key: g.key, error: g.error, tcs: g.tcs, spec: info.first.get(g.tcs[0])?.spec || '' }));
   const prompt = [
     'Suggest a fail category for each group of failing Playwright tests below (this repo). Read-only: do not edit files and do not run any tests.',
-    `Categories (use exactly one of these, or "" when unsure): ${JSON.stringify(m.catList)}`,
+    // No quotes or line structure the answer depends on: on Windows the prompt passes a .cmd shim that drops quotes
+    // and line breaks (safePrompt in server.mjs).
+    `Categories (use one of these, written exactly as here): ${m.catList.join(' ; ')}`,
     `You may read the spec files named to decide. ${AI_DATA_NOTE}`,
     'Groups (id, TCs, spec, then the error):',
     ...list.map((g) => `${g.id} (${g.tcs.length} TC(s): ${g.tcs.slice(0, 5).join(', ')}${g.tcs.length > 5 ? ' …' : ''}${g.spec ? `; ${g.spec}` : ''}): ${g.error}`),
-    'End your answer with one JSON block in exactly this shape:',
-    '```json',
-    '{"suggestions":[{"id":"g1","category":"<one of the categories>","why":"<one short sentence>"}]}',
-    '```',
+    'End your answer with one line per group you can decide, each on its own line in exactly this form (leave out a group when unsure):',
+    'SUGGEST <group id> :: <category> :: <one short sentence why>',
+    'For example: SUGGEST g1 :: <a category from the list> :: <why>',
   ].join('\n');
   return {
     prompt,
@@ -1204,24 +1214,33 @@ export function saveAiCategories(repo, request, answer, env = process.env) {
   const m = loadModule(repo, request?.module, env);
   if (m.early || !Array.isArray(request?.groups)) return { saved: 0, of: 0 };
   const text = String(answer || '');
-  const tries = [...text.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)].map((x) => x[1]).reverse();
-  if (text.includes('{')) tries.push(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
-  let data = null;
-  for (const t of tries) {
-    try {
-      data = JSON.parse(t);
-      break;
-    } catch {
-      /* next */
+  // The asked form: one "SUGGEST g1 :: <category> :: <why>" line per group (markdown bullets or backticks tolerated).
+  let list = [...text.matchAll(/^[\s>*`-]*SUGGEST\s+(g\d+)\s*::\s*(.+?)\s*::\s*(.*?)[\s`]*$/gim)].map((x) => ({ id: x[1], category: x[2], why: x[3] }));
+  if (!list.length) {
+    // An answer in JSON instead ({"suggestions":[{"id","category","why"}]}), in a code block or bare.
+    const tries = [...text.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)].map((x) => x[1]).reverse();
+    if (text.includes('{')) tries.push(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+    for (const t of tries) {
+      try {
+        const data = JSON.parse(t);
+        if (Array.isArray(data?.suggestions)) {
+          list = data.suggestions;
+          break;
+        }
+      } catch {
+        /* next */
+      }
     }
   }
-  const keyOf = new Map(request.groups.map((g) => [String(g.id), String(g.key)]));
+  const keyOf = new Map(request.groups.map((g) => [String(g.id).toLowerCase(), String(g.key)]));
   const byKey = readAiCategories(repo.name, m.mod, env);
   let saved = 0;
-  for (const s of Array.isArray(data?.suggestions) ? data.suggestions : []) {
-    const key = keyOf.get(String(s?.id || ''));
-    const value = String(s?.category || '');
-    if (!key || !m.catList.includes(value)) continue;
+  for (const s of list) {
+    const key = keyOf.get(String(s?.id || '').toLowerCase());
+    // Written exactly as in the config, apart from case and outer quotes.
+    const asked = String(s?.category || '').trim().replace(/^["'`]+|["'`]+$/g, '').toLowerCase();
+    const value = m.catList.find((c) => c.toLowerCase() === asked) || '';
+    if (!key || !value) continue;
     byKey[key] = { value, why: String(s.why || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 300), at: new Date().toISOString() };
     saved++;
   }
