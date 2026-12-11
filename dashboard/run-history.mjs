@@ -223,6 +223,16 @@ export function parseRunFile(text) {
   return { rows, complete: end !== null && end === rows.length };
 }
 
+/**
+ * A run time as UTC ISO (the recorder's own format), so run times sort and compare as text everywhere: run order, the
+ * latest result per TC, rerun and partial-run windows. A file with offsets or another precision would otherwise put
+ * an earlier run after a later one. A time that does not parse is kept as written.
+ */
+function utcTime(v) {
+  const ms = Date.parse(v || '');
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : v || '';
+}
+
 function readRuns(dir) {
   let names = [];
   try {
@@ -251,8 +261,8 @@ function readRuns(dir) {
       parent: r.parent_run_id || '',
       rerunNo: Number(r.rerun_no) || 0,
       label: r.label || '',
-      startedAt: r.run_started_at || '',
-      finishedAt: r.run_finished_at || '',
+      startedAt: utcTime(r.run_started_at),
+      finishedAt: utcTime(r.run_finished_at),
       runStatus: r.run_status || 'complete',
       // Partial = a run of part of the module (a few TCs or files) or a stopped one; files from before run_scope count
       // as partial only when stopped. Partial runs are not the latest run, a trend point or a grid column.

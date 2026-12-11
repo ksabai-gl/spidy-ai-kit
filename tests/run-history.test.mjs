@@ -405,14 +405,18 @@ test('review fixes: skipped in a rerun is not fixed, partial runs are not the la
   // Skipped in the rerun is not a result: TC-1's newest result stays its failure (grid, sheet copy, Module progress).
   assert.deepEqual([v.tcs.find((t) => t.id === 'TC-1').latest, v.tcs.find((t) => t.id === 'TC-1').latestRun], ['Fail', 'P1']);
   assert.equal(moduleResults(repo, ENV).mod.skipped, 0);
-  assert.equal(moduleResults(repo, ENV).mod.at, '2026-12-01T11:00:00Z');
+  assert.equal(moduleResults(repo, ENV).mod.at, '2026-12-01T11:00:00.000Z', 'times are read as UTC ISO, the recorder format');
   // A rerun that only skipped changed no result, so it does not move the module time.
   write('P1R2', '2026-12-01T12:00:00Z', [['TC-1', 'Skipped']], { type: 'rerun', parent: 'P1' });
-  assert.equal(moduleResults(repo, ENV).mod.at, '2026-12-01T11:00:00Z', 'skip-only rerun: time unchanged');
+  assert.equal(moduleResults(repo, ENV).mod.at, '2026-12-01T11:00:00.000Z', 'skip-only rerun: time unchanged');
   fs.rmSync(path.join(runs, 'P1R2.csv'));
-  // Times are compared as times: 12:30+02:00 is 10:30Z, before P1R1's 11:00Z, though it sorts after it as text.
-  write('P1R3', '2026-12-01T12:30:00+02:00', [['TC-2', 'Pass']], { type: 'rerun', parent: 'P1' });
-  assert.equal(moduleResults(repo, ENV).mod.at, '2026-12-01T11:00:00Z', 'offset time: compared as a time');
+  // Times are read as times: 12:30+02:00 is 10:30Z, before P1R1's 11:00Z, though it sorts after it as text. So
+  // P1R1 (TC-4 Fail) stays TC-4's newest result and the module time stays P1R1's.
+  write('P1R3', '2026-12-01T12:30:00+02:00', [['TC-4', 'Pass']], { type: 'rerun', parent: 'P1' });
+  v = runHistoryView(repo, 'mod', ENV);
+  assert.deepEqual([v.tcs.find((t) => t.id === 'TC-4').latest, v.tcs.find((t) => t.id === 'TC-4').latestRun], ['Fail', 'P1R1'], 'offset time: run order by time');
+  assert.equal(v.runs.find((r) => r.id === 'P1R3').startedAt, '2026-12-01T10:30:00.000Z');
+  assert.equal(moduleResults(repo, ENV).mod.at, '2026-12-01T11:00:00.000Z', 'offset time: module time by time');
   fs.rmSync(path.join(runs, 'P1R3.csv'));
 
   // A later run of one TC (partial) is not the latest run or a trend point; its result is still the TC's newest.
@@ -552,7 +556,7 @@ test('run time and slow TCs, compare any two runs, error history, RCA sheet, AI 
   // Error history: the timeout is open since R1, in 2 of 3 runs; each latest error group says so.
   const t = v.errorHistory.find((h) => h.error.startsWith('Timeout'));
   assert.deepEqual([t.firstRun, t.runs, t.since, t.open, t.tcs], ['R1', 2, 3, true, ['TC-2']]);
-  assert.deepEqual(v.attention.errors.find((g) => g.tcs.includes('TC-2')).seen, { firstAt: '2026-12-01T10:00:00Z', runs: 2, since: 3 });
+  assert.deepEqual(v.attention.errors.find((g) => g.tcs.includes('TC-2')).seen, { firstAt: '2026-12-01T10:00:00.000Z', runs: 2, since: 3 });
   // Session-limit pattern from the config.
   assert.deepEqual(v.tcs.find((x) => x.id === 'TC-3').category.value, 'Session limit (re-run)');
 
