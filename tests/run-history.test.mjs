@@ -104,8 +104,9 @@ test('runs, reruns, latest results and what needs attention', () => {
   const n = (s) => v.tcs.filter((x) => x.latest === s).length;
   assert.deepEqual(Object.keys(mr), ['demo']);
   assert.deepEqual([mr.demo.passed, mr.demo.failed, mr.demo.flaky, mr.demo.skipped], [n('Pass'), n('Fail'), n('Flaky'), n('Skipped')]);
-  const ends = v.runs.filter((r) => r.include).map((r) => r.finishedAt || r.startedAt).sort();
-  assert.equal(mr.demo.at, ends[ends.length - 1], 'when the newest counted run ended (compared with the /qa triage time)');
+  const sources = new Set(v.tcs.map((t) => t.latestRun).filter(Boolean));
+  const ends = v.runs.filter((r) => r.include && sources.has(r.id)).map((r) => r.finishedAt || r.startedAt).sort((x, y) => Date.parse(x) - Date.parse(y));
+  assert.equal(mr.demo.at, ends[ends.length - 1], 'when the newest run that gave a current result ended (compared with the /qa triage time)');
   assert.equal(moduleResults({ name: 'none', path: tmp }, ENV), null, 'no run history: null');
 });
 
@@ -404,6 +405,15 @@ test('review fixes: skipped in a rerun is not fixed, partial runs are not the la
   // Skipped in the rerun is not a result: TC-1's newest result stays its failure (grid, sheet copy, Module progress).
   assert.deepEqual([v.tcs.find((t) => t.id === 'TC-1').latest, v.tcs.find((t) => t.id === 'TC-1').latestRun], ['Fail', 'P1']);
   assert.equal(moduleResults(repo, ENV).mod.skipped, 0);
+  assert.equal(moduleResults(repo, ENV).mod.at, '2026-12-01T11:00:00Z');
+  // A rerun that only skipped changed no result, so it does not move the module time.
+  write('P1R2', '2026-12-01T12:00:00Z', [['TC-1', 'Skipped']], { type: 'rerun', parent: 'P1' });
+  assert.equal(moduleResults(repo, ENV).mod.at, '2026-12-01T11:00:00Z', 'skip-only rerun: time unchanged');
+  fs.rmSync(path.join(runs, 'P1R2.csv'));
+  // Times are compared as times: 12:30+02:00 is 10:30Z, before P1R1's 11:00Z, though it sorts after it as text.
+  write('P1R3', '2026-12-01T12:30:00+02:00', [['TC-2', 'Pass']], { type: 'rerun', parent: 'P1' });
+  assert.equal(moduleResults(repo, ENV).mod.at, '2026-12-01T11:00:00Z', 'offset time: compared as a time');
+  fs.rmSync(path.join(runs, 'P1R3.csv'));
 
   // A later run of one TC (partial) is not the latest run or a trend point; its result is still the TC's newest.
   write('P2', '2026-12-02T10:00:00Z', [['TC-3', 'Pass']], { scope: 'partial' });

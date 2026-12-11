@@ -466,10 +466,18 @@ export function moduleResults(repo, env = process.env) {
     const c = { passed: 0, failed: 0, flaky: 0, skipped: 0 };
     const key = { Pass: 'passed', Fail: 'failed', Flaky: 'flaky', Skipped: 'skipped' };
     for (const t of v.tcs) if (key[t.latest]) c[key[t.latest]]++;
-    // When the newest counted run ended (not started): compared with the /qa triage time, a run that started before a
-    // triage run and ended after it is the newer one.
-    const ends = v.runs.filter((r) => r.include).map((r) => r.finishedAt || r.startedAt).filter(Boolean).sort();
-    if (c.passed + c.failed + c.flaky + c.skipped) out[m.id] = { ...c, at: ends[ends.length - 1] || v.latestRun.finishedAt || v.latestRun.at };
+    // When the newest run that gave a TC its current result ended (not started): compared with the /qa triage time, a
+    // run that started before a triage run and ended after it is the newer one. A run that changed no TC's result (a
+    // rerun that only skipped) does not move the time. Compared as times, not strings (offsets, mixed precision).
+    const sources = new Set(v.tcs.map((t) => t.latestRun).filter(Boolean));
+    let at = '';
+    let atMs = -Infinity;
+    for (const r of v.runs) {
+      const end = r.include && sources.has(r.id) ? r.finishedAt || r.startedAt : '';
+      const ms = end ? Date.parse(end) : NaN;
+      if (ms > atMs) [at, atMs] = [end, ms];
+    }
+    if (c.passed + c.failed + c.flaky + c.skipped) out[m.id] = { ...c, at: at || v.latestRun.finishedAt || v.latestRun.at };
   }
   return out;
 }

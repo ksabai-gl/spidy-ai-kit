@@ -1192,7 +1192,8 @@ export async function renderRunHistory(view, h) {
   try {
     v = await api(`run-history?repo=${encodeURIComponent(repo)}&module=${encodeURIComponent(ui.module || '')}`);
   } catch (e) {
-    view.innerHTML = `<div class="notice bad">${icon('warn')}<div>${esc(e.message)}</div></div>`;
+    // Kept inside .rh-root: the screen is still Run history, so a later automatic reload can replace the error.
+    view.innerHTML = `<div class="rh-root"><div class="notice bad">${icon('warn')}<div>${esc(e.message)}</div></div></div>`;
     return;
   }
   if (!chosen && !v.configFound && v.withHistory?.length) {
