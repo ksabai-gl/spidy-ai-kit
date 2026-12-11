@@ -418,6 +418,12 @@ test('review fixes: skipped in a rerun is not fixed, partial runs are not the la
   assert.equal(v.runs.find((r) => r.id === 'P1R3').startedAt, '2026-12-01T10:30:00.000Z');
   assert.equal(moduleResults(repo, ENV).mod.at, '2026-12-01T11:00:00.000Z', 'offset time: module time by time');
   fs.rmSync(path.join(runs, 'P1R3.csv'));
+  // A date-time with no zone is UTC (the recorder's convention), whatever this machine's zone: 10:30 is before 11:00Z.
+  write('P1R3', '2026-12-01T10:30:00', [['TC-4', 'Pass']], { type: 'rerun', parent: 'P1' });
+  v = runHistoryView(repo, 'mod', ENV);
+  assert.equal(v.runs.find((r) => r.id === 'P1R3').startedAt, '2026-12-01T10:30:00.000Z', 'no zone: read as UTC');
+  assert.deepEqual([v.tcs.find((t) => t.id === 'TC-4').latest, v.tcs.find((t) => t.id === 'TC-4').latestRun], ['Fail', 'P1R1']);
+  fs.rmSync(path.join(runs, 'P1R3.csv'));
 
   // A later run of one TC (partial) is not the latest run or a trend point; its result is still the TC's newest.
   write('P2', '2026-12-02T10:00:00Z', [['TC-3', 'Pass']], { scope: 'partial' });
@@ -580,6 +586,15 @@ test('run time and slow TCs, compare any two runs, error history, RCA sheet, AI 
   assert.match(tri.prompt, /TC-4: TC-4 title \(tc-4\.spec\.ts\)/);
   assert.match(tri.prompt, /Category: <one of: Product defect \| Environment issue/);
   assert.ok(aiTriagePlan(repo, { module: 'mod', runId: 'R3', key: 'nope' }, ENV).error);
+  // A run written with an offset: the RCA date and the prompt's clock are the run's own (01:30 on the 5th), not UTC
+  // (20:00 on the 4th); its time still orders it as UTC.
+  write('R4', '2026-12-05T01:30:00+05:30', '2026-12-05T02:00:00+05:30', [['TC-5', 'Fail', 3, 'Boom on save']]);
+  const r4 = runHistoryView(repo, 'mod', ENV);
+  assert.deepEqual([r4.latestRun.id, r4.runs.find((r) => r.id === 'R4').startedAt], ['R4', '2026-12-04T20:00:00.000Z']);
+  assert.equal(rcaSheet(repo, 'mod', 'R4', ENV).name, 'RCA Mod & Co - 2026-12-05.csv');
+  const k4 = r4.attention.errors.find((g) => g.tcs.includes('TC-5')).key;
+  assert.match(aiTriagePlan(repo, { module: 'mod', runId: 'R4', key: k4 }, ENV).prompt, /Run of 2026-12-05 01:30 /);
+  fs.rmSync(path.join(runs, 'R4.csv'));
 
   // AI categories: only groups with no category; the answer is checked against the ids and the config's list.
   const plan = aiCategoryPlan(repo, { module: 'mod', runId: 'R3' }, ENV);

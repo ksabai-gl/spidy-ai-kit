@@ -226,10 +226,15 @@ export function parseRunFile(text) {
 /**
  * A run time as UTC ISO (the recorder's own format), so run times sort and compare as text everywhere: run order, the
  * latest result per TC, rerun and partial-run windows. A file with offsets or another precision would otherwise put
- * an earlier run after a later one. A time that does not parse is kept as written.
+ * an earlier run after a later one. A date-time with no zone is UTC, as the recorder writes and as text order read it
+ * (Date.parse would take this machine's zone). Anything that is not an ISO date or date-time is kept as written.
  */
+const ISO_TIME = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:?\d{2})?)?$/i;
 function utcTime(v) {
-  const ms = Date.parse(v || '');
+  const s = String(v || '').trim();
+  const iso = ISO_TIME.exec(s);
+  if (!iso) return v || '';
+  const ms = Date.parse(iso[2] ? `${iso[1]}T${iso[2]}${iso[3] || 'Z'}` : iso[1]);
   return Number.isFinite(ms) ? new Date(ms).toISOString() : v || '';
 }
 
@@ -263,6 +268,8 @@ function readRuns(dir) {
       label: r.label || '',
       startedAt: utcTime(r.run_started_at),
       finishedAt: utcTime(r.run_finished_at),
+      // As the file writes it: the RCA sheet date and the AI triage prompt show the run's own date and clock.
+      startedWritten: r.run_started_at || '',
       runStatus: r.run_status || 'complete',
       // Partial = a run of part of the module (a few TCs or files) or a stopped one; files from before run_scope count
       // as partial only when stopped. Partial runs are not the latest run, a trend point or a grid column.
@@ -1136,7 +1143,7 @@ export function rcaSheet(repo, module, runId, env = process.env) {
     });
   const notSet = rows.filter((r) => !r[2]).length;
   const c = info.finalCounts;
-  const date = String(p.startedAt).slice(0, 10);
+  const date = String(p.startedWritten || p.startedAt).slice(0, 10);
   const later = m.laterOf(p).length;
   const what = [m.label(p), `${p.scope === 'partial' ? 'partial' : 'full'} run ${date}`, later ? `+ ${later} rerun(s)` : ''].filter(Boolean).join(', ');
   const lines = [
@@ -1175,7 +1182,7 @@ export function aiTriagePlan(repo, { module, runId, key } = {}, env = process.en
   });
   const prompt = [
     'Triage one group of failing Playwright tests in this repo. Read-only: do not edit files and do not run any tests.',
-    `Module: tests/${m.mod}. Run of ${String(p.startedAt).slice(0, 16).replace('T', ' ')} on branch ${p.branch || 'unknown'}${p.commit ? ` @ ${p.commit}` : ''}${p.env ? ` against ${p.env}` : ''}.`,
+    `Module: tests/${m.mod}. Run of ${String(p.startedWritten || p.startedAt).slice(0, 16).replace('T', ' ')} on branch ${p.branch || 'unknown'}${p.commit ? ` @ ${p.commit}` : ''}${p.env ? ` against ${p.env}` : ''}.`,
     `These ${g.tcs.length} TC(s) failed with the same error (first line; numbers may differ per TC):`,
     g.error,
     'TCs:',
