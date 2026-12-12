@@ -146,6 +146,13 @@ test('a clean-up plan: a dry run first; removing needs a recent preview of the s
   assert.match(cleanPlan(REPO, { modules: ['alpha'], dryRun: false, minAge: 6 }, ENV).error, /preview first/, 'another age');
   assert.match(cleanPlan(REPO, { modules: ['alpha'], dryRun: false, account: 2 }, ENV).error, /preview first/, 'another account');
   assert.match(cleanPlan(REPO, { modules: ['alpha', 'slow'], dryRun: false }, ENV).error, /preview first/, 'other modules');
+  // Remove without preview: no preview needed; the age asked (or the repo default) and the account still checked.
+  const direct = cleanPlan(REPO, { modules: ['alpha', 'slow'], dryRun: false, skipPreview: true, minAge: 12 }, ENV);
+  assert.deepEqual(direct.args.slice(1), ['--modules', 'alpha,slow', '--min-age', '12']);
+  assert.equal(direct.skipPreview, true);
+  assert.deepEqual(cleanPlan(REPO, { modules: ['alpha'], dryRun: false, skipPreview: true }, ENV).args.slice(1), ['--modules', 'alpha'], "no age: the repo's default");
+  assert.match(cleanPlan(REPO, { modules: ['alpha'], dryRun: false, skipPreview: true, account: 3 }, ENV).error, /account 3 is not one/);
+  assert.equal(cleanPlan(REPO, { modules: ['alpha'], skipPreview: true }, ENV).dryRun, true, 'skipPreview means nothing for a dry run');
   preview({ finishedAt: new Date(Date.now() - 31 * 60_000).toISOString() });
   assert.match(cleanPlan(REPO, { modules: ['alpha'], dryRun: false }, ENV).error, /preview first/, 'too old');
   preview({ modules: { alpha: { status: 'ok', kinds: [], rows: [], notRun: [] } } });
@@ -218,6 +225,15 @@ test('server: preview, then remove after confirming; one test run at a time', as
     assert.equal(done.last.dryRun, false);
     assert.deepEqual(done.modules.find((m) => m.id === 'alpha').lastClean.removed, 2);
     assert.equal(done.history.length, 1);
+
+    // Remove without preview: asked first, then removes at once.
+    assert.equal((await post('run-history/clean', { repo: REPO.name, modules: ['alpha'], minAge: 10, dryRun: false, skipPreview: true })).status, 400, 'asked first');
+    assert.equal((await post('run-history/clean', { repo: REPO.name, modules: ['alpha'], minAge: 10, dryRun: false, skipPreview: true, confirmed: true })).status, 200);
+    const direct = await settle();
+    assert.equal(direct.last.dryRun, false);
+    assert.equal(direct.last.minAgeHours, 10);
+    assert.equal(direct.history.length, 2);
+    assert.match(JSON.stringify((await get(`jobs/${direct.job.id}`)).body), /without a preview/);
 
     // A slow clean-up holds the test-run slot: no run, rerun or second clean-up meanwhile.
     assert.equal((await post('run-history/clean', { repo: REPO.name, modules: ['slow'] })).status, 200);

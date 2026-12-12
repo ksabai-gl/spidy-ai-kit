@@ -2349,7 +2349,7 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         if (p === 'run-history/clean') {
           // Clean up leftover test data with the repo's sweepers: a dry run first; removing needs that preview (recent,
           // same choices) and a confirm. It signs in like a test run, so it is one of the test runs: one at a time.
-          const plan = cleanPlan(repo, { modules: body.modules, minAge: body.minAge, account: body.account, dryRun: body.dryRun !== false }, env);
+          const plan = cleanPlan(repo, { modules: body.modules, minAge: body.minAge, account: body.account, dryRun: body.dryRun !== false, skipPreview: body.skipPreview === true }, env);
           if (plan.error) return send(res, 400, plan);
           if (!plan.dryRun && body.confirmed !== true) return send(res, 400, { error: 'please confirm first' });
           const busy = testRunBusy();
@@ -2358,7 +2358,7 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
           if (held) return send(res, 409, { error: `a recorded test run is already running in ${repo.name} (started ${held.startedAt || 'earlier'}, process ${held.pid}); clean up after it ends. If no run is going on, delete ${held.file}` });
           const what = plan.dryRun ? 'Preview clean-up' : 'Clean up';
           const job = newJob('run-history-clean', `${what}: ${plan.modules.join(', ')}`, { repo }, { target: `clean-up · ${plan.modules.join(', ')}`, plainEnv: true, rh: { clean: true, dryRun: plan.dryRun, modules: plan.modules, account: plan.account, minAge: plan.minAge, lockFile: runLockFile(repo, env) } });
-          pushLog(job, 'info', `Running in ${repo.name}: ${plan.shown}\n${plan.dryRun ? 'Dry run: lists what would be removed, touches nothing.' : 'Removes the records the preview listed (the same rules: runtime tag, older than the age limit).'} It signs in with account ${plan.account}, which ends that account's other sessions. The repo's script checks the base URL host first. No AI, no tokens.`);
+          pushLog(job, 'info', `Running in ${repo.name}: ${plan.shown}\n${plan.dryRun ? 'Dry run: lists what would be removed, touches nothing.' : plan.skipPreview ? 'Removes without a preview: every record of these modules with the runtime tag and older than the age limit.' : 'Removes the records the preview listed (the same rules: runtime tag, older than the age limit).'} It signs in with account ${plan.account}, which ends that account's other sessions. The repo's script checks the base URL host first. No AI, no tokens.`);
           job.onDone = () => forgetList(repo);
           runTurn(job, { cmd: plan.cmd, args: plan.args }, repo.path, settings.reportsDir);
           return send(res, 200, cleanJobView(repo.name));

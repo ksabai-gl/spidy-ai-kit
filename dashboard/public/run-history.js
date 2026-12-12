@@ -101,7 +101,8 @@ const STYLE = `
 .rh-cl-opts .field{flex:1 1 240px;max-width:420px;display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600;color:var(--text)}
 .rh-cl-opts .field span{font-weight:400;line-height:1.4}
 .rh-cl-opts input,.rh-cl-opts select{max-width:240px}
-.rh-cl-go{flex:0 0 auto;align-self:flex-end;margin-left:auto;padding-bottom:2px}
+.rh-cl-go{flex:0 0 auto;align-self:flex-end;margin-left:auto;padding-bottom:2px;display:flex;gap:10px;flex-wrap:wrap}
+.rh-cl-go>.btn{margin:0}
 .rh-cl-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .rh-cl-names summary{cursor:pointer;color:var(--brand);font-size:12.5px;white-space:nowrap}
 .rh-cl-names ul{margin:6px 0 0;padding-left:16px;font-size:12px;max-height:200px;overflow:auto}
@@ -292,8 +293,10 @@ tr.click:hover .rh-sticky{background:var(--panel-2)}
 .rh-rep-acts .rh-del:hover{color:var(--bad)}
 .rh-rep-lbl{margin-top:3px}
 .rh-rep .rh-table td:first-child{white-space:normal;min-width:220px}
-.rh-rep-num{font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--muted)}
-.rh-rep-num b{font-weight:650}
+.rh-rep .rh-table td.rh-rep-num{font-variant-numeric:tabular-nums;font-weight:650;width:64px}
+.rh-rep .rh-table td.rh-rep-num.zero{color:var(--faint);font-weight:400}
+.rh-rep-nh{white-space:nowrap;width:64px}
+.rh-rep-nh i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:1px}
 .rh-rep-src{font:11.5px var(--mono);color:var(--faint)}
 .rh-rr-rep{color:var(--brand)}
 @media (max-width:720px){.rh-ctx{width:100%}.rh-ctx label{flex:1}.rh-go{margin-left:0}}
@@ -1289,6 +1292,10 @@ function reportsHtml(v) {
       r.runFound ? '' : '<span class="rh-tag" style="color:var(--faint);background:var(--panel-2)" title="Its run file is no longer in the repo; the report stays until removed">run gone</span>',
       r.pinned ? '<span class="rh-tag" title="Kept on top of the newest reports">pinned</span>' : '',
     ].join(' ');
+  const anySkipped = list.some((r) => r.report?.stats?.skipped);
+  // One column per result, numbers right-aligned under their heading; a fail or flaky count stands out, a zero is faint.
+  const repCount = (n, k) => `<td class="num rh-rep-num${n ? '' : ' zero'}"${n && (k === 'Fail' || k === 'Flaky') ? ` style="color:${COLOR[k]}"` : ''}>${n}</td>`;
+  const repHead = (k) => `<th class="num rh-rep-nh" title="${k} TCs, as the report counts them"><i style="background:${COLOR[k]}"></i>${k}</th>`;
   const rows = list
     .map((r) => {
       const st = r.report?.stats || {};
@@ -1298,7 +1305,7 @@ function reportsHtml(v) {
         <td title="${esc(r.id)}${r.branch ? ` · ${esc(r.branch)}` : ''}"><a href="${reportUrl(r.id)}" target="_blank" rel="noopener" data-rep-open><b style="font-weight:600">${esc(when(r.startedAt))}</b></a> <span class="faint small">${esc(ago(r.startedAt))}</span> ${runTag(r)}${r.label ? `<div class="rh-rep-lbl"><span class="rh-tag">${esc(r.label)}</span></div>` : ''}</td>
         ${ui.repAll ? `<td>${esc(r.moduleTitle || r.module)}</td>` : ''}
         <td>${bar(c)}</td>
-        <td class="rh-rep-num"><b style="color:var(--ok)">${c.Pass}</b> · <b style="color:var(--bad)">${c.Fail}</b> · <b style="color:var(--warn)">${c.Flaky}</b>${c.Skipped ? ` · <span title="skipped">${c.Skipped}</span>` : ''}</td>
+        ${repCount(c.Pass, 'Pass')}${repCount(c.Fail, 'Fail')}${repCount(c.Flaky, 'Flaky')}${anySkipped ? repCount(c.Skipped, 'Skipped') : ''}
         <td class="num small">${esc(dur((r.report?.duration || 0) / 1000))}</td>
         <td class="num small"${from}>${esc(size(r.bytes))}</td>
         <td><span class="rh-rep-acts">
@@ -1323,7 +1330,7 @@ function reportsHtml(v) {
       <button class="btn ghost sm" id="rh-rep-check" ${R.busy ? 'disabled' : ''} title="Look for the reports of new recorded runs in the repo">${icon('refresh')} ${R.busy ? 'Looking…' : 'Check for new'}</button></div></div>
     <div class="rh-rep-use"><span><b>${d.reports.length}</b> report(s) · <b>${esc(size(d.totalBytes))}</b></span><span>${unpinned} of ${d.keep} kept${pinned ? ` + ${pinned} pinned` : ''}; older ones are removed as new runs come in.</span><span class="spacer"></span>
       <span class="rh-fchips"><button class="rh-fchip ${ui.repAll ? '' : 'on'}" data-rep-all="">${esc(v.module)} <b>${mine.length}</b></button><button class="rh-fchip ${ui.repAll ? 'on' : ''}" data-rep-all="1">All modules <b>${d.reports.length}</b></button></span></div>
-    ${list.length ? `<div class="rh-scroll" style="max-height:none"><table class="mods rh-table"><thead><tr><th>Run started</th>${ui.repAll ? '<th>Module</th>' : ''}<th style="width:90px">Result</th><th title="Pass · Fail · Flaky (· Skipped), as the report counts them">Pass · Fail · Flaky</th><th class="num" title="Test time in the report">Took</th><th class="num">Size</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : empty}
+    ${list.length ? `<div class="rh-scroll" style="max-height:none"><table class="mods rh-table"><thead><tr><th>Run started</th>${ui.repAll ? '<th>Module</th>' : ''}<th style="width:90px">Result</th>${repHead('Pass')}${repHead('Fail')}${repHead('Flaky')}${anySkipped ? repHead('Skipped') : ''}<th class="num" title="Test time in the report">Took</th><th class="num">Size</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : empty}
     ${skipped}</div>`;
 }
 
@@ -1428,14 +1435,14 @@ function cleanHtml(v) {
   const opts = `<div class="rh-cl-opts">
       <label class="field">Only records older than (hours)<input type="number" id="rh-cl-age" min="1" max="720" step="1" value="${esc(String(f.minAge))}" ${blocked || !d.options.minAge ? 'disabled' : ''}><span class="faint small">Default 6, minimum 1. Records of a run going on now are newer than that.</span></label>
       <label class="field">Account it signs in with<select id="rh-cl-acc" ${blocked || !d.options.account ? 'disabled' : ''}>${accounts.map((n) => `<option value="${n}" ${n === acc ? 'selected' : ''}>Account ${n}${n === 1 ? ' (default)' : ''}</option>`).join('')}</select><span class="faint small">It cleans what runs with that account left behind (its company). Signing in ends that account's other sessions, so Clean up is locked while a test run is going on.</span></label>
-      <div class="rh-cl-go"><button class="btn primary" id="rh-cl-preview" ${blocked || !picked.length ? 'disabled' : ''} title="Lists what would be removed; touches nothing">${icon('search')} Preview (dry run)</button></div></div>`;
+      <div class="rh-cl-go"><button class="btn primary" id="rh-cl-preview" ${blocked || !picked.length ? 'disabled' : ''} title="Lists what would be removed; touches nothing">${icon('search')} Preview (dry run)</button><button class="btn danger" id="rh-cl-direct" ${blocked || !picked.length ? 'disabled' : ''} title="Removes at once, without listing first: every record of the ticked modules with the runtime tag and older than the age limit">${icon('trash')} Remove without preview</button></div></div>`;
   const live = running
     ? `<div class="card rh-live" style="--c:var(--brand)"><span class="rh-pulse"></span><div class="t"><b>${job.dryRun ? 'Previewing' : 'Removing'} leftover records of ${esc(job.modules.join(', '))}</b><br><span class="muted small">Account ${job.account} · running for <span id="rh-cl-time">${esc(since(job.startedAt))}</span> · the tab shows the result when it ends</span></div><button class="btn" data-cl-out>${icon('terminal')} Output</button><button class="btn danger" data-cl-stop="${esc(job.id)}">${icon('stop')} Stop</button></div>`
     : job && job.status !== 'running' && job.status !== 'done' && Date.now() - Date.parse(job.endedAt || job.startedAt) < 3600_000
       ? `<div class="notice warn mb">${icon('warn')}<div>The last ${job.dryRun ? 'preview' : 'clean-up'} ended with problems (${esc(job.status)}). <a href="#" data-cl-out>Show its output</a>.</div></div>`
       : '';
   return `${live}<div class="card card-pad rh-cl">
-    <div class="rh-rep-head"><div><h2>Clean up leftover test data</h2><div class="muted small" style="margin-top:4px;max-width:760px">Runs the repo's own sweepers. They only touch records named with the runtime tag (<span class="mono">Automation_&lt;time&gt;</span>) and older than the age limit; a record with no readable time is never touched, and the log carries ids and names only. Always a dry run first; removing needs a second click.</div></div><div>${pill}</div></div>
+    <div class="rh-rep-head"><div><h2>Clean up leftover test data</h2><div class="muted small" style="margin-top:4px;max-width:760px">Runs the repo's own sweepers. They only touch records named with the runtime tag (<span class="mono">Automation_&lt;time&gt;</span>) and older than the age limit; a record with no readable time is never touched, and the log carries ids and names only. Preview first to see the list, then remove; or remove at once without a preview.</div></div><div>${pill}</div></div>
     <div class="rh-scroll" style="max-height:none;margin-top:12px"><table class="mods rh-table"><thead><tr><th style="width:30px"></th><th>Module</th><th>Sweeper</th><th>Kinds it cleans</th><th>Last clean-up</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="muted">No modules.</td></tr>'}</tbody></table></div>
     ${ready.length ? opts : '<div class="muted small" style="margin-top:12px">No module of this repo has a sweeper yet.</div>'}</div>
     ${cleanResultHtml(d, { picked, minAge: Number(f.minAge), account: acc, blocked })}
@@ -1491,18 +1498,21 @@ function cleanHistoryHtml(d) {
       .join('')}</tbody></table></div></details>`;
 }
 
-/** Start a preview (dry run) or, after one, the removal. */
-async function startClean(dryRun, btn) {
+/** Start a preview (dry run), the removal after one, or (direct) a removal without a preview. */
+async function startClean(dryRun, btn, direct = false) {
   const f = cleanForm();
   const ready = (S.cl?.d?.modules || []).filter((m) => m.sweeper).map((m) => m.id);
   const modules = (f.modules || ready).filter((id) => ready.includes(id));
-  if (!dryRun) {
+  if (direct) {
+    const names = modules.map((id) => S.cl.d.modules.find((m) => m.id === id)?.title || id).join(', ');
+    if (!confirm(`Remove leftover records of ${names} now, without a preview?\n\nThe sweepers delete, archive or deactivate every record of these modules that carries the runtime tag and is older than ${f.minAge} h, signed in with account ${Number(f.account) || 1}. You do not see the list first; the result shows what was removed. This cannot be undone from here.`)) return;
+  } else if (!dryRun) {
     const n = btn?.dataset.n;
     if (!confirm(`Remove ${n} record(s) from ${btn?.dataset.where}? The sweepers delete, archive or deactivate the records the preview listed (the same rules apply again). This cannot be undone from here.`)) return;
   }
   if (btn) btn.disabled = true;
   try {
-    await api('run-history/clean', { body: { repo: S.repo, modules, minAge: Number(f.minAge), account: Number(f.account) || 1, dryRun, confirmed: !dryRun } });
+    await api('run-history/clean', { body: { repo: S.repo, modules, minAge: Number(f.minAge), account: Number(f.account) || 1, dryRun, skipPreview: direct, confirmed: !dryRun } });
     toast(dryRun ? 'Preview started: nothing is removed' : 'Clean-up started');
     S.clHide = '';
   } catch (e) {
@@ -2166,6 +2176,7 @@ function bindRoot() {
     if ((el = at('[data-tab]'))) return (ui.tab = el.dataset.tab), keep(), paintBody();
     if (at('#rh-cl-preview')) return startClean(true, at('#rh-cl-preview'));
     if (at('#rh-cl-remove')) return startClean(false, at('#rh-cl-remove'));
+    if (at('#rh-cl-direct')) return startClean(false, at('#rh-cl-direct'), true);
     if ((el = at('[data-cl-hide]'))) return (S.clHide = el.dataset.clHide), paintBody();
     if (at('[data-cl-out]')) return e.preventDefault(), S.h.showJob?.(S.cl?.d?.job, true);
     if ((el = at('[data-cl-stop]'))) {

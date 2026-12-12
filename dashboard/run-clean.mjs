@@ -1,6 +1,7 @@
 /**
  * Clean up leftover test data from the dashboard (Run history → Clean up): runs the repo's own sweepers through its
- * clean-up script, always as a dry run first, then for real only when that preview is recent and asked the same.
+ * clean-up script: a dry run (preview), then for real when that preview is recent and asked the same, or for real at
+ * once when the page asks for it without a preview (asked first there).
  *
  * The repo says how; the kit only fills the template. In run-history.config.json:
  *
@@ -154,8 +155,9 @@ export const touched = (result, action) => Object.values(result?.modules || {}).
 
 /**
  * The checked command of one clean-up: { cmd, args, shown, modules, dryRun, minAge, account } or { error }. `o`:
- * { modules: [ids], dryRun, minAge, account }. A removal needs a preview (dry run) of the same modules, age and account
- * that ended in the last PREVIEW_FOR_MIN minutes and found something to remove.
+ * { modules: [ids], dryRun, minAge, account, skipPreview }. A removal needs a preview (dry run) of the same modules, age
+ * and account that ended in the last PREVIEW_FOR_MIN minutes and found something to remove, unless skipPreview (the
+ * page's Remove without preview, asked first): the sweepers' own rules (runtime tag, age limit) still apply.
  */
 export function cleanPlan(repo, o = {}, env = process.env, nodePath = process.execPath) {
   const opts = cleanOptions(repo, env, { nodePath });
@@ -167,15 +169,16 @@ export function cleanPlan(repo, o = {}, env = process.env, nodePath = process.ex
   const bad = want.find((m) => !ready.has(m));
   if (bad) return { error: `no sweeper for ${bad.slice(0, 60)}` };
   const dryRun = o.dryRun !== false;
+  const skipPreview = !dryRun && o.skipPreview === true;
   let minAge = o.minAge === undefined || o.minAge === null || o.minAge === '' ? null : Number(o.minAge);
   // A removal uses the preview's age limit, said out loud (not the repo's default, which can differ).
-  if (!dryRun && minAge === null && opts.options.minAge && opts.last?.minAgeHours) minAge = opts.last.minAgeHours;
+  if (!dryRun && !skipPreview && minAge === null && opts.options.minAge && opts.last?.minAgeHours) minAge = opts.last.minAgeHours;
   if (minAge !== null && !(Number.isInteger(minAge) && minAge >= 1 && minAge <= 720)) return { error: 'only records older than: whole hours from 1 to 720' };
   if (minAge !== null && !opts.options.minAge) return { error: 'the repo has no minAge option in cleanCommand' };
   const account = o.account === undefined || o.account === null || o.account === '' ? 1 : Number(o.account);
   if (!Number.isInteger(account) || (account !== 1 && !opts.accounts.includes(account))) return { error: `account ${String(o.account).slice(0, 10)} is not one of the complete accounts in the repo's .env` };
   if (account !== 1 && !opts.options.account) return { error: 'the repo has no account option in cleanCommand' };
-  if (!dryRun) {
+  if (!dryRun && !skipPreview) {
     const p = opts.last;
     const fresh = p?.dryRun && Date.now() - Date.parse(p.finishedAt) < PREVIEW_FOR_MIN * 60_000;
     const same = p && sameSet(Object.keys(p.modules), want) && (minAge === null || p.minAgeHours === minAge) && p.account === account;
@@ -188,7 +191,7 @@ export function cleanPlan(repo, o = {}, env = process.env, nodePath = process.ex
   if (dryRun) add('dryRun');
   if (minAge !== null) add('minAge', minAge);
   if (account !== 1) add('account', account);
-  return { cmd: nodePath, args: [base.full, ...args], shown: ['node', base.script, ...args].map(quote).join(' '), modules: want, dryRun, minAge, account };
+  return { cmd: nodePath, args: [base.full, ...args], shown: ['node', base.script, ...args].map(quote).join(' '), modules: want, dryRun, skipPreview, minAge, account };
 }
 
 /** Forget the cached list (after a clean-up, or Check again). */
