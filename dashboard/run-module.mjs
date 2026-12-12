@@ -71,7 +71,7 @@ export function envNames(repoPath, file) {
 }
 
 /** `node <script in the repo> …` → { script, words } (words after the script), or { error }. */
-function nodeCommand(repoPath, tpl, what) {
+export function nodeCommand(repoPath, tpl, what) {
   const words = splitCommand(String(tpl || ''));
   if (!words || words.length < 2 || !/^node(\.exe)?$/i.test(words[0])) return { error: `${what} must start with: node <script in the repo>` };
   const script = words[1];
@@ -81,8 +81,8 @@ function nodeCommand(repoPath, tpl, what) {
   return { script, full, words: words.slice(2) };
 }
 
-const fill = (words, values) => words.map((w) => w.replace(/\{(\w+)\}/g, (all, k) => (k in values ? values[k] : all)));
-const quote = (a) => (/^[\w\-.:/\\=,@]+$/.test(a) ? a : `"${String(a).replace(/"/g, '\\"')}"`);
+export const fill = (words, values) => words.map((w) => w.replace(/\{(\w+)\}/g, (all, k) => (k in values ? values[k] : all)));
+export const quote = (a) => (/^[\w\-.:/\\=,@]+$/.test(a) ? a : `"${String(a).replace(/"/g, '\\"')}"`);
 
 /** What the repo lets a dashboard run be: modes and their options, modules, names, steps, presets. */
 export function runOptions(repo, env = process.env) {

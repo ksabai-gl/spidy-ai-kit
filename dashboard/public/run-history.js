@@ -11,6 +11,7 @@ const TABS = [
   ['runtime', 'Run time'],
   ['sheet', 'Sheet view'],
   ['reports', 'Reports'],
+  ['clean', 'Clean up'],
 ];
 // inLatest: the TCs with that final result in the latest run (what a number in the strip counts), not each TC's newest.
 const FILTERS = { q: '', submodule: '', priority: '', latest: '', inLatest: '', branch: '', runner: '', cat: '', sort: 'id', sheetQ: '', sheetDiff: false, sheetBy: null, rtQ: '', rtSort: 'time', rtSt: '' };
@@ -94,6 +95,18 @@ const STYLE = `
 .rh-live{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 14px;margin-bottom:14px;border:1px solid color-mix(in srgb,var(--c) 40%,var(--line));background:color-mix(in srgb,var(--c) 7%,var(--panel))}
 .rh-live .t{flex:1;min-width:220px;font-size:13px}
 .rh-live.rh-prog{display:block;padding:12px 16px 14px}
+.rh-cl{margin-bottom:16px}
+.rh-cl h2{margin:0;font-size:15px}
+.rh-cl-opts{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:flex-start;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.rh-cl-opts .field{flex:1 1 240px;max-width:420px;display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600;color:var(--text)}
+.rh-cl-opts .field span{font-weight:400;line-height:1.4}
+.rh-cl-opts input,.rh-cl-opts select{max-width:240px}
+.rh-cl-go{flex:0 0 auto;align-self:flex-end;margin-left:auto;padding-bottom:2px}
+.rh-cl-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.rh-cl-names summary{cursor:pointer;color:var(--brand);font-size:12.5px;white-space:nowrap}
+.rh-cl-names ul{margin:6px 0 0;padding-left:16px;font-size:12px;max-height:200px;overflow:auto}
+.rh-cl-hist{margin-bottom:16px}
+.rh-cl-hist .rh-table th:first-child,.rh-cl-hist .rh-table td:first-child{padding-left:20px}
 .rh-prog-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .rh-prog-sum{display:flex;align-items:baseline;gap:6px 16px;flex-wrap:wrap;margin-top:12px;font-size:12.5px;color:var(--muted)}
 .rh-prog-sum .big{font-size:20px;font-weight:650;color:var(--text);font-variant-numeric:tabular-nums}
@@ -347,7 +360,7 @@ const rerunCmd = (v, run, tcs) => (tcs?.length && v.commands?.rerunSome ? fillCm
 
 // A dashboard test run of this repo (a rerun or a module run) is running or about to start its next step.
 const runBusy = () => !!S.v?.runJob && (S.v.runJob.status === 'running' || S.v.runJob.continuing);
-const rerunBusy = () => S.v?.rerunJob?.status === 'running' || runBusy();
+const rerunBusy = () => S.v?.rerunJob?.status === 'running' || S.v?.cleanJob?.status === 'running' || runBusy();
 const canRerun = (some) => !!(some ? S.v?.commands?.rerunSome : S.v?.commands?.rerunSome || S.v?.commands?.rerunAll);
 /** A Re-run button; disabled while a rerun runs. `attrs` say what it re-runs (data-rerun, data-rerun-tcs). */
 const rerunBtn = (attrs, text, cls = 'btn') =>
@@ -1314,6 +1327,191 @@ function reportsHtml(v) {
     ${skipped}</div>`;
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Clean up: the repo's own sweepers remove leftover test data (run-clean.mjs). Always a dry run first; removing needs
+// a second click, on a preview of the same choices from the last half hour.
+
+/** The form: modules ticked, age limit, account; kept per repo. */
+function cleanForm() {
+  let all = {};
+  try {
+    all = JSON.parse(localStorage.getItem('aikit.cleanUp') || '{}');
+  } catch {}
+  return { modules: null, minAge: 6, account: 1, ...(all[S.repo] || {}) };
+}
+function keepCleanForm(f) {
+  try {
+    const all = JSON.parse(localStorage.getItem('aikit.cleanUp') || '{}');
+    all[S.repo] = f;
+    localStorage.setItem('aikit.cleanUp', JSON.stringify(all));
+  } catch {}
+}
+
+/** Load the tab's data (modules, accounts, last clean-up, the clean-up running). */
+async function loadClean(force = false) {
+  const repo = S.repo;
+  const old = S.cl?.repo === repo ? S.cl : null;
+  if (old?.busy || (!force && old?.d && Date.now() - old.at < 15_000)) return;
+  S.cl = { ...(old || {}), repo, busy: true, error: '' };
+  let d;
+  try {
+    d = await api(`run-history/clean?repo=${encodeURIComponent(repo)}${force ? '&force=1' : ''}`);
+  } catch (e) {
+    if (S.repo === repo) S.cl = { repo, busy: false, at: Date.now(), error: e.message };
+    if (S.repo === repo && ui.tab === 'clean') paintBody();
+    return;
+  }
+  if (S.repo !== repo || !S.view?.querySelector('.rh-root')) return;
+  S.cl = { repo, at: Date.now(), d, busy: false };
+  if (ui.tab === 'clean') paintBody();
+  followClean();
+}
+
+/** While a clean-up runs: tick its time; when it ends, load the tab again (its result) and the screen (locks). */
+function followClean() {
+  clearTimeout(S.clPoll);
+  const j = S.cl?.d?.job;
+  if (!j || j.status !== 'running') return;
+  S.clPoll = setTimeout(async () => {
+    if (!S.view?.isConnected || !S.view.querySelector('.rh-root') || S.cl?.repo !== S.repo) return;
+    const el = S.view.querySelector('#rh-cl-time');
+    if (el) el.textContent = since(j.startedAt);
+    let now;
+    try {
+      now = await api(`run-history/clean?repo=${encodeURIComponent(S.repo)}`);
+    } catch {
+      return followClean();
+    }
+    if (now.job?.id === j.id && now.job.status === 'running') return followClean();
+    S.cl = { repo: S.repo, at: Date.now(), d: now, busy: false };
+    toast(now.job?.dryRun ? 'Preview ready: see what would be removed' : 'Clean-up ended');
+    reload();
+  }, 3000);
+}
+
+const cleanRunning = () => S.cl?.repo === S.repo && S.cl?.d?.job?.status === 'running';
+const sameMods = (a, b) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
+
+function cleanHtml(v) {
+  const C = S.cl?.repo === S.repo ? S.cl : null;
+  if (!C?.d) {
+    if (C?.error) return `<div class="notice bad">${icon('warn')}<div>${esc(C.error)}</div></div>`;
+    return `<div class="card card-pad"><div class="muted small" style="margin-bottom:10px">Looking for the repo's sweepers…</div><div class="rh-skel" style="height:200px"></div></div>`;
+  }
+  const d = C.d;
+  if (d.error) return `<div class="notice warn">${icon('warn')}<div>${esc(d.error)}</div></div>`;
+  const f = cleanForm();
+  const ready = d.modules.filter((m) => m.sweeper);
+  const picked = (f.modules || ready.map((m) => m.id)).filter((id) => ready.some((m) => m.id === id));
+  const job = d.job;
+  const running = job?.status === 'running';
+  const blocked = d.busy || running || rerunBusy();
+  const pill = running
+    ? `<span class="rh-tag" style="color:var(--brand);background:var(--brand-soft)">${job.dryRun ? 'Preview running' : 'Clean-up running'}</span>`
+    : d.busy || rerunBusy()
+      ? `<span class="rh-tag" style="color:var(--warn);background:var(--warn-soft)" title="${esc(d.busy?.target || 'a test run')}">A test run is going on: locked</span>`
+      : '<span class="rh-tag" style="color:var(--ok);background:var(--ok-soft)">No test run is going on</span>';
+  const last = (m) => {
+    const h = m.lastClean;
+    if (!h) return '<span class="faint">never from here</span>';
+    return `<span title="${esc(when(h.at))} · account ${h.account} · older than ${h.minAgeHours} h">${esc(ago(h.at))} · <b>${h.removed}</b> removed${h.failed ? ` · <span style="color:var(--bad)">${h.failed} failed</span>` : ''}</span>`;
+  };
+  const rows = d.modules
+    .map((m) =>
+      m.sweeper
+        ? `<tr><td><input type="checkbox" data-cl-mod="${esc(m.id)}" ${picked.includes(m.id) ? 'checked' : ''} ${blocked ? 'disabled' : ''} aria-label="Clean up ${esc(m.title)}"></td><td><b style="font-weight:600">${esc(m.title)}</b>${m.title !== m.id ? ` <span class="faint small">${esc(m.id)}</span>` : ''}</td><td><span class="rh-tag" style="color:var(--ok);background:var(--ok-soft)">ready</span></td><td class="small">${m.kinds.length ? esc(m.kinds.join(' · ')) : '<span class="faint">—</span>'}</td><td class="small">${last(m)}</td></tr>`
+        : `<tr class="rh-off"><td><input type="checkbox" disabled aria-label="No sweeper"></td><td>${esc(m.title)}</td><td><span class="rh-tag" style="color:var(--muted);background:var(--panel-2)">no sweeper yet</span></td><td colspan="2" class="faint small">The repo has no sweeper for this module yet, so it cannot be cleaned from here.</td></tr>`,
+    )
+    .join('');
+  const accounts = [...new Set([1, ...d.accounts])].sort((a, b) => a - b);
+  const acc = accounts.includes(Number(f.account)) ? Number(f.account) : 1;
+  const opts = `<div class="rh-cl-opts">
+      <label class="field">Only records older than (hours)<input type="number" id="rh-cl-age" min="1" max="720" step="1" value="${esc(String(f.minAge))}" ${blocked || !d.options.minAge ? 'disabled' : ''}><span class="faint small">Default 6, minimum 1. Records of a run going on now are newer than that.</span></label>
+      <label class="field">Account it signs in with<select id="rh-cl-acc" ${blocked || !d.options.account ? 'disabled' : ''}>${accounts.map((n) => `<option value="${n}" ${n === acc ? 'selected' : ''}>Account ${n}${n === 1 ? ' (default)' : ''}</option>`).join('')}</select><span class="faint small">It cleans what runs with that account left behind (its company). Signing in ends that account's other sessions, so Clean up is locked while a test run is going on.</span></label>
+      <div class="rh-cl-go"><button class="btn primary" id="rh-cl-preview" ${blocked || !picked.length ? 'disabled' : ''} title="Lists what would be removed; touches nothing">${icon('search')} Preview (dry run)</button></div></div>`;
+  const live = running
+    ? `<div class="card rh-live" style="--c:var(--brand)"><span class="rh-pulse"></span><div class="t"><b>${job.dryRun ? 'Previewing' : 'Removing'} leftover records of ${esc(job.modules.join(', '))}</b><br><span class="muted small">Account ${job.account} · running for <span id="rh-cl-time">${esc(since(job.startedAt))}</span> · the tab shows the result when it ends</span></div><button class="btn" data-cl-out>${icon('terminal')} Output</button><button class="btn danger" data-cl-stop="${esc(job.id)}">${icon('stop')} Stop</button></div>`
+    : job && job.status !== 'running' && job.status !== 'done' && Date.now() - Date.parse(job.endedAt || job.startedAt) < 3600_000
+      ? `<div class="notice warn mb">${icon('warn')}<div>The last ${job.dryRun ? 'preview' : 'clean-up'} ended with problems (${esc(job.status)}). <a href="#" data-cl-out>Show its output</a>.</div></div>`
+      : '';
+  return `${live}<div class="card card-pad rh-cl">
+    <div class="rh-rep-head"><div><h2>Clean up leftover test data</h2><div class="muted small" style="margin-top:4px;max-width:760px">Runs the repo's own sweepers. They only touch records named with the runtime tag (<span class="mono">Automation_&lt;time&gt;</span>) and older than the age limit; a record with no readable time is never touched, and the log carries ids and names only. Always a dry run first; removing needs a second click.</div></div><div>${pill}</div></div>
+    <div class="rh-scroll" style="max-height:none;margin-top:12px"><table class="mods rh-table"><thead><tr><th style="width:30px"></th><th>Module</th><th>Sweeper</th><th>Kinds it cleans</th><th>Last clean-up</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="muted">No modules.</td></tr>'}</tbody></table></div>
+    ${ready.length ? opts : '<div class="muted small" style="margin-top:12px">No module of this repo has a sweeper yet.</div>'}</div>
+    ${cleanResultHtml(d, { picked, minAge: Number(f.minAge), account: acc, blocked })}
+    ${cleanHistoryHtml(d)}`;
+}
+
+/** The last preview (what would be removed, and the Remove button) or the last clean-up (what was removed). */
+function cleanResultHtml(d, form) {
+  const r = d.last;
+  if (!r || !Object.keys(r.modules).length || S.clHide === r.finishedAt) return '';
+  const title = (id) => d.modules.find((m) => m.id === id)?.title || id;
+  const verb = r.dryRun ? 'would' : 'done';
+  let total = 0;
+  let kindsWith = 0;
+  const lines = [];
+  for (const [id, m] of Object.entries(r.modules)) {
+    if (!m.kinds.length && !m.notRun.length) lines.push(`<tr><td>${esc(title(id))}</td><td colspan="6" style="color:var(--bad)">The sweep did not run (exit ${m.exit ?? '?'}): see its output.</td></tr>`);
+    for (const k of m.kinds) {
+      const names = m.rows.filter((x) => x.kind === k.kind && (x.action === verb || x.action === 'failed'));
+      const n = r.dryRun ? k.touched : names.filter((x) => x.action === 'done').length;
+      total += n;
+      if (n) kindsWith++;
+      const failed = names.filter((x) => x.action === 'failed');
+      lines.push(`<tr><td>${esc(title(id))}</td><td>${esc(k.kind)}</td><td class="num">${k.listed}</td><td class="num">${k.matched}</td><td class="num">${k.tooNew}</td><td class="num">${n ? `<b>${n}</b>` : '<span class="faint">0</span>'}${failed.length ? ` <span style="color:var(--bad)" title="${esc(failed.map((x) => x.error || '').join('\n'))}">· ${failed.length} failed</span>` : ''}</td>
+        <td>${names.length ? `<details class="rh-cl-names"><summary>show names</summary><ul>${names.map((x) => `<li><span class="faint">${x.id}</span> ${esc(x.name)}${x.action === 'failed' ? ' <span style="color:var(--bad)">failed</span>' : ''}</li>`).join('')}</ul></details>` : ''}</td></tr>`);
+    }
+    for (const x of m.notRun) lines.push(`<tr><td>${esc(title(id))}</td><td>${esc(x.kind)}</td><td colspan="5" style="color:var(--bad)">did not run: ${esc(x.error)}</td></tr>`);
+    if (m.rowsCut) lines.push(`<tr><td colspan="7" class="faint small">Only the first names of ${esc(title(id))} are listed.</td></tr>`);
+  }
+  const head = `<thead><tr><th>Module</th><th>Kind</th><th class="num" title="Rows the keyword search returned">Listed by keyword</th><th class="num" title="With the runtime tag and a readable time">Match the tag</th><th class="num" title="Newer than the age limit: kept">Too new (kept)</th><th class="num">${r.dryRun ? 'Would remove' : 'Removed'}</th><th></th></tr></thead>`;
+  const where = `${r.host ? `<b>${esc(r.host)}</b>` : 'the base URL'}, signed in with account ${r.account}, older than ${r.minAgeHours} h`;
+  if (!r.dryRun)
+    return `<div class="card card-pad rh-cl"><div class="rh-rep-head"><h2>Last clean-up <span class="faint small" style="font-weight:400">${esc(ago(r.finishedAt))}</span></h2></div>
+      <div class="rh-scroll" style="max-height:none;margin-top:10px"><table class="mods rh-table">${head}<tbody>${lines.join('')}</tbody></table></div>
+      <div class="muted small" style="margin-top:8px">${total} record(s) removed from ${where}.</div></div>`;
+  const ageMs = Date.now() - Date.parse(r.finishedAt);
+  const fresh = ageMs < d.previewForMin * 60_000;
+  const same = sameMods(Object.keys(r.modules), form.picked) && r.minAgeHours === form.minAge && r.account === form.account;
+  const why = !total ? 'Nothing to remove.' : !fresh ? `This preview is older than ${d.previewForMin} minutes: preview again to remove.` : !same ? 'The modules, age or account changed since this preview: preview again to remove.' : form.blocked ? 'A test run or clean-up is going on.' : '';
+  return `<div class="card card-pad rh-cl"><div class="rh-rep-head"><h2>Preview: what would be removed <span class="faint small" style="font-weight:400">${esc(ago(r.finishedAt))}</span></h2></div>
+    <div class="rh-scroll" style="max-height:none;margin-top:10px"><table class="mods rh-table">${head}<tbody>${lines.join('')}</tbody></table></div>
+    <div class="faint small" style="margin-top:6px">Names only: the log never shows email addresses.</div>
+    <div class="rh-cl-foot"><div class="muted small">${total ? `<b>${total}</b> record(s) in ${kindsWith} kind(s) would be removed from ${where}.` : `Nothing would be removed from ${where}.`}${why && total ? ` <span style="color:var(--warn)">${esc(why)}</span>` : ''}</div>
+      <span class="spacer"></span><button class="btn ghost" data-cl-hide="${esc(r.finishedAt)}">Close</button><button class="btn danger" id="rh-cl-remove" data-n="${total}" data-where="${esc(r.host || 'the base URL')}" ${why ? 'disabled' : ''}>${icon('trash')} Remove ${total} record(s)</button></div></div>`;
+}
+
+function cleanHistoryHtml(d) {
+  if (!d.history.length) return '';
+  const title = (id) => d.modules.find((m) => m.id === id)?.title || id;
+  return `<details class="card rh-runs rh-cl-hist"><summary><span class="chev">${icon('chev', 'style="width:16px;height:16px"')}</span><h2>Clean-ups so far</h2><span class="rh-count">${d.history.length}</span></summary>
+    <div class="rh-scroll" style="max-height:none"><table class="mods rh-table"><thead><tr><th>When</th><th>Module</th><th class="num">Removed</th><th class="num">Failed</th><th>Account</th><th>Older than</th></tr></thead><tbody>${d.history
+      .map((h) => `<tr><td>${esc(when(h.at))} <span class="faint small">${esc(ago(h.at))}</span></td><td>${esc(title(h.module))}</td><td class="num">${h.removed}</td><td class="num">${h.failed ? `<b style="color:var(--bad)">${h.failed}</b>` : '0'}</td><td>${h.account}</td><td>${h.minAgeHours} h</td></tr>`)
+      .join('')}</tbody></table></div></details>`;
+}
+
+/** Start a preview (dry run) or, after one, the removal. */
+async function startClean(dryRun, btn) {
+  const f = cleanForm();
+  const ready = (S.cl?.d?.modules || []).filter((m) => m.sweeper).map((m) => m.id);
+  const modules = (f.modules || ready).filter((id) => ready.includes(id));
+  if (!dryRun) {
+    const n = btn?.dataset.n;
+    if (!confirm(`Remove ${n} record(s) from ${btn?.dataset.where}? The sweepers delete, archive or deactivate the records the preview listed (the same rules apply again). This cannot be undone from here.`)) return;
+  }
+  if (btn) btn.disabled = true;
+  try {
+    await api('run-history/clean', { body: { repo: S.repo, modules, minAge: Number(f.minAge), account: Number(f.account) || 1, dryRun, confirmed: !dryRun } });
+    toast(dryRun ? 'Preview started: nothing is removed' : 'Clean-up started');
+    S.clHide = '';
+  } catch (e) {
+    toast(e.message);
+  }
+  await loadClean(true);
+  reload();
+}
+
 function gridRows(v) {
   const q = ui.q.trim().toLowerCase();
   // The TC's entry in the latest shown run (its final result there and that failure's category).
@@ -1807,7 +2005,7 @@ function topHtml(v, full) {
   // sheet, export, compare, reload and settings.
   const runMod = v.configFound && v.commands?.run ? `<button class="btn primary" id="rh-runmod" ${rerunBusy() ? 'disabled title="A test run is running"' : 'title="Run a module from here, recorded: options, environment for this run, steps before and after"'}>${icon('play')} Run module</button>` : '';
   return `<div class="card rh-top"><div class="rh-row"><div class="rh-ctx"><label class="repo"><small>Repo</small>${repoSel}</label>${modSel}</div>${rerun || runMod ? `<div class="rh-go">${rerun}${runMod}</div>` : ''}</div>${whenBox}
-    <div class="rh-toolbar">${sheet}${exp}${full && v.runs.filter((r) => r.type === 'run').length > 1 ? `<button class="btn" id="rh-compare" title="Compare any two runs: by date, label or branch">${icon('chart')} Compare</button>` : ''}<span class="spacer"></span>
+    <div class="rh-toolbar">${sheet}${exp}${full && v.runs.filter((r) => r.type === 'run').length > 1 ? `<button class="btn" id="rh-compare" title="Compare any two runs: by date, label or branch">${icon('chart')} Compare</button>` : ''}${v.commands?.clean ? `<button class="btn" id="rh-cleanbtn" title="Remove leftover test data with the repo's sweepers: a dry run first">${icon('trash')} Clean up test data</button>` : ''}<span class="spacer"></span>
     <button class="icon-btn" id="rh-refresh" title="Reload the runs (loaded ${esc(new Date(S.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))})">${icon('refresh')}</button>${more}</div></div>`;
 }
 
@@ -1870,11 +2068,12 @@ function draw() {
   }
 
   const att = new Set([...v.attention.newFailures, ...v.attention.failingStreak]).size;
-  const tabs = `<div class="tabs rh-tabs">${TABS.map(([k, label]) => `<button class="${ui.tab === k ? 'on' : ''}" data-tab="${k}">${label}${k === 'attention' && att ? ` <span class="rh-count hot">${att}</span>` : ''}${k === 'grid' ? ` <span class="rh-count">${v.tcs.length}</span>` : ''}${k === 'reports' && v.reportIds?.length ? ` <span class="rh-count">${v.reportIds.length}</span>` : ''}</button>`).join('')}</div>`;
+  const tabs = `<div class="tabs rh-tabs">${TABS.filter(([k]) => k !== 'clean' || v.commands?.clean).map(([k, label]) => `<button class="${ui.tab === k ? 'on' : ''}" data-tab="${k}">${label}${k === 'attention' && att ? ` <span class="rh-count hot">${att}</span>` : ''}${k === 'grid' ? ` <span class="rh-count">${v.tcs.length}</span>` : ''}${k === 'reports' && v.reportIds?.length ? ` <span class="rh-count">${v.reportIds.length}</span>` : ''}</button>`).join('')}</div>`;
   const warnings = v.warnings.length
     ? `<div class="notice warn mb">${icon('warn')}<div>${v.warnings.length === 1 ? esc(v.warnings[0]) : `<ul style="margin:0;padding-left:18px">${v.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`}</div></div>`
     : '';
   if (!v.latestRun) ui.tab = 'overview';
+  if (ui.tab === 'clean' && !v.commands?.clean) ui.tab = 'overview';
   view.innerHTML = `<div class="rh-root">${head}${stripHtml(v)}${runLiveHtml(v)}${liveHtml(v)}${aiLiveHtml(v)}${warnings}${runsHtml(v)}${tabs}<div id="rh-body"></div>
     <div class="faint small mt">Recorded runs use one retry: a TC that passes only on the retry is <b>Flaky</b>, never Pass.</div></div>`;
   paintBody();
@@ -1896,10 +2095,11 @@ function paintBody() {
   const byId = new Map(v.tcs.map((t) => [t.id, t]));
   const body = S.view.querySelector('#rh-body');
   if (!body) return;
-  body.innerHTML = ui.tab === 'grid' ? gridHtml(v) : ui.tab === 'attention' ? attentionHtml(v, byId) : ui.tab === 'sheet' ? sheetHtml(v) : ui.tab === 'runtime' ? runtimeHtml(v) : ui.tab === 'reports' ? reportsHtml(v) : overviewHtml(v);
+  body.innerHTML = ui.tab === 'grid' ? gridHtml(v) : ui.tab === 'attention' ? attentionHtml(v, byId) : ui.tab === 'sheet' ? sheetHtml(v) : ui.tab === 'runtime' ? runtimeHtml(v) : ui.tab === 'reports' ? reportsHtml(v) : ui.tab === 'clean' ? cleanHtml(v) : overviewHtml(v);
   S.view.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
   bindErrors(body);
   if (ui.tab === 'reports') loadReports();
+  if (ui.tab === 'clean') loadClean();
 }
 
 function goGrid(change) {
@@ -1964,6 +2164,20 @@ function bindRoot() {
       return reportAction('run-history/reports/delete', { id: el.dataset.repDel, confirmed: true }, 'Report removed');
     }
     if ((el = at('[data-tab]'))) return (ui.tab = el.dataset.tab), keep(), paintBody();
+    if (at('#rh-cl-preview')) return startClean(true, at('#rh-cl-preview'));
+    if (at('#rh-cl-remove')) return startClean(false, at('#rh-cl-remove'));
+    if ((el = at('[data-cl-hide]'))) return (S.clHide = el.dataset.clHide), paintBody();
+    if (at('[data-cl-out]')) return e.preventDefault(), S.h.showJob?.(S.cl?.d?.job, true);
+    if ((el = at('[data-cl-stop]'))) {
+      if (!confirm('Stop the clean-up now? What it removed so far stays removed; the rest is left for the next one.')) return;
+      try {
+        await api(`jobs/${encodeURIComponent(el.dataset.clStop)}/stop`, { body: {} });
+      } catch (err) {
+        toast(err.message);
+      }
+      return setTimeout(() => loadClean(true), 1000);
+    }
+    if (at('#rh-cleanbtn')) return (ui.tab = 'clean'), keep(), paintBody(), S.view.querySelector('.rh-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     if ((el = at('[data-rh-copy]'))) return copy(el.dataset.rhCopy);
     if ((el = at('[data-rerun]'))) return e.preventDefault(), startRerun(el.dataset.rerun, null);
     if ((el = at('[data-job-open]'))) return S.h.showJob?.(v.rerunJob, true);
@@ -2047,6 +2261,20 @@ function bindRoot() {
     }
     if (t.dataset.f) return (ui[t.dataset.f] = t.value), paintResults();
     if (t.matches('[data-rts]')) return (ui.rtSort = t.value), paintTimes();
+    if (t.dataset.clMod !== undefined || t.id === 'rh-cl-age' || t.id === 'rh-cl-acc') {
+      const f = cleanForm();
+      if (t.dataset.clMod !== undefined) {
+        const ready = (S.cl?.d?.modules || []).filter((m) => m.sweeper).map((m) => m.id);
+        const set = new Set((f.modules || ready).filter((id) => ready.includes(id)));
+        if (t.checked) set.add(t.dataset.clMod);
+        else set.delete(t.dataset.clMod);
+        f.modules = [...set];
+      }
+      if (t.id === 'rh-cl-age') f.minAge = Math.min(720, Math.max(1, Math.round(Number(t.value)) || 6));
+      if (t.id === 'rh-cl-acc') f.account = Number(t.value) || 1;
+      keepCleanForm(f);
+      return paintBody();
+    }
     if (t.id === 'rh-rep-keep') {
       const n = Number(t.value);
       const over = (S.rep?.d?.reports || []).filter((r) => !r.pinned).length - n;

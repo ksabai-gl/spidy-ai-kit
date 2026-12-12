@@ -113,6 +113,32 @@ a TC counts once, with its final result. The recorder writes one JSON file per t
 `passed`, `failed`, `flaky`, `skipped`, `interrupted`, `running` titles, `ended`) and the parallel runner a
 `plan.json` (shards, phases and their test counts); only those fields are read, as numbers or short text.
 
+**Clean up tab (leftover test data).** **Clean up test data** in the top card (or the **Clean up** tab) runs the
+repo's own sweepers through its clean-up script, from `cleanCommand` in `run-history.config.json`:
+
+```json
+"cleanCommand": {
+  "cmd": "node tools/run-history/sweep.mjs --modules {modules}",
+  "options": { "dryRun": "--dry-run", "minAge": "--min-age {value}", "account": "--account {value}" },
+  "list": "node tools/run-history/sweep.mjs --list",
+  "result": "tools/run-history/.local/sweep/last.json",
+  "history": "tools/run-history/.local/sweep/history.json"
+}
+```
+
+The tab lists every module with **ready** or **no sweeper yet**, the kinds of record each sweeper cleans and its last
+clean-up from here (`list`: the sweepers and the complete account slots, numbers only). Tick modules, set **Only
+records older than** (whole hours, 1 to 720, default 6) and **Account it signs in with** (default 1; another slot
+cleans what runs with that account left behind), then **Preview (dry run)**: a job that lists what would be removed
+and touches nothing. The preview shows per module and kind how many rows the keyword search listed, how many carry the
+runtime tag, how many are too new (kept) and how many would go, with **show names** (ids and names, never emails).
+**Remove N records** asks first and runs the same sweepers for real; the server allows it only after a preview of the
+same modules, age and account that ended in the last 30 minutes and found something. The result shows what was
+removed and what failed; **Clean-ups so far** lists the removals. A clean-up signs in like a test run (ending that
+account's other sessions), so it is one of the test runs: it waits for a recorded run, Run module and Re-run wait for
+it, and the repo's script takes the recorder's lock and checks the base URL host (as for every dashboard run). The
+result and history files come from the repo, so only the known fields are read, as numbers or short text.
+
 **Reports tab (kept run reports).** The dashboard keeps such a copy of the Playwright HTML report of each recorded
 run, so a report outlives the next run (which overwrites `playwright-report`) and the repo's own archive pruning. It
 looks in the repo's report folders, `reportDirs` in `run-history.config.json` (paths inside the repo, `*` for one
@@ -139,6 +165,7 @@ detail.
 | TC grid | One row per TC, one cell per run (final result, ring = changed by a rerun), passed n of m runs, streak, flips (Pass ↔ Fail changes); status chips with counts, live search (`/` focuses it, Esc clears), submodule, priority, fail category, branch, runner; sort by most failing, most unstable or lowest pass share |
 | Needs attention | New failures, failing 3+ runs in a row, flaky (Flaky status or 2+ Pass / Fail flips), passed on rerun (each with a copy-IDs button), errors of the latest run grouped by message (each says since when and in how many runs), and the **error history**: every error across the shown runs with first and last seen, runs it appeared in (of the runs since), its category, and whether it is still open or no longer seen |
 | Run module | Top card, beside Re-run: module, label, single or parallel runner and its options (accounts, sweep, headed, project, TC filters), environment for this run (non-secret names), steps before, automatic reruns and Allure results after, presets, the commands that will run; then a card above the tabs with the step, time, live TC counts (by result, and per shard and phase for a parallel run), **Output**, **Stop after current tests** and **Stop now**, and what was recorded |
+| Clean up | Modules with a sweeper (ready / no sweeper yet), the kinds each cleans and its last clean-up; age limit and account; **Preview (dry run)**, then per kind listed / match the tag / too new / would remove with names, **Remove N records** (asks first; only after a recent preview of the same choices), what was removed and failed, **Clean-ups so far** |
 | Reports | The kept HTML reports of this module's recorded runs (or all modules): run start with rerun / partial / stopped / pinned tags and its label, the report's pass / fail / flaky, test time and size, **Open**, download as zip, pin, remove; how many are kept, their size, the keep limit (10 / 15 / 20) and **Check for new** |
 | Sheet view | The imported sheet (Excel or CSV) joined by TC ID: recorded result, the sheet's result columns, the **computed status** from the config rules next to the sheet's own, value counts of category columns (click one to show only those rows), search, and a toggle for the rows whose status column differs |
 | TC detail | Click a TC: its history strip, passed n of m, every run with first and final result, last error, its sheet fields |

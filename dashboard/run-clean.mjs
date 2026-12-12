@@ -1,0 +1,195 @@
+/**
+ * Clean up leftover test data from the dashboard (Run history → Clean up): runs the repo's own sweepers through its
+ * clean-up script, always as a dry run first, then for real only when that preview is recent and asked the same.
+ *
+ * The repo says how; the kit only fills the template. In run-history.config.json:
+ *
+ *   "cleanCommand": {
+ *     "cmd": "node <script> --modules {modules}",                 the modules, comma-separated, as one argument
+ *     "options": { "dryRun": "--dry-run", "minAge": "--min-age {value}", "account": "--account {value}" },
+ *     "list": "node <script> --list",        prints { sweepers: [{ module, kinds }], accounts: [slot numbers] }
+ *     "result": "<file in the repo>",        what the last clean-up found or removed (JSON, see readResult)
+ *     "history": "<file in the repo>"        the removals so far: [{ at, module, removed, failed, status, account }]
+ *   }
+ *
+ * Every command must be `node <script in the repo> …` (no shell); the result and history files must be in the repo.
+ * Their content comes from the repo, so only the known fields are kept, as numbers or short text. A clean-up signs in
+ * like a test run (ending that account's other sessions), so it counts as a test run: one at a time.
+ */
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { recordedRuns } from './run-history.mjs';
+import { fill, nodeCommand, quote } from './run-module.mjs';
+
+const NAME_OK = /^(?!\.+$)[\w.-]{1,120}$/;
+const MODULE_OK = /^[a-z0-9][\w-]{0,60}$/i;
+const ACTIONS = new Set(['would', 'done', 'failed']);
+const STATUSES = new Set(['ok', 'problems', 'error']);
+export const PREVIEW_FOR_MIN = 30;
+const MAX_ROWS = 500;
+const listCache = new Map(); // repo path -> { at, value }
+
+const num = (v) => (Number.isFinite(v) && v >= 0 && v < 1e7 ? v : 0);
+const str = (v, max) => String(v ?? '').slice(0, max);
+const iso = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : '');
+const readJson = (f, fallback) => {
+  try {
+    return JSON.parse(fs.readFileSync(f, 'utf8'));
+  } catch {
+    return fallback;
+  }
+};
+
+/** A file the config names, only inside the repo; '' otherwise. */
+function repoFile(repoPath, rel) {
+  if (typeof rel !== 'string' || !rel.trim() || path.isAbsolute(rel)) return '';
+  const full = path.resolve(repoPath, rel);
+  const r = path.relative(repoPath, full);
+  return !r || r.startsWith('..') || path.isAbsolute(r) ? '' : full;
+}
+
+/** The clean-up result the repo's script wrote, with only the known fields. */
+export function readResult(file) {
+  const d = file ? readJson(file, null) : null;
+  if (!d || typeof d !== 'object' || !d.modules || typeof d.modules !== 'object') return null;
+  const modules = {};
+  for (const [id, m] of Object.entries(d.modules).slice(0, 60)) {
+    if (!MODULE_OK.test(id) || !m || typeof m !== 'object') continue;
+    const arr = (v) => (Array.isArray(v) ? v : []);
+    modules[id] = {
+      status: STATUSES.has(m.status) ? m.status : 'error',
+      exit: Number.isInteger(m.exit) ? m.exit : null,
+      kinds: arr(m.kinds)
+        .slice(0, 40)
+        .map((k) => ({ kind: str(k?.kind, 60), listed: num(k?.listed), matched: num(k?.matched), tooNew: num(k?.tooNew), touched: num(k?.touched), failed: num(k?.failed) })),
+      rows: arr(m.rows)
+        .filter((x) => ACTIONS.has(x?.action))
+        .slice(0, MAX_ROWS)
+        .map((x) => ({ action: x.action, kind: str(x.kind, 60), id: Number.isInteger(x.id) ? x.id : 0, name: str(x.name, 60), ...(x.error ? { error: str(x.error, 160) } : {}) })),
+      rowsCut: arr(m.rows).length > MAX_ROWS,
+      notRun: arr(m.notRun)
+        .slice(0, 40)
+        .map((x) => ({ kind: str(x?.kind, 60), error: str(x?.error, 200) })),
+    };
+  }
+  return {
+    startedAt: iso(d.startedAt),
+    finishedAt: iso(d.finishedAt),
+    dryRun: d.dryRun === true,
+    minAgeHours: num(d.minAgeHours),
+    account: Number.isInteger(d.account) ? d.account : 1,
+    host: /^[\w.-]{1,120}$/.test(String(d.host || '')) ? d.host : '',
+    modules,
+  };
+}
+
+/** The removals so far, newest first. */
+export function readHistory(file) {
+  const d = file ? readJson(file, []) : [];
+  return (Array.isArray(d) ? d : [])
+    .filter((h) => h && MODULE_OK.test(String(h.module || '')) && iso(h.at))
+    .map((h) => ({ at: h.at, module: h.module, removed: num(h.removed), failed: num(h.failed), status: STATUSES.has(h.status) ? h.status : 'error', account: Number.isInteger(h.account) ? h.account : 1, minAgeHours: num(h.minAgeHours) }))
+    .sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/** The repo's sweepers and complete account slots, from its list command (cached a minute). */
+function listSweepers(repo, cc, nodePath, force) {
+  const cached = listCache.get(repo.path);
+  if (!force && cached && Date.now() - cached.at < 60_000) return cached.value;
+  const c = nodeCommand(repo.path, cc.list, 'cleanCommand.list');
+  if (c.error) return { error: c.error };
+  const out = spawnSync(nodePath, [c.full, ...c.words], { cwd: repo.path, encoding: 'utf8', timeout: 30_000, windowsHide: true, env: { ...process.env, NO_COLOR: '1' } });
+  const line = String(out.stdout || '')
+    .split(/\r?\n/)
+    .reverse()
+    .find((l) => l.trim().startsWith('{'));
+  let d = null;
+  try {
+    d = JSON.parse(line || '');
+  } catch {
+    d = null;
+  }
+  if (out.status !== 0 || !d) return { error: `the list command did not answer (${str(String(out.stderr || out.stdout || '').trim().split(/\r?\n/).pop(), 200) || `exit ${out.status}`})` };
+  const value = {
+    sweepers: (Array.isArray(d.sweepers) ? d.sweepers : [])
+      .filter((s) => MODULE_OK.test(String(s?.module || '')))
+      .slice(0, 60)
+      .map((s) => ({ module: s.module, kinds: (Array.isArray(s.kinds) ? s.kinds : []).slice(0, 20).map((k) => str(k, 60)) })),
+    accounts: (Array.isArray(d.accounts) ? d.accounts : []).filter((n) => Number.isInteger(n) && n >= 1 && n <= 20),
+  };
+  listCache.set(repo.path, { at: Date.now(), value });
+  return value;
+}
+
+/** What the Clean up tab shows: modules with or without a sweeper, accounts, the last clean-up and the removals. */
+export function cleanOptions(repo, env = process.env, { nodePath = process.execPath, force = false } = {}) {
+  const rec = recordedRuns(repo, env);
+  if (!rec) return { error: 'the repo has no run history (run-history.config.json not found)' };
+  const cc = rec.config.cleanCommand;
+  if (!cc || typeof cc !== 'object') return { error: "the repo's run-history.config.json has no cleanCommand: add one to clean up from here" };
+  const base = nodeCommand(repo.path, cc.cmd, 'cleanCommand.cmd');
+  if (base.error) return { error: base.error };
+  if (typeof cc.options?.dryRun !== 'string') return { error: 'cleanCommand.options.dryRun is required: a clean-up always starts with a dry run' };
+  const list = listSweepers(repo, cc, nodePath, force);
+  if (list.error) return { error: list.error };
+  const history = readHistory(repoFile(repo.path, cc.history));
+  const by = Object.fromEntries(list.sweepers.map((s) => [s.module, s]));
+  const ids = [...new Set([...Object.keys(rec.config.modules || {}), ...rec.runs.map((r) => r.module), ...list.sweepers.map((s) => s.module)])].filter((m) => MODULE_OK.test(m) && NAME_OK.test(m)).sort();
+  return {
+    error: '',
+    checksHost: rec.config.rerunChecksHost === true,
+    modules: ids.map((id) => ({ id, title: rec.config.modules?.[id]?.title || id, sweeper: !!by[id], kinds: by[id]?.kinds || [], lastClean: history.find((h) => h.module === id) || null })),
+    accounts: list.accounts,
+    options: { minAge: typeof cc.options?.minAge === 'string', account: typeof cc.options?.account === 'string' },
+    last: readResult(repoFile(repo.path, cc.result)),
+    history: history.slice(0, 20),
+    previewForMin: PREVIEW_FOR_MIN,
+  };
+}
+
+const sameSet = (a, b) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
+/** Records a result would remove (dry run) or removed. */
+export const touched = (result, action) => Object.values(result?.modules || {}).reduce((n, m) => n + m.rows.filter((x) => x.action === action).length, 0);
+
+/**
+ * The checked command of one clean-up: { cmd, args, shown, modules, dryRun, minAge, account } or { error }. `o`:
+ * { modules: [ids], dryRun, minAge, account }. A removal needs a preview (dry run) of the same modules, age and account
+ * that ended in the last PREVIEW_FOR_MIN minutes and found something to remove.
+ */
+export function cleanPlan(repo, o = {}, env = process.env, nodePath = process.execPath) {
+  const opts = cleanOptions(repo, env, { nodePath });
+  if (opts.error) return { error: opts.error };
+  const cc = recordedRuns(repo, env).config.cleanCommand;
+  const want = Array.isArray(o.modules) ? [...new Set(o.modules.map(String))] : [];
+  if (!want.length) return { error: 'pick at least one module with a sweeper' };
+  const ready = new Set(opts.modules.filter((m) => m.sweeper).map((m) => m.id));
+  const bad = want.find((m) => !ready.has(m));
+  if (bad) return { error: `no sweeper for ${bad.slice(0, 60)}` };
+  const dryRun = o.dryRun !== false;
+  let minAge = o.minAge === undefined || o.minAge === null || o.minAge === '' ? null : Number(o.minAge);
+  // A removal uses the preview's age limit, said out loud (not the repo's default, which can differ).
+  if (!dryRun && minAge === null && opts.options.minAge && opts.last?.minAgeHours) minAge = opts.last.minAgeHours;
+  if (minAge !== null && !(Number.isInteger(minAge) && minAge >= 1 && minAge <= 720)) return { error: 'only records older than: whole hours from 1 to 720' };
+  if (minAge !== null && !opts.options.minAge) return { error: 'the repo has no minAge option in cleanCommand' };
+  const account = o.account === undefined || o.account === null || o.account === '' ? 1 : Number(o.account);
+  if (!Number.isInteger(account) || (account !== 1 && !opts.accounts.includes(account))) return { error: `account ${String(o.account).slice(0, 10)} is not one of the complete accounts in the repo's .env` };
+  if (account !== 1 && !opts.options.account) return { error: 'the repo has no account option in cleanCommand' };
+  if (!dryRun) {
+    const p = opts.last;
+    const fresh = p?.dryRun && Date.now() - Date.parse(p.finishedAt) < PREVIEW_FOR_MIN * 60_000;
+    const same = p && sameSet(Object.keys(p.modules), want) && (minAge === null || p.minAgeHours === minAge) && p.account === account;
+    if (!fresh || !same) return { error: `preview first: a dry run of the same modules, age and account in the last ${PREVIEW_FOR_MIN} minutes` };
+    if (!touched(p, 'would')) return { error: 'the preview found nothing to remove' };
+  }
+  const base = nodeCommand(repo.path, cc.cmd, 'cleanCommand.cmd');
+  const args = fill(base.words, { modules: want.join(',') });
+  const add = (key, value) => args.push(...fill(String(cc.options[key]).split(/\s+/).filter(Boolean), { value: String(value) }));
+  if (dryRun) add('dryRun');
+  if (minAge !== null) add('minAge', minAge);
+  if (account !== 1) add('account', account);
+  return { cmd: nodePath, args: [base.full, ...args], shown: ['node', base.script, ...args].map(quote).join(' '), modules: want, dryRun, minAge, account };
+}
+
+/** Forget the cached list (after a clean-up, or Check again). */
+export const forgetList = (repo) => listCache.delete(repo.path);

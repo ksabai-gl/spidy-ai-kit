@@ -103,6 +103,7 @@ import {
 } from './tracker.mjs';
 import { aiCategoryPlan, aiTriagePlan, clearRunLock, compareRuns, hasRunHistory, importRunSheet, moduleResults, rcaSheet, rerunPlan, runDetail, runLock, runLockFile, runHistoryReport, runHistoryView, saveAiCategories, setCategory, setFolder, setInclude, setLabel } from './run-history.mjs';
 import { allureZip, deleteReport, keepAllure, listReports, pinReport, reportFile, reportIds, reportZip, setReportKeep, syncReports } from './run-reports.mjs';
+import { cleanOptions, cleanPlan, forgetList } from './run-clean.mjs';
 import { deletePreset, readProgress, runModulePlan, runOptions, runStartedSince, savePreset, stopPlan } from './run-module.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -323,7 +324,7 @@ function repoIsProject(name, dir) {
 
 const STARTED_AT = Date.now();
 /** Bumped when the page needs new server endpoints; the page asks for a restart on a mismatch. */
-export const API_VERSION = 16;
+export const API_VERSION = 17;
 export function serverIsStale() {
   const files = [
     ...['server.mjs', 'github.mjs', 'extras.mjs', 'integrations.mjs', 'custom.mjs', 'picker.mjs', 'rules.mjs', 'tracker.mjs'].map((f) => path.join(HERE, f)),
@@ -1671,7 +1672,13 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
 
   /** A dashboard test run (module run or rerun) that is running or about to start its next step. */
   function testRunBusy() {
-    return [...jobs.values()].find((j) => (j.action === 'run-history-rerun' || j.action === 'run-history-run') && (j.status === 'running' || j.rh?.next));
+    return [...jobs.values()].find((j) => (j.action === 'run-history-rerun' || j.action === 'run-history-run' || j.action === 'run-history-clean') && (j.status === 'running' || j.rh?.next));
+  }
+
+  /** The newest clean-up of a repo as the Clean up tab shows it. */
+  function cleanJobView(repoName) {
+    const j = [...jobs.values()].filter((x) => x.action === 'run-history-clean' && x.repo === repoName).pop();
+    return j ? { ...publicJob(j), dryRun: !!j.rh?.dryRun, modules: j.rh?.modules || [], account: j.rh?.account || 1, minAge: j.rh?.minAge ?? null } : null;
   }
 
   /** The module run as Run history shows it: the job, its step, the run it recorded. */
@@ -1854,6 +1861,14 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         if (!repo) return send(res, 400, { error: 'pick one of the listed repos' });
         return send(res, 200, runOptions(repo, env));
       }
+      if (p === 'run-history/clean') {
+        // The Clean up tab: modules with a sweeper, accounts, the last clean-up and the removals, the clean-up running.
+        const repo = listRepos(settings.root).find((r) => r.name === q('repo'));
+        if (!repo) return send(res, 400, { error: 'pick one of the listed repos' });
+        const busy = testRunBusy();
+        const held = runLock(repo, env);
+        return send(res, 200, { ...cleanOptions(repo, env, { force: q('force') === '1' }), job: cleanJobView(repo.name), busy: busy && busy.action !== 'run-history-clean' ? { target: busy.target, id: busy.id } : held && !(busy && busy.action === 'run-history-clean') ? { target: `a recorded run started ${held.startedAt || 'earlier'} (process ${held.pid})` } : null });
+      }
       if (p === 'run-history/run/progress') {
         // Polled while a module run goes on: the job and its live counts, without reading the run history again.
         const repo = listRepos(settings.root).find((r) => r.name === q('repo'));
@@ -1898,7 +1913,7 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
           // The newest AI category job of this module: the screen loads its suggestions when it ends.
           const aj = [...jobs.values()].filter((j) => j.rh?.aiCategories && j.repo === repo.name && j.rh.module === v.module).pop();
           const mj = [...jobs.values()].filter((j) => j.action === 'run-history-run' && j.repo === repo.name).pop();
-          return send(res, 200, { ...v, runJob: mj ? runJobView(mj) : null, rerunJob: rj ? { ...publicJob(rj), module: rj.rh.module, runId: rj.rh.runId, count: rj.rh.count } : null, aiJob: aj ? publicJob(aj) : null, withHistory: listRepos(settings.root).filter((r) => hasRunHistory(r, env)).map((r) => r.name), reportIds: v.configFound ? reportIds(repo, env) : [] });
+          return send(res, 200, { ...v, cleanJob: cleanJobView(repo.name), runJob: mj ? runJobView(mj) : null, rerunJob: rj ? { ...publicJob(rj), module: rj.rh.module, runId: rj.rh.runId, count: rj.rh.count } : null, aiJob: aj ? publicJob(aj) : null, withHistory: listRepos(settings.root).filter((r) => hasRunHistory(r, env)).map((r) => r.name), reportIds: v.configFound ? reportIds(repo, env) : [] });
         }
         return send(res, 200, runHistoryReport(v), TYPES['.html'], { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" });
       }
@@ -2330,6 +2345,23 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
           const held = runLock(repo, env);
           if (held) return send(res, 409, { error: `a recorded test run is already running in ${repo.name} (started ${held.startedAt || 'earlier'}, process ${held.pid}); test runs go one at a time. If no run is going on, delete ${held.file}` });
           return send(res, 200, runJobView(startModuleRun(repo, plan)));
+        }
+        if (p === 'run-history/clean') {
+          // Clean up leftover test data with the repo's sweepers: a dry run first; removing needs that preview (recent,
+          // same choices) and a confirm. It signs in like a test run, so it is one of the test runs: one at a time.
+          const plan = cleanPlan(repo, { modules: body.modules, minAge: body.minAge, account: body.account, dryRun: body.dryRun !== false }, env);
+          if (plan.error) return send(res, 400, plan);
+          if (!plan.dryRun && body.confirmed !== true) return send(res, 400, { error: 'please confirm first' });
+          const busy = testRunBusy();
+          if (busy) return send(res, 409, { error: `a test run is already running (${busy.target}); clean up after it ends`, jobId: busy.id });
+          const held = runLock(repo, env);
+          if (held) return send(res, 409, { error: `a recorded test run is already running in ${repo.name} (started ${held.startedAt || 'earlier'}, process ${held.pid}); clean up after it ends. If no run is going on, delete ${held.file}` });
+          const what = plan.dryRun ? 'Preview clean-up' : 'Clean up';
+          const job = newJob('run-history-clean', `${what}: ${plan.modules.join(', ')}`, { repo }, { target: `clean-up · ${plan.modules.join(', ')}`, plainEnv: true, rh: { clean: true, dryRun: plan.dryRun, modules: plan.modules, account: plan.account, minAge: plan.minAge, lockFile: runLockFile(repo, env) } });
+          pushLog(job, 'info', `Running in ${repo.name}: ${plan.shown}\n${plan.dryRun ? 'Dry run: lists what would be removed, touches nothing.' : 'Removes the records the preview listed (the same rules: runtime tag, older than the age limit).'} It signs in with account ${plan.account}, which ends that account's other sessions. The repo's script checks the base URL host first. No AI, no tokens.`);
+          job.onDone = () => forgetList(repo);
+          runTurn(job, { cmd: plan.cmd, args: plan.args }, repo.path, settings.reportsDir);
+          return send(res, 200, cleanJobView(repo.name));
         }
         if (p === 'run-history/run/stop-after') {
           // Stop after current tests: the recorder lets the running TCs finish, starts nothing new and records a partial
