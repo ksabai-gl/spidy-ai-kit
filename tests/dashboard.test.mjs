@@ -765,7 +765,7 @@ test('My kit: rule scopes, and a removed file can be restored', () => {
 // Round 9: local rules, checklist catalog, progress tracking (sheets, test folders), queue, docs, feedback points
 // ---------------------------------------------------------------------------------------------------------------
 import { addLocalRule, checklistCatalog, exportLocalRules, parseRules, removeLocalRule, updateLocalRule } from '../dashboard/rules.mjs';
-import { applySheet, guessMapping, importSheet, listDocs, loadProgress, modulesFromTests, nextDue, normStatus, readCsv, readXlsx, rowsToModules, saveModule, saveQueueItem, dueWorkflows, markRan, syncFromTests, unzip } from '../dashboard/tracker.mjs';
+import { applySheet, guessMapping, importSheet, listDocs, loadProgress, modulesFromTests, nextDue, normStatus, readCsv, readXlsx, refreshFromTests, rowsToModules, saveModule, saveQueueItem, dueWorkflows, markRan, syncFromTests, unzip } from '../dashboard/tracker.mjs';
 import { commentPriority, commentSource } from '../dashboard/github.mjs';
 import zlib from 'node:zlib';
 
@@ -878,6 +878,34 @@ test('progress: Excel and CSV import with a guessed mapping, merge keeps comment
   assert.deepEqual([sy.added, sy.updated], [0, 1], 'the tests/settings folder updates the Settings module of the sheet');
   const st = loadProgress('Acme', env).modules.find((m) => m.name === 'Settings');
   assert.deepEqual([st.total, st.passed, st.failed, st.status, st.owner], [2, 1, 1, 'In progress', 'Rahul'], 'counts from the run; the owner from the sheet stays');
+
+  // Run history modules no test folder has get their own row; the total is every TC a module is known to have.
+  const rec = { settings: { passed: 3, failed: 1, flaky: 0, skipped: 0, total: 6, at: '2026-12-10T08:00:00Z' }, api: { passed: 5, failed: 2, flaky: 1, skipped: 2, total: 10, at: '2026-12-10T09:00:00Z' } };
+  const both = modulesFromTests(repo, rec);
+  assert.deepEqual(both.modules.map((m) => [m.name, m.total, m.passed, m.failed, m.blocked, m.specFiles, m.resultsFrom]), [['api', 10, 5, 2, 1, 0, 'run-history'], ['settings', 6, 3, 1, 0, 1, 'run-history']]);
+  assert.deepEqual(both.recordedOnly, ['api']);
+  const noTests = path.join(tmp, 'r9-java');
+  fs.mkdirSync(noTests, { recursive: true });
+  assert.match(modulesFromTests(noTests).error, /no tests\/.*no Run history/);
+  assert.deepEqual(modulesFromTests(noTests, { api: rec.api }).modules.map((m) => [m.name, m.total]), [['api', 10]], 'no tests/ folder: Run history alone');
+
+  // Refresh (Module progress opening): results of modules read from test folders only; nothing added; the owner stays.
+  const r9 = { name: 'r9-repo', path: repo };
+  saveModule('Acme', { id: st.id, owner: 'Rahul', due: '2026-12-31' }, env);
+  const before = loadProgress('Acme', env).modules.length;
+  const rf = refreshFromTests('Acme', [r9, { name: 'other', path: noTests }], env, (x) => (x.name === 'r9-repo' ? rec : null));
+  assert.deepEqual(rf.changed, ['Settings']);
+  const st2 = loadProgress('Acme', env).modules.find((m) => m.name === 'Settings');
+  assert.deepEqual([st2.total, st2.passed, st2.failed, st2.resultsFrom, st2.owner, st2.due], [6, 3, 1, 'run-history', 'Rahul', '2026-12-31']);
+  assert.equal(loadProgress('Acme', env).modules.length, before, 'the api module is not added by a refresh');
+  assert.ok(loadProgress('Acme', env).refreshedAt);
+  const stamp = fs.statSync(path.join(env.AI_KIT_HOME, 'tracker', 'acme.json')).mtimeMs;
+  assert.deepEqual(refreshFromTests('Acme', [r9], env, () => rec).changed, [], 'nothing new: nothing changed');
+  assert.equal(fs.statSync(path.join(env.AI_KIT_HOME, 'tracker', 'acme.json')).mtimeMs, stamp, 'and nothing written');
+  // The sync button adds the recorded-only module.
+  const sy2 = syncFromTests('Acme', r9, env, rec);
+  assert.deepEqual([sy2.added, sy2.recordedOnly], [1, ['api']]);
+  assert.equal(loadProgress('Acme', env).modules.find((m) => m.name === 'api').total, 10);
 });
 
 test('queue: repeat moves the due date, workflows only kit scripts, due ones are found', () => {

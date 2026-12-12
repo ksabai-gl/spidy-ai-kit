@@ -494,7 +494,8 @@ export function moduleResults(repo, env = process.env) {
       const ms = end ? Date.parse(end) : NaN;
       if (ms > atMs) [at, atMs] = [end, ms];
     }
-    if (c.passed + c.failed + c.flaky + c.skipped) out[m.id] = { ...c, at: at || v.latestRun.finishedAt || v.latestRun.at };
+    // total: every TC the module is known to have (recorded, or in its imported test-case sheet).
+    if (c.passed + c.failed + c.flaky + c.skipped) out[m.id] = { ...c, total: v.tcs.length, at: at || v.latestRun.finishedAt || v.latestRun.at };
   }
   return out;
 }

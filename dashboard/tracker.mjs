@@ -254,7 +254,8 @@ const SPEC_RE = /\.(spec|test)\.[cm]?[jt]sx?$/;
  */
 export function modulesFromTests(repoPath, recorded = null) {
   const root = ['tests', 'e2e', 'specs', 'test'].map((d) => path.join(repoPath, d)).find((d) => fs.existsSync(d) && fs.statSync(d).isDirectory());
-  if (!root) return { error: 'no tests/, e2e/ or specs/ folder in this repo', modules: [] };
+  const recordedNames = Object.keys(recorded || {});
+  if (!root && !recordedNames.length) return { error: 'no tests/, e2e/ or specs/ folder in this repo, and no Run history', modules: [] };
   const counts = new Map();
   const walk = (dir, mod, depth) => {
     if (depth > 6) return;
@@ -281,7 +282,10 @@ export function modulesFromTests(repoPath, recorded = null) {
       }
     }
   };
-  walk(root, '', 0);
+  if (root) walk(root, '', 0);
+  // Modules Run history records that no test folder has (another layout, or a JUnit report of any framework).
+  const recordedOnly = recordedNames.filter((n) => !counts.has(n)).sort();
+  for (const n of recordedOnly) counts.set(n, { files: 0, tests: 0 });
   // The newest run /qa triage saw: test keys are "project::file::title".
   let run = null;
   try {
@@ -292,7 +296,7 @@ export function modulesFromTests(repoPath, recorded = null) {
   }
   const modOf = (key) => {
     const file = String(key).split('::')[1] || '';
-    const parts = file.replace(/\\/g, '/').replace(new RegExp(`^(.*/)?${path.basename(root)}/`), '').split('/');
+    const parts = file.replace(/\\/g, '/').replace(new RegExp(`^(.*/)?${path.basename(root || 'tests')}/`), '').split('/');
     return parts.length > 1 ? parts[0] : '(top level)';
   };
   const res = new Map();
@@ -319,10 +323,12 @@ export function modulesFromTests(repoPath, recorded = null) {
         resultsAt = h.at;
         fromHistory.push(name);
       }
-      const m = { name, total: Math.max(c.tests, r.passed + r.failed + r.blocked), passed: r.passed, failed: r.failed, blocked: r.blocked, specFiles: c.files, resultsFrom, resultsAt };
+      // Total: every TC the module is known to have: tests in its specs, TCs Run history knows (recorded, or in its
+      // imported test-case sheet), and the results themselves.
+      const m = { name, total: Math.max(c.tests, h?.total || 0, r.passed + r.failed + r.blocked), passed: r.passed, failed: r.failed, blocked: r.blocked, specFiles: c.files, resultsFrom, resultsAt };
       return { ...m, status: autoStatus(m) };
     });
-  return { modules, folder: path.relative(repoPath, root), lastRun: run?.at || null, fromHistory };
+  return { modules, folder: root ? path.relative(repoPath, root) : '', lastRun: run?.at || null, fromHistory, recordedOnly };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -559,6 +565,50 @@ export function applySheet(project, { sheetId, sheetName, headerRow, map, mode =
   return { ok: true, added, updated };
 }
 
+const RESULT_KEYS = ['total', 'passed', 'failed', 'blocked', 'specFiles', 'resultsFrom', 'resultsAt'];
+
+/** Counts and results of a module from the test folders; the status follows unless a person set a final one. */
+function applyResults(old, m, repo) {
+  Object.assign(old, { total: m.total, passed: m.passed, failed: m.failed, blocked: m.blocked, repo: repo.name, specFiles: m.specFiles, resultsFrom: m.resultsFrom, resultsAt: m.resultsAt, updated: now() });
+  if (!['Merged', 'Done', 'Blocked', 'In review'].includes(old.status) || (old.status === 'Done' && m.failed)) old.status = autoStatus(old);
+}
+
+/**
+ * Refresh the results of modules already read from a repo's test folders (Module progress does this when it opens):
+ * counts, pass / fail and where they come from, as **From test folders** would. Adds no module and keeps owner,
+ * dates, comments, files and a status a person set. Writes only when something changed.
+ * recordedOf(repo) gives that repo's Run history results (moduleResults) or null.
+ */
+export function refreshFromTests(project, repos, env = process.env, recordedOf = () => null) {
+  const d = loadProgress(project, env);
+  const changed = [];
+  for (const repo of repos || []) {
+    const mine = d.modules.filter((x) => x.repo === repo.name && (x.source === 'tests' || x.resultsFrom));
+    if (!mine.length) continue;
+    let recorded = null;
+    try {
+      recorded = recordedOf(repo);
+    } catch {
+      recorded = null;
+    }
+    const r = modulesFromTests(repo.path, recorded);
+    if (r.error) continue;
+    for (const m of r.modules) {
+      const name = m.name === '(top level)' ? repo.name : m.name;
+      const old = mine.find((x) => x.name.toLowerCase() === name.toLowerCase());
+      if (!old || RESULT_KEYS.every((k) => (old[k] ?? '') === (m[k] ?? ''))) continue;
+      applyResults(old, m, repo);
+      changed.push(old.name);
+    }
+  }
+  if (changed.length) {
+    d.refreshedAt = now();
+    logIt(d, `Results refreshed: ${changed.join(', ')}`);
+    saveProgress(project, d, env);
+  }
+  return { ok: true, changed, refreshedAt: d.refreshedAt || null };
+}
+
 /** Fill modules from a repo's test folders and last run. */
 export function syncFromTests(project, repo, env = process.env, recorded = null) {
   const r = modulesFromTests(repo.path, recorded);
@@ -570,8 +620,7 @@ export function syncFromTests(project, repo, env = process.env, recorded = null)
     const name = m.name === '(top level)' ? `${repo.name}` : m.name;
     const old = d.modules.find((x) => x.name.toLowerCase() === name.toLowerCase() && (!x.repo || x.repo === repo.name));
     if (old) {
-      Object.assign(old, { total: m.total, passed: m.passed, failed: m.failed, blocked: m.blocked, repo: repo.name, specFiles: m.specFiles, resultsFrom: m.resultsFrom, resultsAt: m.resultsAt, updated: now() });
-      if (!['Merged', 'Done', 'Blocked', 'In review'].includes(old.status) || (old.status === 'Done' && m.failed)) old.status = autoStatus(old);
+      applyResults(old, m, repo);
       updated++;
     } else {
       d.modules.push({ id: id('m'), name, repo: repo.name, total: m.total, passed: m.passed, failed: m.failed, blocked: m.blocked, specFiles: m.specFiles, resultsFrom: m.resultsFrom, resultsAt: m.resultsAt, status: m.status, owner: '', start: '', due: '', prs: [], notes: '', comments: [], attachments: [], created: now(), updated: now(), source: 'tests' });
@@ -580,10 +629,10 @@ export function syncFromTests(project, repo, env = process.env, recorded = null)
   }
   d.syncedAt = now();
   const results = [r.lastRun ? `/qa triage run ${r.lastRun.slice(0, 16).replace('T', ' ')}` : '', r.fromHistory.length ? `Run history (${r.fromHistory.join(', ')})` : ''].filter(Boolean);
-  d.syncedFrom = `${repo.name}/${r.folder} · ${results.length ? `results from ${results.join(' and ')}` : 'no test run yet'}`;
+  d.syncedFrom = `${repo.name}${r.folder ? `/${r.folder}` : ''} · ${results.length ? `results from ${results.join(' and ')}` : 'no test run yet'}`;
   logIt(d, `Synced from ${repo.name}: ${added} added, ${updated} updated${r.fromHistory.length ? `; recorded results for ${r.fromHistory.join(', ')}` : ''}`);
   saveProgress(project, d, env);
-  return { ok: true, added, updated, lastRun: r.lastRun, fromHistory: r.fromHistory };
+  return { ok: true, added, updated, lastRun: r.lastRun, fromHistory: r.fromHistory, recordedOnly: r.recordedOnly };
 }
 
 const h = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

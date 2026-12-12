@@ -98,6 +98,7 @@ import {
   saveQueueItem,
   STATUSES,
   syncFromTests,
+  refreshFromTests,
   trackerDir,
 } from './tracker.mjs';
 import { aiCategoryPlan, aiTriagePlan, clearRunLock, compareRuns, hasRunHistory, importRunSheet, moduleResults, rcaSheet, rerunPlan, runDetail, runLock, runLockFile, runHistoryReport, runHistoryView, saveAiCategories, setCategory, setFolder, setInclude, setLabel } from './run-history.mjs';
@@ -320,7 +321,7 @@ function repoIsProject(name, dir) {
 
 const STARTED_AT = Date.now();
 /** Bumped when the page needs new server endpoints; the page asks for a restart on a mismatch. */
-export const API_VERSION = 12;
+export const API_VERSION = 13;
 export function serverIsStale() {
   const files = [
     ...['server.mjs', 'github.mjs', 'extras.mjs', 'integrations.mjs', 'custom.mjs', 'picker.mjs', 'rules.mjs', 'tracker.mjs'].map((f) => path.join(HERE, f)),
@@ -2194,6 +2195,9 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
             recorded = null; // a broken run-history folder must not stop the sync
           }
           r = repo ? syncFromTests(project, repo, env, recorded) : { error: 'pick one of the listed repos' };
+        } else if (p === 'progress/refresh') {
+          // Module progress opened: refresh the results of modules already read from test folders (no new modules).
+          r = refreshFromTests(project, listRepos(settings.root), env, (repo) => moduleResults(repo, env));
         } else if (p === 'progress/pdf') {
           const d = loadProgress(project, env);
           if (!d.modules.length) return send(res, 400, { error: 'add or import modules first' });

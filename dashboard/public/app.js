@@ -374,7 +374,7 @@ function setTitle(title, sub = '') {
 
 // The page files are read fresh on every load, the server code only when the dashboard starts: after an update the
 // page can be newer than the server. Then some buttons (Browse, Pull requests …) call endpoints the server lacks.
-const PAGE_API_VERSION = 12;
+const PAGE_API_VERSION = 13;
 function drawBanner() {
   const b = $('#banner');
   if (!b) return;
@@ -4191,6 +4191,7 @@ function editLocalRule(c, rule, done, preset = null) {
 
 let progQuery = '';
 let progStatus = 'all';
+let progRefreshedAt = 0;
 const progGroupKey = (m) => (m.source === 'sheet' ? `file:${m.sourceFile || ''}` : m.source === 'tests' ? `tests:${m.repo || ''}` : 'manual');
 const progGroupLabel = (k) => (k === 'manual' ? 'Added by hand' : k === 'file:' ? 'Imported earlier (file name not recorded)' : k.startsWith('tests:') ? `Test folders · ${k.slice(6)}` : k.slice(5));
 const progClosed = new Set();
@@ -4263,7 +4264,7 @@ ROUTES.progress = async (view) => {
     <div class="row mb"><button class="btn primary" id="pg-add">${icon('plus')} Add module</button><button class="btn" id="pg-import">${icon('upload')} Import Excel / CSV</button><button class="btn" id="pg-tests">${icon('test')} From test folders</button>
       <span class="spacer"></span>
       <button class="btn" id="pg-pdf" ${d.modules.length ? '' : 'disabled'}>${icon('download')} PDF report</button>${d.modules.length || d.sheets.length ? `<button class="btn ghost" id="pg-reset" title="Remove every module, sheet and the history">${icon('trash')} Start again</button>` : ''}</div>
-    <div class="faint small mb" style="margin-top:-6px">${d.syncedAt ? `Synced ${ago(d.syncedAt)} · ${esc(d.syncedFrom || '')}` : 'Not synced yet'}${d.updatedAt ? ` · updated ${ago(d.updatedAt)}` : ''}</div>
+    <div class="faint small mb" style="margin-top:-6px">${d.syncedAt ? `Synced ${ago(d.syncedAt)} · ${esc(d.syncedFrom || '')}` : 'Not synced yet'}${d.refreshedAt ? ` · results refreshed ${ago(d.refreshedAt)}` : ''}${d.updatedAt ? ` · updated ${ago(d.updatedAt)}` : ''}</div>
     ${d.modules.length ? `
     <div class="grid g6 mb">${stat('Modules', s.modules, `${s.done} done or merged`)}${stat('Test cases', s.total, `${Math.max(0, s.total - s.passed - s.failed - s.blocked)} not run`)}${stat('Passed', s.passed, `${pct(s.passed, s.total)}% of all`)}${stat('Failed', s.failed, s.failed ? 'to fix or triage' : 'none')}${stat('Pass rate', s.passRate === null ? '–' : `${s.passRate}%`, 'passed / (passed + failed)')}${stat('Overdue', s.overdue, 'due date passed, not done')}</div>
     <div class="grid g2 mb" style="grid-template-columns:minmax(280px,1fr) 2fr">
@@ -4291,16 +4292,28 @@ ROUTES.progress = async (view) => {
     ${d.log.length ? `<details class="card card-pad mt"><summary class="muted small">History (${d.log.length})</summary>${d.log.slice(0, 40).map((l) => `<div class="small"><span class="faint">${esc(dateStr(l.at))}</span> ${esc(l.what)}</div>`).join('')}</details>` : ''}`
       : `${unused.length ? `<div class="card mb"><div class="card-head"><h2>Imported, no modules yet</h2><span class="muted small">open Manage → Change the import to pick the columns</span></div>${unused.map((sh) => `<div class="list-item" style="cursor:default"><div class="grow"><b>${esc(sh.file)}</b><div class="faint small">${esc(sh.sheets.map((x) => `${x.name} (${x.rows.length} rows)`).join(' · '))} · ${ago(sh.at)}</div></div><button class="btn sm" data-sheet="${esc(sh.id)}">${icon('edit')} Manage</button></div>`).join('')}</div>` : ''}<div class="card">${emptyState('chart', 'Track your modules here', 'Import the project plan or test plan sheet (Excel / CSV): module, test cases, passed, failed, status, owner, dates. Or add modules by hand, or read them from a repo\'s tests/ folders and its last test run.', '<button class="btn primary" id="pg-import2">Import a sheet</button> <button class="btn" id="pg-tests2">From test folders</button>')}</div>`}</div>`;
   const again = () => ROUTES.progress(view);
+  // Results refresh on their own: modules read from test folders get the newest Run history / triage results when the
+  // screen opens (at most every 30 s). No module is added; owner, dates, comments and a status a person set stay.
+  if (d.modules.some((m) => m.repo && (m.source === 'tests' || m.resultsFrom)) && Date.now() - progRefreshedAt > 30000) {
+    progRefreshedAt = Date.now();
+    api('progress/refresh', { body: {} })
+      .then((r) => {
+        if (!r?.changed?.length || !view.isConnected || !view.querySelector('.mp-root')) return;
+        toast(`Results refreshed: ${r.changed.join(', ')}`);
+        again();
+      })
+      .catch(() => {});
+  }
   $('#pg-add', view).onclick = () => editModule(d, null, again);
   for (const id of ['#pg-import', '#pg-import2']) if ($(id, view)) $(id, view).onclick = () => importProgress(again);
   for (const id of ['#pg-tests', '#pg-tests2'])
     if ($(id, view))
       $(id, view).onclick = () => {
-        const m = modal('Read modules from test folders', `<div class="stack"><label class="field">Repo${repoPicker('pt-r')}</label><p class="muted small" style="margin:0">Each folder under <code>tests/</code> (or <code>e2e/</code>, <code>specs/</code>) becomes a module; the total is the number of tests in its specs, passed / failed come from the newer of the last <b>/qa triage</b> run and, for modules recorded there, <b>Run history</b> (latest result per TC, left-out runs not counted; flaky counts as blocked). Modules you already have are updated, their comments and files kept; their status too, except a <i>Done</i> module with failures goes back to its computed status.</p></div>`, {
+        const m = modal('Read modules from test folders', `<div class="stack"><label class="field">Repo${repoPicker('pt-r')}</label><p class="muted small" style="margin:0">Each folder under <code>tests/</code> (or <code>e2e/</code>, <code>specs/</code>) becomes a module, and so does each module <b>Run history</b> records (any framework, also from a JUnit report); the total is every TC the module is known to have (tests in its specs, TCs recorded or in its imported test-case sheet), passed / failed come from the newer of the last <b>/qa triage</b> run and, for modules recorded there, <b>Run history</b> (latest result per TC, left-out runs not counted; flaky counts as blocked). Modules you already have are updated, their comments and files kept; their status too, except a <i>Done</i> module with failures goes back to its computed status. After this, their results refresh on their own whenever Module progress opens.</p></div>`, {
           okLabel: 'Read them',
           onOk: async () => {
             const r = await api('progress/sync-tests', { body: { repo: $('#pt-r', m.el).value } });
-            toast(`${r.added} added, ${r.updated} updated${r.fromHistory?.length ? ` · results from Run history for ${r.fromHistory.join(', ')}` : ''}${r.lastRun || r.fromHistory?.length ? '' : ' (no test run yet: record a run or run /qa triage for pass / fail)'}`);
+            toast(`${r.added} added, ${r.updated} updated${r.recordedOnly?.length ? ` · from Run history only: ${r.recordedOnly.join(', ')}` : ''}${r.fromHistory?.length ? ` · results from Run history for ${r.fromHistory.join(', ')}` : ''}${r.lastRun || r.fromHistory?.length ? '' : ' (no test run yet: record a run or run /qa triage for pass / fail)'}`);
             again();
           },
         });

@@ -42,6 +42,26 @@ row per TC with status Pass / Fail / Flaky / Skipped, an `#END,<rows>` line). Re
 column letters and the ordered rules for a computed status column. kc-app-testing's recorder documents the format in
 `tools/run-history/RUN-FILE-FORMAT.md`. The folder can be changed per repo on the screen.
 
+**Any test framework (JUnit XML).** A repo without its own recorder writes the run files from its JUnit XML report
+(Playwright, Jest, Vitest, pytest, JUnit / TestNG / RestAssured through Maven Surefire, Newman, k6 …), after each run:
+
+```
+node <ai-kit>/scripts/junit-to-run-history.mjs reports/junit.xml --module api --init      first time (starter config)
+node <ai-kit>/scripts/junit-to-run-history.mjs reports/junit.xml --module api --label "nightly"
+node <ai-kit>/scripts/junit-to-run-history.mjs reports/junit.xml --module-from file           module = folder under tests/
+node <ai-kit>/scripts/junit-to-run-history.mjs reports/rerun.xml --module api --rerun-of <run_id>
+node <ai-kit>/scripts/junit-to-run-history.mjs reports/some.xml --module api --partial         a few tests only
+```
+
+A test is recorded when its name (or, for Playwright's `describe › title`, its title) starts with a TC ID
+(`tcIdPattern`), or it has a `tc_id` / `test-case` property. Failure or error → Fail, skipped → Skipped, Surefire's
+`flakyFailure` or a test case repeated after a failure that then passed → Flaky. Error lines are masked like the
+recorder's. `--init` writes a starter `run-history.config.json` (default TC ID pattern, the modules found, a few fail
+categories, no sheet layout) and a `.gitignore` for the run files; add the sheet layout, status rules and RCA layout
+when the team needs them. Options: `--env <host>`, `--runner`, `--team`, `--branch`, `--commit`, `--started`,
+`--finished`, `--dry-run`, `--json`, `--repo`, `--folder`. Re-run buttons need a `node` script in the repo
+(`rerunCommand`); without one, re-run from a terminal and convert the new report with `--rerun-of`.
+
 | Section | What it shows |
 |---|---|
 | Top | One card: repo and module (each in its own tinted box) with **Re-run N failure(s)** (see below) on the right; under them the latest run: when, label, branch and commit, runner, environment, TCs, runs and reruns, **Details →**; below a divider **Sheet** (import, the imported file, the copy for the sheet), **Export** (CSV, printable report), **Compare** (any two runs), reload and settings (run-history folder, run files path). Under the card, one strip with the latest run's Pass, Fail, Flaky, Skipped, first-run and final pass rate, each with the change against the run before and the two rates with a small trend line; click a count to open exactly those TCs in the grid (their final result in the latest run, which a later partial run does not change), a rate for the run |
@@ -215,7 +235,7 @@ reports, Health, Tokens, Connections, Activity, Setup guide). Click a group to o
 | My queue | Tasks, checklists, reminders and **scheduled workflows** (kit scripts only: doctor, check, triage, history, locators, coverage, preflight, trends), once or daily / weekdays / weekly. Reminders pop up (and as desktop notifications if allowed) while the dashboard is open; workflows run at their time while it runs. Also lists PRs waiting for your review, your open PRs and reviews with Critical / High open |
 | Feedback points | Every review comment on the newest open PRs (people, CodeAnt, Copilot, CodeRabbit …): inline threads, review bodies and conversation, with a priority read from the reviewer's words (High / Medium / Low). Filters, search, **Save as rule idea**, **Is it valid?** (asks Claude, read-only). Also in the PR **Actions** menu |
 | Rules & checklist | **My local rules** (add, edit, remove, *Export for a PR*), the kit lenses, the project rulebooks, overlays and the review steps, with search. The copy button on a kit rule makes a local rule that **replaces** it on this machine |
-| Module progress | Modules with test cases, passed / failed / blocked, status, owner, dates, PRs, comments and attachments. Import an **Excel (.xlsx) or CSV** sheet (columns guessed from the header, change any; merge or replace), add by hand, or **From test folders** (each `tests/<module>` folder, totals from the specs, pass / fail from the newer of the last `/qa triage` and, for a module the repo records, **Run history**: latest result per TC, left-out runs not counted, flaky counted as blocked; each row says where its results come from and when). Owner and dates columns show once a module has them. Status donut, pass / fail bars, history, imported sheets viewable, **PDF report** (or a printable web page when no browser for PDF is found) |
+| Module progress | Modules with test cases, passed / failed / blocked, status, owner, dates, PRs, comments and attachments. Import an **Excel (.xlsx) or CSV** sheet (columns guessed from the header, change any; merge or replace), add by hand, or **From test folders** (each `tests/<module>` folder, and each module **Run history** records even without such a folder, so any framework works through the JUnit converter; the total is every TC a module is known to have: tests in its specs, TCs recorded or in its imported test-case sheet; pass / fail from the newer of the last `/qa triage` and, for a module the repo records, **Run history**: latest result per TC, left-out runs not counted, flaky counted as blocked; each row says where its results come from and when). After that, opening Module progress refreshes those modules' results on its own (at most every 30 seconds; no module is added, and owner, dates, comments and a status a person set stay); the line under the buttons says when. Owner and dates columns show once a module has them. Status donut, pass / fail bars, history, imported sheets viewable, **PDF report** (or a printable web page when no browser for PDF is found) |
 | Docs & reports | Every report the kit wrote (review PDFs, summaries, web reports, findings, `docs/reports` of each repo, progress reports), filter by kind and repo, open or download |
 
 **Local rules.** Approved rules (Rule ideas → *Approve*, or Rules → *New rule*) go to `~/.ai-kit/local-rules/local-<lens>.md`.
