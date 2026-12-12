@@ -62,6 +62,17 @@ when the team needs them. Options: `--env <host>`, `--runner`, `--team`, `--bran
 `--finished`, `--dry-run`, `--json`, `--repo`, `--folder`. Re-run buttons need a `node` script in the repo
 (`rerunCommand`); without one, re-run from a terminal and convert the new report with `--rerun-of`.
 
+**HTML-only Playwright report.** A Playwright HTML report is mostly traces and screenshots (about 8 MB per failed
+test; a full module's report is often 1 GB). `scripts/strip-html-report.mjs` writes a copy with every test, result,
+error, step and text attachment (stdout, error context, JSON) and without screenshots, videos and traces, so it is a
+few MB. Their entries are taken out of the report's data, so the page shows no empty sections. The original report
+is not changed, and the tests run as before (no Playwright config change). The dashboard keeps its reports this way.
+
+```
+node <ai-kit>/scripts/strip-html-report.mjs playwright-report reports/light           new or empty folder
+node <ai-kit>/scripts/strip-html-report.mjs playwright-report reports/light --force   replace it
+```
+
 | Section | What it shows |
 |---|---|
 | Top | One card: repo and module (each in its own tinted box) with **Re-run N failure(s)** (see below) on the right; under them the latest run: when, label, branch and commit, runner, environment, TCs, runs and reruns, **Details →**; below a divider **Sheet** (import, the imported file, the copy for the sheet), **Export** (CSV, printable report), **Compare** (any two runs), reload and settings (run-history folder, run files path). Under the card, one strip with the latest run's Pass, Fail, Flaky, Skipped, first-run and final pass rate, each with the change against the run before and the two rates with a small trend line; click a count to open exactly those TCs in the grid (their final result in the latest run, which a later partial run does not change), a rate for the run |

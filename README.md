@@ -25,6 +25,7 @@ Writes to `~/.ai-kit` (scripts, rules, docs, code-review kit), `~/.claude/{comma
 | Pre-push review hook / CI workflow | `--with-hook <repo>` · `--with-ci <repo>` (`--unhook <repo>` removes) |
 | Check this machine and repo | `/doctor`, `npm run doctor` or `node ~/.ai-kit/scripts/run-doctor.mjs` |
 | Dashboard (reviews, trends, tests, health in the browser) | `/dashboard` or `npm run dashboard`; see [docs/dashboard.md](docs/dashboard.md) |
+| HTML-only copy of a Playwright report (no screenshots, videos or traces; a few MB) | `node ~/.ai-kit/scripts/strip-html-report.mjs playwright-report <copy folder>`; see [docs/dashboard.md](docs/dashboard.md#run-history-qa--testing) |
 | Run history for any test framework (from a JUnit XML report) | `node ~/.ai-kit/scripts/junit-to-run-history.mjs reports/junit.xml --module <id>`; see [docs/dashboard.md](docs/dashboard.md#run-history-qa--testing) |
 
 ## Commands
