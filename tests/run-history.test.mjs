@@ -407,8 +407,9 @@ test('review fixes: skipped in a rerun is not fixed, partial runs are not the la
   assert.equal(moduleResults(repo, ENV).mod.skipped, 0);
   assert.equal(moduleResults(repo, ENV).mod.at, '2026-12-01T11:00:00.000Z', 'times are read as UTC ISO, the recorder format');
   // A rerun that only skipped changed no result, so it does not move the module time.
-  write('P1R2', '2026-12-01T12:00:00Z', [['TC-1', 'Skipped']], { type: 'rerun', parent: 'P1' });
+  write('P1R2', '2026-12-01T12:00:00Z', [['TC-1', 'Skipped', 'did not run: setup-admin failed']], { type: 'rerun', parent: 'P1' });
   assert.equal(moduleResults(repo, ENV).mod.at, '2026-12-01T11:00:00.000Z', 'skip-only rerun: time unchanged');
+  assert.equal(runHistoryView(repo, 'mod', ENV).tcs.find((t) => t.id === 'TC-1').lastError.error, 'Timeout 30000ms', 'the last error is a failure, not a did-not-run reason');
   fs.rmSync(path.join(runs, 'P1R2.csv'));
   // Times are read as times: 12:30+02:00 is 10:30Z, before P1R1's 11:00Z, though it sorts after it as text. So
   // P1R1 (TC-4 Fail) stays TC-4's newest result and the module time stays P1R1's.

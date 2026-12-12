@@ -698,7 +698,8 @@ export function runHistoryView(repo, module, env = process.env) {
       latest.set(tc, { status: row.status, run: r.id, at: r.startedAt, error: row.error, attempts: row.attempts, title: row.title, spec: row.spec, project: row.project, duration: row.duration });
     }
   const lastErr = new Map();
-  for (const r of all.filter(included)) for (const row of r.rows) if (row.error) lastErr.set(row.tc, { error: row.error, run: r.id, at: r.startedAt });
+  // Last error: from failures only (a Skipped row may carry a reason such as "did not run: setup-admin failed").
+  for (const r of all.filter(included)) for (const row of r.rows) if (row.error && row.status !== 'Skipped') lastErr.set(row.tc, { error: row.error, run: r.id, at: r.startedAt });
 
   const storedSheet = readJson(sheetFile(repo.name, mod, env), null);
   const sheetSetup = !!modCfg.sheet?.columns?.id;
