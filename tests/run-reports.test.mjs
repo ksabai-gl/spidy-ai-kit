@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { readZip, writeZip } from '../dashboard/html-report.mjs';
-import { deleteReport, listReports, matchRun, pinReport, reportDirs, reportFile, reportIds, reportZip, setReportKeep, syncReports } from '../dashboard/run-reports.mjs';
+import { allureZip, deleteReport, keepAllure, listReports, matchRun, pinReport, reportDirs, reportFile, reportIds, reportZip, setReportKeep, syncReports } from '../dashboard/run-reports.mjs';
 import { createServer } from '../dashboard/server.mjs';
 
 // Synthetic repo with a recorder folder and report folders: no real project data.
@@ -152,6 +152,27 @@ test('report files and the zip stay inside the kept report', () => {
   assert.equal(z.name, 'alpha-202612011000-report.zip');
   assert.ok(readZip(z.data).some((e) => e.name === 'index.html'));
   assert.match(reportZip(REPO, 'nope', ENV).error, /not found/);
+});
+
+test('Allure results of a run are kept with its report: new text files only, no screenshots, videos or traces', () => {
+  const dir = path.join(REPO.path, 'allure-results');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'old-result.json'), '{}');
+  const old = new Date(Date.now() - 3600_000);
+  fs.utimesSync(path.join(dir, 'old-result.json'), old, old);
+  fs.writeFileSync(path.join(dir, 'a-result.json'), '{"name":"TC-1"}');
+  fs.writeFileSync(path.join(dir, 'a-container.json'), '{}');
+  fs.writeFileSync(path.join(dir, 'b-attachment.png'), Buffer.alloc(1000));
+  fs.writeFileSync(path.join(dir, 'c-attachment.zip'), Buffer.alloc(1000));
+  const since = Date.now() - 60_000;
+  assert.deepEqual(keepAllure(REPO, 'A1', 'allure-results', since, ENV), { files: 2, bytes: fs.statSync(path.join(STORE, 'A1', 'allure-results.zip')).size, dropped: 2 });
+  assert.deepEqual(readZip(allureZip(REPO, 'A1', ENV).data).map((e) => e.name).sort(), ['a-container.json', 'a-result.json']);
+  assert.equal(allureZip(REPO, 'A1', ENV).name, 'alpha-202612011000-allure-results.zip');
+  assert.equal(listReports(REPO, ENV).reports.find((m) => m.id === 'A1').allure.files, 2);
+  assert.match(keepAllure(REPO, 'nope', 'allure-results', since, ENV).error, /no kept report/);
+  assert.match(keepAllure(REPO, 'A1', '../x', since, ENV).error, /no Allure folder/);
+  assert.match(keepAllure(REPO, 'A1', 'allure-results', Date.now() + 60_000, ENV).error, /no Allure results written/);
+  assert.match(allureZip(REPO, 'B1', ENV).error, /no Allure results/);
 });
 
 function request(port, { method = 'GET', path: p = '/', headers = {}, body } = {}) {

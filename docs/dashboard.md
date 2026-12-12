@@ -73,6 +73,38 @@ node <ai-kit>/scripts/strip-html-report.mjs playwright-report reports/light     
 node <ai-kit>/scripts/strip-html-report.mjs playwright-report reports/light --force   replace it
 ```
 
+**Run module (a recorded run from the dashboard).** **Run module** in the top card runs a module with the repo's
+recorder as a dashboard job (live output, Stop, one test run at a time with the recorder's lock), from `runCommand` in
+`run-history.config.json`:
+
+```json
+"runCommand": {
+  "single":   { "cmd": "node tools/run-history/record.mjs tests/{module}",
+                "options": { "label": "--label {value}", "grep": "--grep {value}", "grepInvert": "--grep-invert {value}",
+                             "project": "--project {value}", "headed": "--headed" } },
+  "parallel": { "cmd": "node tools/run-history/record.mjs --parallel --modules {module}",
+                "options": { "label": "--label {value}", "accounts": "--accounts {value}", "noSweep": "--no-sweep" } },
+  "stop": "node tools/run-history/record.mjs --stop",
+  "projects": ["chromium-website", "chromium-admin"],
+  "envExample": ".env.example",
+  "allure": { "env": "KCT_ALLURE", "dir": "allure-results" },
+  "before": [{ "id": "env-check", "label": "Check the .env names", "cmd": "node <script> --module {module}", "on": true }]
+}
+```
+
+Every command is `node <script in the repo> …` (no shell); each option value goes in as one argument; the dialog only
+shows the options the picked runner's template has. **Environment for this run**: names from `envExample` only, and
+never a secret one (a name with a part such as PASSWORD, TOKEN, SECRET, MFA, OTP, EMAIL, LOGIN, USER, KEY, AUTH,
+RESET or LINK; split on `_`): they are not listed and the server refuses them; values are one line, and a URL that does
+not look like a test environment is refused; `.env` is not changed. **Before the run**: the `before` steps (ticked
+when `"on": true`); one that fails stops the run. **After the run**: re-run what still fails up to 3 times (each a
+recorded rerun, through `rerunCommand`; it stops when nothing fails), and keep the run's Allure results (the files the
+run wrote, text only, as a zip with its kept report). **What runs** shows the checked commands before you start;
+**presets** keep a set of choices per repo (`~/.ai-kit/run-history/run-presets.json`). It needs `rerunChecksHost: true`:
+the recorder checks the base URL host of every dashboard run itself. While it runs a banner shows the step, the time and
+the last full run's time, with **Stop after current tests** (`runCommand.stop`: the running TCs finish and are
+recorded as a partial run; no later step starts) and **Stop now** (ends it at once: not recorded, no clean-up).
+
 **Reports tab (kept run reports).** The dashboard keeps such a copy of the Playwright HTML report of each recorded
 run, so a report outlives the next run (which overwrites `playwright-report`) and the repo's own archive pruning. It
 looks in the repo's report folders, `reportDirs` in `run-history.config.json` (paths inside the repo, `*` for one
@@ -98,6 +130,7 @@ detail.
 | Compare | Any two runs, picked from lists grouped by branch with their labels (e.g. before and after an FE drop): both runs' results and the final pass rate change, then fixed, new failures, still failing, new TCs and TCs not in the newer run |
 | TC grid | One row per TC, one cell per run (final result, ring = changed by a rerun), passed n of m runs, streak, flips (Pass ↔ Fail changes); status chips with counts, live search (`/` focuses it, Esc clears), submodule, priority, fail category, branch, runner; sort by most failing, most unstable or lowest pass share |
 | Needs attention | New failures, failing 3+ runs in a row, flaky (Flaky status or 2+ Pass / Fail flips), passed on rerun (each with a copy-IDs button), errors of the latest run grouped by message (each says since when and in how many runs), and the **error history**: every error across the shown runs with first and last seen, runs it appeared in (of the runs since), its category, and whether it is still open or no longer seen |
+| Run module | Top card, beside Re-run: module, label, single or parallel runner and its options (accounts, sweep, headed, project, TC filters), environment for this run (non-secret names), steps before, automatic reruns and Allure results after, presets, the commands that will run; then a banner with the step, time, **Stop after current tests** and **Stop now**, and what was recorded |
 | Reports | The kept HTML reports of this module's recorded runs (or all modules): run start with rerun / partial / stopped / pinned tags and its label, the report's pass / fail / flaky, test time and size, **Open**, download as zip, pin, remove; how many are kept, their size, the keep limit (10 / 15 / 20) and **Check for new** |
 | Sheet view | The imported sheet (Excel or CSV) joined by TC ID: recorded result, the sheet's result columns, the **computed status** from the config rules next to the sheet's own, value counts of category columns (click one to show only those rows), search, and a toggle for the rows whose status column differs |
 | TC detail | Click a TC: its history strip, passed n of m, every run with first and final result, last error, its sheet fields |

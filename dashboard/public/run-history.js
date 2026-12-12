@@ -219,6 +219,30 @@ tr.click:hover .rh-sticky{background:var(--panel-2)}
 .rh-dl{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:6px 14px;font-size:12.5px}
 .rh-dl dt{color:var(--muted);font-weight:600}
 .rh-dl dd{margin:0;white-space:pre-wrap}
+.rh-rm{display:flex;flex-direction:column;gap:14px}
+.rh-rm-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.rh-rm-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.rh-rm-box{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.rh-rm-box h3{margin:0;font-size:14px}
+.rh-rm-box h4{margin:4px 0 0;font-size:12.5px;color:var(--muted);font-weight:650}
+.rh-rm label.field{margin:0}
+.rh-rm .rh-hint{font-size:12px;color:var(--faint);line-height:1.4}
+.rh-rm-stack{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.rh-rm-seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.rh-rm-seg button{border:0;background:var(--panel);padding:6px 12px;margin:0;font:inherit;cursor:pointer;color:var(--muted)}
+.rh-rm-seg button.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+.rh-rm-chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;cursor:pointer}
+.rh-rm-chk input{margin-top:3px}
+.rh-rm-chk small{display:block;color:var(--faint);font-size:11.5px}
+.rh-rm-env{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:6px;align-items:center}
+.rh-rm-env select,.rh-rm-env input{font-size:12.5px;padding:5px 8px}
+.rh-rm-cmd{font:12px var(--mono);white-space:pre-wrap;word-break:break-all;padding:10px 12px;border-radius:9px;background:var(--panel-2);margin:0}
+.rh-rm-foot{display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.rh-rm-foot .err{color:var(--bad);font-size:12.5px;margin-right:auto}
+.rh-rm-foot .note{color:var(--muted);font-size:12.5px;margin-right:auto}
+.rh-rm-presets{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+.rh-rm-presets select{width:auto;padding:4px 8px}
+@media (max-width:900px){.rh-rm-row,.rh-rm-cols{grid-template-columns:1fr}}
 .rh-rep-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .rh-rep-head h2{margin:0}
 .rh-rep-keep{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
@@ -298,11 +322,13 @@ const rerunCmd = (v, run, tcs) => (tcs?.length && v.commands?.rerunSome ? fillCm
 // Rerun from the dashboard: the repo's rerunCommand runs as a dashboard job (live output, Stop), one at a time.
 // ---------------------------------------------------------------------------------------------------------------
 
-const rerunBusy = () => S.v?.rerunJob?.status === 'running';
+// A dashboard test run of this repo (a rerun or a module run) is running or about to start its next step.
+const runBusy = () => !!S.v?.runJob && (S.v.runJob.status === 'running' || S.v.runJob.continuing);
+const rerunBusy = () => S.v?.rerunJob?.status === 'running' || runBusy();
 const canRerun = (some) => !!(some ? S.v?.commands?.rerunSome : S.v?.commands?.rerunSome || S.v?.commands?.rerunAll);
 /** A Re-run button; disabled while a rerun runs. `attrs` say what it re-runs (data-rerun, data-rerun-tcs). */
 const rerunBtn = (attrs, text, cls = 'btn') =>
-  `<button class="${cls}" ${rerunBusy() ? 'disabled title="A rerun is running"' : ''} ${attrs}>${icon('play')}${text ? ` ${esc(text)}` : ''}</button>`;
+  `<button class="${cls}" ${rerunBusy() ? 'disabled title="A test run is running"' : ''} ${attrs}>${icon('play')}${text ? ` ${esc(text)}` : ''}</button>`;
 
 function startRerun(runId, tcs, after) {
   const v = S.v;
@@ -814,6 +840,273 @@ function runsHtml(v) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Run module: a recorded run of a module started here (run-module.mjs builds and checks it from the repo's config).
+
+const RUN_FORM = { module: '', mode: '', label: '', grep: '', grepInvert: '', project: '', headed: false, accounts: 0, sweep: true, env: [], before: null, reruns: 0, allure: false };
+
+/** The banner of the module run: running (step, time, usual time, stops) or just ended (until closed). */
+function runLiveHtml(v) {
+  const j = v.runJob;
+  if (!j) return '';
+  const going = j.status === 'running' || j.continuing;
+  if (!going && S.seenRun === j.id) return '';
+  if (!going && Date.now() - Date.parse(j.endedAt || j.startedAt) > 6 * 3600_000) return '';
+  const what = `${esc(j.module)}${j.mode === 'parallel' ? ' · parallel' : ''}${j.runLabel ? ` · <span class="rh-tag">${esc(j.runLabel)}</span>` : ''}`;
+  const out = `<button class="btn ghost" data-run-out>${icon('terminal')} Output</button>`;
+  if (going) {
+    const usual = j.lastFull?.durationS;
+    const step = j.continuing ? 'starting the next step…' : j.step ? esc(j.step.label) : '';
+    return `<div class="card rh-live" style="--c:var(--brand)"><span class="rh-dot rh-pulse" style="--c:var(--brand);width:10px;height:10px"></span><div class="t"><b>Running ${what}</b> <span class="muted small">· ${step} · <span id="rh-run-time">${esc(since(j.startedAt))}</span>${usual ? ` · the last full run took ${esc(dur(usual))}` : ''}${j.stopAsked ? ' · <b>stop asked</b>: the running tests finish, nothing new starts' : ''}</span></div>
+      ${out}${j.stopAsked ? '' : `<button class="btn" data-run-soft title="The TCs running now finish and are recorded; nothing new starts (no later step either). Recorded as a partial run.">${icon('pause')} Stop after current tests</button>`}<button class="btn ghost" data-run-stop="${esc(j.id)}" title="Ends the processes at once: not recorded, and the tests' own clean-up does not run">${icon('stop')} Stop now</button></div>`;
+  }
+  const rec = j.runId ? v.runs?.find((r) => r.id === j.runId) : null;
+  const ok = j.status === 'done' || j.status === 'issues';
+  const c = ok && rec ? 'var(--ok)' : 'var(--warn)';
+  const text = rec ? `Run recorded: ${rec.counts.Pass} pass, ${rec.counts.Fail} fail${rec.counts.Flaky ? `, ${rec.counts.Flaky} flaky` : ''}${j.rerunNo ? ` · ${j.rerunNo} automatic rerun(s)` : ''}` : j.runId ? 'Run recorded (another module is shown)' : j.stopped ? 'Run stopped: not recorded' : 'Run ended: nothing recorded (see the output)';
+  return `<div class="card rh-live" style="--c:${c}"><span class="rh-dot" style="--c:${c};width:10px;height:10px"></span><div class="t"><b>${esc(text)}</b> <span class="muted small">· ${what} · ended ${esc(ago(j.endedAt))}</span></div>${rec ? `<button class="btn ghost" data-open-run="${esc(rec.id)}">Details</button>` : ''}${rec && hasReport(rec.id) ? reportLink(rec.id, 'Report', 'btn ghost') : ''}${out}<button class="icon-btn" data-run-x="${esc(j.id)}" title="Hide">${icon('x')}</button></div>`;
+}
+
+/** While the module run runs: tick its time; when a step ends, load the screen again (new results, next step). */
+function followRun() {
+  clearTimeout(S.runPoll);
+  const j = S.v?.runJob;
+  if (!j || !(j.status === 'running' || j.continuing)) return;
+  S.runPoll = setTimeout(async () => {
+    if (!S.view?.isConnected || !S.view.querySelector('.rh-root') || S.v?.runJob?.id !== j.id) return;
+    if (j.continuing) return reload();
+    let now;
+    try {
+      now = (await api('jobs')).find((x) => x.id === j.id);
+    } catch {
+      return followRun();
+    }
+    if (now?.status === 'running' && (now.turns || 0) === (j.turns || 0)) {
+      const el = S.view.querySelector('#rh-run-time');
+      if (el) el.textContent = since(j.startedAt);
+      return followRun();
+    }
+    reload();
+  }, j.continuing ? 2000 : 5000);
+}
+
+async function stopAfterCurrent(btn) {
+  if (!confirm('Stop after the current tests? The TCs running now finish and are recorded; nothing new starts, and no later step (automatic rerun) runs. The run is recorded as partial.')) return;
+  btn.disabled = true;
+  try {
+    const r = await api('run-history/run/stop-after', { body: { repo: S.repo } });
+    toast(r.message || 'Stop asked');
+  } catch (e) {
+    toast(e.message);
+  }
+  reload();
+}
+
+/** The Run module dialog: options from the repo, a preview of what runs, presets; Start runs it as a dashboard job. */
+async function openRunModule() {
+  const m = modal('Run a module, recorded', '<div class="rh-skel" style="height:420px"></div>', { wide: true, foot: false });
+  let o;
+  try {
+    o = await api(`run-history/run-options?repo=${encodeURIComponent(S.repo)}`);
+  } catch (e) {
+    o = { error: e.message };
+  }
+  const body = m.el.querySelector('.modal-body');
+  if (o.error) {
+    body.innerHTML = `<div class="notice bad">${icon('warn')}<div>${esc(o.error)}</div></div>`;
+    return;
+  }
+  const modes = Object.keys(o.modes).filter((k) => !o.modes[k].error);
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem('aikit.runModule') || '{}')[S.repo] || {};
+  } catch {
+    /* no storage */
+  }
+  const f = { ...RUN_FORM, ...saved, module: S.v.module && o.modules.some((x) => x.id === S.v.module) ? S.v.module : o.modules[0]?.id || '' };
+  if (!modes.includes(f.mode)) f.mode = modes.includes('parallel') ? 'parallel' : modes[0];
+  if (!Array.isArray(f.before)) f.before = o.before.filter((b) => b.on).map((b) => b.id);
+  f.env = (Array.isArray(f.env) ? f.env : []).filter(([n]) => o.envNames.includes(n));
+  const can = (k) => o.modes[f.mode]?.options?.includes(k);
+  const mod = () => o.modules.find((x) => x.id === f.module);
+  const usedNames = () => new Set(f.env.map(([n]) => n));
+  const optionList = (list, cur, first = '') => `${first ? `<option value="">${esc(first)}</option>` : ''}${list.map((x) => `<option ${String(x) === String(cur) ? 'selected' : ''}>${esc(x)}</option>`).join('')}`;
+
+  const envRows = () =>
+    f.env
+      .map(
+        ([n, val], i) => `<div class="rh-rm-env"><select data-envname="${i}">${o.envNames.filter((x) => x === n || !usedNames().has(x)).map((x) => `<option ${x === n ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select><input data-envval="${i}" value="${esc(val)}" placeholder="value for this run" autocomplete="off" spellcheck="false"><button class="icon-btn" data-envdel="${i}" title="Remove">${icon('x')}</button></div>`,
+      )
+      .join('');
+  const draw = () => {
+    const lf = mod()?.lastFull;
+    body.innerHTML = `<div class="rh-rm">
+      <div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap"><div class="muted small" style="max-width:640px">Runs the module with the repo's recorder, as a dashboard job: live output, one test run at a time, recorded in Run history with its report kept under Reports. The recorder checks the base URL host first and refuses one that does not look like a test environment.</div>
+        <div class="rh-rm-presets">Preset <select id="rm-preset">${optionList(Object.keys(o.presets), '', '— none —')}</select><button class="btn ghost sm" id="rm-psave">Save as…</button><button class="btn ghost sm" id="rm-pdel" title="Delete the picked preset">${icon('trash')}</button></div></div>
+      <div class="rh-rm-row">
+        <label class="field">Module<select id="rm-module">${o.modules.map((x) => `<option value="${esc(x.id)}" ${x.id === f.module ? 'selected' : ''}>${esc(x.title)}${x.lastFull?.total ? ` (${x.lastFull.total} TCs)` : ''}</option>`).join('')}</select>
+          <span class="rh-hint">${lf ? `Last full run ${esc(when(lf.at))}${lf.durationS ? `, took ${esc(dur(lf.durationS))}` : ''}${lf.env ? ` on ${esc(lf.env)}` : ''}` : 'No full run recorded yet'}</span></label>
+        <label class="field">Label<input id="rm-label" maxlength="120" value="${esc(f.label)}" placeholder="e.g. nightly, after FE drop 42"><span class="rh-hint">Shown with the run in Run history</span></label>
+        <div class="field rh-rm-stack">Runner<div class="rh-rm-seg">${modes.map((k) => `<button data-mode="${k}" class="${f.mode === k ? 'on' : ''}">${k === 'parallel' ? 'Parallel' : 'Single runner'}</button>`).join('')}</div>
+          <span class="rh-hint">${f.mode === 'parallel' ? 'One account per shard; the repo’s parallel runner splits the tests.' : 'One Playwright process, the repo’s own workers.'}</span></div>
+      </div>
+      <div class="rh-rm-cols">
+        <div class="rh-rm-box"><h3>How it runs</h3>
+          ${can('accounts') ? `<label class="field">Accounts (shards)<select id="rm-accounts">${[0, 1, 2, 3, 4].map((n) => `<option value="${n}" ${Number(f.accounts) === n ? 'selected' : ''}>${n ? n : 'Auto: every ready account'}</option>`).join('')}</select></label>` : ''}
+          ${can('noSweep') ? `<label class="rh-rm-chk"><input type="checkbox" id="rm-sweep" ${f.sweep ? 'checked' : ''}><span>Clean up leftover test data first<small>The module’s sweep spec, when it has one (runtime records older than QA_SWEEP_MIN_AGE_HOURS)</small></span></label>` : ''}
+          ${can('headed') ? `<label class="rh-rm-chk"><input type="checkbox" id="rm-headed" ${f.headed ? 'checked' : ''}><span>Headed<small>Show the browsers on this machine</small></span></label>` : ''}
+          ${can('project') && o.projects.length ? `<label class="field">Project<select id="rm-project">${optionList(o.projects, f.project, 'Every project')}</select></label>` : ''}
+          <h4>Which TCs</h4>
+          ${can('grep') ? `<label class="field">Only TCs matching (regular expression)<input id="rm-grep" value="${esc(f.grep)}" placeholder="e.g. TC-SET-0(4|5)\\d" spellcheck="false"></label>` : ''}
+          ${can('grepInvert') ? `<label class="field">Leave out TCs matching<input id="rm-grepinv" value="${esc(f.grepInvert)}" placeholder="e.g. @slow" spellcheck="false"></label>` : ''}
+          <span class="rh-hint">A filter or a project makes the run <b>partial</b>: its results count as the newest result of its TCs, but it does not become the module’s latest full run.</span>
+        </div>
+        <div class="rh-rm-box"><h3>Environment for this run</h3>
+          <span class="rh-hint">This run only; <b>.env is not changed</b>. Only names from ${esc('.env.example')} that are not secrets can be set: passwords, tokens, MFA answers, emails, logins and links always come from .env and are never shown.</span>
+          <div id="rm-env" style="display:flex;flex-direction:column;gap:6px">${envRows()}</div>
+          ${f.env.length < 30 ? `<select id="rm-envadd" style="width:auto">${optionList(o.envNames.filter((x) => !usedNames().has(x)), '', '+ Add variable…')}</select>` : ''}
+          ${o.before.length ? `<h4>Before the run</h4>${o.before.map((b) => `<label class="rh-rm-chk"><input type="checkbox" data-before="${esc(b.id)}" ${f.before.includes(b.id) ? 'checked' : ''}><span>${esc(b.label)}${b.help ? `<small>${esc(b.help)}</small>` : ''}</span></label>`).join('')}` : ''}
+          ${o.reruns || o.allure ? '<h4>After the run</h4>' : ''}
+          ${o.reruns ? `<label class="field">Re-run what still fails<select id="rm-reruns">${[0, 1, 2, 3].map((n) => `<option value="${n}" ${Number(f.reruns) === n ? 'selected' : ''}>${n ? `up to ${n} time(s)` : 'No'}</option>`).join('')}</select><span class="rh-hint">Each one is recorded as a rerun of this run, like Re-run on this screen; it stops when nothing fails.</span></label>` : ''}
+          ${o.allure ? `<label class="rh-rm-chk"><input type="checkbox" id="rm-allure" ${f.allure ? 'checked' : ''}><span>Keep the Allure results too<small>Raw results as a zip with the report (no screenshots, videos or traces); view with npx allure serve (Java 17+)</small></span></label>` : ''}
+        </div>
+      </div>
+      <div><div class="small muted" style="margin-bottom:4px">What runs</div><pre class="rh-rm-cmd" id="rm-cmd">…</pre></div>
+      <div class="rh-rm-foot"><span class="note" id="rm-note"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="rm-go" disabled>${icon('play')} Start recorded run</button></div>
+    </div>`;
+    preview();
+  };
+  // Only what the picked runner takes (a choice kept from the other runner is not sent).
+  const bodyOf = () => {
+    const b = { repo: S.repo, module: f.module, mode: f.mode, label: f.label, env: Object.fromEntries(f.env.filter(([n]) => n)), before: f.before, reruns: f.reruns, allure: f.allure };
+    if (can('grep')) b.grep = f.grep;
+    if (can('grepInvert')) b.grepInvert = f.grepInvert;
+    if (can('project')) b.project = f.project;
+    if (can('headed')) b.headed = f.headed;
+    if (can('accounts')) b.accounts = f.accounts;
+    if (can('noSweep')) b.sweep = f.sweep;
+    return b;
+  };
+  let seq = 0;
+  let timer;
+  const preview = () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const my = ++seq;
+      const cmd = body.querySelector('#rm-cmd');
+      const go = body.querySelector('#rm-go');
+      const note = body.querySelector('#rm-note');
+      try {
+        const r = await api('run-history/run', { body: { ...bodyOf(), preview: true } });
+        if (my !== seq || !cmd) return;
+        cmd.textContent = [...r.steps.map((x, i) => `${i + 1}. ${x.label}\n   ${x.shown}`), r.reruns ? `then up to ${r.reruns} automatic rerun(s) of what still fails` : '', r.shownEnv ? `env for this run: ${r.shownEnv}` : ''].filter(Boolean).join('\n');
+        note.className = 'note';
+        note.textContent = `${r.filtered ? 'Partial run (filtered). ' : ''}One test run at a time: Re-run and other runs wait until it ends.`;
+        go.disabled = rerunBusy();
+        if (rerunBusy()) note.textContent = 'A test run is running in this repo: wait for it or stop it.';
+      } catch (e) {
+        if (my !== seq || !cmd) return;
+        cmd.textContent = '—';
+        note.className = 'err';
+        note.textContent = e.message;
+        go.disabled = true;
+      }
+    }, 250);
+  };
+  const remember = () => {
+    try {
+      const all = JSON.parse(localStorage.getItem('aikit.runModule') || '{}');
+      all[S.repo] = { ...f, module: undefined };
+      localStorage.setItem('aikit.runModule', JSON.stringify(all));
+    } catch {
+      /* no storage */
+    }
+  };
+  body.onclick = async (e) => {
+    const t = e.target;
+    let el;
+    if ((el = t.closest('[data-mode]'))) return (f.mode = el.dataset.mode), draw();
+    if ((el = t.closest('[data-envdel]'))) return f.env.splice(Number(el.dataset.envdel), 1), draw();
+    if (t.closest('[data-close]')) return m.close();
+    if (t.closest('#rm-psave')) {
+      const name = prompt('Name of the preset (e.g. Full parallel nightly):', body.querySelector('#rm-preset').value || '');
+      if (!name) return;
+      try {
+        const r = await api('run-history/presets/save', { body: { repo: S.repo, name, options: bodyOf() } });
+        o.presets = r.presets;
+        toast(`Preset "${name}" saved`);
+        draw();
+        body.querySelector('#rm-preset').value = name;
+      } catch (err) {
+        toast(err.message);
+      }
+      return;
+    }
+    if (t.closest('#rm-pdel')) {
+      const name = body.querySelector('#rm-preset').value;
+      if (!name || !confirm(`Delete the preset "${name}"?`)) return;
+      try {
+        o.presets = (await api('run-history/presets/delete', { body: { repo: S.repo, name } })).presets;
+        draw();
+      } catch (err) {
+        toast(err.message);
+      }
+      return;
+    }
+    if ((el = t.closest('#rm-go'))) {
+      el.disabled = true;
+      try {
+        const job = await api('run-history/run', { body: { ...bodyOf(), confirmed: true } });
+        remember();
+        m.close();
+        S.seenRun = '';
+        S.h.showJob?.(job, true);
+        toast(`Run of ${job.module} started`);
+        await reload();
+      } catch (err) {
+        const note = body.querySelector('#rm-note');
+        note.className = 'err';
+        note.textContent = err.message;
+        el.disabled = false;
+      }
+    }
+  };
+  body.onchange = (e) => {
+    const t = e.target;
+    if (t.id === 'rm-preset') {
+      const pr = o.presets[t.value];
+      if (!pr) return;
+      Object.assign(f, RUN_FORM, { before: o.before.filter((b) => b.on).map((b) => b.id) }, pr, { env: Object.entries(pr.env || {}).filter(([n]) => o.envNames.includes(n)) });
+      if (!o.modules.some((x) => x.id === f.module)) f.module = o.modules[0]?.id || '';
+      if (!modes.includes(f.mode)) f.mode = modes[0];
+      draw();
+      body.querySelector('#rm-preset').value = t.value;
+      return;
+    }
+    if (t.id === 'rm-module') return (f.module = t.value), draw();
+    if (t.id === 'rm-envadd') return t.value && f.env.push([t.value, '']), draw(), body.querySelector(`[data-envval="${f.env.length - 1}"]`)?.focus();
+    if (t.dataset.envname) return (f.env[Number(t.dataset.envname)][0] = t.value), draw();
+    if (t.dataset.before) f.before = t.checked ? [...new Set([...f.before, t.dataset.before])] : f.before.filter((x) => x !== t.dataset.before);
+    if (t.id === 'rm-accounts') f.accounts = Number(t.value);
+    if (t.id === 'rm-reruns') f.reruns = Number(t.value);
+    if (t.id === 'rm-project') f.project = t.value;
+    if (t.id === 'rm-sweep') f.sweep = t.checked;
+    if (t.id === 'rm-headed') f.headed = t.checked;
+    if (t.id === 'rm-allure') f.allure = t.checked;
+    preview();
+  };
+  body.oninput = (e) => {
+    const t = e.target;
+    if (t.id === 'rm-label') f.label = t.value;
+    else if (t.id === 'rm-grep') f.grep = t.value;
+    else if (t.id === 'rm-grepinv') f.grepInvert = t.value;
+    else if (t.dataset.envval) f.env[Number(t.dataset.envval)][1] = t.value;
+    else return;
+    preview();
+  };
+  draw();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Reports: HTML-only copies of the Playwright reports of recorded runs, kept by the dashboard (see run-reports.mjs).
 
 const size = (b) => (!b ? '—' : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
@@ -901,7 +1194,9 @@ function reportsHtml(v) {
         <td class="num small"${from}>${esc(size(r.bytes))}</td>
         <td><span class="rh-rep-acts">
           <a class="btn sm" href="${reportUrl(r.id)}" target="_blank" rel="noopener" data-rep-open>${icon('ext')} Open</a>
-          <a class="icon-btn" href="${zipUrl(r.id)}" download title="Download the report as a zip (open index.html from it)">${icon('download')}</a>
+          <a class="icon-btn" href="${zipUrl(r.id)}" download title="Download the report as a zip (open index.html from it)">${icon('download')}</a>${
+            r.allure ? `<a class="btn ghost sm" href="/api/run-history/reports/allure?repo=${encodeURIComponent(S.repo)}&id=${encodeURIComponent(r.id)}" download title="The run's raw Allure results (${r.allure.files} file(s), no screenshots, videos or traces). View: npx allure serve <unzipped folder> (Java 17+)">Allure</a>` : ''
+          }
           <button class="icon-btn ${r.pinned ? 'on' : ''}" data-rep-pin="${esc(r.id)}" data-on="${r.pinned ? '1' : ''}" title="${r.pinned ? 'Pinned: kept on top of the newest reports. Click to unpin' : 'Pin: keep it on top of the newest reports'}">${icon('lock')}</button>
           <button class="icon-btn rh-del" data-rep-del="${esc(r.id)}" title="Remove this report">${icon('trash')}</button>
         </span></td></tr>`;
@@ -1414,7 +1709,8 @@ function topHtml(v, full) {
       ${v.runsDir ? `<button data-rh-copy="${esc(v.runsDir)}">${icon('copy')}Copy the run files path</button>` : ''}</div></details>`;
   // One card: repo and module with Re-run on the same line, the latest run under them, then (below a divider) the
   // sheet, export, compare, reload and settings.
-  return `<div class="card rh-top"><div class="rh-row"><div class="rh-ctx"><label class="repo"><small>Repo</small>${repoSel}</label>${modSel}</div>${rerun ? `<div class="rh-go">${rerun}</div>` : ''}</div>${whenBox}
+  const runMod = v.configFound && v.commands?.run ? `<button class="btn" id="rh-runmod" ${rerunBusy() ? 'disabled title="A test run is running"' : 'title="Run a module from here, recorded: options, environment for this run, steps before and after"'}>${icon('play')} Run module</button>` : '';
+  return `<div class="card rh-top"><div class="rh-row"><div class="rh-ctx"><label class="repo"><small>Repo</small>${repoSel}</label>${modSel}</div>${rerun || runMod ? `<div class="rh-go">${runMod}${rerun}</div>` : ''}</div>${whenBox}
     <div class="rh-toolbar">${sheet}${exp}${full && v.runs.filter((r) => r.type === 'run').length > 1 ? `<button class="btn" id="rh-compare" title="Compare any two runs: by date, label or branch">${icon('chart')} Compare</button>` : ''}<span class="spacer"></span>
     <button class="icon-btn" id="rh-refresh" title="Reload the runs (loaded ${esc(new Date(S.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))})">${icon('refresh')}</button>${more}</div></div>`;
 }
@@ -1458,7 +1754,7 @@ function draw() {
   const head = topHtml(v, !!(v.configFound && v.runs?.length));
 
   if (!v.configFound || !v.runs?.length) {
-    view.innerHTML = `<div class="rh-root">${head}<div class="card">${emptyState(
+    view.innerHTML = `<div class="rh-root">${head}${runLiveHtml(v)}<div class="card">${emptyState(
       'test',
       v.configFound ? 'No recorded runs yet' : 'Run history is not set up in this repo',
       v.configFound
@@ -1473,6 +1769,7 @@ function draw() {
         : '',
     )}</div></div>`;
     bindRoot();
+    followRun();
     return;
   }
 
@@ -1482,7 +1779,7 @@ function draw() {
     ? `<div class="notice warn mb">${icon('warn')}<div>${v.warnings.length === 1 ? esc(v.warnings[0]) : `<ul style="margin:0;padding-left:18px">${v.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`}</div></div>`
     : '';
   if (!v.latestRun) ui.tab = 'overview';
-  view.innerHTML = `<div class="rh-root">${head}${stripHtml(v)}${liveHtml(v)}${aiLiveHtml(v)}${warnings}${runsHtml(v)}${tabs}<div id="rh-body"></div>
+  view.innerHTML = `<div class="rh-root">${head}${stripHtml(v)}${runLiveHtml(v)}${liveHtml(v)}${aiLiveHtml(v)}${warnings}${runsHtml(v)}${tabs}<div id="rh-body"></div>
     <div class="faint small mt">Recorded runs use one retry: a TC that passes only on the retry is <b>Flaky</b>, never Pass.</div></div>`;
   paintBody();
   bindRoot();
@@ -1494,6 +1791,7 @@ function draw() {
       if (s) s.textContent = det.open ? 'Hide' : 'Show';
     };
   follow();
+  followRun();
   followAi();
 }
 
@@ -1545,6 +1843,21 @@ function bindRoot() {
     let el;
     if (at('.rh-menu-list button')) at('.rh-menu')?.removeAttribute('open');
     if ((el = at('[data-rtst]'))) return (ui.rtSt = el.dataset.rtst), paintTimes();
+    if (at('#rh-runmod')) return openRunModule();
+    if ((el = at('[data-run-out]'))) return S.h.showJob?.(v.runJob, true);
+    if ((el = at('[data-run-x]'))) return (S.seenRun = el.dataset.runX), at('.rh-live')?.remove();
+    if ((el = at('[data-run-soft]'))) return stopAfterCurrent(el);
+    if ((el = at('[data-run-stop]'))) {
+      if (!confirm('Stop the run now? It ends at once: the run is not recorded, and the tests’ own clean-up does not run, so records they created may stay on stage. "Stop after current tests" lets the running tests finish and records what ran.')) return;
+      el.disabled = true;
+      try {
+        await api(`jobs/${encodeURIComponent(el.dataset.runStop)}/stop`, { body: {} });
+        toast('Stopping the run…');
+      } catch (err) {
+        toast(err.message);
+      }
+      return setTimeout(reload, 1500);
+    }
     // A report link opens in a new tab by itself; it must not also open the run row it sits in.
     if (at('[data-rep-open]') || at('a[download]')) return;
     if ((el = at('[data-rep-all]'))) return e.preventDefault(), (ui.repAll = !!el.dataset.repAll), keep(), paintBody();

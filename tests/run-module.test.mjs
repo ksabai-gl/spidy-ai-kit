@@ -1,0 +1,212 @@
+// Run a module from the dashboard (dashboard/run-module.mjs and the server's run job).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { deletePreset, envNames, isSecretName, runModulePlan, runOptions, savePreset, stopPlan } from '../dashboard/run-module.mjs';
+import { createServer } from '../dashboard/server.mjs';
+
+// Synthetic repo with a fake recorder: no real project data, no real tests.
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aikit-runmod-'));
+const ROOT = path.join(tmp, 'repos');
+const REPO = { name: 'demo-repo', path: path.join(ROOT, 'demo-repo') };
+const FOLDER = path.join(REPO.path, 'tools', 'run-history');
+const ENV = { ...process.env, AI_KIT_HOME: path.join(tmp, 'home'), AI_KIT_PROJECT_CONFIG: path.join(tmp, 'none.json') };
+const RUNS = path.join(FOLDER, '.local', 'runs');
+
+const HEAD = 'run_id,run_type,parent_run_id,rerun_no,label,run_started_at,run_finished_at,run_status,run_scope,env,branch,tc_id,status';
+// The fake recorder: a run writes TC-1 Pass and TC-2 Fail (env FAKE_FAIL=0: both pass); a rerun (--of) passes TC-2.
+const RECORDER = `import fs from 'node:fs';
+import path from 'node:path';
+const a = process.argv.slice(2);
+if (a.includes('--stop')) { console.log('no recorded run is going on'); process.exit(1); }
+const of = a.includes('--of') ? a[a.indexOf('--of') + 1] : '';
+const mod = of ? a[a.indexOf('--module') + 1] : (a.find((x) => x.startsWith('tests/')) || '').slice(6) || a[a.indexOf('--modules') + 1];
+const now = new Date().toISOString();
+const id = (of ? 'R' : 'P') + Date.now();
+const rows = of ? [['TC-2', 'Pass']] : [['TC-1', 'Pass'], ['TC-2', process.env.FAKE_FAIL === '0' ? 'Pass' : 'Fail']];
+const dir = path.join('tools', 'run-history', '.local', 'runs', mod);
+fs.mkdirSync(dir, { recursive: true });
+const line = (tc, st) => [id, of ? 'rerun' : 'automation', of, of ? 1 : '', process.env.LABEL_SEEN || '', now, now, 'complete', 'full', 'stage.example', 'main', tc, st].join(',');
+fs.writeFileSync(path.join(dir, id + '.csv'), ['#kc-run-history,v1', '${HEAD}', ...rows.map(([t, s]) => line(t, s)), '#END,' + rows.length].join('\\n') + '\\n');
+console.log('recorded ' + id + ' args=' + JSON.stringify(a) + ' allure=' + (process.env.KCT_ALLURE || '') + ' company=' + (process.env.QA_COMPANY_PRIMARY || ''));
+`;
+
+fs.mkdirSync(path.join(REPO.path, '.git'), { recursive: true });
+fs.mkdirSync(path.join(REPO.path, 'scripts'), { recursive: true });
+fs.mkdirSync(FOLDER, { recursive: true });
+fs.writeFileSync(path.join(FOLDER, 'record.mjs'), RECORDER);
+fs.writeFileSync(path.join(REPO.path, 'scripts', 'check.mjs'), "console.log('checked ' + process.argv.slice(2).join(' ')); process.exit(process.argv.includes('--fail') ? 1 : 0);\n");
+fs.writeFileSync(
+  path.join(REPO.path, '.env.example'),
+  ['BASE_URL=https://stage.example.com', 'QA_COMPANY_PRIMARY=', '# QA_SWEEP_MIN_AGE_HOURS=2', 'QA_COMPANY_MAX_USERS=', 'QA_ADMIN_SUPER_EMAIL_1=', 'QA_ADMIN_SUPER_PASSWORD_1=', 'QA_MFA_DEFAULT_FIRST_CAR=', 'QA_RESET_URL_TC_1=', 'QA_JIRA_TOKEN=', 'QA_ADMIN_SUPER_USER_ID_1=', 'lower_case=1'].join('\n'),
+);
+const CONFIG = {
+  version: 1,
+  runsDir: '.local/runs',
+  rerunChecksHost: true,
+  modules: { alpha: { title: 'Alpha module' } },
+  rerunCommand: { all: 'node tools/run-history/record.mjs --failed --module {module} --of {run}' },
+  runCommand: {
+    single: { cmd: 'node tools/run-history/record.mjs tests/{module}', options: { label: '--label {value}', grep: '--grep {value}', grepInvert: '--grep-invert {value}', project: '--project {value}', headed: '--headed' } },
+    parallel: { cmd: 'node tools/run-history/record.mjs --parallel --modules {module}', options: { label: '--label {value}', accounts: '--accounts {value}', noSweep: '--no-sweep' } },
+    stop: 'node tools/run-history/record.mjs --stop',
+    projects: ['web', 'admin'],
+    envExample: '.env.example',
+    allure: { env: 'KCT_ALLURE', dir: 'allure-results' },
+    before: [
+      { id: 'check', label: 'Check names', help: 'names only', cmd: 'node scripts/check.mjs --module {module}', on: true },
+      { id: 'broken', label: 'Broken check', cmd: 'node scripts/check.mjs --fail' },
+    ],
+  },
+};
+const writeConfig = (c) => fs.writeFileSync(path.join(FOLDER, 'run-history.config.json'), JSON.stringify(c));
+writeConfig(CONFIG);
+
+test('secret names are never offered: any part of the name (split on _) that is a secret word', () => {
+  for (const n of ['QA_ADMIN_SUPER_PASSWORD_1', 'QA_WEB_COMPANY_ADMIN_EMAIL_2', 'QA_MFA_DEFAULT_FIRST_CAR', 'QA_JIRA_TOKEN', 'QA_RESET_URL_TC_US_028', 'QA_ADMIN_RESET_LINK_1', 'QA_ADMIN_SUPER_USER_ID_1', 'API_KEY', 'QA_JIRA_LOGIN', 'CLIENT_SECRET']) assert.equal(isSecretName(n), true, n);
+  for (const n of ['BASE_URL', 'QA_COMPANY_MAX_USERS', 'QA_COMPANY_PRIMARY', 'QA_SWEEP_MIN_AGE_HOURS', 'QA_GLOBAL_CALLER_COUNTRY', 'QA_IDLE_TIMEOUT_MINUTES']) assert.equal(isSecretName(n), false, n);
+  assert.deepEqual(envNames(REPO.path, '.env.example'), ['BASE_URL', 'QA_COMPANY_MAX_USERS', 'QA_COMPANY_PRIMARY', 'QA_SWEEP_MIN_AGE_HOURS']);
+  assert.deepEqual(envNames(REPO.path, '../outside.env'), []);
+  assert.deepEqual(envNames(REPO.path, ''), []);
+});
+
+test('run options come from the repo config', () => {
+  const o = runOptions(REPO, ENV);
+  assert.equal(o.error, '');
+  assert.deepEqual(o.modes.single.options, ['label', 'grep', 'grepInvert', 'project', 'headed']);
+  assert.deepEqual(o.modes.parallel.options, ['label', 'accounts', 'noSweep']);
+  assert.deepEqual(o.modules.map((m) => [m.id, m.title]), [['alpha', 'Alpha module']]);
+  assert.deepEqual(o.before.map((b) => [b.id, b.on]), [['check', true], ['broken', false]]);
+  assert.deepEqual(o.projects, ['web', 'admin']);
+  assert.equal(o.allure && o.stop && o.reruns && o.checksHost, true);
+  writeConfig({ ...CONFIG, runCommand: undefined });
+  assert.match(runOptions(REPO, ENV).error, /no runCommand/);
+  writeConfig({ ...CONFIG, runCommand: { single: { cmd: 'npx playwright test' } } });
+  assert.match(runOptions(REPO, ENV).error, /must start with: node/);
+  writeConfig({ ...CONFIG, runCommand: { single: { cmd: 'node ../elsewhere.mjs' } } });
+  assert.match(runOptions(REPO, ENV).error, /not found in the repo/);
+  writeConfig(CONFIG);
+});
+
+test('a run plan: the commands with each value as one argument, the env for this run, refusals', () => {
+  const ok = runModulePlan(REPO, { module: 'alpha', mode: 'single', label: 'after FE drop 42', grep: 'TC-1|TC-2', project: 'web', headed: true, before: ['check'], env: { QA_COMPANY_PRIMARY: 'QA Regression Co', BASE_URL: 'https://stage.example.com' }, reruns: 2, allure: true }, ENV, 'node');
+  assert.equal(ok.error, undefined, ok.error);
+  assert.deepEqual(ok.steps.map((s) => s.kind), ['before', 'run']);
+  assert.deepEqual(ok.steps[0].args.slice(1), ['--module', 'alpha']);
+  assert.deepEqual(ok.steps[1].args.slice(1), ['tests/alpha', '--label', 'after FE drop 42', '--grep', 'TC-1|TC-2', '--project', 'web', '--headed']);
+  assert.equal(ok.steps[1].shown, 'node tools/run-history/record.mjs tests/alpha --label "after FE drop 42" --grep "TC-1|TC-2" --project web --headed');
+  assert.deepEqual(ok.env, { QA_COMPANY_PRIMARY: 'QA Regression Co', BASE_URL: 'https://stage.example.com', KCT_ALLURE: '1' });
+  assert.equal(ok.filtered, true);
+  assert.equal(ok.reruns, 2);
+
+  const par = runModulePlan(REPO, { module: 'alpha', mode: 'parallel', accounts: 3, sweep: false }, ENV, 'node');
+  assert.deepEqual(par.steps.map((s) => s.kind), ['run']);
+  assert.deepEqual(par.steps[0].args.slice(1), ['--parallel', '--modules', 'alpha', '--accounts', '3', '--no-sweep']);
+  assert.equal(runModulePlan(REPO, { module: 'alpha', mode: 'parallel', accounts: 0 }, ENV).steps[0].args.includes('--accounts'), false, 'auto = no option');
+
+  const refused = (o) => runModulePlan(REPO, { module: 'alpha', mode: 'single', ...o }, ENV).error;
+  assert.match(refused({ module: 'nope' }), /listed modules/);
+  assert.match(refused({ mode: 'parallel', headed: true }), /headed is not an option of a parallel run/);
+  assert.match(refused({ grep: '(' }), /not a valid regular expression/);
+  assert.match(refused({ label: 'a\nb' }), /one line/);
+  assert.match(refused({ project: 'other' }), /listed projects/);
+  assert.match(refused({ env: { QA_ADMIN_SUPER_PASSWORD_1: 'x' } }), /cannot be set from here/);
+  assert.match(refused({ env: { QA_JIRA_TOKEN: 'x' } }), /cannot be set from here/);
+  assert.match(refused({ env: { PATH: 'x' } }), /not in \.env\.example/);
+  assert.match(refused({ env: { BASE_URL: 'https://app.example.com' } }), /does not look like a test environment/);
+  assert.match(refused({ env: { QA_COMPANY_PRIMARY: 'a\nb' } }), /one line/);
+  assert.match(refused({ reruns: 4 }), /0 to 3/);
+  assert.match(refused({ before: ['nope'] }), /unknown step/);
+  assert.match(refused({ mode: 'parallel', accounts: 9 }), /0 \(auto\) to 8/);
+
+  writeConfig({ ...CONFIG, rerunChecksHost: false });
+  assert.match(refused({}), /does not check the host/);
+  writeConfig(CONFIG);
+  assert.deepEqual(stopPlan(REPO, ENV, 'node').args.slice(1), ['--stop']);
+});
+
+test('presets are kept per repo in the kit home, without secret names', () => {
+  const r = savePreset(REPO, 'Nightly (parallel)', { module: 'alpha', mode: 'parallel', env: { QA_COMPANY_PRIMARY: 'Co', QA_JIRA_TOKEN: 'x' }, junk: 1 }, ENV);
+  assert.deepEqual(r.presets['Nightly (parallel)'], { module: 'alpha', mode: 'parallel', env: { QA_COMPANY_PRIMARY: 'Co' } });
+  assert.match(savePreset(REPO, 'bad/name', {}, ENV).error, /name the preset/);
+  assert.deepEqual(Object.keys(runOptions(REPO, ENV).presets), ['Nightly (parallel)']);
+  assert.deepEqual(deletePreset(REPO, 'Nightly (parallel)', ENV).presets, {});
+  assert.match(deletePreset(REPO, 'Nightly (parallel)', ENV).error, /not found/);
+});
+
+function request(port, { method = 'GET', path: p = '/', headers = {}, body } = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, method, path: p, headers: { Host: `127.0.0.1:${port}`, ...headers } }, (res) => {
+      let data = '';
+      res.on('data', (c) => (data += c));
+      res.on('end', () => resolve({ status: res.statusCode, body: data ? JSON.parse(data) : null }));
+    });
+    req.on('error', reject);
+    if (body !== undefined) req.write(JSON.stringify(body));
+    req.end();
+  });
+}
+
+test('server: preview, confirm, one job that runs the step before, the run, then an automatic rerun', async () => {
+  const server = createServer({ flags: { root: ROOT, reports: path.join(tmp, 'review-reports') }, env: ENV, key: 'run-key' });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  const login = await new Promise((resolve) => http.get({ host: '127.0.0.1', port, path: '/?k=run-key', headers: { Host: `127.0.0.1:${port}` } }, resolve));
+  const Cookie = String(login.headers['set-cookie']).split(';')[0];
+  const get = (p) => request(port, { path: `/api/${p}`, headers: { Cookie } });
+  const post = (p, body) => request(port, { method: 'POST', path: `/api/${p}`, headers: { Cookie, 'X-Aikit': '1', 'Content-Type': 'application/json' }, body });
+  const view = async () => (await get(`run-history?repo=${REPO.name}&module=alpha`)).body;
+  const settle = async () => {
+    for (let i = 0; i < 150; i++) {
+      const j = (await view()).runJob;
+      if (j && j.status !== 'running' && !j.continuing) return j;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error('the run job did not end');
+  };
+  try {
+    assert.equal((await get(`run-history/run-options?repo=${REPO.name}`)).body.modules[0].id, 'alpha');
+    assert.equal((await view()).commands.run, true, 'the screen shows Run module');
+    const ask = { repo: REPO.name, module: 'alpha', mode: 'single', label: 'from test', before: ['check'], env: { QA_COMPANY_PRIMARY: 'Co' }, reruns: 2 };
+    const pre = await post('run-history/run', { ...ask, preview: true });
+    assert.equal(pre.status, 200);
+    assert.deepEqual(pre.body.steps.map((s) => s.kind), ['before', 'run']);
+    assert.match(pre.body.shownEnv, /QA_COMPANY_PRIMARY=Co/);
+    assert.equal((await post('run-history/run', ask)).status, 400, 'asked first');
+    assert.equal((await post('run-history/run', { ...ask, env: { QA_ADMIN_SUPER_PASSWORD_1: 'x' }, confirmed: true })).status, 400);
+
+    const started = await post('run-history/run', { ...ask, confirmed: true });
+    assert.equal(started.status, 200);
+    assert.equal(started.body.module, 'alpha');
+    const busy = await post('run-history/run', { ...ask, confirmed: true });
+    assert.equal(busy.status, 409, 'one test run at a time');
+    const j = await settle();
+    assert.equal(j.rerunNo, 1, 'one automatic rerun: after it nothing failed');
+    const runs = fs.readdirSync(path.join(RUNS, 'alpha'));
+    assert.equal(runs.filter((n) => n.startsWith('P')).length, 1);
+    assert.equal(runs.filter((n) => n.startsWith('R')).length, 1);
+    assert.match(j.runId, /^P\d+$/);
+    const log = (await get(`jobs/${j.id}`)).body;
+    const text = JSON.stringify(log);
+    assert.match(text, /checked --module alpha/, 'the step before ran');
+    assert.match(text, /company=Co/, 'the env for this run reached the run');
+    assert.match(text, /Automatic rerun 1 of 2/);
+    assert.match(text, /No automatic rerun: nothing failed/);
+
+    // A failing step before the run: the run does not start.
+    const before = fs.readdirSync(path.join(RUNS, 'alpha')).length;
+    assert.equal((await post('run-history/run', { ...ask, before: ['broken'], reruns: 0, confirmed: true })).status, 200);
+    const j2 = await settle();
+    assert.equal(fs.readdirSync(path.join(RUNS, 'alpha')).length, before, 'nothing recorded');
+    assert.equal(j2.runId, '');
+    assert.match(JSON.stringify((await get(`jobs/${j2.id}`)).body), /failed, so the run did not start/);
+
+    // Stop after current tests with no recorded run going on: the recorder says so.
+    assert.equal((await post('run-history/run/stop-after', { repo: REPO.name })).status, 409);
+  } finally {
+    server.close();
+  }
+});

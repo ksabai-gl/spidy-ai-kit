@@ -342,3 +342,52 @@ export function reportZip(repo, id, env = process.env) {
   const name = `${String(meta.module || 'run').replace(/[^\w.-]/g, '_')}-${stamp || id}${meta.type === 'rerun' ? `-rerun${meta.rerunNo || ''}` : ''}-report.zip`;
   return { name, data: writeZip(entries) };
 }
+
+// Allure results kept with a run's report: the raw files the run wrote (results, containers, text attachments),
+// without screenshots, videos and traces, as one zip. Open with `npx allure serve <unzipped folder>` (Java 17+).
+const ALLURE_TEXT = /\.(json|properties|txt|md|log|csv|xml|html?)$/i;
+
+/**
+ * Zips the files in the repo's Allure folder written since `sinceMs` into the kept report of `runId`. Returns
+ * { files, bytes, dropped } or { error } (no kept report for that run, nothing new in the folder, a folder outside the
+ * repo).
+ */
+export function keepAllure(repo, runId, dir, sinceMs, env = process.env) {
+  const f = metaFile(repo.name, runId, env);
+  if (!f) return { error: 'no kept report for that run' };
+  const root = path.resolve(repo.path, String(dir || ''));
+  const rel = path.relative(repo.path, root);
+  if (!dir || !rel || rel.startsWith('..') || path.isAbsolute(rel) || !isDir(root)) return { error: `no Allure folder ${dir || ''} in the repo` };
+  const entries = [];
+  let dropped = 0;
+  for (const e of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!e.isFile()) continue;
+    const full = path.join(root, e.name);
+    const st = fs.statSync(full);
+    if (st.mtimeMs < sinceMs) continue;
+    if (!ALLURE_TEXT.test(e.name) || st.size > 5 * 1024 * 1024) {
+      dropped++;
+      continue;
+    }
+    entries.push({ name: e.name, data: fs.readFileSync(full) });
+  }
+  if (!entries.length) return { error: 'no Allure results written by this run' };
+  const zip = writeZip(entries);
+  fs.writeFileSync(path.join(path.dirname(f), 'allure-results.zip'), zip);
+  const meta = { ...readJson(f, {}), allure: { files: entries.length, bytes: zip.length, dropped } };
+  meta.bytes = (meta.bytes || 0) + zip.length;
+  writeJson(f, meta);
+  return meta.allure;
+}
+
+/** The kept Allure results of a run: { name, data } or { error }. */
+export function allureZip(repo, id, env = process.env) {
+  const f = metaFile(repo.name, id, env);
+  const zip = f && path.join(path.dirname(f), 'allure-results.zip');
+  if (!zip || !fs.existsSync(zip)) return { error: 'no Allure results kept for that run' };
+  const meta = readJson(f, {});
+  const stamp = String(meta.startedAt || '')
+    .slice(0, 16)
+    .replace(/[^0-9]/g, '');
+  return { name: `${String(meta.module || 'run').replace(/[^\w.-]/g, '_')}-${stamp || id}-allure-results.zip`, data: fs.readFileSync(zip) };
+}

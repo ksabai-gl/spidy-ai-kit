@@ -660,7 +660,9 @@ function errorGroups(info, runId, only) {
 /** Rerun command templates from the config ({run}, {module}, {tcs} are filled in by the screen). */
 function commandsOf(config) {
   const c = config.rerunCommand && typeof config.rerunCommand === 'object' ? config.rerunCommand : {};
-  return { rerunAll: typeof c.all === 'string' ? c.all : '', rerunSome: typeof c.some === 'string' ? c.some : '' };
+  const r = config.runCommand && typeof config.runCommand === 'object' ? config.runCommand : {};
+  // run: the repo can run a module from the dashboard (runCommand; checked in run-module.mjs when the dialog opens).
+  return { rerunAll: typeof c.all === 'string' ? c.all : '', rerunSome: typeof c.some === 'string' ? c.some : '', run: !!(r.single?.cmd || r.parallel?.cmd) };
 }
 
 /** Everything the Run history screen shows for one repo and module. */

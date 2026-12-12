@@ -1,0 +1,279 @@
+/**
+ * Run a module from the dashboard, recorded: what the run can be (from the repo's `runCommand` in
+ * run-history.config.json) and the checked plan of one run (its steps, commands and environment).
+ *
+ * The repo says how it runs; the kit only fills the templates. In run-history.config.json:
+ *
+ *   "runCommand": {
+ *     "single":   { "cmd": "node <recorder> tests/{module}", "options": { "label": "--label {value}", "grep": …,
+ *                   "grepInvert": …, "project": …, "headed": "--headed" } },
+ *     "parallel": { "cmd": "node <recorder> --parallel --modules {module}", "options": { "label": …, "grep": …,
+ *                   "accounts": "--accounts {value}", "noSweep": "--no-sweep" } },
+ *     "stop": "node <recorder> --stop",                  Stop after current tests (optional)
+ *     "projects": ["…"],                                 for the project option
+ *     "envExample": ".env.example",                      the names a run may set (non-secret ones only)
+ *     "allure": { "env": "KCT_ALLURE", "dir": "allure-results" },   Allure results, kept with the run's report
+ *     "before": [{ "id", "label", "help", "cmd", "on" }]           steps before the run (a failing one stops it)
+ *   }
+ *
+ * Every command must be `node <script in the repo> …` (no shell). Option values go in as single arguments. A run
+ * needs `rerunChecksHost: true` (the recorder checks the base URL host of every dashboard run itself). Secret names
+ * (password, token, secret, MFA, email, login, user, key, reset links …) are never offered and are refused.
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { looksLikeProd } from '../scripts/run-cd-tests.mjs';
+import { recordedRuns, splitCommand } from './run-history.mjs';
+
+const NAME_OK = /^(?!\.+$)[\w.-]{1,120}$/;
+const ENV_NAME = /^[A-Z][A-Z0-9_]{0,79}$/;
+// A name with one of these parts (split on _) is a secret or points at one: never listed, never set from here.
+const SECRET_PARTS = new Set(['PASSWORD', 'PASSWD', 'PASS', 'PWD', 'TOKEN', 'SECRET', 'SECRETS', 'MFA', 'OTP', 'TOTP', 'EMAIL', 'LOGIN', 'USER', 'USERNAME', 'KEY', 'APIKEY', 'COOKIE', 'SESSION', 'CREDENTIAL', 'CREDENTIALS', 'AUTH', 'RESET', 'LINK', 'PRIVATE', 'CERT', 'PIN']);
+export const isSecretName = (name) => String(name).toUpperCase().split('_').some((p) => SECRET_PARTS.has(p));
+const OPTION_KEYS = ['label', 'grep', 'grepInvert', 'project', 'headed', 'accounts', 'noSweep'];
+const MAX_RERUNS = 3;
+
+const presetsFile = (env) => path.join(env.AI_KIT_HOME || path.join(os.homedir(), '.ai-kit'), 'run-history', 'run-presets.json');
+const readJson = (f, fallback) => {
+  try {
+    return JSON.parse(fs.readFileSync(f, 'utf8'));
+  } catch {
+    return fallback;
+  }
+};
+const writeJson = (f, v) => {
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  const tmp = `${f}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(v, null, 2)}\n`);
+  fs.renameSync(tmp, f);
+};
+
+/** Names in the repo's env example file (`NAME=` lines, commented ones too), secret ones left out. */
+export function envNames(repoPath, file) {
+  if (!file || path.isAbsolute(file)) return [];
+  const full = path.resolve(repoPath, file);
+  const rel = path.relative(repoPath, full);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return [];
+  let text = '';
+  try {
+    text = fs.readFileSync(full, 'utf8');
+  } catch {
+    return [];
+  }
+  const names = new Set();
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.match(/^\s*#?\s*([A-Z][A-Z0-9_]{0,79})\s*=/);
+    if (m && !isSecretName(m[1])) names.add(m[1]);
+  }
+  return [...names].sort();
+}
+
+/** `node <script in the repo> …` → { script, words } (words after the script), or { error }. */
+function nodeCommand(repoPath, tpl, what) {
+  const words = splitCommand(String(tpl || ''));
+  if (!words || words.length < 2 || !/^node(\.exe)?$/i.test(words[0])) return { error: `${what} must start with: node <script in the repo>` };
+  const script = words[1];
+  const full = path.resolve(repoPath, script);
+  const rel = path.relative(repoPath, full);
+  if (path.isAbsolute(script) || !rel || rel.startsWith('..') || path.isAbsolute(rel) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return { error: `${what}: script not found in the repo: ${script}` };
+  return { script, full, words: words.slice(2) };
+}
+
+const fill = (words, values) => words.map((w) => w.replace(/\{(\w+)\}/g, (all, k) => (k in values ? values[k] : all)));
+const quote = (a) => (/^[\w\-.:/\\=,@]+$/.test(a) ? a : `"${String(a).replace(/"/g, '\\"')}"`);
+
+/** What the repo lets a dashboard run be: modes and their options, modules, names, steps, presets. */
+export function runOptions(repo, env = process.env) {
+  const rec = recordedRuns(repo, env);
+  if (!rec) return { error: 'the repo has no run history (run-history.config.json not found)' };
+  const rc = rec.config.runCommand;
+  if (!rc || typeof rc !== 'object') return { error: "the repo's run-history.config.json has no runCommand: add one to run modules from here" };
+  const modes = {};
+  for (const mode of ['single', 'parallel']) {
+    const m = rc[mode];
+    if (!m?.cmd) continue;
+    const ok = nodeCommand(repo.path, m.cmd, `runCommand.${mode}`);
+    modes[mode] = ok.error ? { error: ok.error } : { options: OPTION_KEYS.filter((k) => typeof m.options?.[k] === 'string') };
+  }
+  const usable = Object.values(modes).some((m) => !m.error);
+  const lastFull = {};
+  for (const r of rec.runs) {
+    if (r.type !== 'run' || r.scope !== 'full' || !r.include) continue;
+    const s = (Date.parse(r.finishedAt) - Date.parse(r.startedAt)) / 1000;
+    lastFull[r.module] = { at: r.startedAt, durationS: Number.isFinite(s) && s > 0 ? Math.round(s) : null, env: r.env, total: r.counts.total };
+  }
+  const ids = [...new Set([...Object.keys(rec.config.modules || {}), ...rec.runs.map((r) => r.module)])].filter((m) => NAME_OK.test(m)).sort();
+  return {
+    modes,
+    error: usable ? '' : Object.values(modes).find((m) => m.error)?.error || 'runCommand has no single or parallel command',
+    checksHost: rec.config.rerunChecksHost === true,
+    modules: ids.map((id) => ({ id, title: rec.config.modules?.[id]?.title || id, lastFull: lastFull[id] || null })),
+    projects: Array.isArray(rc.projects) ? rc.projects.map(String).filter((p) => NAME_OK.test(p)) : [],
+    envNames: envNames(repo.path, rc.envExample),
+    before: (Array.isArray(rc.before) ? rc.before : []).filter((b) => b && NAME_OK.test(String(b.id || '')) && b.cmd).map((b) => ({ id: String(b.id), label: String(b.label || b.id), help: String(b.help || ''), on: b.on === true })),
+    allure: !!(rc.allure?.env && ENV_NAME.test(rc.allure.env) && rc.allure.dir),
+    stop: !!rc.stop,
+    reruns: !!(rec.config.rerunCommand?.all || rec.config.rerunCommand?.some),
+    presets: readJson(presetsFile(env), { repos: {} }).repos?.[repo.name] || {},
+  };
+}
+
+const text = (v, max) => (typeof v === 'string' ? v.trim() : '').slice(0, max);
+const plainText = (v) => !/[\r\n\0]/.test(v);
+
+/**
+ * The checked plan of one run: { steps: [{ kind, label, cmd, args, shown }], env, shownEnv, module, mode, title,
+ * reruns, allure } or { error }. `o`: { module, mode, label, grep, grepInvert, project, headed, accounts, sweep, env,
+ * before: [ids], reruns, allure }.
+ */
+export function runModulePlan(repo, o = {}, env = process.env, nodePath = process.execPath) {
+  const opts = runOptions(repo, env);
+  if (opts.error) return { error: opts.error };
+  if (!opts.checksHost) return { error: "this repo's recorder does not check the host before a dashboard run (rerunChecksHost in run-history.config.json): run it from a terminal" };
+  const rec = recordedRuns(repo, env);
+  const rc = rec.config.runCommand;
+  const mod = opts.modules.find((m) => m.id === o.module);
+  if (!mod) return { error: 'pick one of the listed modules' };
+  const mode = o.mode === 'parallel' ? 'parallel' : 'single';
+  if (!opts.modes[mode] || opts.modes[mode].error) return { error: opts.modes[mode]?.error || `this repo has no ${mode} run command` };
+  const can = new Set(opts.modes[mode].options);
+  const base = nodeCommand(repo.path, rc[mode].cmd, `runCommand.${mode}`);
+  const args = [...fill(base.words, { module: mod.id })];
+  const add = (key, value) => {
+    if (!can.has(key)) return `${key} is not an option of a ${mode} run here`;
+    const words = splitCommand(rc[mode].options[key]);
+    if (!words) return `runCommand.${mode}.options.${key} is not a valid template`;
+    args.push(...fill(words, { value: String(value ?? '') }));
+    return '';
+  };
+  const problems = [];
+  const label = text(o.label, 120);
+  if (label && !plainText(label)) problems.push('the label must be one line');
+  else if (label) problems.push(add('label', label));
+  for (const key of ['grep', 'grepInvert']) {
+    const v = text(o[key], 300);
+    if (!v) continue;
+    if (!plainText(v)) problems.push(`${key} must be one line`);
+    else {
+      try {
+        new RegExp(v);
+        problems.push(add(key, v));
+      } catch {
+        problems.push(`${key} is not a valid regular expression`);
+      }
+    }
+  }
+  if (o.project) {
+    if (!opts.projects.includes(o.project)) problems.push('pick one of the listed projects');
+    else problems.push(add('project', o.project));
+  }
+  if (o.headed === true) problems.push(add('headed'));
+  if (o.accounts !== undefined && o.accounts !== null && o.accounts !== '' && mode === 'parallel') {
+    const n = Number(o.accounts);
+    if (!Number.isInteger(n) || n < 0 || n > 8) problems.push('accounts must be 0 (auto) to 8');
+    else if (n > 0) problems.push(add('accounts', n));
+  }
+  if (o.sweep === false && mode === 'parallel') problems.push(add('noSweep'));
+
+  // Environment for this run only: listed, non-secret names; one-line values; a URL must not look like production.
+  const runEnv = {};
+  const given = o.env && typeof o.env === 'object' && !Array.isArray(o.env) ? Object.entries(o.env) : [];
+  if (given.length > 30) problems.push('at most 30 variables');
+  for (const [name, raw] of given.slice(0, 30)) {
+    const value = typeof raw === 'string' ? raw : String(raw ?? '');
+    if (!ENV_NAME.test(name) || isSecretName(name)) problems.push(`${String(name).slice(0, 60)} cannot be set from here (secrets come from .env only)`);
+    else if (!opts.envNames.includes(name)) problems.push(`${name} is not in ${rc.envExample || 'the env example file'}`);
+    else if (value.length > 500 || !plainText(value)) problems.push(`${name}: one line, up to 500 characters`);
+    else if (/^https?:\/\//i.test(value.trim()) && looksLikeProd(value)) problems.push(`${name}: ${value.trim().slice(0, 80)} does not look like a test environment`);
+    else runEnv[name] = value;
+  }
+  const allure = o.allure === true;
+  if (allure && !opts.allure) problems.push('this repo has no Allure setting (runCommand.allure)');
+  if (allure) runEnv[rc.allure.env] = '1';
+  const reruns = Number(o.reruns) || 0;
+  if (!Number.isInteger(reruns) || reruns < 0 || reruns > MAX_RERUNS) problems.push(`automatic reruns: 0 to ${MAX_RERUNS}`);
+  if (reruns && !opts.reruns) problems.push('the repo has no rerunCommand for automatic reruns');
+  const firstProblem = problems.find(Boolean);
+  if (firstProblem) return { error: firstProblem };
+
+  const steps = [];
+  const want = Array.isArray(o.before) ? o.before.map(String) : [];
+  for (const id of want) {
+    const b = (rc.before || []).find((x) => String(x?.id) === id);
+    if (!b) return { error: `unknown step before the run: ${id.slice(0, 60)}` };
+    const c = nodeCommand(repo.path, b.cmd, `runCommand.before ${id}`);
+    if (c.error) return { error: c.error };
+    const bArgs = fill(c.words, { module: mod.id });
+    steps.push({ kind: 'before', id, label: String(b.label || id), cmd: nodePath, args: [c.full, ...bArgs], shown: ['node', c.script, ...bArgs].map(quote).join(' ') });
+  }
+  steps.push({ kind: 'run', label: `${mode === 'parallel' ? 'Parallel' : 'Single runner'} run`, cmd: nodePath, args: [base.full, ...args], shown: ['node', base.script, ...args].map(quote).join(' ') });
+  const shownEnv = Object.entries(runEnv)
+    .map(([k, v]) => `${k}=${quote(v)}`)
+    .join('  ');
+  return {
+    steps,
+    env: runEnv,
+    shownEnv,
+    module: mod.id,
+    title: mod.title,
+    mode,
+    label,
+    reruns,
+    allure,
+    allureDir: allure ? String(rc.allure.dir) : '',
+    // A grep, a project or a narrower template makes the run partial; the recorder decides and writes it.
+    filtered: !!(text(o.grep, 300) || text(o.grepInvert, 300) || o.project),
+    lastFull: mod.lastFull,
+  };
+}
+
+/** The command that asks the recorder to stop after the tests running now: { cmd, args, cwd } or { error }. */
+export function stopPlan(repo, env = process.env, nodePath = process.execPath) {
+  const rec = recordedRuns(repo, env);
+  const tpl = rec?.config?.runCommand?.stop;
+  if (!tpl) return { error: 'this repo has no runCommand.stop' };
+  const c = nodeCommand(repo.path, tpl, 'runCommand.stop');
+  if (c.error) return c;
+  return { cmd: nodePath, args: [c.full, ...c.words], cwd: repo.path };
+}
+
+const PRESET_NAME = /^[\w .,()+-]{1,60}$/;
+const PRESET_KEYS = ['module', 'mode', 'label', 'grep', 'grepInvert', 'project', 'headed', 'accounts', 'sweep', 'env', 'before', 'reruns', 'allure'];
+
+/** Save a named set of run options for a repo (kept in the kit home). */
+export function savePreset(repo, name, options, env = process.env) {
+  const n = text(name, 60);
+  if (!PRESET_NAME.test(n)) return { error: 'name the preset with letters, numbers, spaces or .,()+-' };
+  const o = options && typeof options === 'object' ? options : {};
+  const keep = Object.fromEntries(PRESET_KEYS.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+  if (keep.env && typeof keep.env === 'object') keep.env = Object.fromEntries(Object.entries(keep.env).filter(([k]) => ENV_NAME.test(k) && !isSecretName(k)));
+  if (JSON.stringify(keep).length > 8000) return { error: 'the preset is too big' };
+  const all = readJson(presetsFile(env), { repos: {} });
+  all.repos ||= {};
+  all.repos[repo.name] = { ...(all.repos[repo.name] || {}), [n]: keep };
+  if (Object.keys(all.repos[repo.name]).length > 30) return { error: 'at most 30 presets per repo' };
+  writeJson(presetsFile(env), all);
+  return { presets: all.repos[repo.name] };
+}
+
+export function deletePreset(repo, name, env = process.env) {
+  const all = readJson(presetsFile(env), { repos: {} });
+  const list = all.repos?.[repo.name] || {};
+  if (!(name in list)) return { error: 'preset not found' };
+  delete list[name];
+  all.repos[repo.name] = list;
+  writeJson(presetsFile(env), all);
+  return { presets: list };
+}
+
+/** The newest recorded run of `module` (a run, not a rerun) that started after `since` (ISO), or null. */
+export function runStartedSince(repo, module, since, env = process.env) {
+  const t = Date.parse(since) - 60_000;
+  const rec = recordedRuns(repo, env);
+  return (
+    (rec?.runs || [])
+      .filter((r) => r.module === module && r.type === 'run' && Date.parse(r.startedAt) >= t)
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] || null
+  );
+}
