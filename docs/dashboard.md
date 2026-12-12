@@ -131,8 +131,9 @@ clean-up from here (`list`: the sweepers and the complete account slots, numbers
 records older than** (whole hours, 1 to 720, default 6) and **Account it signs in with** (default 1; another slot
 cleans what runs with that account left behind), then **Preview (dry run)**: a job that lists what would be removed
 and touches nothing. The preview shows per module and kind how many rows the keyword search listed, how many carry the
-runtime tag, how many are too new (kept) and how many would go, with **show names** (ids and names, never emails).
-**Remove N records** asks first and runs the same sweepers for real; the server allows it only after a preview of the
+runtime tag, how many are too new (kept) and how many would go, with a **names** button per kind and
+**All names** (a window with ids and names, never emails, and a filter for long lists). Every question and list on this
+tab opens in a window over the page, not in the row. **Remove N records** asks first and runs the same sweepers for real; the server allows it only after a preview of the
 same modules, age and account that ended in the last 30 minutes and found something. **Remove without preview** (next
 to Preview, asks first) removes at once: every record of the ticked modules with the runtime tag and older than the age
 limit, without listing them first; the result shows what was removed. The result shows what was

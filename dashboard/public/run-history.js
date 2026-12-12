@@ -104,8 +104,13 @@ const STYLE = `
 .rh-cl-go{flex:0 0 auto;align-self:flex-end;margin-left:auto;padding-bottom:2px;display:flex;gap:10px;flex-wrap:wrap}
 .rh-cl-go>.btn{margin:0}
 .rh-cl-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-.rh-cl-names summary{cursor:pointer;color:var(--brand);font-size:12.5px;white-space:nowrap}
-.rh-cl-names ul{margin:6px 0 0;padding-left:16px;font-size:12px;max-height:200px;overflow:auto}
+.rh-cl-nbtn{white-space:nowrap}
+.rh-cl-nm .rh-scroll{max-height:min(56vh,520px)}
+.rh-cl-nm td.mono{white-space:nowrap}
+.rh-cl-nm td.wrap{white-space:normal;word-break:break-word}
+.rh-cl-ask dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:12px 0;font-size:13px}
+.rh-cl-ask dt{color:var(--muted)}
+.rh-cl-ask dd{margin:0;font-weight:600}
 .rh-cl-hist{margin-bottom:16px}
 .rh-cl-hist .rh-table th:first-child,.rh-cl-hist .rh-table td:first-child{padding-left:20px}
 .rh-prog-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -1457,6 +1462,7 @@ function cleanResultHtml(d, form) {
   const verb = r.dryRun ? 'would' : 'done';
   let total = 0;
   let kindsWith = 0;
+  let named = 0;
   const lines = [];
   for (const [id, m] of Object.entries(r.modules)) {
     if (!m.kinds.length && !m.notRun.length) lines.push(`<tr><td>${esc(title(id))}</td><td colspan="6" style="color:var(--bad)">The sweep did not run (exit ${m.exit ?? '?'}): see its output.</td></tr>`);
@@ -1466,18 +1472,20 @@ function cleanResultHtml(d, form) {
       total += n;
       if (n) kindsWith++;
       const failed = names.filter((x) => x.action === 'failed');
+      named += names.length;
       lines.push(`<tr><td>${esc(title(id))}</td><td>${esc(k.kind)}</td><td class="num">${k.listed}</td><td class="num">${k.matched}</td><td class="num">${k.tooNew}</td><td class="num">${n ? `<b>${n}</b>` : '<span class="faint">0</span>'}${failed.length ? ` <span style="color:var(--bad)" title="${esc(failed.map((x) => x.error || '').join('\n'))}">· ${failed.length} failed</span>` : ''}</td>
-        <td>${names.length ? `<details class="rh-cl-names"><summary>show names</summary><ul>${names.map((x) => `<li><span class="faint">${x.id}</span> ${esc(x.name)}${x.action === 'failed' ? ' <span style="color:var(--bad)">failed</span>' : ''}</li>`).join('')}</ul></details>` : ''}</td></tr>`);
+        <td>${names.length ? `<button class="btn ghost sm rh-cl-nbtn" data-cl-names="${esc(id)}" data-cl-kind="${esc(k.kind)}">${icon('file')} ${names.length} name(s)</button>` : ''}</td></tr>`);
     }
     for (const x of m.notRun) lines.push(`<tr><td>${esc(title(id))}</td><td>${esc(x.kind)}</td><td colspan="5" style="color:var(--bad)">did not run: ${esc(x.error)}</td></tr>`);
     if (m.rowsCut) lines.push(`<tr><td colspan="7" class="faint small">Only the first names of ${esc(title(id))} are listed.</td></tr>`);
   }
   const head = `<thead><tr><th>Module</th><th>Kind</th><th class="num" title="Rows the keyword search returned">Listed by keyword</th><th class="num" title="With the runtime tag and a readable time">Match the tag</th><th class="num" title="Newer than the age limit: kept">Too new (kept)</th><th class="num">${r.dryRun ? 'Would remove' : 'Removed'}</th><th></th></tr></thead>`;
+  const allBtn = named > 1 ? `<button class="btn" data-cl-names="">${icon('file')} All ${named} name(s)</button>` : '';
   const where = `${r.host ? `<b>${esc(r.host)}</b>` : 'the base URL'}, signed in with account ${r.account}, older than ${r.minAgeHours} h`;
   if (!r.dryRun)
     return `<div class="card card-pad rh-cl"><div class="rh-rep-head"><h2>Last clean-up <span class="faint small" style="font-weight:400">${esc(ago(r.finishedAt))}</span></h2></div>
       <div class="rh-scroll" style="max-height:none;margin-top:10px"><table class="mods rh-table">${head}<tbody>${lines.join('')}</tbody></table></div>
-      <div class="muted small" style="margin-top:8px">${total} record(s) removed from ${where}.</div></div>`;
+      <div class="rh-cl-foot"><div class="muted small">${total} record(s) removed from ${where}.</div><span class="spacer"></span>${allBtn}</div></div>`;
   const ageMs = Date.now() - Date.parse(r.finishedAt);
   const fresh = ageMs < d.previewForMin * 60_000;
   const same = sameMods(Object.keys(r.modules), form.picked) && r.minAgeHours === form.minAge && r.account === form.account;
@@ -1486,7 +1494,7 @@ function cleanResultHtml(d, form) {
     <div class="rh-scroll" style="max-height:none;margin-top:10px"><table class="mods rh-table">${head}<tbody>${lines.join('')}</tbody></table></div>
     <div class="faint small" style="margin-top:6px">Names only: the log never shows email addresses.</div>
     <div class="rh-cl-foot"><div class="muted small">${total ? `<b>${total}</b> record(s) in ${kindsWith} kind(s) would be removed from ${where}.` : `Nothing would be removed from ${where}.`}${why && total ? ` <span style="color:var(--warn)">${esc(why)}</span>` : ''}</div>
-      <span class="spacer"></span><button class="btn ghost" data-cl-hide="${esc(r.finishedAt)}">Close</button><button class="btn danger" id="rh-cl-remove" data-n="${total}" data-where="${esc(r.host || 'the base URL')}" ${why ? 'disabled' : ''}>${icon('trash')} Remove ${total} record(s)</button></div></div>`;
+      <span class="spacer"></span>${allBtn}<button class="btn ghost" data-cl-hide="${esc(r.finishedAt)}">Close</button><button class="btn danger" id="rh-cl-remove" data-n="${total}" data-where="${esc(r.host || 'the base URL')}" ${why ? 'disabled' : ''}>${icon('trash')} Remove ${total} record(s)</button></div></div>`;
 }
 
 function cleanHistoryHtml(d) {
@@ -1498,28 +1506,90 @@ function cleanHistoryHtml(d) {
       .join('')}</tbody></table></div></details>`;
 }
 
+/** The names of the last preview or clean-up in a modal: one module and kind, or (no module) all of them. */
+function showCleanNames(moduleId, kind) {
+  const r = S.cl?.d?.last;
+  if (!r) return;
+  const verb = r.dryRun ? 'would' : 'done';
+  const title = (id) => S.cl.d.modules.find((m) => m.id === id)?.title || id;
+  const all = !moduleId;
+  const rows = [];
+  for (const [id, m] of Object.entries(r.modules)) {
+    if (!all && id !== moduleId) continue;
+    for (const x of m.rows) if ((all || x.kind === kind) && (x.action === verb || x.action === 'failed')) rows.push({ ...x, module: id });
+  }
+  const failed = rows.filter((x) => x.action === 'failed').length;
+  const cols = all ? 5 : 3;
+  const line = (x) =>
+    `<tr data-q="${esc(`${x.id} ${x.name} ${all ? `${title(x.module)} ${x.kind}` : ''}`.toLowerCase())}">${all ? `<td class="small">${esc(title(x.module))}</td><td class="small">${esc(x.kind)}</td>` : ''}<td class="mono small">${esc(String(x.id))}</td><td class="wrap">${esc(x.name)}</td><td class="small">${x.action === 'failed' ? `<span style="color:var(--bad)" title="${esc(x.error || '')}">failed</span>${x.error ? `<div class="faint">${esc(x.error)}</div>` : ''}` : `<span class="faint">${r.dryRun ? 'would be removed' : 'removed'}</span>`}</td></tr>`;
+  const cut = Object.entries(r.modules).some(([id, m]) => m.rowsCut && (all || id === moduleId));
+  const m = modal(
+    all ? `${r.dryRun ? 'Would be removed' : 'Removed'}: all names` : `${title(moduleId)} · ${kind}`,
+    `<div class="rh-cl-nm">
+      <div class="muted small" style="margin-bottom:10px">${rows.length} record(s) ${r.dryRun ? 'the preview would remove' : 'in the clean-up'}${failed ? ` · <span style="color:var(--bad)">${failed} failed</span>` : ''} · ${r.host ? esc(r.host) : 'the base URL'}, account ${r.account}, older than ${r.minAgeHours} h · ${esc(ago(r.finishedAt))}</div>
+      ${rows.length > 10 ? '<input type="search" id="rh-cl-nq" placeholder="Filter by id or name" style="width:100%;margin-bottom:10px">' : ''}
+      <div class="card"><div class="rh-scroll"><table class="mods rh-table"><thead><tr>${all ? '<th>Module</th><th>Kind</th>' : ''}<th>Id</th><th>Name</th><th>Result</th></tr></thead><tbody>${rows.map(line).join('') || `<tr><td colspan="${cols}" class="muted">No names.</td></tr>`}<tr class="rh-cl-none" hidden><td colspan="${cols}" class="muted">No name matches.</td></tr></tbody></table></div></div>
+      <div class="faint small" style="margin-top:8px">Names only: the log never shows email addresses.${cut ? ' Only the first names are listed.' : ''}</div></div>`,
+    { wide: all, foot: false },
+  );
+  const q = m.el.querySelector('#rh-cl-nq');
+  if (q)
+    q.oninput = () => {
+      const s = q.value.trim().toLowerCase();
+      let n = 0;
+      m.el.querySelectorAll('tr[data-q]').forEach((tr) => {
+        tr.hidden = !!s && !tr.dataset.q.includes(s);
+        if (!tr.hidden) n++;
+      });
+      m.el.querySelector('.rh-cl-none').hidden = n > 0;
+    };
+}
+
+/** Ask in the dashboard's modal (not the browser's confirm); onOk runs on the red button. */
+function askClean(title, html, okLabel, onOk) {
+  const m = modal(title, `<div class="rh-cl-ask">${html}</div>`, { okLabel, onOk });
+  const ok = m.el.querySelector('#m-ok');
+  if (ok) ok.className = 'btn danger';
+  return m;
+}
+
 /** Start a preview (dry run), the removal after one, or (direct) a removal without a preview. */
 async function startClean(dryRun, btn, direct = false) {
   const f = cleanForm();
   const ready = (S.cl?.d?.modules || []).filter((m) => m.sweeper).map((m) => m.id);
   const modules = (f.modules || ready).filter((id) => ready.includes(id));
-  if (direct) {
-    const names = modules.map((id) => S.cl.d.modules.find((m) => m.id === id)?.title || id).join(', ');
-    if (!confirm(`Remove leftover records of ${names} now, without a preview?\n\nThe sweepers delete, archive or deactivate every record of these modules that carries the runtime tag and is older than ${f.minAge} h, signed in with account ${Number(f.account) || 1}. You do not see the list first; the result shows what was removed. This cannot be undone from here.`)) return;
-  } else if (!dryRun) {
-    const n = btn?.dataset.n;
-    if (!confirm(`Remove ${n} record(s) from ${btn?.dataset.where}? The sweepers delete, archive or deactivate the records the preview listed (the same rules apply again). This cannot be undone from here.`)) return;
-  }
-  if (btn) btn.disabled = true;
-  try {
-    await api('run-history/clean', { body: { repo: S.repo, modules, minAge: Number(f.minAge), account: Number(f.account) || 1, dryRun, skipPreview: direct, confirmed: !dryRun } });
-    toast(dryRun ? 'Preview started: nothing is removed' : 'Clean-up started');
-    S.clHide = '';
-  } catch (e) {
-    toast(e.message);
-  }
-  await loadClean(true);
-  reload();
+  const account = Number(f.account) || 1;
+  const go = async (inModal) => {
+    if (btn) btn.disabled = true;
+    try {
+      await api('run-history/clean', { body: { repo: S.repo, modules, minAge: Number(f.minAge), account, dryRun, skipPreview: direct, confirmed: !dryRun } });
+      toast(dryRun ? 'Preview started: nothing is removed' : 'Clean-up started');
+      S.clHide = '';
+    } catch (e) {
+      if (btn) btn.disabled = false;
+      if (inModal) throw e; // shown in the modal, which stays open
+      toast(e.message);
+    }
+    await loadClean(true);
+    reload();
+  };
+  if (dryRun) return go(false);
+  const names = modules.map((id) => S.cl.d.modules.find((m) => m.id === id)?.title || id).join(', ');
+  const host = S.cl?.d?.last?.host;
+  const facts = (n) => `<dl><dt>Modules</dt><dd>${esc(names)}</dd>${n ? `<dt>Records</dt><dd>${esc(n)}</dd>` : ''}<dt>Where</dt><dd>${esc(btn?.dataset.where || host || 'the base URL')}</dd><dt>Account</dt><dd>${account}</dd><dt>Older than</dt><dd>${esc(String(f.minAge))} h</dd></dl>`;
+  if (direct)
+    return askClean(
+      'Remove without a preview?',
+      `<div class="notice warn">${icon('warn')}<div>You do not see the list first. The sweepers delete, archive or deactivate <b>every</b> record of these modules that carries the runtime tag and is older than the age limit; the result shows what was removed.</div></div>${facts('')}<div class="muted small">This cannot be undone from here.</div>`,
+      'Remove now',
+      () => go(true),
+    );
+  return askClean(
+    `Remove ${btn?.dataset.n} record(s)?`,
+    `<div class="muted">The sweepers delete, archive or deactivate the records the preview listed (the same rules apply again).</div>${facts(btn?.dataset.n)}<div class="muted small">This cannot be undone from here.</div>`,
+    `Remove ${btn?.dataset.n} record(s)`,
+    () => go(true),
+  );
 }
 
 function gridRows(v) {
@@ -2178,15 +2248,14 @@ function bindRoot() {
     if (at('#rh-cl-remove')) return startClean(false, at('#rh-cl-remove'));
     if (at('#rh-cl-direct')) return startClean(false, at('#rh-cl-direct'), true);
     if ((el = at('[data-cl-hide]'))) return (S.clHide = el.dataset.clHide), paintBody();
+    if ((el = at('[data-cl-names]'))) return showCleanNames(el.dataset.clNames, el.dataset.clKind || '');
     if (at('[data-cl-out]')) return e.preventDefault(), S.h.showJob?.(S.cl?.d?.job, true);
     if ((el = at('[data-cl-stop]'))) {
-      if (!confirm('Stop the clean-up now? What it removed so far stays removed; the rest is left for the next one.')) return;
-      try {
-        await api(`jobs/${encodeURIComponent(el.dataset.clStop)}/stop`, { body: {} });
-      } catch (err) {
-        toast(err.message);
-      }
-      return setTimeout(() => loadClean(true), 1000);
+      const id = el.dataset.clStop;
+      return askClean('Stop the clean-up?', '<div class="muted">What it removed so far stays removed; the rest is left for the next one.</div>', 'Stop it', async () => {
+        await api(`jobs/${encodeURIComponent(id)}/stop`, { body: {} });
+        setTimeout(() => loadClean(true), 1000);
+      });
     }
     if (at('#rh-cleanbtn')) return (ui.tab = 'clean'), keep(), paintBody(), S.view.querySelector('.rh-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     if ((el = at('[data-rh-copy]'))) return copy(el.dataset.rhCopy);
