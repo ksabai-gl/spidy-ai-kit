@@ -102,6 +102,7 @@ import {
   trackerDir,
 } from './tracker.mjs';
 import { aiCategoryPlan, aiTriagePlan, clearRunLock, compareRuns, hasRunHistory, importRunSheet, moduleResults, rcaSheet, rerunPlan, runDetail, runLock, runLockFile, runHistoryReport, runHistoryView, saveAiCategories, setCategory, setFolder, setInclude, setLabel } from './run-history.mjs';
+import { deleteReport, listReports, pinReport, reportFile, reportIds, reportZip, setReportKeep, syncReports } from './run-reports.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const KIT = path.resolve(HERE, '..');
@@ -321,7 +322,7 @@ function repoIsProject(name, dir) {
 
 const STARTED_AT = Date.now();
 /** Bumped when the page needs new server endpoints; the page asks for a restart on a mismatch. */
-export const API_VERSION = 13;
+export const API_VERSION = 14;
 export function serverIsStale() {
   const files = [
     ...['server.mjs', 'github.mjs', 'extras.mjs', 'integrations.mjs', 'custom.mjs', 'picker.mjs', 'rules.mjs', 'tracker.mjs'].map((f) => path.join(HERE, f)),
@@ -1549,7 +1550,11 @@ const TYPES = {
   '.yml': 'text/plain; charset=utf-8',
   '.pdf': 'application/pdf',
   '.png': 'image/png',
+  '.zip': 'application/zip',
 };
+
+/** Stand-ins for localStorage and sessionStorage in a sandboxed page, where reading the real ones throws. */
+const MEMORY_STORAGE = `(()=>{try{window.localStorage;return}catch{}const mk=()=>{const m=new Map();return{getItem:(k)=>(m.has(String(k))?m.get(String(k)):null),setItem:(k,v)=>void m.set(String(k),String(v)),removeItem:(k)=>void m.delete(String(k)),clear:()=>m.clear(),key:(i)=>[...m.keys()][i]??null,get length(){return m.size}}};for(const n of['localStorage','sessionStorage'])Object.defineProperty(window,n,{value:mk(),configurable:true})})();`;
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -1624,12 +1629,13 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         return send(res, 302, '', 'text/plain', { Location: '/', 'Set-Cookie': `${COOKIE}=${key}; HttpOnly; SameSite=Strict; Path=/` });
       }
       if (!authed) {
-        if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/files/')) return send(res, 401, { error: 'open the link printed in the terminal' });
+        if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/files/') || url.pathname.startsWith('/rh-report/')) return send(res, 401, { error: 'open the link printed in the terminal' });
         return send(res, 200, lockedPage(), TYPES['.html']);
       }
 
       if (url.pathname.startsWith('/api/')) return await api(req, res, url);
       if (url.pathname.startsWith('/files/')) return serveReportFile(res, url);
+      if (url.pathname.startsWith('/rh-report/')) return serveRunReport(res, url);
       return servePublic(res, url.pathname);
     } catch (e) {
       send(res, 500, { error: e.message });
@@ -1658,6 +1664,31 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
     const extra = ext === '.html' ? { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:" } : {};
     if (url.searchParams.get('download') === '1') extra['Content-Disposition'] = `attachment; filename="${path.basename(file).replace(/"/g, '')}"`;
     send(res, 200, fs.readFileSync(file), type, extra);
+  }
+
+  /**
+   * A kept run report (Run history → Reports): /rh-report/<repo>/<runId>/<file>. The Playwright report page needs its
+   * own scripts, so it runs sandboxed: an opaque origin with no access to the dashboard, its cookie or its API, and
+   * no network (its data is in the page).
+   */
+  function serveRunReport(res, url) {
+    const [repoName, id, ...rest] = url.pathname.replace(/^\/rh-report\//, '').split('/').map(decodeURIComponent);
+    if (!listRepos(settings.root).some((r) => r.name === repoName)) return send(res, 404, { error: 'not found' });
+    // Without the trailing slash the page's relative links would point one folder up.
+    if (!rest.length) return send(res, 302, '', 'text/plain', { Location: `/rh-report/${encodeURIComponent(repoName)}/${encodeURIComponent(id)}/` });
+    const file = reportFile(repoName, id, rest.join('/'), env);
+    if (!file) return send(res, 404, { error: 'not found' });
+    let body = fs.readFileSync(file);
+    // A sandboxed page has no localStorage (the report keeps its settings there): give it one that lives in memory.
+    // It goes first in <head> (before the report's own scripts; after the doctype, which must stay first).
+    if (path.basename(file) === 'index.html') {
+      const html = body.toString('utf8');
+      const shim = `<script>${MEMORY_STORAGE}</script>`;
+      body = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (h) => h + shim) : html.replace(/^(\s*<!doctype[^>]*>)?/i, (d) => d + shim);
+    }
+    send(res, 200, body, TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', {
+      'Content-Security-Policy': "sandbox allow-scripts allow-popups allow-downloads; default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src data: blob:; frame-ancestors 'self'",
+    });
   }
 
   async function api(req, res, url) {
@@ -1727,6 +1758,14 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         if (!src) return send(res, 404, { error: 'not found' });
         return send(res, 200, { file: src.file, text: fs.readFileSync(src.file, 'utf8').slice(0, 400_000) });
       }
+      if (p === 'run-history/reports' || p === 'run-history/reports/zip') {
+        const repo = listRepos(settings.root).find((r) => r.name === q('repo'));
+        if (!repo) return send(res, 400, { error: 'pick one of the listed repos' });
+        if (p === 'run-history/reports') return send(res, 200, listReports(repo, env));
+        const z = reportZip(repo, String(q('id') || ''), env);
+        if (z.error) return send(res, 404, z);
+        return send(res, 200, z.data, TYPES['.zip'], { 'Content-Disposition': `attachment; filename="${z.name.replace(/"/g, '')}"` });
+      }
       if (p === 'run-history' || p === 'run-history/report' || p === 'run-history/run' || p === 'run-history/compare' || p === 'run-history/rca') {
         const repo = listRepos(settings.root).find((r) => r.name === q('repo'));
         if (!repo) return send(res, 400, { error: 'pick one of the listed repos' });
@@ -1748,7 +1787,7 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
           const rj = [...jobs.values()].filter((j) => j.action === 'run-history-rerun' && j.repo === repo.name && j.rh?.module === v.module).pop();
           // The newest AI category job of this module: the screen loads its suggestions when it ends.
           const aj = [...jobs.values()].filter((j) => j.rh?.aiCategories && j.repo === repo.name && j.rh.module === v.module).pop();
-          return send(res, 200, { ...v, rerunJob: rj ? { ...publicJob(rj), module: rj.rh.module, runId: rj.rh.runId, count: rj.rh.count } : null, aiJob: aj ? publicJob(aj) : null, withHistory: listRepos(settings.root).filter((r) => hasRunHistory(r, env)).map((r) => r.name) });
+          return send(res, 200, { ...v, rerunJob: rj ? { ...publicJob(rj), module: rj.rh.module, runId: rj.rh.runId, count: rj.rh.count } : null, aiJob: aj ? publicJob(aj) : null, withHistory: listRepos(settings.root).filter((r) => hasRunHistory(r, env)).map((r) => r.name), reportIds: v.configFound ? reportIds(repo, env) : [] });
         }
         return send(res, 200, runHistoryReport(v), TYPES['.html'], { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" });
       }
@@ -2133,6 +2172,11 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
           // plainEnv: the test process gets the dashboard's own environment, without the kit's Jira / GitHub tokens.
           const job = newJob('run-history-rerun', plan.label, { repo }, { target: plan.target, plainEnv: true, rh: { module: plan.module, runId: plan.runId, count: plan.count, lockFile: runLockFile(repo, env) } });
           pushLog(job, 'info', `Running in ${repo.name}: ${plan.shown}\nThe tests run against the environment set in the repo (the recorder checks it is a test host); no AI, no tokens. Stop ends the run at once: it is not recorded, and the tests' own clean-up does not run.`);
+          // When the rerun ends, its report is kept with the others (Reports tab).
+          job.onDone = (j) => {
+            const r = syncReports(repo, env);
+            if (r.added?.length) pushLog(j, 'info', `Kept the HTML report of ${r.added.length} run(s) under Run history → Reports.`);
+          };
           runTurn(job, { cmd: plan.cmd, args: plan.args }, plan.cwd, settings.reportsDir);
           return send(res, 200, publicJob(job));
         }
@@ -2164,7 +2208,11 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
           return send(res, 200, publicJob(job));
         }
         let r;
-        if (p === 'run-history/include') r = setInclude(repo.name, String(body.runId || ''), body.include === true, env);
+        if (p === 'run-history/reports/sync') r = syncReports(repo, env);
+        else if (p === 'run-history/reports/keep') r = setReportKeep(repo, body.keep, env);
+        else if (p === 'run-history/reports/pin') r = pinReport(repo, String(body.id || ''), body.pinned === true, env);
+        else if (p === 'run-history/reports/delete') r = body.confirmed === true ? deleteReport(repo, String(body.id || ''), env) : { error: 'please confirm first' };
+        else if (p === 'run-history/include') r = setInclude(repo.name, String(body.runId || ''), body.include === true, env);
         else if (p === 'run-history/label') r = setLabel(repo.name, String(body.runId || ''), body.label, env);
         else if (p === 'run-history/folder') r = setFolder(repo.name, repo.path, body.folder, env);
         else if (p === 'run-history/sheet') r = importRunSheet(repo.name, body, env);

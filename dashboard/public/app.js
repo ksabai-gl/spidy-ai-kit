@@ -374,7 +374,7 @@ function setTitle(title, sub = '') {
 
 // The page files are read fresh on every load, the server code only when the dashboard starts: after an update the
 // page can be newer than the server. Then some buttons (Browse, Pull requests …) call endpoints the server lacks.
-const PAGE_API_VERSION = 13;
+const PAGE_API_VERSION = 14;
 function drawBanner() {
   const b = $('#banner');
   if (!b) return;

@@ -73,6 +73,21 @@ node <ai-kit>/scripts/strip-html-report.mjs playwright-report reports/light     
 node <ai-kit>/scripts/strip-html-report.mjs playwright-report reports/light --force   replace it
 ```
 
+**Reports tab (kept run reports).** The dashboard keeps such a copy of the Playwright HTML report of each recorded
+run, so a report outlives the next run (which overwrites `playwright-report`) and the repo's own archive pruning. It
+looks in the repo's report folders, `reportDirs` in `run-history.config.json` (paths inside the repo, `*` for one
+folder level; default `playwright-report` and `reports/runs/*/html`), and keeps a report when it started during a
+recorded run (start time within the run's start and end, two minutes either side); reports of runs that were not
+recorded are left alone. It looks when the tab opens (at most once a minute, or **Check for new**) and when a
+dashboard rerun ends. A report that is only in `playwright-report` is replaced by the next run, so open the tab after
+such a run to keep it. The copy's text attachments are put in the page (up to 1 MB each), so it is one file of a few
+MB. Kept in `~/.ai-kit/run-history/reports/<repo>/<run id>/`, never in the repo. The newest 10, 15 or 20 reports
+(by run start; default 20) are kept; **pinned** ones are kept on top of those; a report removed by hand or by the
+limit is not taken again. **Open** shows it in a new tab, sandboxed: the report's own scripts run without access to
+the dashboard, its sign-in or its API, and with no network (its data is in the page). **Download** gives a zip
+(open `index.html` from it). A run with a kept report has a report link in Runs and a **Report** button in its
+detail.
+
 | Section | What it shows |
 |---|---|
 | Top | One card: repo and module (each in its own tinted box) with **Re-run N failure(s)** (see below) on the right; under them the latest run: when, label, branch and commit, runner, environment, TCs, runs and reruns, **Details →**; below a divider **Sheet** (import, the imported file, the copy for the sheet), **Export** (CSV, printable report), **Compare** (any two runs), reload and settings (run-history folder, run files path). Under the card, one strip with the latest run's Pass, Fail, Flaky, Skipped, first-run and final pass rate, each with the change against the run before and the two rates with a small trend line; click a count to open exactly those TCs in the grid (their final result in the latest run, which a later partial run does not change), a rate for the run |
@@ -83,6 +98,7 @@ node <ai-kit>/scripts/strip-html-report.mjs playwright-report reports/light --fo
 | Compare | Any two runs, picked from lists grouped by branch with their labels (e.g. before and after an FE drop): both runs' results and the final pass rate change, then fixed, new failures, still failing, new TCs and TCs not in the newer run |
 | TC grid | One row per TC, one cell per run (final result, ring = changed by a rerun), passed n of m runs, streak, flips (Pass ↔ Fail changes); status chips with counts, live search (`/` focuses it, Esc clears), submodule, priority, fail category, branch, runner; sort by most failing, most unstable or lowest pass share |
 | Needs attention | New failures, failing 3+ runs in a row, flaky (Flaky status or 2+ Pass / Fail flips), passed on rerun (each with a copy-IDs button), errors of the latest run grouped by message (each says since when and in how many runs), and the **error history**: every error across the shown runs with first and last seen, runs it appeared in (of the runs since), its category, and whether it is still open or no longer seen |
+| Reports | The kept HTML reports of this module's recorded runs (or all modules): run start with rerun / partial / stopped / pinned tags and its label, the report's pass / fail / flaky, test time and size, **Open**, download as zip, pin, remove; how many are kept, their size, the keep limit (10 / 15 / 20) and **Check for new** |
 | Sheet view | The imported sheet (Excel or CSV) joined by TC ID: recorded result, the sheet's result columns, the **computed status** from the config rules next to the sheet's own, value counts of category columns (click one to show only those rows), search, and a toggle for the rows whose status column differs |
 | TC detail | Click a TC: its history strip, passed n of m, every run with first and final result, last error, its sheet fields |
 

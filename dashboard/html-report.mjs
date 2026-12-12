@@ -184,15 +184,46 @@ function sizeOf(dir) {
   return n;
 }
 
+/** The page's test data: the entries of the zip inside index.html, and where it sits in the page. */
+function pageData(from) {
+  const page = path.join(from, 'index.html');
+  if (!fs.existsSync(page)) throw new Error(`no index.html in ${from}: not a Playwright HTML report folder`);
+  const html = fs.readFileSync(page, 'utf8');
+  const form = DATA_FORMS.find((f) => f.re.test(html));
+  if (!form) throw new Error('index.html holds no report data this tool can read (Playwright HTML report expected)');
+  const [, , b64] = html.match(form.re);
+  return { html, form, entries: readZip(Buffer.from(b64, 'base64')) };
+}
+
+/**
+ * What a Playwright HTML report is about, from its report.json: { startTime (ms), duration (ms), stats, projects }.
+ * Throws when `dir` holds no report this module can read.
+ */
+export function reportInfo(dir) {
+  const { entries } = pageData(path.resolve(dir));
+  const e = entries.find((x) => x.name === 'report.json');
+  if (!e) throw new Error('the report holds no report.json');
+  const j = JSON.parse(e.data.toString('utf8'));
+  const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const st = j.stats || {};
+  return {
+    startTime: n(j.startTime),
+    duration: n(j.duration),
+    stats: { total: n(st.total), expected: n(st.expected), unexpected: n(st.unexpected), flaky: n(st.flaky), skipped: n(st.skipped) },
+    projects: Array.isArray(j.projectNames) ? j.projectNames.map(String).slice(0, 20) : [],
+  };
+}
+
 /**
  * Writes the HTML-only copy of the Playwright HTML report in `src` to `dest` (a new or empty folder). Returns
  * { tests, kept, dropped: { screenshots, videos, traces, other }, bytesBefore, bytesAfter }.
+ * `inlineUpTo` (bytes, 0 = off): kept text files up to that size go into the page itself, as the report keeps a text
+ * it gets as a body, so the copy is one page that needs no other file (the dashboard serves it without file access).
  */
-export function stripHtmlReport(src, dest, { force = false } = {}) {
+export function stripHtmlReport(src, dest, { force = false, inlineUpTo = 0 } = {}) {
   const from = path.resolve(src);
   const to = path.resolve(dest);
-  const page = path.join(from, 'index.html');
-  if (!fs.existsSync(page)) throw new Error(`no index.html in ${from}: not a Playwright HTML report folder`);
+  if (!fs.existsSync(path.join(from, 'index.html'))) throw new Error(`no index.html in ${from}: not a Playwright HTML report folder`);
   const rel = path.relative(from, to);
   if (!rel || (!rel.startsWith('..') && !path.isAbsolute(rel))) throw new Error('the copy must go outside the report folder');
   if (fs.existsSync(to) && fs.readdirSync(to).length) {
@@ -200,11 +231,7 @@ export function stripHtmlReport(src, dest, { force = false } = {}) {
     fs.rmSync(to, { recursive: true, force: true });
   }
 
-  const html = fs.readFileSync(page, 'utf8');
-  const form = DATA_FORMS.find((f) => f.re.test(html));
-  if (!form) throw new Error('index.html holds no report data this tool can read (Playwright HTML report expected)');
-  const [, , b64] = html.match(form.re);
-  const entries = readZip(Buffer.from(b64, 'base64'));
+  const { html, form, entries } = pageData(from);
 
   const dropped = { screenshots: 0, videos: 0, traces: 0, other: 0 };
   let kept = 0;
@@ -227,7 +254,12 @@ export function stripHtmlReport(src, dest, { force = false } = {}) {
             kept++;
             if (a.path !== undefined) {
               if (!safeDataPath(a.path)) throw new Error(`attachment path outside the report: ${String(a.path).slice(0, 80)}`);
-              keepFiles.add(a.path);
+              const file = path.join(from, a.path);
+              const size = inlineUpTo > 0 && a.body === undefined && fs.existsSync(file) ? fs.statSync(file).size : -1;
+              if (size >= 0 && size <= inlineUpTo) {
+                a.body = fs.readFileSync(file, 'utf8');
+                delete a.path;
+              } else keepFiles.add(a.path);
             }
           }
         }

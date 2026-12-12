@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { crc32, keepAttachment, readZip, stripHtmlReport, stripResult, writeZip } from '../dashboard/html-report.mjs';
+import { crc32, keepAttachment, readZip, reportInfo, stripHtmlReport, stripResult, writeZip } from '../dashboard/html-report.mjs';
 import { main } from '../scripts/strip-html-report.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kit-html-report-'));
@@ -31,6 +31,8 @@ function fakeReport(dir, { form = 'template', badPath = false } = {}) {
   const summary = {
     files: [{ fileId: 'f1', tests: [{ testId: 't1', results: [{ attachments: result.attachments.map(({ name, contentType, path: p }) => ({ name, contentType, path: p })) }] }] }],
     stats: { total: 1, unexpected: 1 },
+    startTime: 1765500000000,
+    duration: 61000,
   };
   const zip = writeZip([
     { name: 'f1.json', data: Buffer.from(JSON.stringify(file)) },
@@ -142,6 +144,24 @@ test('HTML-only copy: refuses unsafe or unclear targets', () => {
   fs.writeFileSync(path.join(plain, 'index.html'), '<html>no data</html>');
   assert.throws(() => stripHtmlReport(plain, path.join(tmp(), 'x')), /no report data/);
   assert.throws(() => stripHtmlReport(fakeReport(tmp(), { badPath: true }), path.join(tmp(), 'x')), /outside the report/);
+});
+
+test('inlined text: the copy is one page; reportInfo reads what the report is about', () => {
+  const src = fakeReport(tmp());
+  const dest = path.join(tmp(), 'one-page');
+  const r = stripHtmlReport(src, dest, { inlineUpTo: 1024 });
+  assert.equal(r.kept, 3);
+  assert.deepEqual(fs.readdirSync(path.join(dest, 'data')), [], 'no file left next to the page');
+  const ctx = dataOf(dest)['f1.json'].tests[0].results[0].attachments.find((a) => a.name === 'error-context');
+  assert.deepEqual(ctx, { name: 'error-context', contentType: 'text/markdown', body: '- button "Save"' });
+  // Bigger than the limit: stays a file.
+  const dest2 = path.join(tmp(), 'limit');
+  stripHtmlReport(src, dest2, { inlineUpTo: 5 });
+  assert.deepEqual(fs.readdirSync(path.join(dest2, 'data')), ['ccc.md']);
+
+  assert.deepEqual(reportInfo(src), { startTime: 1765500000000, duration: 61000, stats: { total: 1, expected: 0, unexpected: 1, flaky: 0, skipped: 0 }, projects: [] });
+  assert.deepEqual(reportInfo(dest).stats, reportInfo(src).stats, 'the copy reports the same');
+  assert.throws(() => reportInfo(tmp()), /no index\.html/);
 });
 
 test('strip-html-report command: summary, JSON, usage errors', () => {

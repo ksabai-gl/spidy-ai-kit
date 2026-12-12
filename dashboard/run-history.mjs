@@ -501,6 +501,45 @@ export function moduleResults(repo, env = process.env) {
 }
 
 /**
+ * Every recorded run of the repo, all modules, without its rows: for Reports, which matches a test report to the run
+ * that made it. { config, runs: [{ module, moduleTitle, id, type, parent, rerunNo, scope, runStatus, label, startedAt,
+ * finishedAt, branch, env, counts, include }] } (oldest first), or null when the repo has no run history.
+ */
+export function recordedRuns(repo, env = process.env) {
+  const { folder, choices } = folderOf(repo, env);
+  const config = readJson(path.join(folder, 'run-history.config.json'), null);
+  if (!config) return null;
+  const runsDir = path.resolve(folder, config.runsDir || '.local/runs');
+  const mods = isDir(runsDir) ? fs.readdirSync(runsDir).filter((n) => NAME_OK.test(n) && isDir(path.join(runsDir, n))) : [];
+  const excluded = new Set(choices.excluded);
+  const runs = [];
+  for (const module of mods) {
+    for (const r of readRuns(path.join(runsDir, module)).runs) {
+      const c = counts([...statusMap(r).values()].map((x) => x.status));
+      runs.push({
+        module,
+        moduleTitle: config.modules?.[module]?.title || module,
+        id: r.id,
+        type: r.type,
+        parent: r.parent,
+        rerunNo: r.rerunNo,
+        scope: r.scope,
+        runStatus: r.runStatus,
+        label: choices.labels[r.id] ?? r.label,
+        startedAt: r.startedAt,
+        finishedAt: r.finishedAt,
+        branch: r.branch,
+        env: r.env,
+        counts: c,
+        include: !excluded.has(r.id) && !(r.type === 'rerun' && excluded.has(r.parent)),
+      });
+    }
+  }
+  runs.sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
+  return { config, runs };
+}
+
+/**
  * Runs, choices and per-run results of one module: the part the screen and the run detail share.
  * Returns { early } when there is nothing to show (no config, no module).
  */
