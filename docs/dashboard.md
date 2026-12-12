@@ -85,6 +85,7 @@ recorder as a dashboard job (live output, Stop, one test run at a time with the 
   "parallel": { "cmd": "node tools/run-history/record.mjs --parallel --modules {module}",
                 "options": { "label": "--label {value}", "accounts": "--accounts {value}", "noSweep": "--no-sweep" } },
   "stop": "node tools/run-history/record.mjs --stop",
+  "progress": "tools/run-history/.local/progress",
   "projects": ["chromium-website", "chromium-admin"],
   "envExample": ".env.example",
   "allure": { "env": "KCT_ALLURE", "dir": "allure-results" },
@@ -101,9 +102,16 @@ when `"on": true`); one that fails stops the run. **After the run**: re-run what
 recorded rerun, through `rerunCommand`; it stops when nothing fails), and keep the run's Allure results (the files the
 run wrote, text only, as a zip with its kept report). **What runs** shows the checked commands before you start;
 **presets** keep a set of choices per repo (`~/.ai-kit/run-history/run-presets.json`). It needs `rerunChecksHost: true`:
-the recorder checks the base URL host of every dashboard run itself. While it runs a banner shows the step, the time and
-the last full run's time, with **Stop after current tests** (`runCommand.stop`: the running TCs finish and are
-recorded as a partial run; no later step starts) and **Stop now** (ends it at once: not recorded, no clean-up).
+the recorder checks the base URL host of every dashboard run itself. While it runs a card above the tabs shows the
+step, the time and the last full run's time, with **Output** (the terminal, in the drawer as for every job), **Stop
+after current tests** (`runCommand.stop`: the running TCs finish and are recorded as a partial run; no later step
+starts) and **Stop now** (ends it at once: not recorded, no clean-up). With `progress` (a folder in the repo where the
+recorder keeps live counts) the card also shows the TCs finished of all, by result (passed, flaky, failed, skipped) with
+a bar, and for a parallel run each shard: its phases (admin, website, the mixed run last) as done / all, waiting or
+running, a small bar and the TCs running now. The page asks for them every 3 seconds (`run-history/run/progress`);
+a TC counts once, with its final result. The recorder writes one JSON file per test process (`total`, `done`,
+`passed`, `failed`, `flaky`, `skipped`, `interrupted`, `running` titles, `ended`) and the parallel runner a
+`plan.json` (shards, phases and their test counts); only those fields are read, as numbers or short text.
 
 **Reports tab (kept run reports).** The dashboard keeps such a copy of the Playwright HTML report of each recorded
 run, so a report outlives the next run (which overwrites `playwright-report`) and the repo's own archive pruning. It
@@ -130,7 +138,7 @@ detail.
 | Compare | Any two runs, picked from lists grouped by branch with their labels (e.g. before and after an FE drop): both runs' results and the final pass rate change, then fixed, new failures, still failing, new TCs and TCs not in the newer run |
 | TC grid | One row per TC, one cell per run (final result, ring = changed by a rerun), passed n of m runs, streak, flips (Pass ↔ Fail changes); status chips with counts, live search (`/` focuses it, Esc clears), submodule, priority, fail category, branch, runner; sort by most failing, most unstable or lowest pass share |
 | Needs attention | New failures, failing 3+ runs in a row, flaky (Flaky status or 2+ Pass / Fail flips), passed on rerun (each with a copy-IDs button), errors of the latest run grouped by message (each says since when and in how many runs), and the **error history**: every error across the shown runs with first and last seen, runs it appeared in (of the runs since), its category, and whether it is still open or no longer seen |
-| Run module | Top card, beside Re-run: module, label, single or parallel runner and its options (accounts, sweep, headed, project, TC filters), environment for this run (non-secret names), steps before, automatic reruns and Allure results after, presets, the commands that will run; then a banner with the step, time, **Stop after current tests** and **Stop now**, and what was recorded |
+| Run module | Top card, beside Re-run: module, label, single or parallel runner and its options (accounts, sweep, headed, project, TC filters), environment for this run (non-secret names), steps before, automatic reruns and Allure results after, presets, the commands that will run; then a card above the tabs with the step, time, live TC counts (by result, and per shard and phase for a parallel run), **Output**, **Stop after current tests** and **Stop now**, and what was recorded |
 | Reports | The kept HTML reports of this module's recorded runs (or all modules): run start with rerun / partial / stopped / pinned tags and its label, the report's pass / fail / flaky, test time and size, **Open**, download as zip, pin, remove; how many are kept, their size, the keep limit (10 / 15 / 20) and **Check for new** |
 | Sheet view | The imported sheet (Excel or CSV) joined by TC ID: recorded result, the sheet's result columns, the **computed status** from the config rules next to the sheet's own, value counts of category columns (click one to show only those rows), search, and a toggle for the rows whose status column differs |
 | TC detail | Click a TC: its history strip, passed n of m, every run with first and final result, last error, its sheet fields |

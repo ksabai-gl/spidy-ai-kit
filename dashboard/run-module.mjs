@@ -10,6 +10,7 @@
  *     "parallel": { "cmd": "node <recorder> --parallel --modules {module}", "options": { "label": …, "grep": …,
  *                   "accounts": "--accounts {value}", "noSweep": "--no-sweep" } },
  *     "stop": "node <recorder> --stop",                  Stop after current tests (optional)
+ *     "progress": "<folder in the repo>",                live TC counts the recorder keeps while it runs (optional)
  *     "projects": ["…"],                                 for the project option
  *     "envExample": ".env.example",                      the names a run may set (non-secret ones only)
  *     "allure": { "env": "KCT_ALLURE", "dir": "allure-results" },   Allure results, kept with the run's report
@@ -114,6 +115,7 @@ export function runOptions(repo, env = process.env) {
     before: (Array.isArray(rc.before) ? rc.before : []).filter((b) => b && NAME_OK.test(String(b.id || '')) && b.cmd).map((b) => ({ id: String(b.id), label: String(b.label || b.id), help: String(b.help || ''), on: b.on === true })),
     allure: !!(rc.allure?.env && ENV_NAME.test(rc.allure.env) && rc.allure.dir),
     stop: !!rc.stop,
+    progress: !!progressDir(repo.path, rc.progress),
     reruns: !!(rec.config.rerunCommand?.all || rec.config.rerunCommand?.some),
     presets: readJson(presetsFile(env), { repos: {} }).repos?.[repo.name] || {},
   };
@@ -223,9 +225,69 @@ export function runModulePlan(repo, o = {}, env = process.env, nodePath = proces
     allure,
     allureDir: allure ? String(rc.allure.dir) : '',
     // A grep, a project or a narrower template makes the run partial; the recorder decides and writes it.
+    progressDir: progressDir(repo.path, rc.progress),
     filtered: !!(text(o.grep, 300) || text(o.grepInvert, 300) || o.project),
     lastFull: mod.lastFull,
   };
+}
+
+/** The repo's live-count folder (runCommand.progress), only inside the repo; '' when there is none. */
+function progressDir(repoPath, rel) {
+  if (typeof rel !== 'string' || !rel.trim() || path.isAbsolute(rel)) return '';
+  const full = path.resolve(repoPath, rel);
+  const r = path.relative(repoPath, full);
+  return !r || r.startsWith('..') || path.isAbsolute(r) ? '' : full;
+}
+
+const PROC_NAME = /^[\w.-]{1,60}$/;
+const count = (v) => (Number.isInteger(v) && v >= 0 && v < 1e6 ? v : 0);
+const PROGRESS_COUNTS = ['total', 'done', 'passed', 'failed', 'flaky', 'skipped', 'interrupted'];
+
+/**
+ * Live TC counts of the running recorded run, from the files the recorder keeps in its progress folder (written
+ * since `sinceMs`): { plan, procs } or null. One file per Playwright process ({ total, done, passed, failed, flaky,
+ * skipped, interrupted, running: [titles], ended, status }), and plan.json from the parallel runner ({ total, sweep,
+ * shards: [{ idx, account, phases: [{ name, phase, tests }] }], mixed: { idx, name, tests, cannotRun } }). The
+ * files come from the repo, so only these fields are kept, as numbers or short text.
+ */
+export function readProgress(dir, sinceMs = 0) {
+  if (!dir) return null;
+  let names;
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return null;
+  }
+  let plan = null;
+  const procs = [];
+  for (const n of names.sort()) {
+    const name = n.endsWith('.json') ? n.slice(0, -5) : '';
+    if (!PROC_NAME.test(name)) continue;
+    const f = path.join(dir, n);
+    let st;
+    try {
+      st = fs.statSync(f);
+    } catch {
+      continue;
+    }
+    if (!st.isFile() || st.size > 256 * 1024 || st.mtimeMs < sinceMs - 2000) continue;
+    const d = readJson(f, null);
+    if (!d || typeof d !== 'object') continue;
+    if (name === 'plan') {
+      const phase = (p) => ({ name: PROC_NAME.test(String(p?.name)) ? String(p.name) : '', phase: String(p?.phase || '').slice(0, 20), tests: count(p?.tests) });
+      plan = {
+        total: count(d.total),
+        sweep: d.sweep === true,
+        shards: (Array.isArray(d.shards) ? d.shards : []).slice(0, 32).map((x) => ({ idx: count(x?.idx), account: count(x?.account) || null, phases: (Array.isArray(x?.phases) ? x.phases : []).slice(0, 4).map(phase) })),
+        mixed: d.mixed && typeof d.mixed === 'object' ? { idx: count(d.mixed.idx), ...phase({ ...d.mixed, phase: 'mixed' }), cannotRun: count(d.mixed.cannotRun) } : null,
+      };
+      continue;
+    }
+    const p = { name, ended: d.ended === true, status: String(d.status || '').slice(0, 20), running: (Array.isArray(d.running) ? d.running : []).slice(0, 8).map((t) => String(t).slice(0, 160)) };
+    for (const k of PROGRESS_COUNTS) p[k] = count(d[k]);
+    procs.push(p);
+  }
+  return plan || procs.length ? { plan, procs } : null;
 }
 
 /** The command that asks the recorder to stop after the tests running now: { cmd, args, cwd } or { error }. */

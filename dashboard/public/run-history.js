@@ -40,7 +40,8 @@ const STYLE = `
 .rh-root th{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--faint)}
 .rh-top{padding:20px 22px 16px;margin-bottom:16px}
 .rh-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.rh-go{margin-left:auto}
+.rh-go{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rh-go>.btn{margin:0}
 .rh-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .rh-root .empty .btn svg{width:14px;height:14px;margin:0}
 .rh-lay-bad{display:flex;gap:6px;align-items:flex-start;margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--bad-soft);color:var(--bad);font-size:12px;line-height:1.45}
@@ -92,6 +93,28 @@ const STYLE = `
 .rh-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c,var(--faint))}
 .rh-live{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 14px;margin-bottom:14px;border:1px solid color-mix(in srgb,var(--c) 40%,var(--line));background:color-mix(in srgb,var(--c) 7%,var(--panel))}
 .rh-live .t{flex:1;min-width:220px;font-size:13px}
+.rh-live.rh-prog{display:block;padding:12px 16px 14px}
+.rh-prog-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.rh-prog-sum{display:flex;align-items:baseline;gap:6px 16px;flex-wrap:wrap;margin-top:12px;font-size:12.5px;color:var(--muted)}
+.rh-prog-sum .big{font-size:20px;font-weight:650;color:var(--text);font-variant-numeric:tabular-nums}
+.rh-prog-sum .pct{margin-left:auto;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.rh-k{display:inline-flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+.rh-k i{width:9px;height:9px;border-radius:2px;background:var(--k);flex:none}
+.rh-k b{color:var(--text);font-weight:600}
+.rh-pbar{display:flex;gap:2px;height:8px;border-radius:4px;overflow:hidden;background:var(--panel-2);margin-top:8px}
+.rh-pbar i{display:block;height:100%;background:var(--k);flex:none;transition:width .4s}
+.rh-pbar.sm{height:6px;margin:0;border-radius:3px}
+.rh-shards{display:grid;grid-template-columns:auto auto minmax(70px,150px) minmax(0,1fr);gap:7px 14px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px}
+.rh-shards .nm{font-weight:600;white-space:nowrap}
+.rh-shards .nm small{font-weight:400;color:var(--faint)}
+.rh-phs{display:flex;gap:6px;flex-wrap:wrap}
+.rh-ph{display:inline-flex;gap:5px;align-items:center;padding:1px 8px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rh-ph.run{border-color:color-mix(in srgb,var(--brand) 55%,var(--line))}
+.rh-ph.wait{color:var(--faint)}
+.rh-ph .f{color:var(--bad);font-weight:600}
+.rh-now{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.rh-prog-note{margin-top:10px;font-size:12.5px;color:var(--muted)}
+@media (max-width:760px){.rh-shards{grid-template-columns:auto 1fr}.rh-shards .rh-pbar,.rh-shards .rh-now{grid-column:1/-1}}
 .rh-pulse{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 60%,transparent);animation:rh-pulse 1.6s infinite;flex:none}
 @keyframes rh-pulse{70%{box-shadow:0 0 0 9px transparent}100%{box-shadow:0 0 0 0 transparent}}
 .rh-runs{margin-bottom:16px}
@@ -856,14 +879,83 @@ function runLiveHtml(v) {
   if (going) {
     const usual = j.lastFull?.durationS;
     const step = j.continuing ? 'starting the next step…' : j.step ? esc(j.step.label) : '';
-    return `<div class="card rh-live" style="--c:var(--brand)"><span class="rh-dot rh-pulse" style="--c:var(--brand);width:10px;height:10px"></span><div class="t"><b>Running ${what}</b> <span class="muted small">· ${step} · <span id="rh-run-time">${esc(since(j.startedAt))}</span>${usual ? ` · the last full run took ${esc(dur(usual))}` : ''}${j.stopAsked ? ' · <b>stop asked</b>: the running tests finish, nothing new starts' : ''}</span></div>
-      ${out}${j.stopAsked ? '' : `<button class="btn" data-run-soft title="The TCs running now finish and are recorded; nothing new starts (no later step either). Recorded as a partial run.">${icon('pause')} Stop after current tests</button>`}<button class="btn ghost" data-run-stop="${esc(j.id)}" title="Ends the processes at once: not recorded, and the tests' own clean-up does not run">${icon('stop')} Stop now</button></div>`;
+    return `<div class="card rh-live rh-prog" style="--c:var(--brand)"><div class="rh-prog-head"><span class="rh-dot rh-pulse" style="--c:var(--brand);width:10px;height:10px"></span><div class="t"><b>Running ${what}</b> <span class="muted small">· ${step} · <span id="rh-run-time">${esc(since(j.startedAt))}</span>${usual ? ` · the last full run took ${esc(dur(usual))}` : ''}${j.stopAsked ? ' · <b>stop asked</b>: the running tests finish, nothing new starts' : ''}</span></div>
+      ${out}${j.stopAsked ? '' : `<button class="btn" data-run-soft title="The TCs running now finish and are recorded; nothing new starts (no later step either). Recorded as a partial run.">${icon('pause')} Stop after current tests</button>`}<button class="btn ghost" data-run-stop="${esc(j.id)}" title="Ends the processes at once: not recorded, and the tests' own clean-up does not run">${icon('stop')} Stop now</button></div><div id="rh-prog-body">${progressHtml(j)}</div></div>`;
   }
   const rec = j.runId ? v.runs?.find((r) => r.id === j.runId) : null;
   const ok = j.status === 'done' || j.status === 'issues';
   const c = ok && rec ? 'var(--ok)' : 'var(--warn)';
   const text = rec ? `Run recorded: ${rec.counts.Pass} pass, ${rec.counts.Fail} fail${rec.counts.Flaky ? `, ${rec.counts.Flaky} flaky` : ''}${j.rerunNo ? ` · ${j.rerunNo} automatic rerun(s)` : ''}` : j.runId ? 'Run recorded (another module is shown)' : j.stopped ? 'Run stopped: not recorded' : 'Run ended: nothing recorded (see the output)';
   return `<div class="card rh-live" style="--c:${c}"><span class="rh-dot" style="--c:${c};width:10px;height:10px"></span><div class="t"><b>${esc(text)}</b> <span class="muted small">· ${what} · ended ${esc(ago(j.endedAt))}</span></div>${rec ? `<button class="btn ghost" data-open-run="${esc(rec.id)}">Details</button>` : ''}${rec && hasReport(rec.id) ? reportLink(rec.id, 'Report', 'btn ghost') : ''}${out}<button class="icon-btn" data-run-x="${esc(j.id)}" title="Hide">${icon('x')}</button></div>`;
+}
+
+const PROG_KINDS = [
+  ['passed', 'passed', 'var(--ok)'],
+  ['flaky', 'flaky', 'var(--warn)'],
+  ['failed', 'failed', 'var(--bad)'],
+  ['skipped', 'skipped', 'var(--faint)'],
+  ['interrupted', 'interrupted', 'color-mix(in srgb,var(--faint) 55%,transparent)'],
+];
+const PHASE_NAMES = { admin: 'admin', web: 'website', mixed: 'admin + website' };
+
+/** A bar of finished TCs by result (2px apart), on a track for what is still to run. */
+function progBar(c, total, small) {
+  const seg = PROG_KINDS.filter(([k]) => c[k]).map(([k, , col]) => `<i style="--k:${col};width:${Math.min(100, (c[k] / total) * 100).toFixed(2)}%"></i>`).join('');
+  return `<div class="rh-pbar${small ? ' sm' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${c.done}" aria-label="${c.done} of ${total} TCs finished">${seg}</div>`;
+}
+
+/**
+ * The live counts of the module run: TCs finished of all, by result, and (parallel) each shard's phases. From the
+ * files the recorder writes while it runs (progress.cjs, plan.json), polled every few seconds; the output (terminal)
+ * stays in the drawer.
+ */
+function progressHtml(j) {
+  const p = j.progress;
+  if (!p) {
+    const msg = j.step?.kind === 'before' ? 'The counts show once the run starts.' : j.continuing ? 'Starting the next step…' : `Starting: the counts show when the first TCs start${j.mode === 'parallel' ? ' (the parallel runner checks the accounts first)' : ''}.`;
+    return `<div class="rh-prog-note">${esc(msg)}</div>`;
+  }
+  const by = Object.fromEntries(p.procs.map((x) => [x.name, x]));
+  const phases = p.plan ? [...p.plan.shards.flatMap((s) => s.phases.map((ph) => ({ ...ph, shard: s.idx }))), ...(p.plan.mixed?.tests ? [{ ...p.plan.mixed, shard: p.plan.mixed.idx }] : [])] : [];
+  const sizeOf = (ph) => (by[ph.name] ? by[ph.name].total : ph.tests);
+  const c = { done: 0 };
+  for (const [k] of PROG_KINDS) c[k] = p.procs.reduce((n, x) => n + x[k], 0);
+  c.done = p.procs.reduce((n, x) => n + x.done, 0);
+  const total = Math.max(c.done, p.plan ? phases.reduce((n, ph) => n + sizeOf(ph), 0) : p.procs.reduce((n, x) => n + x.total, 0), 1);
+  const pct = Math.floor((c.done / total) * 100);
+  const keys = PROG_KINDS.filter(([k]) => c[k] || k === 'passed' || k === 'failed')
+    .map(([k, label, col]) => `<span class="rh-k" style="--k:${col}"><i></i><b>${c[k]}</b> ${label}</span>`)
+    .join('');
+  let html = `<div class="rh-prog-sum"><span><span class="big">${c.done}</span> of ${total} TCs finished</span>${keys}<span class="pct">${pct}%</span></div>${progBar(c, total)}`;
+  const nowOf = (list) => list.flatMap((x) => (x && !x.ended ? x.running : []));
+  if (p.plan) {
+    const rows = [...p.plan.shards.map((s) => ({ label: `Shard ${s.idx}`, sub: s.account ? `account ${s.account}` : '', phases: s.phases })), ...(p.plan.mixed ? [{ label: 'Mixed', sub: 'runs last', phases: p.plan.mixed.tests ? [{ ...p.plan.mixed }] : [], cannotRun: p.plan.mixed.cannotRun }] : [])];
+    html += `<div class="rh-shards">${rows
+      .map((r) => {
+        const procs = r.phases.map((ph) => by[ph.name]);
+        const rc = { done: 0 };
+        for (const [k] of PROG_KINDS) rc[k] = procs.reduce((n, x) => n + (x?.[k] || 0), 0);
+        rc.done = procs.reduce((n, x) => n + (x?.done || 0), 0);
+        const rt = Math.max(rc.done, r.phases.reduce((n, ph) => n + sizeOf(ph), 0), 1);
+        const chips = r.phases
+          .map((ph) => {
+            const x = by[ph.name];
+            const state = !x ? 'wait' : x.ended ? 'end' : 'run';
+            const mark = state === 'wait' ? 'waiting' : state === 'run' ? '▶' : x.interrupted || x.status === 'interrupted' ? 'stopped' : '✓';
+            return `<span class="rh-ph ${state}" title="${esc(PHASE_NAMES[ph.phase] || ph.phase)} files of this shard, one Playwright process">${esc(PHASE_NAMES[ph.phase] || ph.phase)} ${x ? x.done : 0}/${sizeOf(ph)}${x?.failed ? ` <span class="f">${x.failed} ✗</span>` : ''} <span class="faint">${mark}</span></span>`;
+          })
+          .join('');
+        const now = nowOf(procs);
+        const extra = r.cannotRun ? `<span class="faint">${r.cannotRun} cannot run (need two accounts)</span>` : '';
+        return `<div class="nm">${esc(r.label)}${r.sub ? ` <small>· ${esc(r.sub)}</small>` : ''}</div><div class="rh-phs">${chips || '<span class="faint">no TCs</span>'}${extra}</div>${r.phases.length ? progBar(rc, rt, true) : '<span></span>'}<div class="rh-now" title="${esc(now.join('\n'))}">${now.length ? `Now: ${esc(now.join(' · '))}` : ''}</div>`;
+      })
+      .join('')}</div>`;
+    if (!p.procs.length) html += `<div class="rh-prog-note">${p.plan.sweep ? 'Sweeping leftovers of earlier runs, then the shards start.' : 'The shards are starting.'}</div>`;
+  } else {
+    const now = nowOf(p.procs);
+    if (now.length) html += `<div class="rh-prog-note rh-now" title="${esc(now.join('\n'))}">Now: ${esc(now.join(' · '))}</div>`;
+  }
+  return html;
 }
 
 /** While the module run runs: tick its time; when a step ends, load the screen again (new results, next step). */
@@ -876,17 +968,20 @@ function followRun() {
     if (j.continuing) return reload();
     let now;
     try {
-      now = (await api('jobs')).find((x) => x.id === j.id);
+      now = (await api(`run-history/run/progress?repo=${encodeURIComponent(S.repo)}`)).runJob;
     } catch {
       return followRun();
     }
-    if (now?.status === 'running' && (now.turns || 0) === (j.turns || 0)) {
+    if (now?.id === j.id && now.status === 'running' && !now.continuing && (now.turns || 0) === (j.turns || 0)) {
       const el = S.view.querySelector('#rh-run-time');
       if (el) el.textContent = since(j.startedAt);
+      const body = S.view.querySelector('#rh-prog-body');
+      if (body) body.innerHTML = progressHtml(now);
+      S.v.runJob = { ...j, progress: now.progress, stopAsked: now.stopAsked };
       return followRun();
     }
     reload();
-  }, j.continuing ? 2000 : 5000);
+  }, j.continuing ? 2000 : 3000);
 }
 
 async function stopAfterCurrent(btn) {
@@ -1059,8 +1154,9 @@ async function openRunModule() {
         remember();
         m.close();
         S.seenRun = '';
-        S.h.showJob?.(job, true);
-        toast(`Run of ${job.module} started`);
+        // The live counts are on the page (the card above the tabs); the output stays one click away (Output), so the
+        // drawer does not cover the card.
+        toast(`Run of ${job.module} started: live counts on the page, Output shows the terminal`);
         await reload();
       } catch (err) {
         const note = body.querySelector('#rm-note');
@@ -1709,8 +1805,8 @@ function topHtml(v, full) {
       ${v.runsDir ? `<button data-rh-copy="${esc(v.runsDir)}">${icon('copy')}Copy the run files path</button>` : ''}</div></details>`;
   // One card: repo and module with Re-run on the same line, the latest run under them, then (below a divider) the
   // sheet, export, compare, reload and settings.
-  const runMod = v.configFound && v.commands?.run ? `<button class="btn" id="rh-runmod" ${rerunBusy() ? 'disabled title="A test run is running"' : 'title="Run a module from here, recorded: options, environment for this run, steps before and after"'}>${icon('play')} Run module</button>` : '';
-  return `<div class="card rh-top"><div class="rh-row"><div class="rh-ctx"><label class="repo"><small>Repo</small>${repoSel}</label>${modSel}</div>${rerun || runMod ? `<div class="rh-go">${runMod}${rerun}</div>` : ''}</div>${whenBox}
+  const runMod = v.configFound && v.commands?.run ? `<button class="btn primary" id="rh-runmod" ${rerunBusy() ? 'disabled title="A test run is running"' : 'title="Run a module from here, recorded: options, environment for this run, steps before and after"'}>${icon('play')} Run module</button>` : '';
+  return `<div class="card rh-top"><div class="rh-row"><div class="rh-ctx"><label class="repo"><small>Repo</small>${repoSel}</label>${modSel}</div>${rerun || runMod ? `<div class="rh-go">${rerun}${runMod}</div>` : ''}</div>${whenBox}
     <div class="rh-toolbar">${sheet}${exp}${full && v.runs.filter((r) => r.type === 'run').length > 1 ? `<button class="btn" id="rh-compare" title="Compare any two runs: by date, label or branch">${icon('chart')} Compare</button>` : ''}<span class="spacer"></span>
     <button class="icon-btn" id="rh-refresh" title="Reload the runs (loaded ${esc(new Date(S.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))})">${icon('refresh')}</button>${more}</div></div>`;
 }

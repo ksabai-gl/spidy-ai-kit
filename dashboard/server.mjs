@@ -103,7 +103,7 @@ import {
 } from './tracker.mjs';
 import { aiCategoryPlan, aiTriagePlan, clearRunLock, compareRuns, hasRunHistory, importRunSheet, moduleResults, rcaSheet, rerunPlan, runDetail, runLock, runLockFile, runHistoryReport, runHistoryView, saveAiCategories, setCategory, setFolder, setInclude, setLabel } from './run-history.mjs';
 import { allureZip, deleteReport, keepAllure, listReports, pinReport, reportFile, reportIds, reportZip, setReportKeep, syncReports } from './run-reports.mjs';
-import { deletePreset, runModulePlan, runOptions, runStartedSince, savePreset, stopPlan } from './run-module.mjs';
+import { deletePreset, readProgress, runModulePlan, runOptions, runStartedSince, savePreset, stopPlan } from './run-module.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const KIT = path.resolve(HERE, '..');
@@ -323,7 +323,7 @@ function repoIsProject(name, dir) {
 
 const STARTED_AT = Date.now();
 /** Bumped when the page needs new server endpoints; the page asks for a restart on a mismatch. */
-export const API_VERSION = 15;
+export const API_VERSION = 16;
 export function serverIsStale() {
   const files = [
     ...['server.mjs', 'github.mjs', 'extras.mjs', 'integrations.mjs', 'custom.mjs', 'picker.mjs', 'rules.mjs', 'tracker.mjs'].map((f) => path.join(HERE, f)),
@@ -1691,6 +1691,8 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
       stopAsked: !!rh.cancel,
       lastFull: rh.lastFull || null,
       allure: rh.allureKept || null,
+      // Live TC counts of the recorded run (not of a step before it), from the files the recorder writes.
+      progress: rh.progressDir && rh.current && rh.current.kind !== 'before' ? readProgress(rh.progressDir, rh.stepStartedMs || 0) : null,
     };
   }
 
@@ -1705,11 +1707,12 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
       target: `${plan.module} · ${plan.mode}`,
       plainEnv: true,
       envOverride: plan.env,
-      rh: { module: plan.module, mode: plan.mode, label: plan.label, lockFile: runLockFile(repo, env), steps: plan.steps, reruns: plan.reruns, rerunsLeft: plan.reruns, rerunNo: 0, allure: plan.allure, allureDir: plan.allureDir, startedMs: Date.now(), lastFull: plan.lastFull, runId: '', current: null, next: false, cancel: false },
+      rh: { module: plan.module, mode: plan.mode, label: plan.label, lockFile: runLockFile(repo, env), steps: plan.steps, reruns: plan.reruns, rerunsLeft: plan.reruns, rerunNo: 0, allure: plan.allure, allureDir: plan.allureDir, startedMs: Date.now(), lastFull: plan.lastFull, progressDir: plan.progressDir || '', stepStartedMs: 0, runId: '', current: null, next: false, cancel: false },
     });
     pushLog(job, 'info', `Running in ${repo.name}: ${plan.steps.map((x) => x.label).join(', then ')}${plan.reruns ? `, then up to ${plan.reruns} automatic rerun(s) of what still fails` : ''}.${plan.shownEnv ? `\nFor this run only (.env is not changed): ${plan.shownEnv}` : ''}\nThe recorder checks the base URL host first and refuses one that does not look like a test environment. No AI, no tokens.`);
     const go = (step) => {
       job.rh.current = step;
+      job.rh.stepStartedMs = Date.now();
       pushLog(job, 'info', `▶ ${step.label}\n${step.shown}`);
       runTurn(job, { cmd: step.cmd, args: step.args }, repo.path, settings.reportsDir);
     };
@@ -1850,6 +1853,13 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         const repo = listRepos(settings.root).find((r) => r.name === q('repo'));
         if (!repo) return send(res, 400, { error: 'pick one of the listed repos' });
         return send(res, 200, runOptions(repo, env));
+      }
+      if (p === 'run-history/run/progress') {
+        // Polled while a module run goes on: the job and its live counts, without reading the run history again.
+        const repo = listRepos(settings.root).find((r) => r.name === q('repo'));
+        if (!repo) return send(res, 400, { error: 'pick one of the listed repos' });
+        const mj = [...jobs.values()].filter((j) => j.action === 'run-history-run' && j.repo === repo.name).pop();
+        return send(res, 200, { runJob: mj ? runJobView(mj) : null });
       }
       if (p === 'run-history/reports/allure') {
         const repo = listRepos(settings.root).find((r) => r.name === q('repo'));

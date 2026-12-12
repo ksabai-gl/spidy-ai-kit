@@ -5,7 +5,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { deletePreset, envNames, isSecretName, runModulePlan, runOptions, savePreset, stopPlan } from '../dashboard/run-module.mjs';
+import { deletePreset, envNames, isSecretName, readProgress, runModulePlan, runOptions, savePreset, stopPlan } from '../dashboard/run-module.mjs';
 import { createServer } from '../dashboard/server.mjs';
 
 // Synthetic repo with a fake recorder: no real project data, no real tests.
@@ -31,6 +31,18 @@ const dir = path.join('tools', 'run-history', '.local', 'runs', mod);
 fs.mkdirSync(dir, { recursive: true });
 const line = (tc, st) => [id, of ? 'rerun' : 'automation', of, of ? 1 : '', process.env.LABEL_SEEN || '', now, now, 'complete', 'full', 'stage.example', 'main', tc, st].join(',');
 fs.writeFileSync(path.join(dir, id + '.csv'), ['#kc-run-history,v1', '${HEAD}', ...rows.map(([t, s]) => line(t, s)), '#END,' + rows.length].join('\\n') + '\\n');
+// Label "hold": live counts as the parallel runner writes them, then wait for the test to release the run.
+if (a.includes('hold')) {
+  const pd = path.join('tools', 'run-history', '.local', 'progress');
+  fs.mkdirSync(pd, { recursive: true });
+  const w = (n, d) => fs.writeFileSync(path.join(pd, n + '.json'), JSON.stringify(d));
+  w('plan', { total: 5, sweep: true, shards: [{ idx: 1, account: 2, phases: [{ name: 'shard1-admin', phase: 'admin', tests: 2 }, { name: 'shard1-web', phase: 'web', tests: 2 }] }], mixed: { idx: 2, name: 'shard2-mixed', tests: 1, cannotRun: 0 } });
+  w('shard1-admin', { total: 2, done: 2, passed: 1, failed: 1, flaky: 0, skipped: 0, interrupted: 0, running: [], ended: true, status: 'failed' });
+  w('shard1-web', { total: 2, done: 1, passed: 1, failed: 0, flaky: 0, skipped: 0, interrupted: 0, running: ['TC-4 opens the page'], ended: false });
+  const release = path.join(pd, 'release');
+  const until = Date.now() + 15000;
+  while (!fs.existsSync(release) && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
+}
 console.log('recorded ' + id + ' args=' + JSON.stringify(a) + ' allure=' + (process.env.KCT_ALLURE || '') + ' company=' + (process.env.QA_COMPANY_PRIMARY || ''));
 `;
 
@@ -53,6 +65,7 @@ const CONFIG = {
     single: { cmd: 'node tools/run-history/record.mjs tests/{module}', options: { label: '--label {value}', grep: '--grep {value}', grepInvert: '--grep-invert {value}', project: '--project {value}', headed: '--headed' } },
     parallel: { cmd: 'node tools/run-history/record.mjs --parallel --modules {module}', options: { label: '--label {value}', accounts: '--accounts {value}', noSweep: '--no-sweep' } },
     stop: 'node tools/run-history/record.mjs --stop',
+    progress: 'tools/run-history/.local/progress',
     projects: ['web', 'admin'],
     envExample: '.env.example',
     allure: { env: 'KCT_ALLURE', dir: 'allure-results' },
@@ -150,6 +163,38 @@ function request(port, { method = 'GET', path: p = '/', headers = {}, body } = {
   });
 }
 
+test('live counts: only files of this run, only the known fields, as numbers or short text', () => {
+  const dir = path.join(tmp, 'progress-unit');
+  fs.mkdirSync(dir, { recursive: true });
+  const w = (n, d) => fs.writeFileSync(path.join(dir, n), typeof d === 'string' ? d : JSON.stringify(d));
+  assert.equal(readProgress(path.join(tmp, 'missing'), 0), null);
+  assert.equal(readProgress(dir, 0), null, 'nothing yet');
+  w('single.json', { total: 4, done: 3, passed: 2, failed: 1, flaky: '9', skipped: -1, interrupted: 2.5, running: ['x'.repeat(500), { a: 1 }], ended: 'yes', status: 'running'.repeat(10), secret: 'never', stack: 'at …' });
+  w('bad name.json', { total: 9 });
+  w('notes.txt', 'x');
+  w('broken.json', '{');
+  w('old.json', { total: 7 });
+  const old = new Date(Date.now() - 60_000);
+  fs.utimesSync(path.join(dir, 'old.json'), old, old);
+  const p = readProgress(dir, Date.now() - 10_000);
+  assert.equal(p.plan, null);
+  assert.deepEqual(p.procs.map((x) => x.name), ['single'], 'an older file, a bad name, a broken file and other files are left out');
+  const [x] = p.procs;
+  assert.deepEqual([x.total, x.done, x.passed, x.failed, x.flaky, x.skipped, x.interrupted], [4, 3, 2, 1, 0, 0, 0]);
+  assert.equal(x.ended, false);
+  assert.equal(x.status.length, 20);
+  assert.deepEqual(x.running.map((t) => t.length), [160, 15]);
+  assert.equal('secret' in x || 'stack' in x, false);
+  w('plan.json', { total: 3, sweep: 1, shards: [{ idx: 1, account: 'a', phases: [{ name: '../x', phase: 'admin', tests: 3 }, { name: 'shard1-web', phase: 'web', tests: 'many' }] }], mixed: { idx: 2, name: 'shard2-mixed', tests: 1, cannotRun: 1, extra: 'no' } });
+  const q = readProgress(dir, Date.now() - 10_000);
+  assert.deepEqual(q.plan, {
+    total: 3,
+    sweep: false,
+    shards: [{ idx: 1, account: null, phases: [{ name: '', phase: 'admin', tests: 3 }, { name: 'shard1-web', phase: 'web', tests: 0 }] }],
+    mixed: { idx: 2, name: 'shard2-mixed', phase: 'mixed', tests: 1, cannotRun: 1 },
+  });
+});
+
 test('server: preview, confirm, one job that runs the step before, the run, then an automatic rerun', async () => {
   const server = createServer({ flags: { root: ROOT, reports: path.join(tmp, 'review-reports') }, env: ENV, key: 'run-key' });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -203,6 +248,21 @@ test('server: preview, confirm, one job that runs the step before, the run, then
     assert.equal(fs.readdirSync(path.join(RUNS, 'alpha')).length, before, 'nothing recorded');
     assert.equal(j2.runId, '');
     assert.match(JSON.stringify((await get(`jobs/${j2.id}`)).body), /failed, so the run did not start/);
+
+    // Live counts while the run goes on (the recorder writes them; the screen polls run-history/run/progress).
+    assert.equal((await post('run-history/run', { repo: REPO.name, module: 'alpha', mode: 'parallel', label: 'hold', reruns: 0, confirmed: true })).status, 200);
+    let live = null;
+    for (let i = 0; i < 100 && !live?.progress; i++) {
+      live = (await get(`run-history/run/progress?repo=${REPO.name}`)).body.runJob;
+      if (!live?.progress) await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.equal(live.status, 'running');
+    assert.deepEqual(live.progress.plan.shards[0].phases.map((ph) => ph.name), ['shard1-admin', 'shard1-web']);
+    assert.deepEqual(live.progress.procs.map((x) => [x.name, x.done, x.failed, x.ended]), [['shard1-admin', 2, 1, true], ['shard1-web', 1, 0, false]]);
+    assert.deepEqual(live.progress.procs[1].running, ['TC-4 opens the page']);
+    assert.equal((await get('run-history/run/progress?repo=nope')).status, 400);
+    fs.writeFileSync(path.join(FOLDER, '.local', 'progress', 'release'), '');
+    await settle();
 
     // Stop after current tests with no recorded run going on: the recorder says so.
     assert.equal((await post('run-history/run/stop-after', { repo: REPO.name })).status, 409);
