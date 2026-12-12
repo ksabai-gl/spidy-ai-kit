@@ -53,7 +53,7 @@ fs.writeFileSync(path.join(FOLDER, 'record.mjs'), RECORDER);
 fs.writeFileSync(path.join(REPO.path, 'scripts', 'check.mjs'), "console.log('checked ' + process.argv.slice(2).join(' ')); process.exit(process.argv.includes('--fail') ? 1 : 0);\n");
 fs.writeFileSync(
   path.join(REPO.path, '.env.example'),
-  ['BASE_URL=https://stage.example.com', 'QA_COMPANY_PRIMARY=', '# QA_SWEEP_MIN_AGE_HOURS=2', 'QA_COMPANY_MAX_USERS=', 'QA_ADMIN_SUPER_EMAIL_1=', 'QA_ADMIN_SUPER_PASSWORD_1=', 'QA_MFA_DEFAULT_FIRST_CAR=', 'QA_RESET_URL_TC_1=', 'QA_JIRA_TOKEN=', 'QA_ADMIN_SUPER_USER_ID_1=', 'lower_case=1'].join('\n'),
+  ['BASE_URL=https://stage.example.com', 'QA_COMPANY_PRIMARY=', '# QA_SWEEP_MIN_AGE_HOURS=2', 'QA_COMPANY_MAX_USERS=', 'QA_ADMIN_SUPER_EMAIL_1=', 'QA_ADMIN_SUPER_PASSWORD_1=', 'QA_MFA_DEFAULT_FIRST_CAR=', 'QA_RESET_URL_TC_1=', 'QA_JIRA_TOKEN=', 'QA_ADMIN_SUPER_USER_ID_1=', 'lower_case=1', '#      PORTAL  ADMIN = admin site', '#      WEB     = website', '#  P3 = low priority', '# REPORT_KEEP_COUNT = 5', 'export QA_SN_INSTANCE=dev1', 'QA_STORAGE_STATE=auth/website.json', 'QA_ADMIN_SUPER_DISPLAY_NAME_1=', 'QA_WEB_NO_ACCESS_DISPLAY_NAME_1='].join('\n'),
 );
 const CONFIG = {
   version: 1,
@@ -68,6 +68,7 @@ const CONFIG = {
     progress: 'tools/run-history/.local/progress',
     projects: ['web', 'admin'],
     envExample: '.env.example',
+    envSkip: ['QA_STORAGE_STATE', 'QA_*_DISPLAY_NAME_*'],
     allure: { env: 'KCT_ALLURE', dir: 'allure-results' },
     before: [
       { id: 'check', label: 'Check names', help: 'names only', cmd: 'node scripts/check.mjs --module {module}', on: true },
@@ -81,7 +82,12 @@ writeConfig(CONFIG);
 test('secret names are never offered: any part of the name (split on _) that is a secret word', () => {
   for (const n of ['QA_ADMIN_SUPER_PASSWORD_1', 'QA_WEB_COMPANY_ADMIN_EMAIL_2', 'QA_MFA_DEFAULT_FIRST_CAR', 'QA_JIRA_TOKEN', 'QA_RESET_URL_TC_US_028', 'QA_ADMIN_RESET_LINK_1', 'QA_ADMIN_SUPER_USER_ID_1', 'API_KEY', 'QA_JIRA_LOGIN', 'CLIENT_SECRET']) assert.equal(isSecretName(n), true, n);
   for (const n of ['BASE_URL', 'QA_COMPANY_MAX_USERS', 'QA_COMPANY_PRIMARY', 'QA_SWEEP_MIN_AGE_HOURS', 'QA_GLOBAL_CALLER_COUNTRY', 'QA_IDLE_TIMEOUT_MINUTES']) assert.equal(isSecretName(n), false, n);
-  assert.deepEqual(envNames(REPO.path, '.env.example'), ['BASE_URL', 'QA_COMPANY_MAX_USERS', 'QA_COMPANY_PRIMARY', 'QA_SWEEP_MIN_AGE_HOURS']);
+  const all = ['BASE_URL', 'QA_ADMIN_SUPER_DISPLAY_NAME_1', 'QA_COMPANY_MAX_USERS', 'QA_COMPANY_PRIMARY', 'QA_SN_INSTANCE', 'QA_STORAGE_STATE', 'QA_SWEEP_MIN_AGE_HOURS', 'QA_WEB_NO_ACCESS_DISPLAY_NAME_1'];
+  // Explanations in comments (`#   WEB   = website`, `# NAME = …`) are not variables; `# NAME=…` is.
+  assert.deepEqual(envNames(REPO.path, '.env.example'), all);
+  // envSkip: exact names and * patterns; bad entries are ignored.
+  assert.deepEqual(envNames(REPO.path, '.env.example', ['QA_STORAGE_STATE', 'QA_*_DISPLAY_NAME_*', 'bad name', '.*', 42]), ['BASE_URL', 'QA_COMPANY_MAX_USERS', 'QA_COMPANY_PRIMARY', 'QA_SN_INSTANCE', 'QA_SWEEP_MIN_AGE_HOURS']);
+  assert.deepEqual(envNames(REPO.path, '.env.example', 'QA_STORAGE_STATE'), all, 'a string is not a list');
   assert.deepEqual(envNames(REPO.path, '../outside.env'), []);
   assert.deepEqual(envNames(REPO.path, ''), []);
 });
@@ -91,6 +97,7 @@ test('run options come from the repo config', () => {
   assert.equal(o.error, '');
   assert.deepEqual(o.modes.single.options, ['label', 'grep', 'grepInvert', 'project', 'headed']);
   assert.deepEqual(o.modes.parallel.options, ['label', 'accounts', 'noSweep']);
+  assert.deepEqual(o.envNames, ['BASE_URL', 'QA_COMPANY_MAX_USERS', 'QA_COMPANY_PRIMARY', 'QA_SN_INSTANCE', 'QA_SWEEP_MIN_AGE_HOURS'], 'less runCommand.envSkip');
   assert.deepEqual(o.modules.map((m) => [m.id, m.title]), [['alpha', 'Alpha module']]);
   assert.deepEqual(o.before.map((b) => [b.id, b.on]), [['check', true], ['broken', false]]);
   assert.deepEqual(o.projects, ['web', 'admin']);
@@ -128,7 +135,8 @@ test('a run plan: the commands with each value as one argument, the env for this
   assert.match(refused({ project: 'other' }), /listed projects/);
   assert.match(refused({ env: { QA_ADMIN_SUPER_PASSWORD_1: 'x' } }), /cannot be set from here/);
   assert.match(refused({ env: { QA_JIRA_TOKEN: 'x' } }), /cannot be set from here/);
-  assert.match(refused({ env: { PATH: 'x' } }), /not in \.env\.example/);
+  assert.match(refused({ env: { PATH: 'x' } }), /not one of the names a run may set here \(\.env\.example, less runCommand\.envSkip\)/);
+  assert.match(refused({ env: { QA_STORAGE_STATE: 'auth/x.json' } }), /QA_STORAGE_STATE is not one of the names/, 'a skipped name is refused too');
   assert.match(refused({ env: { BASE_URL: 'https://app.example.com' } }), /does not look like a test environment/);
   assert.match(refused({ env: { QA_COMPANY_PRIMARY: 'a\nb' } }), /one line/);
   assert.match(refused({ reruns: 4 }), /0 to 3/);

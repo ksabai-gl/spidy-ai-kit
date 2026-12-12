@@ -88,13 +88,16 @@ recorder as a dashboard job (live output, Stop, one test run at a time with the 
   "progress": "tools/run-history/.local/progress",
   "projects": ["chromium-website", "chromium-admin"],
   "envExample": ".env.example",
+  "envSkip": ["QA_STORAGE_STATE", "QA_ADMIN_*_DISPLAY_NAME_*"],
   "allure": { "env": "KCT_ALLURE", "dir": "allure-results" },
   "before": [{ "id": "env-check", "label": "Check the .env names", "cmd": "node <script> --module {module}", "on": true }]
 }
 ```
 
 Every command is `node <script in the repo> …` (no shell); each option value goes in as one argument; the dialog only
-shows the options the picked runner's template has. **Environment for this run**: names from `envExample` only, and
+shows the options the picked runner's template has. **Environment for this run**: names from `envExample` only
+(`NAME=` lines, and commented ones written `# NAME=`; an explanation in a comment such as `#   WEB   = website` is
+not a name), less `envSkip` (exact names or `*` patterns: names the runner sets itself or nothing reads), and
 never a secret one (a name with a part such as PASSWORD, TOKEN, SECRET, MFA, OTP, EMAIL, LOGIN, USER, KEY, AUTH,
 RESET or LINK; split on `_`): they are not listed and the server refuses them; values are one line, and a URL that does
 not look like a test environment is refused; `.env` is not changed. **Before the run**: the `before` steps (ticked

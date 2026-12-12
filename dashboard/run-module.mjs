@@ -13,6 +13,7 @@
  *     "progress": "<folder in the repo>",                live TC counts the recorder keeps while it runs (optional)
  *     "projects": ["…"],                                 for the project option
  *     "envExample": ".env.example",                      the names a run may set (non-secret ones only)
+ *     "envSkip": ["QA_STORAGE_STATE", "QA_*_DISPLAY_NAME_*"],   names not offered (the runner sets them, nothing reads them)
  *     "allure": { "env": "KCT_ALLURE", "dir": "allure-results" },   Allure results, kept with the run's report
  *     "before": [{ "id", "label", "help", "cmd", "on" }]           steps before the run (a failing one stops it)
  *   }
@@ -50,8 +51,20 @@ const writeJson = (f, v) => {
   fs.renameSync(tmp, f);
 };
 
-/** Names in the repo's env example file (`NAME=` lines, commented ones too), secret ones left out. */
-export function envNames(repoPath, file) {
+/** `envSkip` entries: exact names or patterns with `*` (any run of A-Z, 0-9, _). */
+function skipList(list) {
+  return (Array.isArray(list) ? list : [])
+    .map(String)
+    .filter((s) => /^[A-Z0-9_*]{1,80}$/.test(s))
+    .map((s) => new RegExp(`^${s.replace(/\*/g, '[A-Z0-9_]*')}$`));
+}
+
+/**
+ * Names in the repo's env example file, secret ones and `skip` ones left out. A line counts as `NAME=…`, or
+ * commented out as `#NAME=…` / `# NAME=…` (one space at most, `=` right after the name): an explanation in a comment
+ * (`#   WEB   = website`) is not a variable.
+ */
+export function envNames(repoPath, file, skip = []) {
   if (!file || path.isAbsolute(file)) return [];
   const full = path.resolve(repoPath, file);
   const rel = path.relative(repoPath, full);
@@ -63,9 +76,10 @@ export function envNames(repoPath, file) {
     return [];
   }
   const names = new Set();
+  const skips = skipList(skip);
   for (const line of text.split(/\r?\n/)) {
-    const m = line.match(/^\s*#?\s*([A-Z][A-Z0-9_]{0,79})\s*=/);
-    if (m && !isSecretName(m[1])) names.add(m[1]);
+    const m = line.match(/^\s*(?:export\s+)?([A-Z][A-Z0-9_]{0,79})\s*=/) || line.match(/^\s*# ?([A-Z][A-Z0-9_]{0,79})=/);
+    if (m && !isSecretName(m[1]) && !skips.some((r) => r.test(m[1]))) names.add(m[1]);
   }
   return [...names].sort();
 }
@@ -111,7 +125,7 @@ export function runOptions(repo, env = process.env) {
     checksHost: rec.config.rerunChecksHost === true,
     modules: ids.map((id) => ({ id, title: rec.config.modules?.[id]?.title || id, lastFull: lastFull[id] || null })),
     projects: Array.isArray(rc.projects) ? rc.projects.map(String).filter((p) => NAME_OK.test(p)) : [],
-    envNames: envNames(repo.path, rc.envExample),
+    envNames: envNames(repo.path, rc.envExample, rc.envSkip),
     before: (Array.isArray(rc.before) ? rc.before : []).filter((b) => b && NAME_OK.test(String(b.id || '')) && b.cmd).map((b) => ({ id: String(b.id), label: String(b.label || b.id), help: String(b.help || ''), on: b.on === true })),
     allure: !!(rc.allure?.env && ENV_NAME.test(rc.allure.env) && rc.allure.dir),
     stop: !!rc.stop,
@@ -185,7 +199,7 @@ export function runModulePlan(repo, o = {}, env = process.env, nodePath = proces
   for (const [name, raw] of given.slice(0, 30)) {
     const value = typeof raw === 'string' ? raw : String(raw ?? '');
     if (!ENV_NAME.test(name) || isSecretName(name)) problems.push(`${String(name).slice(0, 60)} cannot be set from here (secrets come from .env only)`);
-    else if (!opts.envNames.includes(name)) problems.push(`${name} is not in ${rc.envExample || 'the env example file'}`);
+    else if (!opts.envNames.includes(name)) problems.push(`${name} is not one of the names a run may set here (${rc.envExample || 'the env example file'}, less runCommand.envSkip)`);
     else if (value.length > 500 || !plainText(value)) problems.push(`${name}: one line, up to 500 characters`);
     else if (/^https?:\/\//i.test(value.trim()) && looksLikeProd(value)) problems.push(`${name}: ${value.trim().slice(0, 80)} does not look like a test environment`);
     else runEnv[name] = value;
