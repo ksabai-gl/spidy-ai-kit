@@ -103,7 +103,7 @@ import {
 } from './tracker.mjs';
 import { aiCategoryPlan, aiTriagePlan, clearRunLock, compareRuns, hasRunHistory, importRunSheet, moduleResults, rcaSheet, rerunPlan, runDetail, runLock, runLockFile, runHistoryReport, runHistoryView, saveAiCategories, setCategory, setFolder, setInclude, setLabel } from './run-history.mjs';
 import { allureZip, deleteReport, keepAllure, listReports, pinReport, reportFile, reportIds, reportZip, setReportKeep, syncReportsAsync, withReports } from './run-reports.mjs';
-import { cleanOptions, cleanPlan, forgetList } from './run-clean.mjs';
+import { cleanOptions, cleanPlan, forgetList, loadSweepers, spawnText } from './run-clean.mjs';
 import { deletePreset, progressSnapshot, readProgress, runModulePlan, runOptions, runStartedSince, savePreset, stopPlan } from './run-module.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -327,8 +327,9 @@ const STARTED_AT = Date.now();
 export const API_VERSION = 18;
 export function serverIsStale() {
   const files = [
-    ...['server.mjs', 'github.mjs', 'extras.mjs', 'integrations.mjs', 'custom.mjs', 'picker.mjs', 'rules.mjs', 'tracker.mjs'].map((f) => path.join(HERE, f)),
+    ...['server.mjs', 'github.mjs', 'extras.mjs', 'integrations.mjs', 'custom.mjs', 'picker.mjs', 'rules.mjs', 'tracker.mjs', 'run-history.mjs', 'run-module.mjs', 'run-clean.mjs', 'run-reports.mjs', 'html-report.mjs'].map((f) => path.join(HERE, f)),
     path.join(KIT, 'scripts', 'lib', 'project.mjs'),
+    path.join(KIT, 'scripts', 'run-cd-tests.mjs'),
     path.join(KIT, 'hooks', 'guardrails.mjs'),
   ];
   return files.some((f) => {
@@ -1891,7 +1892,9 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         if (!repo) return send(res, 400, { error: 'pick one of the listed repos' });
         const busy = testRunBusy();
         const held = runLock(repo, env);
-        return send(res, 200, { ...cleanOptions(repo, env, { force: q('force') === '1' }), job: cleanJobView(repo.name), busy: busy && busy.action !== 'run-history-clean' ? { target: busy.target, id: busy.id } : held && !(busy && busy.action === 'run-history-clean') ? { target: `a recorded run started ${held.startedAt || 'earlier'} (process ${held.pid})` } : null });
+        // The list command runs in the background (the server keeps answering); cleanOptions then reads its cached answer.
+        await loadSweepers(repo, env, { force: q('force') === '1' });
+        return send(res, 200, { ...cleanOptions(repo, env), job: cleanJobView(repo.name), busy: busy && busy.action !== 'run-history-clean' ? { target: busy.target, id: busy.id } : held && !(busy && busy.action === 'run-history-clean') ? { target: `a recorded run started ${held.startedAt || 'earlier'} (process ${held.pid})` } : null });
       }
       if (p === 'run-history/run/progress') {
         // Polled while a module run goes on: the job and its live counts, without reading the run history again.
@@ -2381,6 +2384,7 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         if (p === 'run-history/clean') {
           // Clean up leftover test data with the repo's sweepers: a dry run first; removing needs that preview (recent,
           // same choices) and a confirm. It signs in like a test run, so it is one of the test runs: one at a time.
+          await loadSweepers(repo, env);
           const plan = cleanPlan(repo, { modules: body.modules, minAge: body.minAge, account: body.account, dryRun: body.dryRun !== false, skipPreview: body.skipPreview === true }, env);
           if (plan.error) return send(res, 400, plan);
           if (!plan.dryRun && body.confirmed !== true) return send(res, 400, { error: 'please confirm first' });
@@ -2390,13 +2394,13 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
           if (held) return send(res, 409, { error: `a recorded test run is already running in ${repo.name} (started ${held.startedAt || 'earlier'}, process ${held.pid}); clean up after it ends. If no run is going on, delete ${held.file}` });
           const what = plan.dryRun ? 'Preview clean-up' : 'Clean up';
           const job = newJob('run-history-clean', `${what}: ${plan.modules.join(', ')}`, { repo }, { target: `clean-up · ${plan.modules.join(', ')}`, plainEnv: true, rh: { clean: true, dryRun: plan.dryRun, modules: plan.modules, account: plan.account, minAge: plan.minAge, lockFile: runLockFile(repo, env) } });
-          pushLog(job, 'info', `Running in ${repo.name}: ${plan.shown}\n${plan.dryRun ? 'Dry run: lists what would be removed, touches nothing.' : plan.skipPreview ? 'Removes without a preview: every record of these modules with the runtime tag and older than the age limit.' : 'Removes the records the preview listed (the same rules: runtime tag, older than the age limit).'} It signs in with account ${plan.account}, which ends that account's other sessions. The repo's script checks the base URL host first. No AI, no tokens.`);
+          pushLog(job, 'info', `Running in ${repo.name}: ${plan.shown}\n${plan.dryRun ? 'Dry run: lists what would be removed, touches nothing.' : plan.skipPreview ? 'Removes without a preview: every record of these modules with the runtime tag and older than the age limit.' : 'Runs the sweepers again with the same rules (runtime tag, older than the age limit): they remove what matches now, which can be more than the preview listed (records that crossed the age limit since).'} It signs in with account ${plan.account}, which ends that account's other sessions. The repo's script checks the base URL host first. No AI, no tokens.`);
           job.onDone = () => forgetList(repo);
           runTurn(job, { cmd: plan.cmd, args: plan.args }, repo.path, settings.reportsDir);
           return send(res, 200, cleanJobView(repo.name));
         }
         if (p === 'run-history/run/stop-after') {
-          // Stop after current tests: the recorder lets the running TCs finish, starts nothing new and records a partial
+          // Stop after current tests: the recorder lets the running TCs finish, interrupts any that start meanwhile and records a partial
           // run; the dashboard starts no further step (reruns) of its own run either.
           const job = [...jobs.values()].filter((j) => (j.action === 'run-history-run' || j.action === 'run-history-rerun') && j.repo === repo.name && (j.status === 'running' || j.rh?.next)).pop();
           // Between steps, or in a step before the run: nothing is recording, so no later step starting is enough.
@@ -2408,7 +2412,8 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
           // when that worked, so a failed stop leaves the run as it was.
           const sp = stopPlan(repo, env);
           if (sp.error) return send(res, 400, sp);
-          const out = spawnSync(sp.cmd, sp.args, { cwd: sp.cwd, encoding: 'utf8', timeout: 30_000, windowsHide: true, env: { ...process.env, AI_KIT_DASHBOARD: '1', NO_COLOR: '1' } });
+          // Awaited without blocking: the server keeps answering (and the run's progress keeps showing) while it asks.
+          const out = await spawnText(sp.cmd, sp.args, { cwd: sp.cwd, env: { ...process.env, AI_KIT_DASHBOARD: '1', NO_COLOR: '1' } });
           const line = String(out.stdout || out.stderr || '').trim().split(/\r?\n/).filter(Boolean).pop() || '';
           if (out.status === 0 && job?.rh) job.rh.cancel = true;
           if (job) pushLog(job, 'info', `Stop after current tests asked${out.status === 0 ? '' : ' (it did not work)'}. ${line}`);

@@ -80,7 +80,7 @@ const writeConfig = (c) => fs.writeFileSync(path.join(FOLDER, 'run-history.confi
 writeConfig(CONFIG);
 
 test('secret names are never offered: any part of the name (split on _) that is a secret word', () => {
-  for (const n of ['QA_ADMIN_SUPER_PASSWORD_1', 'QA_WEB_COMPANY_ADMIN_EMAIL_2', 'QA_MFA_DEFAULT_FIRST_CAR', 'QA_JIRA_TOKEN', 'QA_RESET_URL_TC_US_028', 'QA_ADMIN_RESET_LINK_1', 'QA_ADMIN_SUPER_USER_ID_1', 'API_KEY', 'QA_JIRA_LOGIN', 'CLIENT_SECRET']) assert.equal(isSecretName(n), true, n);
+  for (const n of ['QA_ADMIN_SUPER_PASSWORD_1', 'QA_WEB_COMPANY_ADMIN_EMAIL_2', 'QA_MFA_DEFAULT_FIRST_CAR', 'QA_JIRA_TOKEN', 'QA_RESET_URL_TC_US_028', 'QA_ADMIN_RESET_LINK_1', 'QA_ADMIN_SUPER_USER_ID_1', 'API_KEY', 'QA_JIRA_LOGIN', 'CLIENT_SECRET', 'QA_PASSWORD2', 'QA_SECRET1', 'QA_APITOKEN', 'QA_ACCESSTOKEN', 'QA_CLIENTSECRET', 'QA_PIN2', 'QA_SESSIONCOOKIE']) assert.equal(isSecretName(n), true, n);
   for (const n of ['BASE_URL', 'QA_COMPANY_MAX_USERS', 'QA_COMPANY_PRIMARY', 'QA_SWEEP_MIN_AGE_HOURS', 'QA_GLOBAL_CALLER_COUNTRY', 'QA_IDLE_TIMEOUT_MINUTES']) assert.equal(isSecretName(n), false, n);
   const all = ['BASE_URL', 'QA_ADMIN_SUPER_DISPLAY_NAME_1', 'QA_COMPANY_MAX_USERS', 'QA_COMPANY_PRIMARY', 'QA_SN_INSTANCE', 'QA_STORAGE_STATE', 'QA_SWEEP_MIN_AGE_HOURS', 'QA_WEB_NO_ACCESS_DISPLAY_NAME_1'];
   // Explanations in comments (`#   WEB   = website`, `# NAME = …`) are not variables; `# NAME=…` is.
@@ -314,4 +314,12 @@ test('the run a step recorded: one that started after the step, not an earlier r
   file('Z3', '2026-12-12T10:01:30Z');
   assert.equal(runStartedSince(REPO, 'zeta', step, ENV)?.id, 'Z3', 'the newest');
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('looksLikeProd: whole host labels only, the path and query do not count', async () => {
+  const { looksLikeProd } = await import('../scripts/run-cd-tests.mjs');
+  for (const u of ['https://stage.example.com', 'stage.example', 'https://api.stage.example/v1', 'stageapi.example.net', 'https://qa1.example.test', 'http://localhost:3000', '127.0.0.1:8080', 'http://[::1]:3000', 'app-uat.example.com', 'pre-prod.example.com', 'sandbox', 'printer.local'])
+    assert.equal(looksLikeProd(u), false, u);
+  for (const u of ['', 'https://app.example.com', 'devices.example.com', 'latest.example.com', 'https://backstage.example.com', 'aqua.example.com', 'https://app.example.com/?qa=1', 'https://app.example.com/test/x', 'contest.example.com'])
+    assert.equal(looksLikeProd(u), true, u || '(empty)');
 });

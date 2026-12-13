@@ -5,7 +5,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { cleanOptions, cleanPlan, forgetList, readHistory, readResult } from '../dashboard/run-clean.mjs';
+import { cleanOptions, cleanPlan, forgetList, loadSweepers, readHistory, readResult, spawnText } from '../dashboard/run-clean.mjs';
 import { createServer } from '../dashboard/server.mjs';
 
 // Synthetic repo with a fake clean-up script: no real project data, no stage.
@@ -103,6 +103,22 @@ test('clean-up options come from the repo config and its list command', () => {
   assert.deepEqual(o.modules[0].kinds, ['delete user']);
   assert.deepEqual(o.accounts, [1, 2], 'only slot numbers 1 to 20');
   assert.equal(o.last, null);
+});
+
+test('the list command can load without blocking: the options then read its cached answer', async () => {
+  writeConfig(CONFIG);
+  // Two calls at the same time share one run of the list command.
+  await Promise.all([loadSweepers(REPO, ENV), loadSweepers(REPO, ENV)]);
+  // A list command that no longer works is not run again while the answer is fresh: the loaded one is used.
+  fs.writeFileSync(path.join(FOLDER, 'run-history.config.json'), JSON.stringify({ ...CONFIG, cleanCommand: { ...CONFIG.cleanCommand, list: 'node tools/run-history/missing.mjs --list' } }));
+  const o = cleanOptions(REPO, ENV);
+  assert.equal(o.error, '');
+  assert.deepEqual(o.accounts, [1, 2]);
+  writeConfig(CONFIG);
+  const slow = await spawnText(process.execPath, ['-e', 'setTimeout(() => {}, 5000)'], { timeout: 200 });
+  assert.equal(slow.status, null, 'stopped at the timeout');
+  const ok = await spawnText(process.execPath, ['-e', 'console.log("hi"); process.exit(3)']);
+  assert.deepEqual([ok.status, ok.stdout.trim()], [3, 'hi']);
 });
 
 test('result and history files: only the known fields, as numbers or short text', () => {

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { aiCategoryPlan, aiTriagePlan, clearRunLock, colIndex, compareRuns, computeMatch, hasRunHistory, importRunSheet, moduleResults, parseRunFile, rcaSheet, runLock, runLockFile, rerunPlan, runDetail, runHistoryReport, runHistoryView, saveAiCategories, setCategory, setFolder, setInclude, setLabel, splitCommand } from '../dashboard/run-history.mjs';
+import { aiCategoryPlan, aiTriagePlan, clearRunLock, colIndex, compareRuns, computeMatch, hasRunHistory, importRunSheet, noFormula, moduleResults, parseRunFile, rcaSheet, runLock, runLockFile, rerunPlan, runDetail, runHistoryReport, runHistoryView, saveAiCategories, setCategory, setFolder, setInclude, setLabel, splitCommand } from '../dashboard/run-history.mjs';
 
 // Synthetic repo with a recorder folder: no real project data.
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aikit-rh-'));
@@ -620,4 +620,21 @@ test('run time and slow TCs, compare any two runs, error history, RCA sheet, AI 
   v = runHistoryView(repo, 'mod', ENV);
   assert.equal(v.tcs.find((x) => x.id === 'TC-4').category.source, 'set');
   assert.deepEqual(saveAiCategories(repo, plan.request, 'no json here', ENV), { saved: 0, of: 2 });
+});
+
+test('CSV cells a spreadsheet would run as a formula show as text; plain numbers stay numbers', () => {
+  for (const [v, want] of [
+    ['=HYPERLINK("x")', `'=HYPERLINK("x")`],
+    ['+cmd', "'+cmd"],
+    ['-1+2', "'-1+2"],
+    ['@SUM(A1)', "'@SUM(A1)"],
+    ['\tx', "'\tx"],
+    ['-3', '-3'],
+    ['+1.5', '+1.5'],
+    ['50%', '50%'],
+    ['Error: expected 1', 'Error: expected 1'],
+    ['', ''],
+    [7, '7'],
+  ])
+    assert.equal(noFormula(v), want, JSON.stringify(v));
 });

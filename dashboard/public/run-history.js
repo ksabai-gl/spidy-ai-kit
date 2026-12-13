@@ -903,7 +903,7 @@ function runLiveHtml(v) {
     // Stop after current tests needs the repo's stop command while the recorded run goes; before it, not starting it is enough.
     const soft = !j.stopAsked && !j.stopNow && (v.commands?.stop || j.step?.kind === 'before' || j.continuing);
     return `<div class="card rh-live rh-prog" style="--c:var(--brand)"><div class="rh-prog-head"><span class="rh-dot rh-pulse" style="--c:var(--brand);width:10px;height:10px"></span><div class="t"><b>Running ${what}</b> <span class="muted small">· ${step} · <span id="rh-run-time">${esc(since(j.startedAt))}</span>${usual ? ` · the last full run took ${esc(dur(usual))}` : ''}${j.stopNow ? ' · <b>stopping now</b>: the processes are ending, nothing is recorded' : j.stopAsked && j.continuing ? ' · <b>stop asked</b>: no further step starts' : j.stopAsked ? ' · <b>stop asked</b>: the running tests finish, nothing new starts' : ''}</span></div>
-      ${out}${!soft ? '' : `<button class="btn" data-run-soft title="The TCs running now finish and are recorded; nothing new starts (no later step either). Recorded as a partial run.">${icon('pause')} Stop after current tests</button>`}${j.stopNow ? '' : `<button class="btn ghost" data-run-stop="${esc(j.id)}" title="Ends the processes at once: not recorded, and the tests' own clean-up does not run">${icon('stop')} Stop now</button>`}</div><div id="rh-prog-body">${progressHtml(j)}</div></div>`;
+      ${out}${!soft ? '' : `<button class="btn" data-run-soft title="The TCs running now finish and are recorded; a TC that starts while they finish is interrupted (its clean-up runs), and no later step runs. Recorded as a partial run.">${icon('pause')} Stop after current tests</button>`}${j.stopNow ? '' : `<button class="btn ghost" data-run-stop="${esc(j.id)}" title="Ends the processes at once: not recorded, and the tests' own clean-up does not run">${icon('stop')} Stop now</button>`}</div><div id="rh-prog-body">${progressHtml(j)}</div></div>`;
   }
   const rec = j.runId ? v.runs?.find((r) => r.id === j.runId) : null;
   const ok = j.status === 'done' || j.status === 'issues';
@@ -981,14 +981,16 @@ function progressHtml(j) {
   return html;
 }
 
-/** While the module run runs: tick its time; when a step ends, load the screen again (new results, next step). */
+/**
+ * While the module run runs: tick its time; when a step ends, load the screen again (new results, next step). Between
+ * steps (continuing) only the small progress answer is polled: the whole screen loads again once the next step starts.
+ */
 function followRun() {
   clearTimeout(S.runPoll);
   const j = S.v?.runJob;
   if (!j || !(j.status === 'running' || j.continuing)) return;
   S.runPoll = setTimeout(async () => {
     if (!S.view?.isConnected || !S.view.querySelector('.rh-root') || S.v?.runJob?.id !== j.id) return;
-    if (j.continuing) return reload();
     let now;
     try {
       now = (await api(`run-history/run/progress?repo=${encodeURIComponent(S.repo)}`)).runJob;
@@ -1003,12 +1005,18 @@ function followRun() {
       S.v.runJob = { ...j, progress: now.progress, stopAsked: now.stopAsked, stopNow: now.stopNow };
       return followRun();
     }
+    // Still between the same steps (keeping the report, or about to start the next one): nothing new to show yet.
+    if (now?.id === j.id && j.continuing && now.continuing && !!now.keeping === !!j.keeping && !!now.stopAsked === !!j.stopAsked && (now.turns || 0) === (j.turns || 0)) {
+      const el = S.view.querySelector('#rh-run-time');
+      if (el) el.textContent = since(j.startedAt);
+      return followRun();
+    }
     reload();
   }, j.continuing ? 2000 : 3000);
 }
 
 async function stopAfterCurrent(btn) {
-  if (!confirm('Stop after the current tests? The TCs running now finish and are recorded; nothing new starts, and no later step (automatic rerun) runs. The run is recorded as partial.')) return;
+  if (!confirm('Stop after the current tests? The TCs running now finish and are recorded. A TC that starts while they finish is interrupted (its clean-up still runs), and no later step (automatic rerun) runs. The run is recorded as partial.')) return;
   btn.disabled = true;
   try {
     const r = await api('run-history/run/stop-after', { body: { repo: S.repo } });
@@ -1534,7 +1542,7 @@ function cleanResultHtml(d, form) {
     <div class="rh-scroll" style="max-height:none;margin-top:10px"><table class="mods rh-table">${head}<tbody>${lines.join('')}</tbody></table></div>
     <div class="faint small" style="margin-top:6px">Names only: the log never shows email addresses.</div>
     <div class="rh-cl-foot"><div class="muted small">${total ? `<b>${total}</b> record(s) in ${kindsWith} kind(s) would be removed from ${where}.` : `Nothing would be removed from ${where}.`}${why && total ? ` <span style="color:var(--warn)">${esc(why)}</span>` : ''}</div>
-      <span class="spacer"></span>${allBtn}<button class="btn ghost" data-cl-hide="${esc(r.finishedAt)}">Close</button><button class="btn danger" id="rh-cl-remove" data-n="${total}" data-where="${esc(r.host || 'the base URL')}" ${why ? 'disabled' : ''}>${icon('trash')} Remove ${total} record(s)</button></div></div>`;
+      <span class="spacer"></span>${allBtn}<button class="btn ghost" data-cl-hide="${esc(r.finishedAt)}">Close</button><button class="btn danger" id="rh-cl-remove" data-n="${total}" data-where="${esc(r.host || 'the base URL')}" ${why ? 'disabled' : ''}>${icon('trash')} Remove… (preview: ${total})</button></div></div>`;
 }
 
 function cleanHistoryHtml(d) {
@@ -1629,10 +1637,12 @@ async function startClean(dryRun, btn, direct = false) {
       'Remove now',
       () => go(true),
     );
+  // The sweepers decide again when they run: what matches the rules then, not a list of the previewed records.
+  const previewAt = S.cl?.d?.last?.finishedAt;
   return askClean(
-    `Remove ${btn?.dataset.n} record(s)?`,
-    `<div class="muted">The sweepers delete, archive or deactivate the records the preview listed (the same rules apply again).</div>${facts(btn?.dataset.n)}<div class="muted small">This cannot be undone from here.</div>`,
-    `Remove ${btn?.dataset.n} record(s)`,
+    'Remove what the sweepers match now?',
+    `<div class="notice warn">${icon('warn')}<div>The sweepers run again with the same rules and delete, archive or deactivate what matches <b>now</b>: the ${esc(btn?.dataset.n)} record(s) the preview listed${previewAt ? ` ${esc(ago(previewAt))}` : ''}, and any other record with the runtime tag that has crossed the age limit since (for example from another run with the same account). The result shows what was removed.</div></div>${facts(btn?.dataset.n)}<div class="muted small">This cannot be undone from here.</div>`,
+    'Remove now',
     () => go(true),
   );
 }
@@ -1974,7 +1984,12 @@ function importSheet(v) {
 }
 
 function exportCsv(v) {
-  const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
+  // A cell a spreadsheet would run as a formula (=, +, -, @, tab or CR first) gets a leading ' so it shows as text;
+  // plain numbers stay numbers. Same rule as the RCA sheet (noFormula in run-history.mjs).
+  const q = (v) => {
+    const s = String(v ?? '');
+    return `"${(/^[=+\-@\t\r]/.test(s) && !/^[+-]?\d+(?:\.\d+)?%?$/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+  };
   const head = ['TC', 'Title', 'Latest', 'Fail category', 'Category source', 'Previous', 'Streak', 'Flips', 'Passed', 'Ran', 'Passed on rerun', 'Computed status', ...v.grid.map((g) => when(g.at))];
   const cell = (c) => (c ? `${c.rr ? `${c.first}>${c.s}` : c.s}${c.cat?.value ? ` (${c.cat.value})` : ''}` : '');
   const lines = [head.map(q).join(',')].concat(

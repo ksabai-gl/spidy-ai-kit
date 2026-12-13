@@ -20,7 +20,7 @@
  * Their content comes from the repo, so only the known fields are kept, as numbers or short text. A clean-up signs in
  * like a test run (ending that account's other sessions), so it counts as a test run: one at a time.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { recordedRuns } from './run-history.mjs';
@@ -33,6 +33,7 @@ const STATUSES = new Set(['ok', 'problems', 'error']);
 export const PREVIEW_FOR_MIN = 30;
 const MAX_ROWS = 500;
 const listCache = new Map(); // repo path -> { at, value }
+const listLoading = new Map(); // repo path -> promise of the list command running now
 
 const num = (v) => (Number.isFinite(v) && v >= 0 && v < 1e7 ? v : 0);
 const str = (v, max) => String(v ?? '').slice(0, max);
@@ -97,13 +98,75 @@ export function readHistory(file) {
     .sort((a, b) => b.at.localeCompare(a.at));
 }
 
-/** The repo's sweepers and complete account slots, from its list command (cached a minute). */
-function listSweepers(repo, cc, nodePath, force) {
+/**
+ * Runs a command without blocking the server: { status, stdout, stderr } like spawnSync (status null when it could not
+ * start or ran past the timeout and was stopped).
+ */
+export function spawnText(cmd, args, { cwd, env = process.env, timeout = 30_000 } = {}) {
+  return new Promise((resolve) => {
+    let stdout = '';
+    let stderr = '';
+    let child;
+    try {
+      child = spawn(cmd, args, { cwd, env, windowsHide: true });
+    } catch (e) {
+      resolve({ status: null, stdout: '', stderr: e.message });
+      return;
+    }
+    const timer = setTimeout(() => child.kill(), timeout);
+    child.stdout.on('data', (b) => (stdout = (stdout + b).slice(-200_000)));
+    child.stderr.on('data', (b) => (stderr = (stderr + b).slice(-200_000)));
+    child.on('error', (e) => {
+      clearTimeout(timer);
+      resolve({ status: null, stdout, stderr: stderr || e.message });
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      resolve({ status: code, stdout, stderr });
+    });
+  });
+}
+
+const listCached = (repo, force) => {
   const cached = listCache.get(repo.path);
-  if (!force && cached && Date.now() - cached.at < 60_000) return cached.value;
+  // An answer is kept a minute; a failed one 5 s, so the route's own read does not run the command a second time.
+  return !force && cached && Date.now() - cached.at < (cached.value.error ? 5_000 : 60_000) ? cached.value : null;
+};
+
+/**
+ * Runs the repo's list command in the background and caches its answer, so the Clean up routes do not block the server
+ * while the sweepers load (the server awaits this before cleanOptions / cleanPlan). Calls at the same time share one run.
+ */
+export async function loadSweepers(repo, env = process.env, { nodePath = process.execPath, force = false } = {}) {
+  if (listCached(repo, force)) return;
+  const cc = recordedRuns(repo, env)?.config?.cleanCommand;
+  if (!cc || typeof cc !== 'object') return;
+  const c = nodeCommand(repo.path, cc.list, 'cleanCommand.list');
+  if (c.error) return;
+  if (!listLoading.has(repo.path)) {
+    const p = spawnText(nodePath, [c.full, ...c.words], { cwd: repo.path, env: { ...process.env, NO_COLOR: '1' } })
+      .then((out) => {
+        listCache.set(repo.path, { at: Date.now(), value: parseList(out) });
+      })
+      .finally(() => listLoading.delete(repo.path));
+    listLoading.set(repo.path, p);
+  }
+  await listLoading.get(repo.path);
+}
+
+/** The repo's sweepers and complete account slots, from its list command (cached a minute; loadSweepers fills it without blocking). */
+function listSweepers(repo, cc, nodePath, force) {
+  const cached = listCached(repo, force);
+  if (cached) return cached;
   const c = nodeCommand(repo.path, cc.list, 'cleanCommand.list');
   if (c.error) return { error: c.error };
-  const out = spawnSync(nodePath, [c.full, ...c.words], { cwd: repo.path, encoding: 'utf8', timeout: 30_000, windowsHide: true, env: { ...process.env, NO_COLOR: '1' } });
+  const value = parseList(spawnSync(nodePath, [c.full, ...c.words], { cwd: repo.path, encoding: 'utf8', timeout: 30_000, windowsHide: true, env: { ...process.env, NO_COLOR: '1' } }));
+  listCache.set(repo.path, { at: Date.now(), value });
+  return value;
+}
+
+/** The list command's answer: its last JSON line, only the known fields. */
+function parseList(out) {
   const line = String(out.stdout || '')
     .split(/\r?\n/)
     .reverse()
@@ -122,7 +185,6 @@ function listSweepers(repo, cc, nodePath, force) {
       .map((s) => ({ module: s.module, kinds: (Array.isArray(s.kinds) ? s.kinds : []).slice(0, 20).map((k) => str(k, 60)) })),
     accounts: (Array.isArray(d.accounts) ? d.accounts : []).filter((n) => Number.isInteger(n) && n >= 1 && n <= 20),
   };
-  listCache.set(repo.path, { at: Date.now(), value });
   return value;
 }
 

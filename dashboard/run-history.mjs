@@ -238,6 +238,16 @@ function utcTime(v) {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : v || '';
 }
 
+// Parsed run files by path, kept while the file's size and change time stay the same: the screen and its 2 s poll
+// read every run of a module, and a run file does not change once it is complete. The runs are frozen, as every
+// caller shares them.
+const runCache = new Map(); // full path -> { key, run } (run null: incomplete)
+const deepFreeze = (run) => {
+  for (const x of run.rows) Object.freeze(x);
+  Object.freeze(run.rows);
+  return Object.freeze(run);
+};
+
 function readRuns(dir) {
   let names = [];
   try {
@@ -247,53 +257,76 @@ function readRuns(dir) {
   }
   const runs = [];
   const incomplete = [];
+  const seen = new Set();
   for (const name of names) {
-    let parsed;
+    const full = path.join(dir, name);
+    seen.add(full);
+    let st = null;
     try {
-      parsed = parseRunFile(fs.readFileSync(path.join(dir, name), 'utf8'));
+      st = fs.statSync(full);
     } catch {
-      parsed = { rows: [], complete: false };
+      st = null;
     }
-    if (!parsed.complete || !parsed.rows.length) {
-      incomplete.push(name);
+    const key = st ? `${st.mtimeMs}:${st.size}` : '';
+    const hit = key && runCache.get(full);
+    if (hit && hit.key === key) {
+      if (hit.run) runs.push(hit.run);
+      else incomplete.push(name);
       continue;
     }
-    const r = parsed.rows[0];
-    runs.push({
-      id: r.run_id || path.basename(name, '.csv'),
-      file: name,
-      type: r.run_type === 'rerun' ? 'rerun' : 'run',
-      parent: r.parent_run_id || '',
-      rerunNo: Number(r.rerun_no) || 0,
-      label: r.label || '',
-      startedAt: utcTime(r.run_started_at),
-      finishedAt: utcTime(r.run_finished_at),
-      // As the file writes it: the RCA sheet date and the AI triage prompt show the run's own date and clock.
-      startedWritten: r.run_started_at || '',
-      runStatus: r.run_status || 'complete',
-      // Partial = a run of part of the module (a few TCs or files) or a stopped one; files from before run_scope count
-      // as partial only when stopped. Partial runs are not the latest run, a trend point or a grid column.
-      scope: r.run_scope === 'partial' || (r.run_status && r.run_status !== 'complete') ? 'partial' : 'full',
-      team: r.team || '',
-      runner: r.runner || '',
-      machine: r.machine || '',
-      env: r.env || '',
-      branch: r.branch || '',
-      commit: r.commit || '',
-      rows: parsed.rows.map((x) => ({
-        tc: x.tc_id,
-        title: x.title,
-        status: STATUSES.includes(x.status) ? x.status : 'Fail',
-        attempts: Number(x.attempts) || 1,
-        duration: Number(x.duration_s) || 0,
-        error: x.error || '',
-        spec: x.spec_file || '',
-        project: x.project || '',
-      })),
-    });
+    const run = readRunFile(full, name);
+    if (key) runCache.set(full, { key, run });
+    if (run) runs.push(run);
+    else incomplete.push(name);
   }
+  // Files moved away (pruned to _older/, deleted) leave the cache too.
+  for (const k of runCache.keys()) if (path.dirname(k) === dir && !seen.has(k)) runCache.delete(k);
   runs.sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
   return { runs, incomplete };
+}
+
+/** One run file as a run (frozen), or null when it is incomplete or unreadable. */
+function readRunFile(full, name) {
+  let parsed;
+  try {
+    parsed = parseRunFile(fs.readFileSync(full, 'utf8'));
+  } catch {
+    parsed = { rows: [], complete: false };
+  }
+  if (!parsed.complete || !parsed.rows.length) return null;
+  const r = parsed.rows[0];
+  return deepFreeze({
+    id: r.run_id || path.basename(name, '.csv'),
+    file: name,
+    type: r.run_type === 'rerun' ? 'rerun' : 'run',
+    parent: r.parent_run_id || '',
+    rerunNo: Number(r.rerun_no) || 0,
+    label: r.label || '',
+    startedAt: utcTime(r.run_started_at),
+    finishedAt: utcTime(r.run_finished_at),
+    // As the file writes it: the RCA sheet date and the AI triage prompt show the run's own date and clock.
+    startedWritten: r.run_started_at || '',
+    runStatus: r.run_status || 'complete',
+    // Partial = a run of part of the module (a few TCs or files) or a stopped one; files from before run_scope count
+    // as partial only when stopped. Partial runs are not the latest run, a trend point or a grid column.
+    scope: r.run_scope === 'partial' || (r.run_status && r.run_status !== 'complete') ? 'partial' : 'full',
+    team: r.team || '',
+    runner: r.runner || '',
+    machine: r.machine || '',
+    env: r.env || '',
+    branch: r.branch || '',
+    commit: r.commit || '',
+    rows: parsed.rows.map((x) => ({
+      tc: x.tc_id,
+      title: x.title,
+      status: STATUSES.includes(x.status) ? x.status : 'Fail',
+      attempts: Number(x.attempts) || 1,
+      duration: Number(x.duration_s) || 0,
+      error: x.error || '',
+      spec: x.spec_file || '',
+      project: x.project || '',
+    })),
+  });
 }
 
 /** Status per TC in one run; a TC that ran in several projects keeps its worst result. */
@@ -1152,8 +1185,15 @@ function rcaTypes(config) {
   return Array.isArray(t) ? t.filter((x) => x && typeof x.type === 'string' && x.type.trim()) : [];
 }
 
-const csvField = (v) => {
+// A cell a spreadsheet would run as a formula (=, +, -, @, tab or CR first; an error text can start that way) gets a
+// leading ' so it shows as text. Plain numbers (-3, +1.5) stay numbers.
+export const noFormula = (v) => {
   const s = String(v ?? '');
+  return /^[=+\-@\t\r]/.test(s) && !/^[+-]?\d+(?:\.\d+)?%?$/.test(s) ? `'${s}` : s;
+};
+
+const csvField = (v) => {
+  const s = noFormula(v);
   return /[",\r\n]/.test(s) || /^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 

@@ -32,7 +32,13 @@ const NAME_OK = /^(?!\.+$)[\w.-]{1,120}$/;
 const ENV_NAME = /^[A-Z][A-Z0-9_]{0,79}$/;
 // A name with one of these parts (split on _) is a secret or points at one: never listed, never set from here.
 const SECRET_PARTS = new Set(['PASSWORD', 'PASSWD', 'PASS', 'PWD', 'TOKEN', 'SECRET', 'SECRETS', 'MFA', 'OTP', 'TOTP', 'EMAIL', 'LOGIN', 'USER', 'USERNAME', 'KEY', 'APIKEY', 'COOKIE', 'SESSION', 'CREDENTIAL', 'CREDENTIALS', 'AUTH', 'RESET', 'LINK', 'PRIVATE', 'CERT', 'PIN']);
-export const isSecretName = (name) => String(name).toUpperCase().split('_').some((p) => SECRET_PARTS.has(p));
+// Words that mark a secret even inside a longer part (QA_APITOKEN, QA_CLIENTSECRET, QA_PASSWORD2).
+const SECRET_WORDS = /PASSWORD|PASSWD|TOKEN|SECRET|APIKEY|CREDENTIAL|PRIVATEKEY|COOKIE/;
+// A trailing number on a part is ignored (QA_SECRET1, QA_PIN2), so numbered variants are caught too.
+export const isSecretName = (name) => {
+  const up = String(name).toUpperCase();
+  return SECRET_WORDS.test(up.replace(/_/g, '')) || up.split('_').some((p) => SECRET_PARTS.has(p) || SECRET_PARTS.has(p.replace(/\d+$/, '')));
+};
 const OPTION_KEYS = ['label', 'grep', 'grepInvert', 'project', 'headed', 'accounts', 'noSweep'];
 const MAX_RERUNS = 3;
 
