@@ -5,7 +5,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { deletePreset, envNames, isSecretName, readProgress, runModulePlan, runOptions, runStartedSince, savePreset, stopPlan } from '../dashboard/run-module.mjs';
+import { deletePreset, envNames, isSecretName, progressSnapshot, readProgress, runModulePlan, runOptions, runStartedSince, savePreset, stopPlan } from '../dashboard/run-module.mjs';
 import { createServer } from '../dashboard/server.mjs';
 
 // Synthetic repo with a fake recorder: no real project data, no real tests.
@@ -184,12 +184,23 @@ test('live counts: only files of this run, only the known fields, as numbers or 
   w('old.json', { total: 7 });
   const old = new Date(Date.now() - 60_000);
   fs.utimesSync(path.join(dir, 'old.json'), old, old);
-  // The step before ended at least half a second before this one: its files (a second old) are not this run's.
-  w('prev.json', { total: 5 });
-  const prev = new Date(Date.now() - 1000);
-  fs.utimesSync(path.join(dir, 'prev.json'), prev, prev);
-  assert.equal(readProgress(dir, Date.now()).procs.some((x) => x.name === 'prev'), false, 'a file from just before the step is left out');
-  fs.rmSync(path.join(dir, 'prev.json'));
+  // From a snapshot at the step's start: the step before's files are left out exactly as they were, and a file of this
+  // step counts even when its time reads earlier than the step's start (a file system that rounds times, a clock behind).
+  const snapDir = path.join(tmp, 'progress-snap');
+  fs.mkdirSync(snapDir, { recursive: true });
+  const sw = (n, d, at) => {
+    fs.writeFileSync(path.join(snapDir, n), JSON.stringify(d));
+    if (at) fs.utimesSync(path.join(snapDir, n), at, at);
+  };
+  sw('prev.json', { total: 5 }, new Date(Date.now() - 1000));
+  const before = progressSnapshot(snapDir);
+  const names = () => (readProgress(snapDir, Date.now(), before)?.procs || []).map((x) => x.name);
+  assert.deepEqual(names(), [], 'the step before');
+  sw('now.json', { total: 2 }, new Date(Date.now() - 1500));
+  assert.deepEqual(names(), ['now'], 'a new file with a time from before the step');
+  sw('prev.json', { total: 6, done: 1 });
+  assert.deepEqual(names(), ['now', 'prev'], 'a file written again');
+  assert.deepEqual(progressSnapshot(path.join(tmp, 'nope')), {});
   const p = readProgress(dir, Date.now() - 10_000);
   assert.equal(p.plan, null);
   assert.deepEqual(p.procs.map((x) => x.name), ['single'], 'an older file, a bad name, a broken file and other files are left out');

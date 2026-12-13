@@ -256,16 +256,41 @@ function progressDir(repoPath, rel) {
 const PROC_NAME = /^[\w.-]{1,60}$/;
 const count = (v) => (Number.isInteger(v) && v >= 0 && v < 1e6 ? v : 0);
 const PROGRESS_COUNTS = ['total', 'done', 'passed', 'failed', 'flaky', 'skipped', 'interrupted'];
+// A file as it is: which file (a new one, once the recorder clears the folder, is another), its time and size.
+const fileKey = (st) => `${st.ino}:${st.mtimeMs}:${st.size}`;
+
+/** The progress files there are now ({ name: key }), taken when a step starts (see readProgress). */
+export function progressSnapshot(dir) {
+  const out = {};
+  if (!dir) return out;
+  let names = [];
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return out;
+  }
+  for (const n of names) {
+    try {
+      out[n] = fileKey(fs.statSync(path.join(dir, n)));
+    } catch {
+      /* gone */
+    }
+  }
+  return out;
+}
 
 /**
  * Live TC counts of the running recorded run, from the files the recorder keeps in its progress folder (written
  * since `sinceMs`): { plan, procs } or null. One file per Playwright process ({ total, done, passed, failed, flaky,
  * skipped, interrupted, running: [titles], ended, status }), and plan.json from the parallel runner ({ total, sweep,
  * shards: [{ idx, account, phases: [{ name, phase, tests }] }], mixed: { idx, name, tests, cannotRun } }). The
- * files come from the repo, so only these fields are kept, as numbers or short text. A quarter second of slack only:
- * the step before (whose files the recorder has not cleared yet) ended at least half a second before this one started.
+ * files come from the repo, so only these fields are kept, as numbers or short text.
+ *
+ * Which files are this run's: with `before` (progressSnapshot when the step started), every file that is not exactly as
+ * it was then (the step before's files stay until the recorder clears them); no clock is compared, so a file system that
+ * rounds times or a clock slightly behind loses nothing. Without it, files written since `sinceMs` (2 s of slack).
  */
-export function readProgress(dir, sinceMs = 0) {
+export function readProgress(dir, sinceMs = 0, before = null) {
   if (!dir) return null;
   let names;
   try {
@@ -285,7 +310,8 @@ export function readProgress(dir, sinceMs = 0) {
     } catch {
       continue;
     }
-    if (!st.isFile() || st.size > 256 * 1024 || st.mtimeMs < sinceMs - 250) continue;
+    if (!st.isFile() || st.size > 256 * 1024) continue;
+    if (before ? before[n] === fileKey(st) : st.mtimeMs < sinceMs - 2000) continue;
     const d = readJson(f, null);
     if (!d || typeof d !== 'object') continue;
     if (name === 'plan') {

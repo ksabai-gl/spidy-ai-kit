@@ -902,7 +902,7 @@ function runLiveHtml(v) {
     const step = j.keeping ? 'keeping the report…' : j.continuing ? 'starting the next step…' : j.step ? esc(j.step.label) : '';
     // Stop after current tests needs the repo's stop command while the recorded run goes; before it, not starting it is enough.
     const soft = !j.stopAsked && !j.stopNow && (v.commands?.stop || j.step?.kind === 'before' || j.continuing);
-    return `<div class="card rh-live rh-prog" style="--c:var(--brand)"><div class="rh-prog-head"><span class="rh-dot rh-pulse" style="--c:var(--brand);width:10px;height:10px"></span><div class="t"><b>Running ${what}</b> <span class="muted small">· ${step} · <span id="rh-run-time">${esc(since(j.startedAt))}</span>${usual ? ` · the last full run took ${esc(dur(usual))}` : ''}${j.stopNow ? ' · <b>stopping now</b>: the processes are ending, nothing is recorded' : j.stopAsked ? ' · <b>stop asked</b>: the running tests finish, nothing new starts' : ''}</span></div>
+    return `<div class="card rh-live rh-prog" style="--c:var(--brand)"><div class="rh-prog-head"><span class="rh-dot rh-pulse" style="--c:var(--brand);width:10px;height:10px"></span><div class="t"><b>Running ${what}</b> <span class="muted small">· ${step} · <span id="rh-run-time">${esc(since(j.startedAt))}</span>${usual ? ` · the last full run took ${esc(dur(usual))}` : ''}${j.stopNow ? ' · <b>stopping now</b>: the processes are ending, nothing is recorded' : j.stopAsked && j.continuing ? ' · <b>stop asked</b>: no further step starts' : j.stopAsked ? ' · <b>stop asked</b>: the running tests finish, nothing new starts' : ''}</span></div>
       ${out}${!soft ? '' : `<button class="btn" data-run-soft title="The TCs running now finish and are recorded; nothing new starts (no later step either). Recorded as a partial run.">${icon('pause')} Stop after current tests</button>`}${j.stopNow ? '' : `<button class="btn ghost" data-run-stop="${esc(j.id)}" title="Ends the processes at once: not recorded, and the tests' own clean-up does not run">${icon('stop')} Stop now</button>`}</div><div id="rh-prog-body">${progressHtml(j)}</div></div>`;
   }
   const rec = j.runId ? v.runs?.find((r) => r.id === j.runId) : null;
@@ -1379,11 +1379,26 @@ function keepCleanForm(f) {
   } catch {}
 }
 
+/**
+ * The accounts the form offers (with an account option: the complete ones the repo lists, lowest first; without: the
+ * default account only) and the one picked: the kept choice when it is offered, else the first. The form shows it and
+ * Preview / Remove send it, so they are always the same.
+ */
+function cleanAccounts(d, f) {
+  const accounts = d?.options?.account ? [...(d.accounts || [])].sort((a, b) => a - b) : [1];
+  return { accounts, account: accounts.includes(Number(f.account)) ? Number(f.account) : accounts[0] };
+}
+
 /** Load the tab's data (modules, accounts, last clean-up, the clean-up running). */
 async function loadClean(force = false) {
   const repo = S.repo;
   const old = S.cl?.repo === repo ? S.cl : null;
-  if (old?.busy || (!force && old?.d && Date.now() - old.at < 15_000)) return;
+  if (old?.busy) return;
+  if (!force && old?.d && Date.now() - old.at < 15_000) {
+    // Loaded while the screen was away: a clean-up running then is followed again.
+    followClean();
+    return;
+  }
   S.cl = { ...(old || {}), repo, busy: true, error: '' };
   let d;
   try {
@@ -1459,9 +1474,7 @@ function cleanHtml(v) {
         : `<tr class="rh-off"><td><input type="checkbox" disabled aria-label="No sweeper"></td><td>${esc(m.title)}</td><td><span class="rh-tag" style="color:var(--muted);background:var(--panel-2)">no sweeper yet</span></td><td colspan="2" class="faint small">The repo has no sweeper for this module yet, so it cannot be cleaned from here.</td></tr>`,
     )
     .join('');
-  // With an account option: the complete accounts the repo lists (1 too). Without: the default account only.
-  const accounts = d.options.account ? [...d.accounts].sort((a, b) => a - b) : [1];
-  const acc = accounts.includes(Number(f.account)) ? Number(f.account) : accounts[0];
+  const { accounts, account: acc } = cleanAccounts(d, f);
   const opts = `<div class="rh-cl-opts">
       <label class="field">Only records older than (hours)<input type="number" id="rh-cl-age" min="1" max="720" step="1" value="${esc(String(f.minAge))}" ${blocked || !d.options.minAge ? 'disabled' : ''}><span class="faint small">Default 6, minimum 1. Records of a run going on now are newer than that.</span></label>
       <label class="field">Account it signs in with<select id="rh-cl-acc" ${blocked || !d.options.account || !accounts.length ? 'disabled' : ''}>${accounts.length ? '' : '<option value="">No complete account in the repo</option>'}${accounts.map((n) => `<option value="${n}" ${n === acc ? 'selected' : ''}>Account ${n}${n === 1 ? ' (default)' : ''}</option>`).join('')}</select><span class="faint small">It cleans what runs with that account left behind (its company). Signing in ends that account's other sessions, so Clean up is locked while a test run is going on.</span></label>
@@ -1586,8 +1599,7 @@ async function startClean(dryRun, btn, direct = false) {
   const ready = (S.cl?.d?.modules || []).filter((m) => m.sweeper).map((m) => m.id);
   const modules = (f.modules || ready).filter((id) => ready.includes(id));
   const d = S.cl?.d || { options: {}, accounts: [] };
-  const accounts = d.options.account ? d.accounts : [1];
-  const account = accounts.includes(Number(f.account)) ? Number(f.account) : accounts[0];
+  const { account } = cleanAccounts(d, f);
   // The age limit only when the repo's clean-up takes one (the server refuses it otherwise).
   const minAge = d.options.minAge ? Number(f.minAge) : undefined;
   const go = async (inModal) => {

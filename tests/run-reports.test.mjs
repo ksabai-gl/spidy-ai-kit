@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { readZip, writeZip } from '../dashboard/html-report.mjs';
-import { allureZip, deleteReport, keepAllure, listReports, matchRun, pinReport, reportDirs, reportFile, reportIds, reportZip, setReportKeep, syncReports, syncReportsAsync } from '../dashboard/run-reports.mjs';
+import { allureZip, deleteReport, keepAllure, listReports, matchRun, pinReport, reportDirs, reportFile, reportIds, reportZip, setReportKeep, syncReports, syncReportsAsync, withReports } from '../dashboard/run-reports.mjs';
 import { createServer } from '../dashboard/server.mjs';
 
 // Synthetic repo with a recorder folder and report folders: no real project data.
@@ -151,6 +151,17 @@ test('sync: the closest report wins, run IDs that are not plain names and linked
   assert.equal(JSON.parse(fs.readFileSync(path.join(store2, 'C1', 'meta.json'), 'utf8')).source, 'reports/runs/t1/html', 'the report that started closest to the run');
   assert.deepEqual(fs.readdirSync(path.join(tmp, 'home', 'run-history', 'reports')).sort(), ['demo-repo', 'demo-two'], 'nothing written beside the store');
   assert.deepEqual((await Promise.all([syncReportsAsync(repo2, ENV), syncReportsAsync(repo2, ENV)])).map((x) => x.added.length), [0, 0], 'one after another');
+  // A keep change and a removal asked while a sync runs wait for it, and the sync does not write over them.
+  const order = [];
+  const sync = syncReportsAsync(repo2, ENV).then(() => order.push('sync'));
+  const keep = withReports(repo2, ENV, () => (order.push('keep'), setReportKeep(repo2, 10, ENV)));
+  const del = withReports(repo2, ENV, () => (order.push('delete'), deleteReport(repo2, 'C1', ENV)));
+  await Promise.all([sync, keep, del]);
+  assert.deepEqual(order, ['sync', 'keep', 'delete']);
+  const settings = JSON.parse(fs.readFileSync(path.join(store2, 'settings.json'), 'utf8'));
+  assert.deepEqual([settings.keep, settings.removed], [10, ['C1']]);
+  assert.deepEqual((await syncReportsAsync(repo2, ENV)).added, [], 'a removed report is not taken again');
+  assert.deepEqual(fs.readdirSync(store2).filter((n) => n.endsWith('.tmp')), [], 'no temp files left');
 });
 
 test('keep limit, pin and delete; a removed report is not taken again', () => {

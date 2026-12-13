@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
+import { isMainThread, parentPort, threadId, Worker, workerData } from 'node:worker_threads';
 import { reportInfo, stripHtmlReport, writeZip } from './html-report.mjs';
 import { recordedRuns } from './run-history.mjs';
 
@@ -44,7 +44,8 @@ const readJson = (f, fallback) => {
 };
 const writeJson = (f, v) => {
   fs.mkdirSync(path.dirname(f), { recursive: true });
-  const tmp = `${f}.${process.pid}.tmp`;
+  // Its own temp name per thread and write: a sync in a worker shares the process id with the main thread.
+  const tmp = `${f}.${process.pid}.${threadId}.${Math.random().toString(36).slice(2, 10)}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(v, null, 2)}\n`);
   fs.renameSync(tmp, f);
 };
@@ -241,7 +242,7 @@ export function syncReports(repo, env = process.env) {
     if (!x.f || !keepIds.has(x.id)) continue;
     const { run, info, rel } = x.f;
     const final = path.join(dir, run.id);
-    const tmp = path.join(dir, `.${run.id}.${process.pid}.tmp`);
+    const tmp = path.join(dir, `.${run.id}.${process.pid}.${threadId}.tmp`);
     try {
       fs.rmSync(tmp, { recursive: true, force: true });
       const r = stripHtmlReport(x.f.dir, path.join(tmp, 'report'), { inlineUpTo: INLINE_UP_TO });
@@ -269,6 +270,10 @@ export function syncReports(repo, env = process.env) {
         pinned: false,
       };
       writeJson(path.join(tmp, 'meta.json'), meta);
+      if (settingsOf(repo.name, env).removed.includes(run.id)) {
+        fs.rmSync(tmp, { recursive: true, force: true });
+        continue;
+      }
       fs.rmSync(final, { recursive: true, force: true });
       fs.renameSync(tmp, final);
       added.push(run.id);
@@ -277,18 +282,30 @@ export function syncReports(repo, env = process.env) {
       skipped.push({ folder: rel, why: String(e.message).slice(0, 200) });
     }
   }
-  const pruned = prune(repo.name, s, env);
+  const pruned = prune(repo.name, env);
   return { ...listReports(repo, env), added, pruned, skipped };
 }
 
-const chains = new Map(); // store folder -> the newest sync of it (they run one after another)
+const chains = new Map(); // store folder -> the newest change of it (changes run one after another)
+
+/**
+ * Runs `fn` (sync or async) after every earlier change of the repo's report store: syncs in a worker, keep, pin,
+ * remove, Allure. So a change made on the main thread never lands in the middle of a sync and is never written over
+ * by it. Resolves to what `fn` returns.
+ */
+export function withReports(repo, env, fn) {
+  const key = store(repo.name, env);
+  const p = (chains.get(key) || Promise.resolve()).catch(() => {}).then(fn);
+  chains.set(key, p);
+  p.finally(() => chains.get(key) === p && chains.delete(key)).catch(() => {});
+  return p;
+}
 
 /**
  * syncReports in a worker thread, so reading and copying large reports does not hold up the dashboard's requests.
- * Syncs of one repo run one after another (each sees what the one before kept). Resolves to syncReports' result.
+ * It waits for the store's earlier changes (withReports). Resolves to syncReports' result.
  */
 export function syncReportsAsync(repo, env = process.env) {
-  const key = store(repo.name, env);
   const job = () =>
     new Promise((resolve, reject) => {
       const w = new Worker(new URL(import.meta.url), { workerData: { task: 'syncReports', repo: { name: repo.name, path: repo.path }, env: { ...env } } });
@@ -306,14 +323,13 @@ export function syncReportsAsync(repo, env = process.env) {
         if (!done) reject(new Error(`the report sync ended without an answer (exit ${code})`));
       });
     });
-  const p = (chains.get(key) || Promise.resolve()).catch(() => {}).then(job);
-  chains.set(key, p);
-  p.finally(() => chains.get(key) === p && chains.delete(key)).catch(() => {});
-  return p;
+  return withReports(repo, env, job);
 }
 
 /** Removes unpinned reports past the newest `keep`; they are not taken again. Returns their IDs. */
-function prune(repo, s, env) {
+function prune(repo, env) {
+  // The settings as they are now (not as a caller read them earlier).
+  const s = settingsOf(repo, env);
   const extra = storedMetas(repo, env)
     .filter((m) => !m.pinned)
     .slice(s.keep);
@@ -328,7 +344,7 @@ export function setReportKeep(repo, keep, env = process.env) {
   if (!KEEP_CHOICES.includes(n)) return { error: `keep must be one of ${KEEP_CHOICES.join(', ')}` };
   const s = { ...settingsOf(repo.name, env), keep: n };
   saveSettings(repo.name, s, env);
-  const pruned = prune(repo.name, s, env);
+  const pruned = prune(repo.name, env);
   return { ...listReports(repo, env), pruned };
 }
 
@@ -343,8 +359,7 @@ export function pinReport(repo, id, pinned, env = process.env) {
   const f = metaFile(repo.name, id, env);
   if (!f) return { error: 'report not found' };
   writeJson(f, { ...readJson(f, {}), pinned: pinned === true });
-  const s = settingsOf(repo.name, env);
-  const pruned = pinned === true ? [] : prune(repo.name, s, env);
+  const pruned = pinned === true ? [] : prune(repo.name, env);
   return { ...listReports(repo, env), pruned };
 }
 

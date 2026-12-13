@@ -102,9 +102,9 @@ import {
   trackerDir,
 } from './tracker.mjs';
 import { aiCategoryPlan, aiTriagePlan, clearRunLock, compareRuns, hasRunHistory, importRunSheet, moduleResults, rcaSheet, rerunPlan, runDetail, runLock, runLockFile, runHistoryReport, runHistoryView, saveAiCategories, setCategory, setFolder, setInclude, setLabel } from './run-history.mjs';
-import { allureZip, deleteReport, keepAllure, listReports, pinReport, reportFile, reportIds, reportZip, setReportKeep, syncReportsAsync } from './run-reports.mjs';
+import { allureZip, deleteReport, keepAllure, listReports, pinReport, reportFile, reportIds, reportZip, setReportKeep, syncReportsAsync, withReports } from './run-reports.mjs';
 import { cleanOptions, cleanPlan, forgetList } from './run-clean.mjs';
-import { deletePreset, readProgress, runModulePlan, runOptions, runStartedSince, savePreset, stopPlan } from './run-module.mjs';
+import { deletePreset, progressSnapshot, readProgress, runModulePlan, runOptions, runStartedSince, savePreset, stopPlan } from './run-module.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const KIT = path.resolve(HERE, '..');
@@ -1482,9 +1482,11 @@ export function activityReport(days = 30, env = process.env) {
 
 function stopJob(job) {
   // A dashboard test run (Run history) between two of its steps: no process to end, but the next step must not start.
-  // stopNow: the live card says the processes are ending (not that the running tests finish).
-  if (job.rh) Object.assign(job.rh, { cancel: true, stopNow: true });
+  if (job.rh) job.rh.cancel = true;
   if (!job.proc || job.status !== 'running') return !!job.rh?.next;
+  // stopNow: processes are being ended, so the live card says so (not that the running tests finish). Between steps,
+  // or while the report is kept, there is none: only later steps are cancelled.
+  if (job.rh) job.rh.stopNow = true;
   job.stopped = true;
   const pid = job.proc.pid;
   try {
@@ -1702,7 +1704,7 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
       lastFull: rh.lastFull || null,
       allure: rh.allureKept || null,
       // Live TC counts of the recorded run (not of a step before it), from the files the recorder writes.
-      progress: rh.progressDir && rh.current && rh.current.kind !== 'before' ? readProgress(rh.progressDir, rh.stepStartedMs || 0) : null,
+      progress: rh.progressDir && rh.current && rh.current.kind !== 'before' ? readProgress(rh.progressDir, rh.stepStartedMs || 0, rh.progressBefore || null) : null,
     };
   }
 
@@ -1723,6 +1725,8 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
     const go = (step) => {
       job.rh.current = step;
       job.rh.stepStartedMs = Date.now();
+      // The progress files of earlier steps, as they are now: the live counts leave exactly these out.
+      job.rh.progressBefore = progressSnapshot(job.rh.progressDir);
       pushLog(job, 'info', `▶ ${step.label}\n${step.shown}`);
       runTurn(job, { cmd: step.cmd, args: step.args }, repo.path, settings.reportsDir);
     };
@@ -1753,20 +1757,25 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
           if (kept.added?.length) pushLog(j, 'info', `Kept the HTML report of ${kept.added.length} run(s) under Run history → Reports.`);
         })
         .catch((e) => pushLog(j, 'error', `Could not keep the report: ${e.message}`))
-        .then(() => {
+        // The Allure results go into the kept report's folder: also one change of the store at a time.
+        .then(() => (step.kind === 'run' && rh.allure && rh.runId ? withReports(repo, env, () => keepAllure(repo, rh.runId, rh.allureDir, rh.startedMs, env)) : null))
+        .then((a) => {
+          if (a) {
+            rh.allureKept = a.error ? null : a;
+            pushLog(j, a.error ? 'error' : 'info', a.error ? `Allure results not kept: ${a.error}.` : `Kept ${a.files} Allure result file(s) with the report${a.dropped ? ` (${a.dropped} screenshot / video / trace file(s) left out)` : ''}.`);
+          }
           rh.next = false;
           rh.keeping = false;
           afterReport(j, step);
         })
-        .catch((e) => pushLog(j, 'error', e.message));
+        .catch((e) => {
+          rh.next = false;
+          rh.keeping = false;
+          pushLog(j, 'error', e.message);
+        });
     };
     const afterReport = (j, step) => {
       const rh = j.rh;
-      if (step.kind === 'run' && rh.allure && rh.runId) {
-        const a = keepAllure(repo, rh.runId, rh.allureDir, rh.startedMs, env);
-        rh.allureKept = a.error ? null : a;
-        pushLog(j, a.error ? 'error' : 'info', a.error ? `Allure results not kept: ${a.error}.` : `Kept ${a.files} Allure result file(s) with the report${a.dropped ? ` (${a.dropped} screenshot / video / trace file(s) left out)` : ''}.`);
-      }
       if (step.kind === 'run' && !rh.runId) return pushLog(j, 'error', 'No recorded run of this module started after the job: nothing was recorded (see the output above).');
       if (j.stopped || rh.cancel || !rh.rerunsLeft) return;
       const rp = rerunPlan(repo, { module: rh.module, runId: rh.runId }, env);
@@ -2409,9 +2418,10 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         if (p === 'run-history/presets/save') r = savePreset(repo, body.name, body.options, env);
         else if (p === 'run-history/presets/delete') r = deletePreset(repo, String(body.name || ''), env);
         else if (p === 'run-history/reports/sync') r = await syncReportsAsync(repo, env).catch((e) => ({ error: `could not read the report folders: ${e.message}` }));
-        else if (p === 'run-history/reports/keep') r = setReportKeep(repo, body.keep, env);
-        else if (p === 'run-history/reports/pin') r = pinReport(repo, String(body.id || ''), body.pinned === true, env);
-        else if (p === 'run-history/reports/delete') r = body.confirmed === true ? deleteReport(repo, String(body.id || ''), env) : { error: 'please confirm first' };
+        // Changes of the kept reports wait for a sync going on in its worker (one change of the store at a time).
+        else if (p === 'run-history/reports/keep') r = await withReports(repo, env, () => setReportKeep(repo, body.keep, env));
+        else if (p === 'run-history/reports/pin') r = await withReports(repo, env, () => pinReport(repo, String(body.id || ''), body.pinned === true, env));
+        else if (p === 'run-history/reports/delete') r = body.confirmed === true ? await withReports(repo, env, () => deleteReport(repo, String(body.id || ''), env)) : { error: 'please confirm first' };
         else if (p === 'run-history/include') r = setInclude(repo.name, String(body.runId || ''), body.include === true, env);
         else if (p === 'run-history/label') r = setLabel(repo.name, String(body.runId || ''), body.label, env);
         else if (p === 'run-history/folder') r = setFolder(repo.name, repo.path, body.folder, env);
