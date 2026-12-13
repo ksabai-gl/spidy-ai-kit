@@ -198,7 +198,18 @@ div.rh-sc:hover{transform:none;border-color:var(--line);box-shadow:var(--rh-sh)}
 .rh-table thead th{position:sticky;top:0;z-index:2;background:var(--panel)}
 .rh-table td.wrap{white-space:normal;max-width:380px}
 .rh-table tbody tr{transition:background .12s}
-.rh-sticky{position:sticky;left:0;z-index:1;background:var(--panel)}
+.rh-sticky{position:sticky;left:0;z-index:1;background:var(--panel);box-shadow:inset -1px 0 0 var(--line)}
+/* Pinned first column(s) while a table scrolls sideways: rh-pin = the first column, rh-pin2 = a narrow checkbox column and the next one. */
+.rh-pin>*>tr>:first-child,.rh-pin2>*>tr>:nth-child(-n+2){position:sticky;z-index:1;background:var(--panel)}
+.rh-pin>*>tr>:first-child,.rh-pin2>*>tr>:first-child{left:0}
+table.mods.rh-table.rh-pin2>*>tr>:first-child{width:36px;min-width:36px;max-width:36px;box-sizing:border-box;padding-left:0;padding-right:0;text-align:center}
+table.mods.rh-table.rh-pin2>*>tr>:first-child input{margin:0;vertical-align:middle}
+.rh-pin2>*>tr>:nth-child(2){left:36px}
+.rh-pin>*>tr>:first-child:not([colspan]),.rh-pin2>*>tr>:nth-child(2):not([colspan]){box-shadow:inset -1px 0 0 var(--line)}
+.rh-table.rh-pin>thead>tr>:first-child,.rh-table.rh-pin2>thead>tr>:nth-child(-n+2){z-index:3}
+.rh-pin>tbody>tr.click:hover>:first-child,.rh-pin2>tbody>tr.click:hover>:nth-child(-n+2){background:var(--panel-2)}
+.rh-pin2>tbody>tr.rh-off>td:nth-child(2){opacity:1;color:var(--faint)}
+.rh-pin2>tbody>tr.rh-off>td:nth-child(2) *{color:inherit}
 .rh-table thead th.rh-sticky{z-index:3}
 tr.click:hover .rh-sticky{background:var(--panel-2)}
 .rh-off td{opacity:.5}
@@ -709,7 +720,7 @@ function runtimeHtml(v) {
     })
     .join('');
   const runsTable = `<div class="card mb"><div class="card-head"><h2>Run times</h2><span class="muted small">Took = start to end of the run itself (wall time). TC time = the TCs' own times added up, all tries.</span></div>
-    <div class="rh-scroll" style="max-height:320px"><table class="mods rh-table"><thead><tr><th>Started</th><th>Label</th><th>Branch</th><th class="num">Took</th><th class="num">Reruns</th><th class="num">With reruns</th><th class="num">TCs ran</th><th class="num">TC time</th><th class="num">Per TC</th></tr></thead><tbody>${runRows}</tbody></table></div></div>`;
+    <div class="rh-scroll" style="max-height:320px"><table class="mods rh-table rh-pin"><thead><tr><th>Started</th><th>Label</th><th>Branch</th><th class="num">Took</th><th class="num">Reruns</th><th class="num">With reruns</th><th class="num">TCs ran</th><th class="num">TC time</th><th class="num">Per TC</th></tr></thead><tbody>${runRows}</tbody></table></div></div>`;
 
   const n = (st) => v.tcs.filter((t) => t.times.some((x) => x !== null) && (!st || lastFirst(t) === st)).length;
   return `${kpis}${runsTable}${slowHtml(v, true)}
@@ -868,7 +879,7 @@ function runsHtml(v) {
     <span class="spacer"></span>${spark ? `<span class="rh-spark" title="Final pass rate of the last ${Math.min(14, v.trend.length)} run(s)">${spark}</span>` : ''}
     <span class="faint small">${S.runsOpen ? 'Hide' : 'Show'}</span></summary>
     <div class="hint">Click a run for its details. Untick <b>In</b> to leave a run out of the trend, grid and copy; its file stays.${rr ? ` ${icon('play', 'style="width:11px;vertical-align:-1px"')} re-runs what still fails in that run.` : ''}</div>
-    <div class="rh-scroll" style="max-height:420px"><table class="mods rh-table"><thead><tr><th>In</th><th>Started</th><th>Label</th><th>Branch</th><th>Runner</th><th style="width:90px">Result</th><th class="num" title="TCs run in this run (a rerun: the TCs it re-ran)">TCs</th><th class="num">Pass</th><th class="num">Fail</th><th class="num">Flaky</th><th class="num">First</th><th class="num">Final</th><th class="num" title="Failed TCs with a fail category">Cat.</th><th class="num" title="Wall time of the run (start to end)">Took</th>${rr || v.rcaSheet || v.reportIds?.length ? '<th></th>' : ''}</tr></thead><tbody>
+    <div class="rh-scroll" style="max-height:420px"><table class="mods rh-table rh-pin2"><thead><tr><th>In</th><th>Started</th><th>Label</th><th>Branch</th><th>Runner</th><th style="width:90px">Result</th><th class="num" title="TCs run in this run (a rerun: the TCs it re-ran)">TCs</th><th class="num">Pass</th><th class="num">Fail</th><th class="num">Flaky</th><th class="num">First</th><th class="num">Final</th><th class="num" title="Failed TCs with a fail category">Cat.</th><th class="num" title="Wall time of the run (start to end)">Took</th>${rr || v.rcaSheet || v.reportIds?.length ? '<th></th>' : ''}</tr></thead><tbody>
     ${v.runs
       .map(
         (r) => `<tr class="click ${r.include ? '' : 'rh-off'}" data-run="${esc(r.id)}">
@@ -1365,7 +1376,7 @@ function reportsHtml(v) {
       <button class="btn ghost sm" id="rh-rep-check" ${R.busy ? 'disabled' : ''} title="Look for the reports of new recorded runs in the repo">${icon('refresh')} ${R.busy ? 'Looking…' : 'Check for new'}</button></div></div>
     <div class="rh-rep-use"><span><b>${d.reports.length}</b> report(s) · <b>${esc(size(d.totalBytes))}</b></span><span>${unpinned} of ${d.keep} kept${pinned ? ` + ${pinned} pinned` : ''}; older ones are removed as new runs come in.</span><span class="spacer"></span>
       <span class="rh-fchips"><button class="rh-fchip ${ui.repAll ? '' : 'on'}" data-rep-all="">${esc(v.module)} <b>${mine.length}</b></button><button class="rh-fchip ${ui.repAll ? 'on' : ''}" data-rep-all="1">All modules <b>${d.reports.length}</b></button></span></div>
-    ${list.length ? `<div class="rh-scroll" style="max-height:none"><table class="mods rh-table"><thead><tr><th>Run started</th>${ui.repAll ? '<th>Module</th>' : ''}<th style="width:90px">Result</th>${repHead('Pass')}${repHead('Fail')}${repHead('Flaky')}${anySkipped ? repHead('Skipped') : ''}<th class="num" title="Test time in the report">Took</th><th class="num">Size</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : empty}
+    ${list.length ? `<div class="rh-scroll" style="max-height:none"><table class="mods rh-table rh-pin"><thead><tr><th>Run started</th>${ui.repAll ? '<th>Module</th>' : ''}<th style="width:90px">Result</th>${repHead('Pass')}${repHead('Fail')}${repHead('Flaky')}${anySkipped ? repHead('Skipped') : ''}<th class="num" title="Test time in the report">Took</th><th class="num">Size</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : empty}
     ${skipped}</div>`;
 }
 
@@ -1496,7 +1507,7 @@ function cleanHtml(v) {
       : '';
   return `${live}<div class="card card-pad rh-cl">
     <div class="rh-rep-head"><div><h2>Clean up leftover test data</h2><div class="muted small" style="margin-top:4px;max-width:760px">Runs the repo's own sweepers. They only touch records named with the runtime tag (<span class="mono">Automation_&lt;time&gt;</span>) and older than the age limit; a record with no readable time is never touched, and the log carries ids and names only. Preview first to see the list, then remove; or remove at once without a preview.</div></div><div>${pill}</div></div>
-    <div class="rh-scroll" style="max-height:none;margin-top:12px"><table class="mods rh-table"><thead><tr><th style="width:30px"></th><th>Module</th><th>Sweeper</th><th>Kinds it cleans</th><th>Last clean-up</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="muted">No modules.</td></tr>'}</tbody></table></div>
+    <div class="rh-scroll" style="max-height:none;margin-top:12px"><table class="mods rh-table rh-pin2"><thead><tr><th style="width:30px"></th><th>Module</th><th>Sweeper</th><th>Kinds it cleans</th><th>Last clean-up</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="muted">No modules.</td></tr>'}</tbody></table></div>
     ${ready.length ? opts : '<div class="muted small" style="margin-top:12px">No module of this repo has a sweeper yet.</div>'}</div>
     ${cleanResultHtml(d, { picked, minAge: d.options.minAge ? Number(f.minAge) : null, account: acc, blocked })}
     ${cleanHistoryHtml(d)}`;
@@ -1534,14 +1545,14 @@ function cleanResultHtml(d, form) {
   const where = `${r.host ? `<b>${esc(r.host)}</b>` : 'the base URL'}, signed in with account ${r.account}, older than ${r.minAgeHours} h`;
   if (!r.dryRun)
     return `<div class="card card-pad rh-cl"><div class="rh-rep-head"><h2>Last clean-up <span class="faint small" style="font-weight:400">${esc(ago(r.finishedAt))}</span></h2></div>
-      <div class="rh-scroll" style="max-height:none;margin-top:10px"><table class="mods rh-table">${head}<tbody>${lines.join('')}</tbody></table></div>
+      <div class="rh-scroll" style="max-height:none;margin-top:10px"><table class="mods rh-table rh-pin">${head}<tbody>${lines.join('')}</tbody></table></div>
       <div class="rh-cl-foot"><div class="muted small">${total} record(s) removed from ${where}.</div><span class="spacer"></span>${allBtn}</div></div>`;
   const ageMs = Date.now() - Date.parse(r.finishedAt);
   const fresh = ageMs < d.previewForMin * 60_000;
   const same = sameMods(Object.keys(r.modules), form.picked) && (form.minAge === null || r.minAgeHours === form.minAge) && r.account === form.account;
   const why = !total ? 'Nothing to remove.' : !fresh ? `This preview is older than ${d.previewForMin} minutes: preview again to remove.` : !same ? 'The modules, age or account changed since this preview: preview again to remove.' : form.blocked ? 'A test run or clean-up is going on.' : '';
   return `<div class="card card-pad rh-cl"><div class="rh-rep-head"><h2>Preview: what would be removed <span class="faint small" style="font-weight:400">${esc(ago(r.finishedAt))}</span></h2></div>
-    <div class="rh-scroll" style="max-height:none;margin-top:10px"><table class="mods rh-table">${head}<tbody>${lines.join('')}</tbody></table></div>
+    <div class="rh-scroll" style="max-height:none;margin-top:10px"><table class="mods rh-table rh-pin">${head}<tbody>${lines.join('')}</tbody></table></div>
     <div class="faint small" style="margin-top:6px">Names only: the log never shows email addresses.</div>
     <div class="rh-cl-foot"><div class="muted small">${total ? `<b>${total}</b> record(s) in ${kindsWith} kind(s) would be removed from ${where}.` : `Nothing would be removed from ${where}.`}${why && total ? ` <span style="color:var(--warn)">${esc(why)}</span>` : ''}</div>
       <span class="spacer"></span>${allBtn}<button class="btn ghost" data-cl-hide="${esc(r.finishedAt)}">Close</button><button class="btn danger" id="rh-cl-remove" data-n="${total}" data-where="${esc(r.host || 'the base URL')}" ${why ? 'disabled' : ''}>${icon('trash')} Remove… (preview: ${total})</button></div></div>`;
@@ -1551,7 +1562,7 @@ function cleanHistoryHtml(d) {
   if (!d.history.length) return '';
   const title = (id) => d.modules.find((m) => m.id === id)?.title || id;
   return `<details class="card rh-runs rh-cl-hist"><summary><span class="chev">${icon('chev', 'style="width:16px;height:16px"')}</span><h2>Clean-ups so far</h2><span class="rh-count">${d.history.length}</span></summary>
-    <div class="rh-scroll" style="max-height:none"><table class="mods rh-table"><thead><tr><th>When</th><th>Module</th><th class="num">Removed</th><th class="num">Failed</th><th>Account</th><th>Older than</th></tr></thead><tbody>${d.history
+    <div class="rh-scroll" style="max-height:none"><table class="mods rh-table rh-pin"><thead><tr><th>When</th><th>Module</th><th class="num">Removed</th><th class="num">Failed</th><th>Account</th><th>Older than</th></tr></thead><tbody>${d.history
       .map((h) => `<tr><td>${esc(when(h.at))} <span class="faint small">${esc(ago(h.at))}</span></td><td>${esc(title(h.module))}</td><td class="num">${h.removed}</td><td class="num">${h.failed ? `<b style="color:var(--bad)">${h.failed}</b>` : '0'}</td><td>${h.account}</td><td>${h.minAgeHours} h</td></tr>`)
       .join('')}</tbody></table></div></details>`;
 }
@@ -1578,7 +1589,7 @@ function showCleanNames(moduleId, kind) {
     `<div class="rh-cl-nm">
       <div class="muted small" style="margin-bottom:10px">${rows.length} record(s) ${r.dryRun ? 'the preview would remove' : 'in the clean-up'}${failed ? ` · <span style="color:var(--bad)">${failed} failed</span>` : ''} · ${r.host ? esc(r.host) : 'the base URL'}, account ${r.account}, older than ${r.minAgeHours} h · ${esc(ago(r.finishedAt))}</div>
       ${rows.length > 10 ? '<input type="search" id="rh-cl-nq" placeholder="Filter by id or name" style="width:100%;margin-bottom:10px">' : ''}
-      <div class="card"><div class="rh-scroll"><table class="mods rh-table"><thead><tr>${all ? '<th>Module</th><th>Kind</th>' : ''}<th>Id</th><th>Name</th><th>Result</th></tr></thead><tbody>${rows.map(line).join('') || `<tr><td colspan="${cols}" class="muted">No names.</td></tr>`}<tr class="rh-cl-none" hidden><td colspan="${cols}" class="muted">No name matches.</td></tr></tbody></table></div></div>
+      <div class="card"><div class="rh-scroll"><table class="mods rh-table rh-pin"><thead><tr>${all ? '<th>Module</th><th>Kind</th>' : ''}<th>Id</th><th>Name</th><th>Result</th></tr></thead><tbody>${rows.map(line).join('') || `<tr><td colspan="${cols}" class="muted">No names.</td></tr>`}<tr class="rh-cl-none" hidden><td colspan="${cols}" class="muted">No name matches.</td></tr></tbody></table></div></div>
       <div class="faint small" style="margin-top:8px">Names only: the log never shows email addresses.${cut ? ' Only the first names are listed.' : ''}</div></div>`,
     { wide: all, foot: false },
   );
@@ -1840,7 +1851,7 @@ function showTc(t) {
     <div class="rh-meta mb"><span>Latest ${pill(t.latest)}${t.passedOnRerun ? ' <span class="rh-tag">passed on rerun</span>' : ''}</span>${t.computedAb ? `<span>Computed status <b>${esc(t.computedAb)}</b></span>` : ''}${t.latest === 'Fail' && withCats ? `<span>Fail category ${catText(t.category)}</span>` : ''}${t.spec ? `<span>${esc(t.spec)}</span>` : ''}${t.attempts > 1 ? `<span>${t.attempts} attempts</span>` : ''}${t.duration ? `<span>${esc(dur(t.duration))}</span>` : ''}</div>
     <div class="card card-pad mb" style="box-shadow:none"><div class="row" style="justify-content:space-between;margin-bottom:8px"><b>History</b><span class="muted small">${t.ranCount ? `passed ${t.passCount} of ${t.ranCount} run(s)` : 'not run yet'}${t.streak ? ` · failing ${t.streak} in a row` : ''}${t.flips ? ` · ${t.flips} flip(s)` : ''}</span></div>${strip}</div>
     ${t.lastError ? `<div class="notice ${t.latest === 'Pass' ? 'warn' : 'bad'} mb">${icon('warn')}<div><b>${t.latest === 'Pass' ? 'Last error, before it passed' : 'Last error'}</b> <span class="faint">${esc(when(t.lastError.at))}</span><br><span class="small">${esc(t.lastError.error)}</span></div></div>` : ''}
-    <h3 style="margin:8px 0">Runs, newest first</h3><div class="rh-scroll" style="max-height:300px"><table class="mods rh-table"><thead><tr><th>Started</th><th>Label</th><th>Branch</th><th>Result</th><th>After rerun</th>${withCats ? '<th>Fail category</th>' : ''}</tr></thead><tbody>${rows || '<tr><td colspan="6" class="muted">Not in a recorded run yet.</td></tr>'}</tbody></table></div>
+    <h3 style="margin:8px 0">Runs, newest first</h3><div class="rh-scroll" style="max-height:300px"><table class="mods rh-table rh-pin"><thead><tr><th>Started</th><th>Label</th><th>Branch</th><th>Result</th><th>After rerun</th>${withCats ? '<th>Fail category</th>' : ''}</tr></thead><tbody>${rows || '<tr><td colspan="6" class="muted">Not in a recorded run yet.</td></tr>'}</tbody></table></div>
     ${withCats && rows ? '<div class="faint small" style="margin-top:6px">A value with ? is suggested from the error or carried from the previous failure: pick a category to confirm or change it.</div>' : ''}
     ${fields.length ? `<h3 style="margin:16px 0 8px">Sheet</h3><dl class="rh-dl">${fields.map(([k, val]) => `<dt>${esc(k)}</dt><dd>${esc(val)}</dd>`).join('')}</dl>` : ''}
     <div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn ghost" data-m-copyid>${icon('copy')} Copy TC ID</button>${cmd ? `<button class="btn ghost" data-m-cmd title="Copy the command, to run it in a terminal">${icon('terminal')} Copy command</button>${rerunBtn('data-m-rerun', 'Re-run this TC', 'btn primary')}` : ''}</div>`,
@@ -1875,7 +1886,7 @@ async function openRun(runId) {
   };
   const n = (s) => (s ? d.rows.filter((x) => (x.final || x.status) === s).length : d.rows.length);
   const table = () =>
-    `<table class="mods rh-table"><thead><tr><th>TC</th><th>Title</th><th>Result</th>${isParent ? '<th>Final</th>' : ''}<th class="num">Tries</th><th class="num">Time</th>${d.failCategories.length ? '<th>Category</th>' : ''}<th>Error</th></tr></thead><tbody>${
+    `<table class="mods rh-table rh-pin"><thead><tr><th>TC</th><th>Title</th><th>Result</th>${isParent ? '<th>Final</th>' : ''}<th class="num">Tries</th><th class="num">Time</th>${d.failCategories.length ? '<th>Category</th>' : ''}<th>Error</th></tr></thead><tbody>${
       tcRows()
         .map(
           (x) => `<tr><td><a class="rh-tc" data-tc="${esc(x.tc)}">${esc(x.tc)}</a></td><td class="wrap small" title="${esc(x.title)}">${esc(x.title.length > 70 ? `${x.title.slice(0, 70)}…` : x.title)}</td><td>${pill(x.status)}</td>${isParent ? `<td>${x.final !== x.status ? pill(x.final) : ''}</td>` : ''}<td class="num">${x.attempts > 1 ? x.attempts : ''}</td><td class="num small">${esc(dur(x.duration))}</td>${d.failCategories.length ? `<td class="small">${x.category ? catText(x.category) : ''}</td>` : ''}<td class="wrap small faint" title="${esc(x.error)}">${esc(x.error.length > 110 ? `${x.error.slice(0, 110)}…` : x.error)}</td></tr>`,
