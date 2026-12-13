@@ -4214,12 +4214,27 @@ const MP_STYLE = `
 .mp-root .stat .label{display:flex;align-items:center;gap:7px}
 .mp-root .g6>.stat:nth-child(3) .label::before,.mp-root .g6>.stat:nth-child(4) .label::before{content:'';width:8px;height:8px;border-radius:2px;background:var(--ok)}
 .mp-root .g6>.stat:nth-child(4) .label::before{background:var(--bad)}
-.mp-root .stat .value{letter-spacing:-.02em}
+.mp-root .stat .value{font-size:28px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.25}
+.mp-root .g6>.stat:nth-child(5) .value::after{content:'';display:block;height:6px;margin:8px 0 2px;border-radius:999px;background:linear-gradient(var(--ok),var(--ok)) 0 0/var(--mp-rate,0%) 100% no-repeat,var(--panel-2)}
+.mp-root .g6[data-overdue] >.stat:nth-child(6) .value{color:var(--bad)}
+.mp-root .g6[data-overdue] >.stat:nth-child(6) .label::before{content:'';width:8px;height:8px;border-radius:2px;background:var(--bad)}
+.mp-root .mp-sync{display:flex;align-items:center;gap:6px;margin-top:-6px}
+.mp-root .mp-sync svg{width:13px;height:13px;flex:none}
 .mp-root h2{letter-spacing:-.01em}
 .mp-root .pbar{gap:2px;height:8px;border-radius:999px}
 .mp-root .pbar i:empty[style*="width:0%"]{display:none}
-.mp-root .mod-bars{gap:9px}
-.mp-root .mod-bar{font-size:13px}
+.mp-root .donut{flex-wrap:nowrap;gap:24px;margin-top:4px}
+.mp-root .donut svg{flex:none}
+.mp-root .donut circle{stroke-width:14}
+.mp-root .donut .legend{display:grid;gap:8px;flex:1;min-width:0}
+.mp-root .donut .legend div{display:grid;grid-template-columns:10px 1fr auto;gap:9px;font-size:13px;color:var(--text)}
+.mp-root .donut .legend b{padding-left:0;font-variant-numeric:tabular-nums}
+.mp-root .mod-bars{gap:10px}
+.mp-root .mod-bar{font-size:13px;grid-template-columns:minmax(110px,200px) 1fr 64px;gap:12px}
+.mp-root .mod-bar .num{font-variant-numeric:tabular-nums}
+.mp-root .legend i[style*="panel-2"]{box-shadow:inset 0 0 0 1px var(--line)}
+.mp-root table.mods td.num{font-variant-numeric:tabular-nums}
+.mp-root .grp-row td{background:color-mix(in srgb,var(--panel-2) 60%,var(--panel))}
 .mp-root .card-head{padding:14px 18px;flex-wrap:wrap}
 .mp-root .card-head .seg{border:0;border-radius:0;overflow:visible;display:flex;flex-wrap:wrap;gap:6px}
 .mp-root .card-head .seg button{border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:500;background:var(--panel)}
@@ -4264,9 +4279,9 @@ ROUTES.progress = async (view) => {
     <div class="row mb"><button class="btn primary" id="pg-add">${icon('plus')} Add module</button><button class="btn" id="pg-import">${icon('upload')} Import Excel / CSV</button><button class="btn" id="pg-tests">${icon('test')} From test folders</button>
       <span class="spacer"></span>
       <button class="btn" id="pg-pdf" ${d.modules.length ? '' : 'disabled'}>${icon('download')} PDF report</button>${d.modules.length || d.sheets.length ? `<button class="btn ghost" id="pg-reset" title="Remove every module, sheet and the history">${icon('trash')} Start again</button>` : ''}</div>
-    <div class="faint small mb" style="margin-top:-6px">${d.syncedAt ? `Synced ${ago(d.syncedAt)} · ${esc(d.syncedFrom || '')}` : 'Not synced yet'}${d.refreshedAt ? ` · results refreshed ${ago(d.refreshedAt)}` : ''}${d.updatedAt ? ` · updated ${ago(d.updatedAt)}` : ''}</div>
+    <div class="faint small mb mp-sync">${icon('refresh')}<span>${d.syncedAt ? `Synced ${ago(d.syncedAt)} · ${esc(d.syncedFrom || '')}` : 'Not synced yet'}${d.refreshedAt ? ` · results refreshed ${ago(d.refreshedAt)}` : ''}${d.updatedAt ? ` · updated ${ago(d.updatedAt)}` : ''}</span></div>
     ${d.modules.length ? `
-    <div class="grid g6 mb">${stat('Modules', s.modules, `${s.done} done or merged`)}${stat('Test cases', s.total, `${Math.max(0, s.total - s.passed - s.failed - s.blocked)} not run`)}${stat('Passed', s.passed, `${pct(s.passed, s.total)}% of all`)}${stat('Failed', s.failed, s.failed ? 'to fix or triage' : 'none')}${stat('Pass rate', s.passRate === null ? '–' : `${s.passRate}%`, 'passed / (passed + failed)')}${stat('Overdue', s.overdue, 'due date passed, not done')}</div>
+    <div class="grid g6 mb" style="--mp-rate:${s.passRate || 0}%"${s.overdue ? ' data-overdue' : ''}>${stat('Modules', s.modules, `${s.done} done or merged`)}${stat('Test cases', s.total, `${Math.max(0, s.total - s.passed - s.failed - s.blocked)} not run`)}${stat('Passed', s.passed, `${pct(s.passed, s.total)}% of all`)}${stat('Failed', s.failed, s.failed ? 'to fix or triage' : 'none')}${stat('Pass rate', s.passRate === null ? '–' : `${s.passRate}%`, 'passed / (passed + failed)')}${stat('Overdue', s.overdue, 'due date passed, not done')}</div>
     <div class="grid g2 mb" style="grid-template-columns:minmax(280px,1fr) 2fr">
       <div class="card card-pad"><h2 style="margin:0 0 10px">Status</h2>${donut(d.statuses.map((st) => ({ label: st, value: s.byStatus[st] || 0, color: STATUS_COLOR[st] })))}</div>
       <div class="card card-pad"><h2 style="margin:0 0 10px">Pass / fail per module</h2><div class="mod-bars">${d.modules

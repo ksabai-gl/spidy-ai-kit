@@ -158,18 +158,18 @@ tr:hover .rh-rr,.rh-rr:focus{opacity:1}
 .rh-kpi .v{font-size:26px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:baseline;gap:8px}
 .rh-kpi .s{font-size:12px;color:var(--faint)}
 .rh-delta{font-size:11.5px;font-weight:650;padding:1px 6px;border-radius:999px;letter-spacing:0}
-.rh-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));overflow:hidden;margin-bottom:16px}
-.rh-sc{display:flex;flex-direction:column;gap:2px;padding:16px 20px;border:0;border-right:1px solid var(--line);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;min-width:0;transition:background .14s}
-.rh-sc:last-child{border-right:0}
-.rh-sc:hover{background:var(--panel-2)}
-div.rh-sc:hover{background:none}
-.rh-sc .l{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:7px}
+.rh-root .rh-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-bottom:16px;background:none;border:0;box-shadow:none;border-radius:0}
+.rh-sc{position:relative;display:flex;flex-direction:column;gap:2px;padding:15px 18px 14px;border:1px solid var(--line);border-radius:var(--rh-r);background:var(--panel);box-shadow:var(--rh-sh);font:inherit;color:inherit;text-align:left;cursor:pointer;min-width:0;transition:transform .14s,box-shadow .14s,border-color .14s}
+.rh-sc:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--c,var(--brand)) 45%,var(--line));box-shadow:0 6px 18px rgba(16,24,40,.10)}
+div.rh-sc:hover{transform:none;border-color:var(--line);box-shadow:var(--rh-sh)}
+.rh-sc:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.rh-sc .l{font-size:12.5px;font-weight:550;color:var(--muted);display:flex;align-items:center;gap:7px}
 .rh-sc .l i{width:8px;height:8px;border-radius:2px;background:var(--c)}
-.rh-sc .v{font-size:24px;font-weight:700;letter-spacing:-.02em;display:flex;align-items:center;gap:6px;line-height:1.3}
+.rh-sc .v{font-size:28px;font-weight:700;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;line-height:1.25;font-variant-numeric:tabular-nums}
 .rh-sc .s{font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rh-spk{width:70px;height:22px;margin-left:auto;flex:none}
-@media (max-width:1180px){.rh-strip{grid-template-columns:repeat(3,minmax(0,1fr))}.rh-sc{border-bottom:1px solid var(--line)}}
-@media (max-width:640px){.rh-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rh-spk{position:absolute;right:14px;top:14px;width:64px;height:22px}
+@media (max-width:1180px){.rh-root .rh-strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.rh-root .rh-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .rh-tabs{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:var(--rh-sh);margin-bottom:16px;max-width:100%;overflow-x:auto;flex-wrap:nowrap}
 .rh-tabs button{margin:0;border:0;padding:7px 14px;border-radius:9px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .rh-tabs button.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
@@ -305,7 +305,7 @@ tr.click:hover .rh-sticky{background:var(--panel-2)}
 .rh-rep-src{font:11.5px var(--mono);color:var(--faint)}
 .rh-rr-rep{color:var(--brand)}
 @media (max-width:720px){.rh-ctx{width:100%}.rh-ctx label{flex:1}.rh-go{margin-left:0}}
-@media (prefers-reduced-motion:reduce){.rh-kpi,.rh-c,.rh-hbar i,.rh-skel,.rh-pulse,.rh-runs>summary .chev{transition:none;animation:none}.rh-kpi:hover,.rh-c:hover{transform:none}}
+@media (prefers-reduced-motion:reduce){.rh-kpi,.rh-sc,.rh-c,.rh-hbar i,.rh-skel,.rh-pulse,.rh-runs>summary .chev{transition:none;animation:none}.rh-kpi:hover,.rh-sc:hover,.rh-c:hover{transform:none}}
 `;
 
 // Helpers from app.js, set on each render.
@@ -502,12 +502,14 @@ function trendSvg(trend) {
         : `<rect x="${x0}" y="${y(100)}" width="${bw}" height="${y(0) - y(100)}" fill="var(--line)"/>`;
       const rate = t.finalRate ?? t.firstRate;
       const first = t.firstRate !== null && t.firstRate !== undefined && t.firstRate !== t.finalRate ? `<line x1="${x0 - 4}" x2="${x0 + bw + 4}" y1="${y(t.firstRate)}" y2="${y(t.firstRate)}" stroke="var(--text)" stroke-width="1.6" stroke-dasharray="3 2"/>` : '';
-      const val = rate === null || rate === undefined ? '' : `<text x="${cx(i)}" y="${y(100) - 6}" font-size="11" font-weight="650" text-anchor="middle" fill="var(--text)">${esc(String(Math.round(rate * 10) / 10))}%</text>`;
-      return `<g class="pt" data-pt="${i}"><rect class="hit" x="${cx(i) - slot / 2}" y="${y(100) - 20}" width="${slot}" height="${y(0) - y(100) + 20}" rx="6" fill="transparent"/><clipPath id="rh-c${i}"><rect x="${x0}" y="${y(100)}" width="${bw}" height="${y(0) - y(100)}" rx="4"/></clipPath><g class="col" clip-path="url(#rh-c${i})">${segs}</g>${first}<rect class="rh-anchor" x="${cx(i)}" y="${y(100) - 18}" width="0" height="0"/>${val}</g>`;
+      // The newest run's rate always; the others while the columns are wide (the hover tip has every run's numbers).
+      const newest = i === trend.length - 1;
+      const val = rate === null || rate === undefined || !(every || newest) ? '' : `<text x="${cx(i)}" y="${y(100) - 6}" font-size="11" font-weight="${newest ? 700 : 600}" text-anchor="middle" fill="var(--text)">${esc(String(Math.round(rate * 10) / 10))}%</text>`;
+      return `<g class="pt" data-pt="${i}"><rect class="hit" x="${cx(i) - slot / 2}" y="${y(100) - 20}" width="${slot}" height="${y(0) - y(100) + 20}" rx="6" fill="transparent"/><clipPath id="rh-c${i}"><rect x="${x0}" y="${y(100)}" width="${bw}" height="${y(0) - y(100) + 6}" rx="4"/></clipPath><g class="col" clip-path="url(#rh-c${i})">${segs}</g>${first}<rect class="rh-anchor" x="${cx(i)}" y="${y(100) - 18}" width="0" height="0"/>${val}</g>`;
     })
     .join('');
   return `<div class="rh-trend"><svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block">${grid}${xl}${cols}</svg></div>
-    <div class="legend" style="margin-top:6px"><span><i style="background:${COLOR.Pass}"></i>pass</span><span><i style="background:${COLOR.Flaky}"></i>flaky</span><span><i style="background:${COLOR.Fail}"></i>fail</span><span><i style="background:none;border-top:2px dashed var(--text);height:0;border-radius:0;width:12px"></i>first-run rate</span><span class="faint">% = final pass rate after reruns · click a column for the run</span></div>`;
+    <div class="legend" style="margin-top:6px"><span><i style="background:${COLOR.Pass}"></i>pass</span><span><i style="background:${COLOR.Flaky}"></i>flaky</span><span><i style="background:${COLOR.Fail}"></i>fail</span><span><i style="background:none;border-top:2px dashed var(--text);height:0;border-radius:0;width:12px"></i>first-run rate</span><span class="faint">% = final pass rate after reruns${every ? '' : ' (newest run; hover a column for the others)'} · click a column for the run</span></div>`;
 }
 
 /** TC IDs as small status pills (the latest result's colour); long lists fold. */
