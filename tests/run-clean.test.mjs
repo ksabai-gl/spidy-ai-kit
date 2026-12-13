@@ -22,7 +22,7 @@ const HISTORY = path.join(FOLDER, '.local', 'sweep', 'history.json');
 const SWEEP = `import fs from 'node:fs';
 import path from 'node:path';
 const a = process.argv.slice(2);
-if (a.includes('--list')) { console.log('noise'); console.log(JSON.stringify({ sweepers: [{ module: 'alpha', kinds: ['delete user'] }, { module: 'slow', kinds: [] }, { module: '../bad', kinds: [] }], accounts: [1, 2, 99] })); process.exit(0); }
+if (a.includes('--list')) { console.log('noise'); console.log(JSON.stringify({ sweepers: [{ module: 'alpha', kinds: ['delete user'] }, { module: 'slow', kinds: [] }, { module: '../bad', kinds: [] }], accounts: a.includes('--no-one') ? [2] : [1, 2, 99] })); process.exit(0); }
 const mods = a[a.indexOf('--modules') + 1].split(',');
 const dry = a.includes('--dry-run');
 const age = a.includes('--min-age') ? Number(a[a.indexOf('--min-age') + 1]) : 6;
@@ -82,6 +82,16 @@ test('clean-up options come from the repo config and its list command', () => {
   assert.match(cleanOptions(REPO, ENV).error, /must start with: node/);
   writeConfig({ ...CONFIG, cleanCommand: { ...CONFIG.cleanCommand, options: {} } });
   assert.match(cleanOptions(REPO, ENV).error, /dryRun is required/);
+  // A blank option would run without it (a preview that removes, another account, no age limit): refused.
+  writeConfig({ ...CONFIG, cleanCommand: { ...CONFIG.cleanCommand, options: { ...CONFIG.cleanCommand.options, dryRun: ' ' } } });
+  assert.match(cleanOptions(REPO, ENV).error, /dryRun is required/);
+  writeConfig({ ...CONFIG, cleanCommand: { ...CONFIG.cleanCommand, options: { ...CONFIG.cleanCommand.options, account: '' } } });
+  assert.match(cleanOptions(REPO, ENV).error, /options\.account must take \{value\}/);
+  writeConfig({ ...CONFIG, cleanCommand: { ...CONFIG.cleanCommand, options: { ...CONFIG.cleanCommand.options, minAge: '--min-age' } } });
+  assert.match(cleanOptions(REPO, ENV).error, /options\.minAge must take \{value\}/);
+  // Without {modules} the sweepers would clean their default scope, not the ticked modules.
+  writeConfig({ ...CONFIG, cleanCommand: { ...CONFIG.cleanCommand, cmd: 'node tools/run-history/sweep.mjs --modules all' } });
+  assert.match(cleanOptions(REPO, ENV).error, /must take \{modules\}/);
   writeConfig(CONFIG);
   const o = cleanOptions(REPO, ENV);
   assert.equal(o.error, '');
@@ -157,6 +167,18 @@ test('a clean-up plan: a dry run first; removing needs a recent preview of the s
   assert.match(cleanPlan(REPO, { modules: ['alpha'], dryRun: false }, ENV).error, /preview first/, 'too old');
   preview({ modules: { alpha: { status: 'ok', kinds: [], rows: [], notRun: [] } } });
   assert.match(cleanPlan(REPO, { modules: ['alpha'], dryRun: false }, ENV).error, /found nothing to remove/);
+  // More than the names kept (500 a module): the sweeper's count says there is something to remove.
+  preview({ modules: { alpha: { status: 'ok', kinds: [{ kind: 'delete user', listed: 900, matched: 800, tooNew: 0, touched: 800, failed: 0 }], rows: Array.from({ length: 600 }, (_, i) => ({ action: 'failed', kind: 'delete user', id: i + 1, name: 'x' })), notRun: [] } } });
+  assert.equal(cleanPlan(REPO, { modules: ['alpha'], dryRun: false }, ENV).error, undefined, 'past the kept names');
+  // Account 1 only when the repo lists it as complete; without an account option, only account 1.
+  writeConfig({ ...CONFIG, cleanCommand: { ...CONFIG.cleanCommand, list: 'node tools/run-history/sweep.mjs --list --no-one' } });
+  assert.match(cleanPlan(REPO, { modules: ['alpha'] }, ENV).error, /account 1 is not one/);
+  assert.equal(cleanPlan(REPO, { modules: ['alpha'], account: 2 }, ENV).account, 2);
+  const { account: _a, ...noAccount } = CONFIG.cleanCommand.options;
+  writeConfig({ ...CONFIG, cleanCommand: { ...CONFIG.cleanCommand, options: noAccount } });
+  assert.equal(cleanPlan(REPO, { modules: ['alpha'] }, ENV).account, 1);
+  assert.match(cleanPlan(REPO, { modules: ['alpha'], account: 2 }, ENV).error, /no account option/);
+  writeConfig(CONFIG);
   preview({ dryRun: false });
   assert.match(cleanPlan(REPO, { modules: ['alpha'], dryRun: false }, ENV).error, /preview first/, 'the last one was a removal');
   fs.rmSync(RESULT, { force: true });

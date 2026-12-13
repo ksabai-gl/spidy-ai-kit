@@ -899,9 +899,11 @@ function runLiveHtml(v) {
   const out = `<button class="btn ghost" data-run-out>${icon('terminal')} Output</button>`;
   if (going) {
     const usual = j.lastFull?.durationS;
-    const step = j.continuing ? 'starting the next step…' : j.step ? esc(j.step.label) : '';
-    return `<div class="card rh-live rh-prog" style="--c:var(--brand)"><div class="rh-prog-head"><span class="rh-dot rh-pulse" style="--c:var(--brand);width:10px;height:10px"></span><div class="t"><b>Running ${what}</b> <span class="muted small">· ${step} · <span id="rh-run-time">${esc(since(j.startedAt))}</span>${usual ? ` · the last full run took ${esc(dur(usual))}` : ''}${j.stopAsked ? ' · <b>stop asked</b>: the running tests finish, nothing new starts' : ''}</span></div>
-      ${out}${j.stopAsked ? '' : `<button class="btn" data-run-soft title="The TCs running now finish and are recorded; nothing new starts (no later step either). Recorded as a partial run.">${icon('pause')} Stop after current tests</button>`}<button class="btn ghost" data-run-stop="${esc(j.id)}" title="Ends the processes at once: not recorded, and the tests' own clean-up does not run">${icon('stop')} Stop now</button></div><div id="rh-prog-body">${progressHtml(j)}</div></div>`;
+    const step = j.keeping ? 'keeping the report…' : j.continuing ? 'starting the next step…' : j.step ? esc(j.step.label) : '';
+    // Stop after current tests needs the repo's stop command while the recorded run goes; before it, not starting it is enough.
+    const soft = !j.stopAsked && !j.stopNow && (v.commands?.stop || j.step?.kind === 'before' || j.continuing);
+    return `<div class="card rh-live rh-prog" style="--c:var(--brand)"><div class="rh-prog-head"><span class="rh-dot rh-pulse" style="--c:var(--brand);width:10px;height:10px"></span><div class="t"><b>Running ${what}</b> <span class="muted small">· ${step} · <span id="rh-run-time">${esc(since(j.startedAt))}</span>${usual ? ` · the last full run took ${esc(dur(usual))}` : ''}${j.stopNow ? ' · <b>stopping now</b>: the processes are ending, nothing is recorded' : j.stopAsked ? ' · <b>stop asked</b>: the running tests finish, nothing new starts' : ''}</span></div>
+      ${out}${!soft ? '' : `<button class="btn" data-run-soft title="The TCs running now finish and are recorded; nothing new starts (no later step either). Recorded as a partial run.">${icon('pause')} Stop after current tests</button>`}${j.stopNow ? '' : `<button class="btn ghost" data-run-stop="${esc(j.id)}" title="Ends the processes at once: not recorded, and the tests' own clean-up does not run">${icon('stop')} Stop now</button>`}</div><div id="rh-prog-body">${progressHtml(j)}</div></div>`;
   }
   const rec = j.runId ? v.runs?.find((r) => r.id === j.runId) : null;
   const ok = j.status === 'done' || j.status === 'issues';
@@ -998,7 +1000,7 @@ function followRun() {
       if (el) el.textContent = since(j.startedAt);
       const body = S.view.querySelector('#rh-prog-body');
       if (body) body.innerHTML = progressHtml(now);
-      S.v.runJob = { ...j, progress: now.progress, stopAsked: now.stopAsked };
+      S.v.runJob = { ...j, progress: now.progress, stopAsked: now.stopAsked, stopNow: now.stopNow };
       return followRun();
     }
     reload();
@@ -1041,6 +1043,9 @@ async function openRunModule() {
   const f = { ...RUN_FORM, ...saved, module: S.v.module && o.modules.some((x) => x.id === S.v.module) ? S.v.module : o.modules[0]?.id || '' };
   if (!modes.includes(f.mode)) f.mode = modes.includes('parallel') ? 'parallel' : modes[0];
   if (!Array.isArray(f.before)) f.before = o.before.filter((b) => b.on).map((b) => b.id);
+  // Only steps the repo still has (a kept choice or preset can name one it no longer has; the server refuses those).
+  const knownBefore = () => (f.before = (Array.isArray(f.before) ? f.before : []).filter((id) => o.before.some((b) => b.id === id)));
+  knownBefore();
   f.env = (Array.isArray(f.env) ? f.env : []).filter(([n]) => o.envNames.includes(n));
   const can = (k) => o.modes[f.mode]?.options?.includes(k);
   const mod = () => o.modules.find((x) => x.id === f.module);
@@ -1193,6 +1198,7 @@ async function openRunModule() {
       const pr = o.presets[t.value];
       if (!pr) return;
       Object.assign(f, RUN_FORM, { before: o.before.filter((b) => b.on).map((b) => b.id) }, pr, { env: Object.entries(pr.env || {}).filter(([n]) => o.envNames.includes(n)) });
+      knownBefore();
       if (!o.modules.some((x) => x.id === f.module)) f.module = o.modules[0]?.id || '';
       if (!modes.includes(f.mode)) f.mode = modes[0];
       draw();
@@ -1247,12 +1253,18 @@ async function loadReports(force = false) {
   try {
     d = await api('run-history/reports/sync', { body: { repo } });
   } catch (e) {
-    if (S.repo === repo) S.rep = { ...S.rep, busy: false, at: Date.now(), error: e.message };
+    // busy off for that repo's list even when another repo is shown now (else its next visit never loads).
+    if (S.rep?.repo === repo) S.rep = { ...S.rep, busy: false, at: Date.now(), error: e.message };
     if (S.repo === repo && ui.tab === 'reports') paintBody();
     return;
   }
-  if (S.repo !== repo || !S.view?.querySelector('.rh-root')) return;
-  S.rep = { repo, at: Date.now(), d };
+  // Another repo now: this answer is not shown (the next visit loads that repo again). Screen left: keep the list.
+  if (S.repo !== repo) {
+    if (S.rep?.repo === repo) S.rep = { ...S.rep, busy: false };
+    return;
+  }
+  S.rep = { repo, at: Date.now(), d, busy: false };
+  if (!S.view?.querySelector('.rh-root')) return;
   gotReports(d);
   if (d.added?.length) toast(`Kept the HTML report of ${d.added.length} run(s)`);
 }
@@ -1267,8 +1279,14 @@ function gotReports(d) {
 }
 
 async function reportAction(path, body, done) {
+  const repo = S.repo;
   try {
-    const d = await api(path, { body: { repo: S.repo, ...body } });
+    const d = await api(path, { body: { repo, ...body } });
+    // Another repo is shown now: its list stays as it is (this one loads again on its next visit).
+    if (S.repo !== repo || S.rep?.repo !== repo) {
+      if (S.rep?.repo === repo) S.rep = { ...S.rep, at: 0 };
+      return;
+    }
     gotReports(d);
     if (d.pruned?.length) toast(`Removed ${d.pruned.length} older report(s) past the keep limit`);
     else if (done) toast(done);
@@ -1284,6 +1302,8 @@ function reportsHtml(v) {
     return `<div class="card card-pad"><div class="muted small" style="margin-bottom:10px">Looking for the reports of recorded runs…</div><div class="rh-skel" style="height:160px"></div></div>`;
   }
   const d = R.d;
+  // A later Check for new that failed: say so above the list it kept.
+  const failed = R.error ? `<div class="notice bad mb">${icon('warn')}<div>Could not check for new reports: ${esc(R.error)}</div></div>` : '';
   const mine = d.reports.filter((r) => r.module === v.module);
   const list = ui.repAll ? d.reports : mine;
   const unpinned = d.reports.filter((r) => !r.pinned).length;
@@ -1329,7 +1349,7 @@ function reportsHtml(v) {
   const empty = `<div class="muted small" style="padding:18px 4px">${
     d.reports.length && !ui.repAll ? `No report kept for ${esc(v.module)} yet; ${d.reports.length} for other modules (<a href="#" data-rep-all="1">show all modules</a>).` : 'No report kept yet.'
   } A run's report is kept when the dashboard finds it in the repo's report folders (<span class="rh-rep-src">${d.folders.map(esc).join(', ')}</span>) and it started during a recorded run. A report that is only in playwright-report is replaced by the next run, so open this tab after such a run to keep it.</div>`;
-  return `<div class="card card-pad rh-rep">
+  return `${failed}<div class="card card-pad rh-rep">
     <div class="rh-rep-head"><div><h2>Run reports</h2><div class="muted small" style="margin-top:4px;max-width:720px">The Playwright HTML report of each recorded run: every test, step, error and log, without screenshots, videos or traces, so a report is a few MB. Open shows it here; the zip opens anywhere (index.html).</div></div>
       <div class="rh-rep-keep"><label for="rh-rep-keep">Keep the newest</label><select id="rh-rep-keep">${d.keepChoices.map((n) => `<option ${n === d.keep ? 'selected' : ''}>${n}</option>`).join('')}</select><span>reports</span>
       <button class="btn ghost sm" id="rh-rep-check" ${R.busy ? 'disabled' : ''} title="Look for the reports of new recorded runs in the repo">${icon('refresh')} ${R.busy ? 'Looking…' : 'Check for new'}</button></div></div>
@@ -1369,12 +1389,16 @@ async function loadClean(force = false) {
   try {
     d = await api(`run-history/clean?repo=${encodeURIComponent(repo)}${force ? '&force=1' : ''}`);
   } catch (e) {
-    if (S.repo === repo) S.cl = { repo, busy: false, at: Date.now(), error: e.message };
+    if (S.cl?.repo === repo) S.cl = { repo, busy: false, at: Date.now(), error: e.message };
     if (S.repo === repo && ui.tab === 'clean') paintBody();
     return;
   }
-  if (S.repo !== repo || !S.view?.querySelector('.rh-root')) return;
+  if (S.repo !== repo) {
+    if (S.cl?.repo === repo) S.cl = { ...S.cl, busy: false };
+    return;
+  }
   S.cl = { repo, at: Date.now(), d, busy: false };
+  if (!S.view?.querySelector('.rh-root')) return;
   if (ui.tab === 'clean') paintBody();
   followClean();
 }
@@ -1435,12 +1459,13 @@ function cleanHtml(v) {
         : `<tr class="rh-off"><td><input type="checkbox" disabled aria-label="No sweeper"></td><td>${esc(m.title)}</td><td><span class="rh-tag" style="color:var(--muted);background:var(--panel-2)">no sweeper yet</span></td><td colspan="2" class="faint small">The repo has no sweeper for this module yet, so it cannot be cleaned from here.</td></tr>`,
     )
     .join('');
-  const accounts = [...new Set([1, ...d.accounts])].sort((a, b) => a - b);
-  const acc = accounts.includes(Number(f.account)) ? Number(f.account) : 1;
+  // With an account option: the complete accounts the repo lists (1 too). Without: the default account only.
+  const accounts = d.options.account ? [...d.accounts].sort((a, b) => a - b) : [1];
+  const acc = accounts.includes(Number(f.account)) ? Number(f.account) : accounts[0];
   const opts = `<div class="rh-cl-opts">
       <label class="field">Only records older than (hours)<input type="number" id="rh-cl-age" min="1" max="720" step="1" value="${esc(String(f.minAge))}" ${blocked || !d.options.minAge ? 'disabled' : ''}><span class="faint small">Default 6, minimum 1. Records of a run going on now are newer than that.</span></label>
-      <label class="field">Account it signs in with<select id="rh-cl-acc" ${blocked || !d.options.account ? 'disabled' : ''}>${accounts.map((n) => `<option value="${n}" ${n === acc ? 'selected' : ''}>Account ${n}${n === 1 ? ' (default)' : ''}</option>`).join('')}</select><span class="faint small">It cleans what runs with that account left behind (its company). Signing in ends that account's other sessions, so Clean up is locked while a test run is going on.</span></label>
-      <div class="rh-cl-go"><button class="btn primary" id="rh-cl-preview" ${blocked || !picked.length ? 'disabled' : ''} title="Lists what would be removed; touches nothing">${icon('search')} Preview (dry run)</button><button class="btn danger" id="rh-cl-direct" ${blocked || !picked.length ? 'disabled' : ''} title="Removes at once, without listing first: every record of the ticked modules with the runtime tag and older than the age limit">${icon('trash')} Remove without preview</button></div></div>`;
+      <label class="field">Account it signs in with<select id="rh-cl-acc" ${blocked || !d.options.account || !accounts.length ? 'disabled' : ''}>${accounts.length ? '' : '<option value="">No complete account in the repo</option>'}${accounts.map((n) => `<option value="${n}" ${n === acc ? 'selected' : ''}>Account ${n}${n === 1 ? ' (default)' : ''}</option>`).join('')}</select><span class="faint small">It cleans what runs with that account left behind (its company). Signing in ends that account's other sessions, so Clean up is locked while a test run is going on.</span></label>
+      <div class="rh-cl-go"><button class="btn primary" id="rh-cl-preview" ${blocked || !picked.length || !accounts.length ? 'disabled' : ''} title="Lists what would be removed; touches nothing">${icon('search')} Preview (dry run)</button><button class="btn danger" id="rh-cl-direct" ${blocked || !picked.length || !accounts.length ? 'disabled' : ''} title="Removes at once, without listing first: every record of the ticked modules with the runtime tag and older than the age limit">${icon('trash')} Remove without preview</button></div></div>`;
   const live = running
     ? `<div class="card rh-live" style="--c:var(--brand)"><span class="rh-pulse"></span><div class="t"><b>${job.dryRun ? 'Previewing' : 'Removing'} leftover records of ${esc(job.modules.join(', '))}</b><br><span class="muted small">Account ${job.account} · running for <span id="rh-cl-time">${esc(since(job.startedAt))}</span> · the tab shows the result when it ends</span></div><button class="btn" data-cl-out>${icon('terminal')} Output</button><button class="btn danger" data-cl-stop="${esc(job.id)}">${icon('stop')} Stop</button></div>`
     : job && job.status !== 'running' && job.status !== 'done' && Date.now() - Date.parse(job.endedAt || job.startedAt) < 3600_000
@@ -1450,7 +1475,7 @@ function cleanHtml(v) {
     <div class="rh-rep-head"><div><h2>Clean up leftover test data</h2><div class="muted small" style="margin-top:4px;max-width:760px">Runs the repo's own sweepers. They only touch records named with the runtime tag (<span class="mono">Automation_&lt;time&gt;</span>) and older than the age limit; a record with no readable time is never touched, and the log carries ids and names only. Preview first to see the list, then remove; or remove at once without a preview.</div></div><div>${pill}</div></div>
     <div class="rh-scroll" style="max-height:none;margin-top:12px"><table class="mods rh-table"><thead><tr><th style="width:30px"></th><th>Module</th><th>Sweeper</th><th>Kinds it cleans</th><th>Last clean-up</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="muted">No modules.</td></tr>'}</tbody></table></div>
     ${ready.length ? opts : '<div class="muted small" style="margin-top:12px">No module of this repo has a sweeper yet.</div>'}</div>
-    ${cleanResultHtml(d, { picked, minAge: Number(f.minAge), account: acc, blocked })}
+    ${cleanResultHtml(d, { picked, minAge: d.options.minAge ? Number(f.minAge) : null, account: acc, blocked })}
     ${cleanHistoryHtml(d)}`;
 }
 
@@ -1468,12 +1493,14 @@ function cleanResultHtml(d, form) {
     if (!m.kinds.length && !m.notRun.length) lines.push(`<tr><td>${esc(title(id))}</td><td colspan="6" style="color:var(--bad)">The sweep did not run (exit ${m.exit ?? '?'}): see its output.</td></tr>`);
     for (const k of m.kinds) {
       const names = m.rows.filter((x) => x.kind === k.kind && (x.action === verb || x.action === 'failed'));
-      const n = r.dryRun ? k.touched : names.filter((x) => x.action === 'done').length;
+      // The sweeper's own count: the name rows stop at the first 500 of a module.
+      const n = k.touched;
       total += n;
       if (n) kindsWith++;
       const failed = names.filter((x) => x.action === 'failed');
+      const failedN = Math.max(k.failed || 0, failed.length);
       named += names.length;
-      lines.push(`<tr><td>${esc(title(id))}</td><td>${esc(k.kind)}</td><td class="num">${k.listed}</td><td class="num">${k.matched}</td><td class="num">${k.tooNew}</td><td class="num">${n ? `<b>${n}</b>` : '<span class="faint">0</span>'}${failed.length ? ` <span style="color:var(--bad)" title="${esc(failed.map((x) => x.error || '').join('\n'))}">· ${failed.length} failed</span>` : ''}</td>
+      lines.push(`<tr><td>${esc(title(id))}</td><td>${esc(k.kind)}</td><td class="num">${k.listed}</td><td class="num">${k.matched}</td><td class="num">${k.tooNew}</td><td class="num">${n ? `<b>${n}</b>` : '<span class="faint">0</span>'}${failedN ? ` <span style="color:var(--bad)" title="${esc(failed.map((x) => x.error || '').join('\n'))}">· ${failedN} failed</span>` : ''}</td>
         <td>${names.length ? `<button class="btn ghost sm rh-cl-nbtn" data-cl-names="${esc(id)}" data-cl-kind="${esc(k.kind)}">${icon('file')} ${names.length} name(s)</button>` : ''}</td></tr>`);
     }
     for (const x of m.notRun) lines.push(`<tr><td>${esc(title(id))}</td><td>${esc(x.kind)}</td><td colspan="5" style="color:var(--bad)">did not run: ${esc(x.error)}</td></tr>`);
@@ -1488,7 +1515,7 @@ function cleanResultHtml(d, form) {
       <div class="rh-cl-foot"><div class="muted small">${total} record(s) removed from ${where}.</div><span class="spacer"></span>${allBtn}</div></div>`;
   const ageMs = Date.now() - Date.parse(r.finishedAt);
   const fresh = ageMs < d.previewForMin * 60_000;
-  const same = sameMods(Object.keys(r.modules), form.picked) && r.minAgeHours === form.minAge && r.account === form.account;
+  const same = sameMods(Object.keys(r.modules), form.picked) && (form.minAge === null || r.minAgeHours === form.minAge) && r.account === form.account;
   const why = !total ? 'Nothing to remove.' : !fresh ? `This preview is older than ${d.previewForMin} minutes: preview again to remove.` : !same ? 'The modules, age or account changed since this preview: preview again to remove.' : form.blocked ? 'A test run or clean-up is going on.' : '';
   return `<div class="card card-pad rh-cl"><div class="rh-rep-head"><h2>Preview: what would be removed <span class="faint small" style="font-weight:400">${esc(ago(r.finishedAt))}</span></h2></div>
     <div class="rh-scroll" style="max-height:none;margin-top:10px"><table class="mods rh-table">${head}<tbody>${lines.join('')}</tbody></table></div>
@@ -1558,11 +1585,15 @@ async function startClean(dryRun, btn, direct = false) {
   const f = cleanForm();
   const ready = (S.cl?.d?.modules || []).filter((m) => m.sweeper).map((m) => m.id);
   const modules = (f.modules || ready).filter((id) => ready.includes(id));
-  const account = Number(f.account) || 1;
+  const d = S.cl?.d || { options: {}, accounts: [] };
+  const accounts = d.options.account ? d.accounts : [1];
+  const account = accounts.includes(Number(f.account)) ? Number(f.account) : accounts[0];
+  // The age limit only when the repo's clean-up takes one (the server refuses it otherwise).
+  const minAge = d.options.minAge ? Number(f.minAge) : undefined;
   const go = async (inModal) => {
     if (btn) btn.disabled = true;
     try {
-      await api('run-history/clean', { body: { repo: S.repo, modules, minAge: Number(f.minAge), account, dryRun, skipPreview: direct, confirmed: !dryRun } });
+      await api('run-history/clean', { body: { repo: S.repo, modules, minAge, account, dryRun, skipPreview: direct, confirmed: !dryRun } });
       toast(dryRun ? 'Preview started: nothing is removed' : 'Clean-up started');
       S.clHide = '';
     } catch (e) {
@@ -1575,8 +1606,10 @@ async function startClean(dryRun, btn, direct = false) {
   };
   if (dryRun) return go(false);
   const names = modules.map((id) => S.cl.d.modules.find((m) => m.id === id)?.title || id).join(', ');
-  const host = S.cl?.d?.last?.host;
-  const facts = (n) => `<dl><dt>Modules</dt><dd>${esc(names)}</dd>${n ? `<dt>Records</dt><dd>${esc(n)}</dd>` : ''}<dt>Where</dt><dd>${esc(btn?.dataset.where || host || 'the base URL')}</dd><dt>Account</dt><dd>${account}</dd><dt>Older than</dt><dd>${esc(String(f.minAge))} h</dd></dl>`;
+  // Where: the host the preview ran against (Remove after a preview); without a preview the repo's base URL decides,
+  // and the last clean-up's host may no longer be it, so none is named.
+  const where = direct ? "the base URL set in the repo's environment" : btn?.dataset.where || 'the base URL';
+  const facts = (n) => `<dl><dt>Modules</dt><dd>${esc(names)}</dd>${n ? `<dt>Records</dt><dd>${esc(n)}</dd>` : ''}<dt>Where</dt><dd>${esc(where)}</dd><dt>Account</dt><dd>${account}</dd><dt>Older than</dt><dd>${minAge === undefined ? "the sweepers' own limit" : `${esc(String(minAge))} h`}</dd></dl>`;
   if (direct)
     return askClean(
       'Remove without a preview?',
@@ -2128,6 +2161,8 @@ function draw() {
   const head = topHtml(v, !!(v.configFound && v.runs?.length));
 
   if (!v.configFound || !v.runs?.length) {
+    // No runs yet: Clean up test data (the toolbar button) still opens, under the empty state.
+    const cleanAlone = !!(v.configFound && v.commands?.clean && ui.tab === 'clean');
     view.innerHTML = `<div class="rh-root">${head}${runLiveHtml(v)}<div class="card">${emptyState(
       'test',
       v.configFound ? 'No recorded runs yet' : 'Run history is not set up in this repo',
@@ -2141,8 +2176,9 @@ function draw() {
       v.configFound && v.module && !v.folderSetting
         ? `<div class="row" style="justify-content:center;gap:8px;margin-top:4px"><code class="mono small">node tools/run-history/record.mjs tests/${esc(v.module)}</code><button class="btn sm" data-rh-copy="node tools/run-history/record.mjs tests/${esc(v.module)}">${icon('copy')} Copy</button></div>`
         : '',
-    )}</div></div>`;
+    )}</div>${cleanAlone ? '<div id="rh-body" class="mt"></div>' : ''}</div>`;
     bindRoot();
+    if (cleanAlone) paintBody();
     followRun();
     return;
   }
@@ -2152,7 +2188,8 @@ function draw() {
   const warnings = v.warnings.length
     ? `<div class="notice warn mb">${icon('warn')}<div>${v.warnings.length === 1 ? esc(v.warnings[0]) : `<ul style="margin:0;padding-left:18px">${v.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`}</div></div>`
     : '';
-  if (!v.latestRun) ui.tab = 'overview';
+  // Reports and Clean up are not about the latest full run: they stay open without one.
+  if (!v.latestRun && !['reports', 'clean'].includes(ui.tab)) ui.tab = 'overview';
   if (ui.tab === 'clean' && !v.commands?.clean) ui.tab = 'overview';
   view.innerHTML = `<div class="rh-root">${head}${stripHtml(v)}${runLiveHtml(v)}${liveHtml(v)}${aiLiveHtml(v)}${warnings}${runsHtml(v)}${tabs}<div id="rh-body"></div>
     <div class="faint small mt">Recorded runs use one retry: a TC that passes only on the retry is <b>Flaky</b>, never Pass.</div></div>`;
@@ -2172,7 +2209,7 @@ function draw() {
 
 function paintBody() {
   const v = S.v;
-  const byId = new Map(v.tcs.map((t) => [t.id, t]));
+  const byId = new Map((v.tcs || []).map((t) => [t.id, t]));
   const body = S.view.querySelector('#rh-body');
   if (!body) return;
   body.innerHTML = ui.tab === 'grid' ? gridHtml(v) : ui.tab === 'attention' ? attentionHtml(v, byId) : ui.tab === 'sheet' ? sheetHtml(v) : ui.tab === 'runtime' ? runtimeHtml(v) : ui.tab === 'reports' ? reportsHtml(v) : ui.tab === 'clean' ? cleanHtml(v) : overviewHtml(v);
@@ -2257,7 +2294,13 @@ function bindRoot() {
         setTimeout(() => loadClean(true), 1000);
       });
     }
-    if (at('#rh-cleanbtn')) return (ui.tab = 'clean'), keep(), paintBody(), S.view.querySelector('.rh-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (at('#rh-cleanbtn')) {
+      ui.tab = 'clean';
+      keep();
+      if (S.view.querySelector('#rh-body')) paintBody();
+      else draw();
+      return (S.view.querySelector('.rh-tabs') || S.view.querySelector('#rh-body'))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
     if ((el = at('[data-rh-copy]'))) return copy(el.dataset.rhCopy);
     if ((el = at('[data-rerun]'))) return e.preventDefault(), startRerun(el.dataset.rerun, null);
     if ((el = at('[data-job-open]'))) return S.h.showJob?.(v.rerunJob, true);

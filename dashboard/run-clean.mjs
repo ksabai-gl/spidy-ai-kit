@@ -14,6 +14,9 @@
  *   }
  *
  * Every command must be `node <script in the repo> …` (no shell); the result and history files must be in the repo.
+ * cmd must take {modules} (so only the ticked modules are cleaned), dryRun must be a flag, minAge and account must take
+ * {value}; a blank option would silently run without it, so the tab refuses such a config. Account 1 is the default
+ * (no argument); with an account option, only the complete accounts the list command prints can be picked, 1 too.
  * Their content comes from the repo, so only the known fields are kept, as numbers or short text. A clean-up signs in
  * like a test run (ending that account's other sessions), so it counts as a test run: one at a time.
  */
@@ -131,7 +134,10 @@ export function cleanOptions(repo, env = process.env, { nodePath = process.execP
   if (!cc || typeof cc !== 'object') return { error: "the repo's run-history.config.json has no cleanCommand: add one to clean up from here" };
   const base = nodeCommand(repo.path, cc.cmd, 'cleanCommand.cmd');
   if (base.error) return { error: base.error };
-  if (typeof cc.options?.dryRun !== 'string') return { error: 'cleanCommand.options.dryRun is required: a clean-up always starts with a dry run' };
+  if (!base.words.some((w) => w.includes('{modules}'))) return { error: 'cleanCommand.cmd must take {modules}: only the modules ticked here may be cleaned' };
+  const opt = cc.options && typeof cc.options === 'object' ? cc.options : {};
+  if (typeof opt.dryRun !== 'string' || !opt.dryRun.trim()) return { error: 'cleanCommand.options.dryRun is required (the dry-run flag): a clean-up always starts with a dry run' };
+  for (const k of ['minAge', 'account']) if (opt[k] !== undefined && !(typeof opt[k] === 'string' && opt[k].includes('{value}'))) return { error: `cleanCommand.options.${k} must take {value} (or leave it out)` };
   const list = listSweepers(repo, cc, nodePath, force);
   if (list.error) return { error: list.error };
   const history = readHistory(repoFile(repo.path, cc.history));
@@ -142,7 +148,7 @@ export function cleanOptions(repo, env = process.env, { nodePath = process.execP
     checksHost: rec.config.rerunChecksHost === true,
     modules: ids.map((id) => ({ id, title: rec.config.modules?.[id]?.title || id, sweeper: !!by[id], kinds: by[id]?.kinds || [], lastClean: history.find((h) => h.module === id) || null })),
     accounts: list.accounts,
-    options: { minAge: typeof cc.options?.minAge === 'string', account: typeof cc.options?.account === 'string' },
+    options: { minAge: typeof opt.minAge === 'string', account: typeof opt.account === 'string' },
     last: readResult(repoFile(repo.path, cc.result)),
     history: history.slice(0, 20),
     previewForMin: PREVIEW_FOR_MIN,
@@ -150,8 +156,12 @@ export function cleanOptions(repo, env = process.env, { nodePath = process.execP
 }
 
 const sameSet = (a, b) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
-/** Records a result would remove (dry run) or removed. */
-export const touched = (result, action) => Object.values(result?.modules || {}).reduce((n, m) => n + m.rows.filter((x) => x.action === action).length, 0);
+/**
+ * Records a result would remove (dry run) or removed: the sweepers' counts per kind (the name rows are cut at
+ * MAX_ROWS a module), else the rows.
+ */
+export const touched = (result, action) =>
+  Object.values(result?.modules || {}).reduce((n, m) => n + Math.max(m.kinds.reduce((k, x) => k + x.touched, 0), m.rows.filter((x) => x.action === action).length), 0);
 
 /**
  * The checked command of one clean-up: { cmd, args, shown, modules, dryRun, minAge, account } or { error }. `o`:
@@ -176,8 +186,9 @@ export function cleanPlan(repo, o = {}, env = process.env, nodePath = process.ex
   if (minAge !== null && !(Number.isInteger(minAge) && minAge >= 1 && minAge <= 720)) return { error: 'only records older than: whole hours from 1 to 720' };
   if (minAge !== null && !opts.options.minAge) return { error: 'the repo has no minAge option in cleanCommand' };
   const account = o.account === undefined || o.account === null || o.account === '' ? 1 : Number(o.account);
-  if (!Number.isInteger(account) || (account !== 1 && !opts.accounts.includes(account))) return { error: `account ${String(o.account).slice(0, 10)} is not one of the complete accounts in the repo's .env` };
+  if (!Number.isInteger(account)) return { error: 'the account is a slot number' };
   if (account !== 1 && !opts.options.account) return { error: 'the repo has no account option in cleanCommand' };
+  if (opts.options.account && !opts.accounts.includes(account)) return { error: `account ${account} is not one of the complete accounts in the repo's .env` };
   if (!dryRun && !skipPreview) {
     const p = opts.last;
     const fresh = p?.dryRun && Date.now() - Date.parse(p.finishedAt) < PREVIEW_FOR_MIN * 60_000;

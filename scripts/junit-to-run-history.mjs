@@ -171,13 +171,14 @@ export function junitCases(doc) {
   const walk = (el, suite) => {
     const n = local(el.name);
     if (n === 'testsuite') {
-      suite = { name: el.attrs.name || '', file: el.attrs.file || '', timestamp: el.attrs.timestamp || '', time: Number(el.attrs.time) || 0 };
+      // hostname: Playwright writes the project there (one suite per project and file); other tools the machine.
+      suite = { name: el.attrs.name || '', file: el.attrs.file || '', host: el.attrs.hostname || '', timestamp: el.attrs.timestamp || '', time: Number(el.attrs.time) || 0 };
       suites.push(suite);
     }
     if (n === 'testcase') {
       const props = {};
       for (const p of kids(el, 'properties').flatMap((x) => kids(x, 'property'))) props[String(p.attrs.name || '').toLowerCase()] = p.attrs.value ?? p.text;
-      out.push({ name: el.attrs.name || '', classname: el.attrs.classname || '', file: el.attrs.file || suite?.file || '', suite: suite?.name || '', props, attempt: attemptOf(el) });
+      out.push({ name: el.attrs.name || '', classname: el.attrs.classname || '', file: el.attrs.file || suite?.file || '', suite: suite?.name || '', host: suite?.host || '', props, attempt: attemptOf(el) });
       return;
     }
     for (const c of el.children || []) walk(c, suite);
@@ -219,7 +220,8 @@ const slugId = (s) => String(s || '').trim().replace(/[^\w.-]+/g, '-').replace(/
 
 /**
  * Rows of one report: one per test with a TC ID. A test case listed more than once in the same suite (a retry
- * written as its own test case) is one result: the last one, Flaky when it passed after failing.
+ * written as its own test case) is one result: the last one, Flaky when it passed after failing. The same test in
+ * another project (Playwright: a suite per project and file, the project as its hostname) is its own result.
  */
 export function resultsOf(cases, { pattern = DEFAULT_TC_PATTERN, module = '', moduleFrom = '' } = {}) {
   const groups = new Map();
@@ -238,7 +240,7 @@ export function resultsOf(cases, { pattern = DEFAULT_TC_PATTERN, module = '', mo
       noModule.push(c.name);
       continue;
     }
-    const key = `${mod}\u0000${c.suite}\u0000${c.classname}\u0000${c.name}`;
+    const key = `${mod}\u0000${c.host || ''}\u0000${c.suite}\u0000${c.classname}\u0000${c.name}`;
     const g = groups.get(key) || { mod, tc, c, attempts: [] };
     g.attempts.push(c.attempt);
     groups.set(key, g);

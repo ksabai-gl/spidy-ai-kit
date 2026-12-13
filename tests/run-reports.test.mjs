@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { readZip, writeZip } from '../dashboard/html-report.mjs';
-import { allureZip, deleteReport, keepAllure, listReports, matchRun, pinReport, reportDirs, reportFile, reportIds, reportZip, setReportKeep, syncReports } from '../dashboard/run-reports.mjs';
+import { allureZip, deleteReport, keepAllure, listReports, matchRun, pinReport, reportDirs, reportFile, reportIds, reportZip, setReportKeep, syncReports, syncReportsAsync } from '../dashboard/run-reports.mjs';
 import { createServer } from '../dashboard/server.mjs';
 
 // Synthetic repo with a recorder folder and report folders: no real project data.
@@ -107,6 +107,50 @@ test('sync keeps an HTML-only, one-page copy per recorded run; reports of other 
   const again = syncReports(REPO, ENV);
   assert.deepEqual(again.added, [], 'nothing new');
   assert.equal(JSON.parse(fs.readFileSync(path.join(STORE, 'scan.json'), 'utf8')).dirs['reports/runs/s1/html'].info.stats.total, 2, 'the scan is remembered');
+});
+
+test('sync: the closest report wins, run IDs that are not plain names and linked folders are never used (in a worker too)', async () => {
+  const repo2 = { name: 'demo-two', path: path.join(ROOT, 'demo-two') };
+  const folder2 = path.join(repo2.path, 'tools', 'run-history');
+  fs.mkdirSync(path.join(folder2, '.local', 'runs', 'gamma'), { recursive: true });
+  fs.writeFileSync(path.join(folder2, 'run-history.config.json'), JSON.stringify({ version: 1, runsDir: '.local/runs' }));
+  const csv = (id, start, end) => ['#kc-run-history,v1', HEAD, [id, 'automation', '', '', '', start, end, 'complete', 'full', 'main', 'TC-1', 'Pass'].join(','), '#END,1'].join('\n');
+  fs.writeFileSync(path.join(folder2, '.local', 'runs', 'gamma', 'C1.csv'), csv('C1', '2026-12-03T10:00:00Z', '2026-12-03T10:30:00Z'));
+  fs.writeFileSync(path.join(folder2, '.local', 'runs', 'gamma', 'dots.csv'), csv('..', '2026-12-03T12:00:00Z', '2026-12-03T12:10:00Z'));
+  const at = (rel, start) => {
+    const was = REPO.path;
+    REPO.path = repo2.path;
+    try {
+      return report(rel, start);
+    } finally {
+      REPO.path = was;
+    }
+  };
+  // playwright-report: a stopped rerun right after C1 (not recorded); the archive holds C1's own report.
+  at('playwright-report', '2026-12-03T10:31:00Z');
+  at('reports/runs/t1/html', '2026-12-03T10:00:20Z');
+  at('reports/runs/t2/html', '2026-12-03T12:00:20Z');
+  // A linked report folder that points outside the repo.
+  const outside = path.join(tmp, 'outside-report');
+  fs.mkdirSync(outside, { recursive: true });
+  let linked = true;
+  try {
+    fs.symlinkSync(outside, path.join(repo2.path, 'reports', 'runs', 't3'), 'junction');
+    const was = REPO.path;
+    REPO.path = tmp;
+    report('outside-report/html', '2026-12-03T10:00:10Z');
+    REPO.path = was;
+  } catch {
+    linked = false; // no links on this machine
+  }
+  const dirs = reportDirs(repo2.path, {}).map((d) => path.relative(repo2.path, d).split(path.sep).join('/')).sort();
+  assert.deepEqual(dirs, ['playwright-report', 'reports/runs/t1/html', 'reports/runs/t2/html'], linked ? 'the linked folder is left out' : 'no link made');
+  const r = await syncReportsAsync(repo2, ENV);
+  assert.deepEqual(r.added, ['C1'], 'the run named .. is not taken');
+  const store2 = path.join(tmp, 'home', 'run-history', 'reports', repo2.name);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(store2, 'C1', 'meta.json'), 'utf8')).source, 'reports/runs/t1/html', 'the report that started closest to the run');
+  assert.deepEqual(fs.readdirSync(path.join(tmp, 'home', 'run-history', 'reports')).sort(), ['demo-repo', 'demo-two'], 'nothing written beside the store');
+  assert.deepEqual((await Promise.all([syncReportsAsync(repo2, ENV), syncReportsAsync(repo2, ENV)])).map((x) => x.added.length), [0, 0], 'one after another');
 });
 
 test('keep limit, pin and delete; a removed report is not taken again', () => {

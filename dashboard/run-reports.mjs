@@ -19,6 +19,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { reportInfo, stripHtmlReport, writeZip } from './html-report.mjs';
 import { recordedRuns } from './run-history.mjs';
 
@@ -83,14 +84,28 @@ function storedMetas(repo, env) {
 
 /**
  * The report folders a repo's config points at, expanded: each entry is a path inside the repo, where a `*` part
- * stands for every folder at that level. Paths that climb out of the repo are skipped.
+ * stands for every folder at that level. Paths that climb out of the repo are skipped, by name or through a link.
  */
 export function reportDirs(repoPath, config) {
   const list = Array.isArray(config?.reportDirs) ? config.reportDirs.map(String) : DEFAULT_DIRS;
   const root = path.resolve(repoPath);
-  const inside = (p) => {
-    const rel = path.relative(root, p);
+  let realRoot = root;
+  try {
+    realRoot = fs.realpathSync(root);
+  } catch {
+    /* no repo folder: nothing is found below */
+  }
+  const under = (base, p) => {
+    const rel = path.relative(base, p);
     return !!rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+  };
+  const inside = (p) => {
+    if (!under(root, p)) return false;
+    try {
+      return under(realRoot, fs.realpathSync(p));
+    } catch {
+      return false;
+    }
   };
   const out = new Set();
   for (const entry of list) {
@@ -120,6 +135,9 @@ export function reportDirs(repoPath, config) {
   return [...out].slice(0, MAX_DIRS);
 }
 
+/** How far a report's start is from a run's start (ms). */
+export const runGap = (info, run) => Math.abs(Number(info?.startTime) - Date.parse(run.startedAt));
+
 /** The recorded run a report started in, or null. Closest run start wins when runs overlap. */
 export function matchRun(info, runs) {
   const t = Number(info?.startTime);
@@ -130,7 +148,7 @@ export function matchRun(info, runs) {
     const from = Date.parse(r.startedAt);
     const to = Date.parse(r.finishedAt || r.startedAt);
     if (!Number.isFinite(from) || t < from - SLACK_MS || t > (Number.isFinite(to) ? to : from) + SLACK_MS) continue;
-    const gap = Math.abs(t - from);
+    const gap = runGap(info, r);
     if (gap < bestGap) [best, bestGap] = [r, gap];
   }
   return best;
@@ -178,6 +196,8 @@ export function syncReports(repo, env = process.env) {
   const seen = {};
   const found = new Map();
   const skipped = [];
+  // A run ID names the report's folder in the store: one that is not a plain name is never taken.
+  const runs = rec.runs.filter((r) => ID_OK.test(String(r.id || '')));
   for (const d of reportDirs(repo.path, rec.config)) {
     const page = path.join(d, 'index.html');
     let st;
@@ -200,8 +220,11 @@ export function syncReports(repo, env = process.env) {
       skipped.push({ folder: rel, why: c.error });
       continue;
     }
-    const run = matchRun(c.info, rec.runs);
-    if (run && !found.has(run.id)) found.set(run.id, { dir: d, rel, info: c.info, run });
+    const run = matchRun(c.info, runs);
+    // Two reports for one run (a report of a stopped, unrecorded rerun right after it): the one that started
+    // closest to the run's start is the run's own.
+    const had = run && found.get(run.id);
+    if (run && (!had || runGap(c.info, run) < runGap(had.info, run))) found.set(run.id, { dir: d, rel, info: c.info, run });
   }
   writeJson(scanFile, { dirs: seen });
 
@@ -256,6 +279,37 @@ export function syncReports(repo, env = process.env) {
   }
   const pruned = prune(repo.name, s, env);
   return { ...listReports(repo, env), added, pruned, skipped };
+}
+
+const chains = new Map(); // store folder -> the newest sync of it (they run one after another)
+
+/**
+ * syncReports in a worker thread, so reading and copying large reports does not hold up the dashboard's requests.
+ * Syncs of one repo run one after another (each sees what the one before kept). Resolves to syncReports' result.
+ */
+export function syncReportsAsync(repo, env = process.env) {
+  const key = store(repo.name, env);
+  const job = () =>
+    new Promise((resolve, reject) => {
+      const w = new Worker(new URL(import.meta.url), { workerData: { task: 'syncReports', repo: { name: repo.name, path: repo.path }, env: { ...env } } });
+      let done = false;
+      w.once('message', (m) => {
+        done = true;
+        if (m?.error === true) reject(new Error(m.message));
+        else resolve(m);
+      });
+      w.once('error', (e) => {
+        done = true;
+        reject(e);
+      });
+      w.once('exit', (code) => {
+        if (!done) reject(new Error(`the report sync ended without an answer (exit ${code})`));
+      });
+    });
+  const p = (chains.get(key) || Promise.resolve()).catch(() => {}).then(job);
+  chains.set(key, p);
+  p.finally(() => chains.get(key) === p && chains.delete(key)).catch(() => {});
+  return p;
 }
 
 /** Removes unpinned reports past the newest `keep`; they are not taken again. Returns their IDs. */
@@ -390,4 +444,13 @@ export function allureZip(repo, id, env = process.env) {
     .slice(0, 16)
     .replace(/[^0-9]/g, '');
   return { name: `${String(meta.module || 'run').replace(/[^\w.-]/g, '_')}-${stamp || id}-allure-results.zip`, data: fs.readFileSync(zip) };
+}
+
+// In the worker syncReportsAsync starts: do the sync and answer.
+if (!isMainThread && workerData?.task === 'syncReports') {
+  try {
+    parentPort.postMessage(syncReports(workerData.repo, workerData.env));
+  } catch (e) {
+    parentPort.postMessage({ error: true, message: String(e?.message || e) });
+  }
 }

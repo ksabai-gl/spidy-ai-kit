@@ -906,6 +906,17 @@ test('progress: Excel and CSV import with a guessed mapping, merge keeps comment
   const sy2 = syncFromTests('Acme', r9, env, rec);
   assert.deepEqual([sy2.added, sy2.recordedOnly], [1, ['api']]);
   assert.equal(loadProgress('Acme', env).modules.find((m) => m.name === 'api').total, 10);
+  // A recorded module and a folder that differ only in case are one module, named as the folder.
+  const cased = modulesFromTests(repo, { Settings: rec.settings, API: rec.api });
+  assert.deepEqual(cased.modules.map((m) => [m.name, m.total, m.resultsFrom]), [['API', 10, 'run-history'], ['settings', 6, 'run-history']]);
+  assert.deepEqual(cased.recordedOnly, ['API']);
+  // Importing the sheet again after the test folders: the sheet owns the results; the refresh leaves them alone.
+  assert.equal(loadProgress('Acme', env).modules.find((m) => m.name === 'Settings').resultsFrom, 'run-history');
+  applySheet('Acme', { sheetId: imp.sheet.id, headerRow: 1, map: g.map }, env);
+  const fromSheet = loadProgress('Acme', env).modules.find((m) => m.name === 'Settings');
+  assert.deepEqual([fromSheet.source, fromSheet.resultsFrom], ['sheet', '']);
+  assert.equal(refreshFromTests('Acme', [r9], env, () => rec).changed.includes('Settings'), false, 'the imported results stay');
+  assert.deepEqual(loadProgress('Acme', env).modules.find((m) => m.name === 'Settings').total, fromSheet.total);
 });
 
 test('queue: repeat moves the due date, workflows only kit scripts, due ones are found', () => {

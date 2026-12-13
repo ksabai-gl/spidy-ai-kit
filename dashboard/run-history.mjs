@@ -663,7 +663,8 @@ function commandsOf(config) {
   const r = config.runCommand && typeof config.runCommand === 'object' ? config.runCommand : {};
   // run: the repo can run a module from the dashboard (runCommand; checked in run-module.mjs when the dialog opens).
   // clean: it can clean up leftover test data from the dashboard (cleanCommand; checked in run-clean.mjs).
-  return { rerunAll: typeof c.all === 'string' ? c.all : '', rerunSome: typeof c.some === 'string' ? c.some : '', run: !!(r.single?.cmd || r.parallel?.cmd), clean: typeof config.cleanCommand?.cmd === 'string' };
+  // stop: it can stop a recorded run gently (Stop after current tests).
+  return { rerunAll: typeof c.all === 'string' ? c.all : '', rerunSome: typeof c.some === 'string' ? c.some : '', run: !!(r.single?.cmd || r.parallel?.cmd), stop: typeof r.stop === 'string' && !!r.stop.trim(), clean: typeof config.cleanCommand?.cmd === 'string' };
 }
 
 /** Everything the Run history screen shows for one repo and module. */

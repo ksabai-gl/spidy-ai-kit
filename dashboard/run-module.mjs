@@ -262,7 +262,8 @@ const PROGRESS_COUNTS = ['total', 'done', 'passed', 'failed', 'flaky', 'skipped'
  * since `sinceMs`): { plan, procs } or null. One file per Playwright process ({ total, done, passed, failed, flaky,
  * skipped, interrupted, running: [titles], ended, status }), and plan.json from the parallel runner ({ total, sweep,
  * shards: [{ idx, account, phases: [{ name, phase, tests }] }], mixed: { idx, name, tests, cannotRun } }). The
- * files come from the repo, so only these fields are kept, as numbers or short text.
+ * files come from the repo, so only these fields are kept, as numbers or short text. A quarter second of slack only:
+ * the step before (whose files the recorder has not cleared yet) ended at least half a second before this one started.
  */
 export function readProgress(dir, sinceMs = 0) {
   if (!dir) return null;
@@ -284,7 +285,7 @@ export function readProgress(dir, sinceMs = 0) {
     } catch {
       continue;
     }
-    if (!st.isFile() || st.size > 256 * 1024 || st.mtimeMs < sinceMs - 2000) continue;
+    if (!st.isFile() || st.size > 256 * 1024 || st.mtimeMs < sinceMs - 250) continue;
     const d = readJson(f, null);
     if (!d || typeof d !== 'object') continue;
     if (name === 'plan') {
@@ -343,9 +344,12 @@ export function deletePreset(repo, name, env = process.env) {
   return { presets: list };
 }
 
-/** The newest recorded run of `module` (a run, not a rerun) that started after `since` (ISO), or null. */
+/**
+ * The newest recorded run of `module` (a run, not a rerun) that started after `since` (ISO, the step's start), or
+ * null. A few seconds of slack for a start time written in whole seconds; an earlier run of the module is not taken.
+ */
 export function runStartedSince(repo, module, since, env = process.env) {
-  const t = Date.parse(since) - 60_000;
+  const t = Date.parse(since) - 5_000;
   const rec = recordedRuns(repo, env);
   return (
     (rec?.runs || [])

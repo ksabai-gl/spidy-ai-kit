@@ -5,7 +5,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { deletePreset, envNames, isSecretName, readProgress, runModulePlan, runOptions, savePreset, stopPlan } from '../dashboard/run-module.mjs';
+import { deletePreset, envNames, isSecretName, readProgress, runModulePlan, runOptions, runStartedSince, savePreset, stopPlan } from '../dashboard/run-module.mjs';
 import { createServer } from '../dashboard/server.mjs';
 
 // Synthetic repo with a fake recorder: no real project data, no real tests.
@@ -184,6 +184,12 @@ test('live counts: only files of this run, only the known fields, as numbers or 
   w('old.json', { total: 7 });
   const old = new Date(Date.now() - 60_000);
   fs.utimesSync(path.join(dir, 'old.json'), old, old);
+  // The step before ended at least half a second before this one: its files (a second old) are not this run's.
+  w('prev.json', { total: 5 });
+  const prev = new Date(Date.now() - 1000);
+  fs.utimesSync(path.join(dir, 'prev.json'), prev, prev);
+  assert.equal(readProgress(dir, Date.now()).procs.some((x) => x.name === 'prev'), false, 'a file from just before the step is left out');
+  fs.rmSync(path.join(dir, 'prev.json'));
   const p = readProgress(dir, Date.now() - 10_000);
   assert.equal(p.plan, null);
   assert.deepEqual(p.procs.map((x) => x.name), ['single'], 'an older file, a bad name, a broken file and other files are left out');
@@ -269,7 +275,13 @@ test('server: preview, confirm, one job that runs the step before, the run, then
     assert.deepEqual(live.progress.procs.map((x) => [x.name, x.done, x.failed, x.ended]), [['shard1-admin', 2, 1, true], ['shard1-web', 1, 0, false]]);
     assert.deepEqual(live.progress.procs[1].running, ['TC-4 opens the page']);
     assert.equal((await get('run-history/run/progress?repo=nope')).status, 400);
-    fs.writeFileSync(path.join(FOLDER, '.local', 'progress', 'release'), '');
+    // Stop after current tests whose stop command fails: the run goes on as it was (later steps not cancelled).
+    assert.equal((await post('run-history/run/stop-after', { repo: REPO.name })).status, 409);
+    assert.equal((await get(`run-history/run/progress?repo=${REPO.name}`)).body.runJob.stopAsked, false);
+    // Stop now: the card says the processes are ending, not that the running tests finish.
+    assert.equal((await post(`jobs/${live.id}/stop`, {})).body.stopped, true);
+    const stopping = (await get(`run-history/run/progress?repo=${REPO.name}`)).body.runJob;
+    assert.deepEqual([stopping.stopNow, stopping.stopAsked], [true, false]);
     await settle();
 
     // Stop after current tests with no recorded run going on: the recorder says so.
@@ -277,4 +289,18 @@ test('server: preview, confirm, one job that runs the step before, the run, then
   } finally {
     server.close();
   }
+});
+
+test('the run a step recorded: one that started after the step, not an earlier run of the module', () => {
+  const dir = path.join(RUNS, 'zeta');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = (id, at) => fs.writeFileSync(path.join(dir, id + '.csv'), ['#kc-run-history,v1', HEAD, [id, 'automation', '', '', '', at, at, 'complete', 'full', 'stage.example', 'main', 'TC-1', 'Pass'].join(','), '#END,1'].join('\n') + '\n');
+  file('Z1', '2026-12-12T10:00:00Z');
+  const step = '2026-12-12T10:00:40Z';
+  assert.equal(runStartedSince(REPO, 'zeta', step, ENV), null, 'a run 40 s before the step is an earlier one');
+  file('Z2', '2026-12-12T10:00:39Z');
+  assert.equal(runStartedSince(REPO, 'zeta', step, ENV)?.id, 'Z2', 'a start written in whole seconds, just before the step');
+  file('Z3', '2026-12-12T10:01:30Z');
+  assert.equal(runStartedSince(REPO, 'zeta', step, ENV)?.id, 'Z3', 'the newest');
+  fs.rmSync(dir, { recursive: true, force: true });
 });

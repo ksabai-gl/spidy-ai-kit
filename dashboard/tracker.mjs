@@ -255,6 +255,13 @@ const SPEC_RE = /\.(spec|test)\.[cm]?[jt]sx?$/;
 export function modulesFromTests(repoPath, recorded = null) {
   const root = ['tests', 'e2e', 'specs', 'test'].map((d) => path.join(repoPath, d)).find((d) => fs.existsSync(d) && fs.statSync(d).isDirectory());
   const recordedNames = Object.keys(recorded || {});
+  // Module names match whatever their case (a folder api and a recorded API are one module, named as the folder is).
+  const canon = new Map();
+  const nameOf = (n) => {
+    const k = String(n).toLowerCase();
+    if (!canon.has(k)) canon.set(k, n);
+    return canon.get(k);
+  };
   if (!root && !recordedNames.length) return { error: 'no tests/, e2e/ or specs/ folder in this repo, and no Run history', modules: [] };
   const counts = new Map();
   const walk = (dir, mod, depth) => {
@@ -268,7 +275,7 @@ export function modulesFromTests(repoPath, recorded = null) {
     for (const e of entries) {
       if (e.name.startsWith('.') || e.name === 'node_modules') continue;
       const p = path.join(dir, e.name);
-      if (e.isDirectory()) walk(p, mod || e.name, depth + 1);
+      if (e.isDirectory()) walk(p, mod || nameOf(e.name), depth + 1);
       else if (SPEC_RE.test(e.name)) {
         const key = mod || '(top level)';
         const c = counts.get(key) || { files: 0, tests: 0 };
@@ -284,7 +291,14 @@ export function modulesFromTests(repoPath, recorded = null) {
   };
   if (root) walk(root, '', 0);
   // Modules Run history records that no test folder has (another layout, or a JUnit report of any framework).
-  const recordedOnly = recordedNames.filter((n) => !counts.has(n)).sort();
+  // The newest of recorded names that differ only in case.
+  const recByName = new Map();
+  for (const n of recordedNames) {
+    const k = nameOf(n);
+    const was = recByName.get(k);
+    if (!was || (Date.parse(recorded[n]?.at) || 0) > (Date.parse(was.at) || 0)) recByName.set(k, recorded[n]);
+  }
+  const recordedOnly = [...recByName.keys()].filter((n) => !counts.has(n)).sort();
   for (const n of recordedOnly) counts.set(n, { files: 0, tests: 0 });
   // The newest run /qa triage saw: test keys are "project::file::title".
   let run = null;
@@ -297,7 +311,7 @@ export function modulesFromTests(repoPath, recorded = null) {
   const modOf = (key) => {
     const file = String(key).split('::')[1] || '';
     const parts = file.replace(/\\/g, '/').replace(new RegExp(`^(.*/)?${path.basename(root || 'tests')}/`), '').split('/');
-    return parts.length > 1 ? parts[0] : '(top level)';
+    return parts.length > 1 ? nameOf(parts[0]) : '(top level)';
   };
   const res = new Map();
   for (const [kind, list] of [['passed', run?.passed], ['failed', run?.failed], ['blocked', run?.flaky]]) {
@@ -316,7 +330,7 @@ export function modulesFromTests(repoPath, recorded = null) {
       let r = res.get(name) || { passed: 0, failed: 0, blocked: 0 };
       let resultsFrom = res.has(name) ? 'triage' : '';
       let resultsAt = res.has(name) ? run.at : '';
-      const h = recorded?.[name];
+      const h = recByName.get(name);
       if (h && (!res.has(name) || (Date.parse(h.at) || 0) >= triageAt)) {
         r = { passed: h.passed, failed: h.failed, blocked: h.flaky };
         resultsFrom = 'run-history';
@@ -548,7 +562,9 @@ export function applySheet(project, { sheetId, sheetName, headerRow, map, mode =
   for (const m of mods) {
     const old = byName.get(m.name.toLowerCase());
     if (old) {
-      const merged = { ...old, ...m, prs: [...new Set([...(old.prs || []), ...m.prs])], comments: old.comments || [], attachments: old.attachments || [], source: 'sheet', sheetId: imp.id, sourceFile: imp.file, updated: now() };
+      // The sheet owns the results now: no resultsFrom, so the automatic refresh from test results leaves them alone
+      // (From test folders takes them back).
+      const merged = { ...old, ...m, prs: [...new Set([...(old.prs || []), ...m.prs])], comments: old.comments || [], attachments: old.attachments || [], source: 'sheet', sheetId: imp.id, sourceFile: imp.file, resultsFrom: '', resultsAt: '', updated: now() };
       if (mode === 'replace') next.push(merged);
       else next[next.indexOf(old)] = merged;
       updated++;

@@ -67,6 +67,8 @@ test; a full module's report is often 1 GB). `scripts/strip-html-report.mjs` wri
 error, step and text attachment (stdout, error context, JSON) and without screenshots, videos and traces, so it is a
 few MB. Their entries are taken out of the report's data, so the page shows no empty sections. The original report
 is not changed, and the tests run as before (no Playwright config change). The dashboard keeps its reports this way.
+The copy folder must be outside the report and must not hold it (`--force` empties it first). Attachment files are
+taken from the report's `data/` folder only; links are not followed.
 
 ```
 node <ai-kit>/scripts/strip-html-report.mjs playwright-report reports/light           new or empty folder
@@ -107,8 +109,10 @@ run wrote, text only, as a zip with its kept report). **What runs** shows the ch
 **presets** keep a set of choices per repo (`~/.ai-kit/run-history/run-presets.json`). It needs `rerunChecksHost: true`:
 the recorder checks the base URL host of every dashboard run itself. While it runs a card above the tabs shows the
 step, the time and the last full run's time, with **Output** (the terminal, in the drawer as for every job), **Stop
-after current tests** (`runCommand.stop`: the running TCs finish and are recorded as a partial run; no later step
-starts) and **Stop now** (ends it at once: not recorded, no clean-up). With `progress` (a folder in the repo where the
+after current tests** (shown when the repo has `runCommand.stop`, or before the run starts: the running TCs finish and
+are recorded as a partial run; no later step starts; if the stop command fails, the run goes on as it was) and **Stop
+now** (ends it at once: not recorded, no clean-up; the card says the processes are ending). After the run and each
+rerun the report is kept in the background ("keeping the report…"), so the dashboard stays responsive. With `progress` (a folder in the repo where the
 recorder keeps live counts) the card also shows the TCs finished of all, by result (passed, flaky, failed, skipped) with
 a bar, and for a parallel run each shard: its phases (admin, website, the mixed run last) as done / all, waiting or
 running, a small bar and the TCs running now. The page asks for them every 3 seconds (`run-history/run/progress`);
@@ -129,10 +133,12 @@ repo's own sweepers through its clean-up script, from `cleanCommand` in `run-his
 }
 ```
 
-The tab lists every module with **ready** or **no sweeper yet**, the kinds of record each sweeper cleans and its last
+`cmd` must take `{modules}` (only the ticked modules are cleaned), `dryRun` must be a flag, and `minAge` and `account`
+(both optional) must take `{value}`: a blank option would run without it, so the tab refuses such a config. The tab
+lists every module with **ready** or **no sweeper yet**, the kinds of record each sweeper cleans and its last
 clean-up from here (`list`: the sweepers and the complete account slots, numbers only). Tick modules, set **Only
-records older than** (whole hours, 1 to 720, default 6) and **Account it signs in with** (default 1; another slot
-cleans what runs with that account left behind), then **Preview (dry run)**: a job that lists what would be removed
+records older than** (whole hours, 1 to 720, default 6) and **Account it signs in with** (the complete slots `list` prints, 1 too;
+without an `account` option only the default account; another slot cleans what runs with that account left behind), then **Preview (dry run)**: a job that lists what would be removed
 and touches nothing. The preview shows per module and kind how many rows the keyword search listed, how many carry the
 runtime tag, how many are too new (kept) and how many would go, with a **names** button per kind and
 **All names** (a window with ids and names, never emails, and a filter for long lists). Every question and list on this
@@ -149,8 +155,9 @@ result and history files come from the repo, so only the known fields are read, 
 run, so a report outlives the next run (which overwrites `playwright-report`) and the repo's own archive pruning. It
 looks in the repo's report folders, `reportDirs` in `run-history.config.json` (paths inside the repo, `*` for one
 folder level; default `playwright-report` and `reports/runs/*/html`), and keeps a report when it started during a
-recorded run (start time within the run's start and end, two minutes either side); reports of runs that were not
-recorded are left alone. It looks when the tab opens (at most once a minute, or **Check for new**) and when a
+recorded run (start time within the run's start and end, two minutes either side; when two reports fit one run, the
+one that started closest to it); reports of runs that were not recorded are left alone, and so are folders that a
+link takes outside the repo and runs whose ID is not a plain name. It looks when the tab opens (at most once a minute, or **Check for new**) and when a
 dashboard rerun ends. A report that is only in `playwright-report` is replaced by the next run, so open the tab after
 such a run to keep it. The copy's text attachments are put in the page (up to 1 MB each), so it is one file of a few
 MB. Kept in `~/.ai-kit/run-history/reports/<repo>/<run id>/`, never in the repo. The newest 10, 15 or 20 reports

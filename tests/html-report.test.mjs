@@ -83,6 +83,8 @@ test('a result keeps its text attachments; steps point at the renumbered ones', 
   assert.equal(keepAttachment({ contentType: 'text/plain' }), true);
   assert.equal(keepAttachment({ contentType: 'application/json' }), true);
   assert.equal(keepAttachment({ contentType: 'application/vnd.x+json' }), true);
+  assert.equal(keepAttachment({ contentType: 'application/json; charset=utf-8' }), true, 'JSON with parameters');
+  assert.equal(keepAttachment({ contentType: 'Text/Plain; charset=UTF-8' }), true);
   assert.equal(keepAttachment({ contentType: 'image/png' }), false);
   assert.equal(keepAttachment({ contentType: 'application/zip' }), false);
   assert.equal(keepAttachment({}), false);
@@ -143,7 +145,27 @@ test('HTML-only copy: refuses unsafe or unclear targets', () => {
   const plain = tmp();
   fs.writeFileSync(path.join(plain, 'index.html'), '<html>no data</html>');
   assert.throws(() => stripHtmlReport(plain, path.join(tmp(), 'x')), /no report data/);
-  assert.throws(() => stripHtmlReport(fakeReport(tmp(), { badPath: true }), path.join(tmp(), 'x')), /outside the report/);
+  // A data/ file name with other characters (Playwright: hash + the original extension) is copied.
+  const odd = fakeReport(tmp());
+  fs.renameSync(path.join(odd, 'data', 'ccc.md'), path.join(odd, 'data', 'ccc+1 (copy).md'));
+  const page = fs.readFileSync(path.join(odd, 'index.html'), 'utf8');
+  const zipB64 = page.match(/base64,([A-Za-z0-9+/=]+)/)[1];
+  const entries = readZip(Buffer.from(zipB64, 'base64')).map((e) => (e.name === 'f1.json' ? { name: e.name, data: Buffer.from(e.data.toString('utf8').replace('data/ccc.md', 'data/ccc+1 (copy).md')) } : e));
+  fs.writeFileSync(path.join(odd, 'index.html'), page.replace(zipB64, writeZip(entries).toString('base64')));
+  const oddOut = path.join(tmp(), 'odd');
+  stripHtmlReport(odd, oddOut);
+  assert.deepEqual(fs.readdirSync(path.join(oddOut, 'data')), ['ccc+1 (copy).md']);
+  // An attachment path outside data/ is not read or copied, and does not stop the copy.
+  const bad = fakeReport(tmp(), { badPath: true });
+  fs.writeFileSync(path.join(bad, '..', 'outside.md'), 'secret');
+  const out = path.join(tmp(), 'x');
+  assert.equal(stripHtmlReport(bad, out).tests, 1);
+  assert.equal(fs.readdirSync(path.join(out, 'data')).length, 0, 'nothing from outside the report');
+  // A folder that holds the report is refused, with force too (it would be removed with the report).
+  const outer = tmp();
+  const inner = fakeReport(path.join(outer, 'playwright-report'));
+  assert.throws(() => stripHtmlReport(inner, outer, { force: true }), /must not hold the report/);
+  assert.equal(fs.existsSync(path.join(inner, 'index.html')), true, 'the report is still there');
 });
 
 test('inlined text: the copy is one page; reportInfo reads what the report is about', () => {

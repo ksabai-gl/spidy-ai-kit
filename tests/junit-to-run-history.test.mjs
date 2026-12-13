@@ -67,6 +67,15 @@ test('XML reader: entities, CDATA, comments, self-closing elements', () => {
   assert.throws(() => junitCases(parseXml('<html><body/></html>')), /not a JUnit XML report/);
 });
 
+test('Playwright projects: the same test in two projects is two results, not a retry', () => {
+  const xml = `<testsuites>
+  <testsuite name="orders/create.spec.ts" hostname="chromium" timestamp="2026-12-10T10:00:00.000Z" time="2"><testcase name="API-001 creates" classname="orders/create.spec.ts" time="1"><failure message="boom"/></testcase></testsuite>
+  <testsuite name="orders/create.spec.ts" hostname="firefox" timestamp="2026-12-10T10:00:00.000Z" time="2"><testcase name="API-001 creates" classname="orders/create.spec.ts" time="1"/></testsuite>
+</testsuites>`;
+  const r = resultsOf(junitCases(parseXml(xml)).cases, { moduleFrom: 'file' });
+  assert.deepEqual(r.rows.map((x) => x.status).sort(), ['Fail', 'Pass'], 'a fail in one project and a pass in another, not Flaky');
+});
+
 test('Playwright report: statuses, retries, masking, TC IDs, module from the file', () => {
   const { cases, suites } = junitCases(parseXml(PLAYWRIGHT));
   assert.equal(cases.length, 9);

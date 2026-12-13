@@ -128,7 +128,8 @@ export function writeZip(entries) {
 
 /** Text attachments stay (stdout, stderr, error context, JSON); images, videos, traces and other files go. */
 export function keepAttachment(a) {
-  const type = String(a?.contentType || '').toLowerCase();
+  // Without parameters (application/json; charset=utf-8 is JSON).
+  const type = String(a?.contentType || '').toLowerCase().split(';')[0].trim();
   return type.startsWith('text/') || type === 'application/json' || type.endsWith('+json');
 }
 
@@ -172,8 +173,17 @@ const DATA_FORMS = [
   { re: /(window\.playwrightReportBase64\s*=\s*"data:application\/zip;base64,)([A-Za-z0-9+/=]+)(")/ },
 ];
 
-/** A path an attachment may point at: data/<file>, nothing outside the report. */
-const safeDataPath = (p) => typeof p === 'string' && /^data\/[A-Za-z0-9._-]+$/.test(p);
+/** A file of the report's data/ folder an attachment points at (one name, no folder, nothing outside the report). */
+const safeDataPath = (p) => typeof p === 'string' && /^data\/[^/\\\0]{1,200}$/.test(p) && !/^data\/\.\.?$/.test(p);
+
+/** A plain file (not a link, which could point outside the report). */
+const plainFile = (f) => {
+  try {
+    return fs.lstatSync(f).isFile();
+  } catch {
+    return false;
+  }
+};
 
 function sizeOf(dir) {
   let n = 0;
@@ -224,8 +234,13 @@ export function stripHtmlReport(src, dest, { force = false, inlineUpTo = 0 } = {
   const from = path.resolve(src);
   const to = path.resolve(dest);
   if (!fs.existsSync(path.join(from, 'index.html'))) throw new Error(`no index.html in ${from}: not a Playwright HTML report folder`);
-  const rel = path.relative(from, to);
-  if (!rel || (!rel.startsWith('..') && !path.isAbsolute(rel))) throw new Error('the copy must go outside the report folder');
+  const inside = (a, b) => {
+    const rel = path.relative(a, b);
+    return !rel || (!rel.startsWith('..') && !path.isAbsolute(rel));
+  };
+  // Not in the report, and not a folder around it (force would remove the report with it).
+  if (inside(from, to)) throw new Error('the copy must go outside the report folder');
+  if (inside(to, from)) throw new Error('the copy folder must not hold the report');
   if (fs.existsSync(to) && fs.readdirSync(to).length) {
     if (!force) throw new Error(`${to} is not empty (use force to replace it)`);
     fs.rmSync(to, { recursive: true, force: true });
@@ -252,10 +267,10 @@ export function stripHtmlReport(src, dest, { force = false, inlineUpTo = 0 } = {
           for (const a of stripResult(r)) dropped[kindOf(a)]++;
           for (const a of r.attachments) {
             kept++;
-            if (a.path !== undefined) {
-              if (!safeDataPath(a.path)) throw new Error(`attachment path outside the report: ${String(a.path).slice(0, 80)}`);
+            // A path that is not a file of data/ (another attachments base URL, a link) is left as it is, not copied.
+            if (a.path !== undefined && safeDataPath(a.path) && plainFile(path.join(from, a.path))) {
               const file = path.join(from, a.path);
-              const size = inlineUpTo > 0 && a.body === undefined && fs.existsSync(file) ? fs.statSync(file).size : -1;
+              const size = inlineUpTo > 0 && a.body === undefined ? fs.statSync(file).size : -1;
               if (size >= 0 && size <= inlineUpTo) {
                 a.body = fs.readFileSync(file, 'utf8');
                 delete a.path;
@@ -271,14 +286,18 @@ export function stripHtmlReport(src, dest, { force = false, inlineUpTo = 0 } = {
   const b64Out = writeZip(out).toString('base64');
   fs.mkdirSync(path.join(to, 'data'), { recursive: true });
   fs.writeFileSync(path.join(to, 'index.html'), html.replace(form.re, (_, a, __, c) => a + b64Out + c));
-  for (const p of keepFiles) {
-    const file = path.join(from, p);
-    if (fs.existsSync(file)) fs.copyFileSync(file, path.join(to, p));
-  }
-  // Anything else at the top (icons, a custom stylesheet) comes along; the trace viewer and data/ do not.
+  for (const p of keepFiles) fs.copyFileSync(path.join(from, p), path.join(to, p));
+  // Anything else at the top (icons, a custom stylesheet) comes along; the trace viewer and data/ do not, nor links.
+  const noLink = (f) => {
+    try {
+      return !fs.lstatSync(f).isSymbolicLink();
+    } catch {
+      return false;
+    }
+  };
   for (const e of fs.readdirSync(from, { withFileTypes: true })) {
-    if (['index.html', 'data', 'trace'].includes(e.name)) continue;
-    fs.cpSync(path.join(from, e.name), path.join(to, e.name), { recursive: true });
+    if (['index.html', 'data', 'trace'].includes(e.name) || e.isSymbolicLink()) continue;
+    fs.cpSync(path.join(from, e.name), path.join(to, e.name), { recursive: true, filter: noLink });
   }
   return { tests, kept, dropped, bytesBefore: sizeOf(from), bytesAfter: sizeOf(to) };
 }

@@ -248,7 +248,7 @@ test('run detail: TCs with first and final result, error groups, and the change 
   fs.writeFileSync(cfgFile, JSON.stringify(cfg));
 
   const v = runHistoryView(REPO, 'demo', ENV);
-  assert.deepEqual(v.commands, { rerunAll: 'rec --of {run}', rerunSome: 'rec --of {run} --only "^({tcs})$"', run: false, clean: false });
+  assert.deepEqual(v.commands, { rerunAll: 'rec --of {run}', rerunSome: 'rec --of {run} --only "^({tcs})$"', run: false, stop: false, clean: false });
   const t = (id) => v.tcs.find((x) => x.id === id);
   assert.equal(t('T-3').flips, 0, 'Pass → Flaky → Pass is not a flip');
   assert.deepEqual([t('T-2').flips, t('T-2').passCount, t('T-2').ranCount], [1, 1, 3]);
