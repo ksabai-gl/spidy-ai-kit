@@ -18,6 +18,7 @@
  * from the repo's config.
  */
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -466,11 +467,15 @@ function sheetView(stored, modCfg) {
 // The screen
 // ---------------------------------------------------------------------------------------------------------------
 
+// The kit recorder's own folder rule (KCT_HISTORY_HOME, else <kit home>/run-history/repos/<repo>), so both sides read
+// and write the same files.
+const recorderLib = createRequire(import.meta.url)('../recorder/lib.cjs');
+
 function folderOf(repo, env) {
   const c = repoChoices(repo.name, env);
   if (c.folder) return { folder: path.resolve(repo.path, c.folder), choices: c };
-  // The kit recorder's folder for this repo (same rule as recorder/lib.cjs historyFolder), else a recorder in the repo.
-  const kit = path.join(home(env), 'repos', repo.name);
+  // The kit recorder's folder for this repo when it is set up, else a recorder in the repo (tools/run-history).
+  const kit = recorderLib.historyFolder(repo.path, env);
   const folder = fs.existsSync(path.join(kit, 'run-history.config.json')) ? kit : path.join(repo.path, 'tools', 'run-history');
   return { folder, choices: c };
 }

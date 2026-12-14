@@ -40,8 +40,8 @@ the opt-in AI help below (asked first, one AI task at a time).
 `<runsDir>/<module>/` (format tag `#kc-run-history,v1`, one row per TC with status Pass / Fail / Flaky / Skipped, an
 `#END,<rows>` line). Reruns carry `run_type=rerun` and the `parent_run_id` of the run they re-ran. The config holds
 everything project-specific: the TC ID pattern, the sheet's column letters and the ordered rules for a computed status
-column. Which folder: the one picked on the screen (**Change folder…**); else `~/.ai-kit/run-history/repos/<repo>/` when
-it has a config; else `<repo>/tools/run-history` (a repo with its own recorder).
+column. Which folder: the one picked on the screen (**Change folder…**); else `~/.ai-kit/run-history/repos/<repo>/` (or
+`KCT_HISTORY_HOME` when it is set where the dashboard starts, as for the recorder) when it has a config; else `<repo>/tools/run-history` (a repo with its own recorder).
 
 **The kit's recorder (Playwright repos such as kc-app-testing).** `recorder/` in the kit (installed to
 `~/.ai-kit/recorder/`) records Playwright runs with nothing of it in the test repo: from the repo's root,

@@ -47,6 +47,12 @@ test('folder: a repo recorder (tools/run-history) until the kit folder is set up
   assert.equal(lib.historyFolder(REPO.path, { ...ENV, KCT_HISTORY_HOME: 'x/y' }), path.resolve(REPO.path, 'x/y'));
   assert.deepEqual(setFolder(REPO.name, REPO.path, '', ENV), { ok: true });
   assert.equal(runHistoryFolder(REPO, ENV), KIT_FOLDER);
+  // The dashboard uses the recorder's rule: KCT_HISTORY_HOME moves its default too (when that folder has a config).
+  const moved = { ...ENV, KCT_HISTORY_HOME: 'x/y' };
+  assert.equal(runHistoryFolder(REPO, moved), path.join(REPO.path, 'tools', 'run-history'), 'no config there yet');
+  fs.mkdirSync(path.join(REPO.path, 'x', 'y'), { recursive: true });
+  fs.copyFileSync(path.join(KIT_FOLDER, 'run-history.config.json'), path.join(REPO.path, 'x', 'y', 'run-history.config.json'));
+  assert.equal(runHistoryFolder(REPO, moved), path.resolve(REPO.path, 'x/y'));
 });
 
 test('{recorder}: only record.mjs and sweep.mjs of the kit; repo scripts as before; nothing climbs out', () => {

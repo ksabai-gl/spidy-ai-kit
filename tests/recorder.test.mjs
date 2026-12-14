@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   TEMP_CONFIG_TEXT,
   configTemplates,
@@ -20,6 +20,7 @@ import {
   looksLikeProd,
   modulesSetting,
   narrowedBy,
+  parallelCanStop,
   parseArgs,
   projectLeavesOut,
   rerunArgs,
@@ -131,6 +132,25 @@ test('errors keep the first line only, without colours, emails or tokens', () =>
     '\u001b[31mError:\u001b[39m login failed for qa+a1@x.com key abcdefghijklmnopqrstuvwxyz0123456789\nCall log';
   assert.equal(lib.maskError(msg), 'Error: login failed for [email] key [token]');
   assert.equal(lib.maskError('word '.repeat(100)).length, 300);
+});
+
+test('errors keep env names, locators and URL paths, and mask secrets', () => {
+  const kept = [
+    '[Account gap] web_ctg_user needs QA_WEB_CTG_USER_EMAIL_ADDRESS and QA_WEB_CTG_USER_PASSWORD_VALUE set',
+    'Live URL=https://stage.example.com/number-inventory/edit/12345/details-page; heading visible=false',
+    "locator('#company-modernisation-allowed-domains-input') not visible",
+    'waiting for locator(\'[data-testid="tc-cmp-027-allowed-domains-row-2"]\')',
+    'Missing QA_WEB_COMPANY_ADMIN_EXPIRED_PASSWORD2',
+  ];
+  for (const line of kept) assert.equal(lib.maskError(line), line);
+  assert.equal(lib.maskError('h Bearer abc.def-ghi, Basic dXNlcjpwYXNz'), 'h Bearer [token], Basic [token]');
+  assert.equal(lib.maskError('jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig found'), 'jwt [token] found');
+  assert.equal(
+    lib.maskError('GET /api?access_token=s3cr3t&x=1; password: hunter22; apiKey="abc123"'),
+    'GET /api?access_token=[token]&x=1; password: [token]; apiKey=[token]',
+  );
+  assert.equal(lib.maskError('key sk_live_51HxYzAbCdEf1234567890QwErTy'), 'key [token]');
+  assert.equal(lib.maskError('id 123e4567-e89b-12d3-a456-426614174000'), 'id [token]');
 });
 
 test('CSV round trip with quotes, commas and the end marker', () => {
@@ -701,6 +721,14 @@ test('--stop: asks the running recorded run to stop; nothing to stop without one
   const r = requestStop(lock, stop);
   assert.equal(r.running, true);
   assert.equal(JSON.parse(fs.readFileSync(stop, 'utf8')).run, 'tests/x');
+  // A parallel run stops between phases only when the repo's run-parallel reads the stop file.
+  const repo = tmp();
+  assert.equal(parallelCanStop(repo), false, 'no run-parallel');
+  fs.mkdirSync(path.join(repo, 'scripts'));
+  fs.writeFileSync(path.join(repo, 'scripts', 'run-parallel.mts'), 'const x = 1;\n');
+  assert.equal(parallelCanStop(repo), false, 'run-parallel without the hook');
+  fs.writeFileSync(path.join(repo, 'scripts', 'run-parallel.mts'), 'const STOP_FILE = process.env.KCT_STOP_FILE;\n');
+  assert.equal(parallelCanStop(repo), true);
 });
 
 test('stop watcher: off without KCT_STOP_FILE; an older stop file never stops a run', () => {
@@ -859,6 +887,10 @@ test('clean up: options, accounts by slot (names only), the SWEEP lines of a swe
   assert.match(sw.parseArgs([]).error, /--modules is required/);
   assert.match(sw.parseArgs(['--modules', '../x']).error, /not a folder name/);
   assert.match(sw.parseArgs(['--modules', 'a', '--min-age', '0.5']).error, /1 to 720/);
+  // The env file: one matching pair of quotes comes off, so a value that ends in a quote keeps it.
+  const envFile = path.join(tmp(), 'vars');
+  fs.writeFileSync(envFile, `A="x"\nB='y'\nC=ends'\nD=pa"ss"\nE=""two""\n# F=no\n`);
+  assert.deepEqual(sw.readDotenv(envFile), { A: 'x', B: 'y', C: "ends'", D: 'pa"ss"', E: '"two"' });
   assert.match(sw.parseArgs(['--modules', 'a', '--account', 'x']).error, /slot number/);
   assert.match(sw.parseArgs(['--modules', 'a', '--force']).error, /unknown option/);
 
@@ -1034,6 +1066,26 @@ test('the temporary config attaches the kit reporters by full path and keeps the
   for (const f of ['reporter.cjs', 'stop-watcher.cjs', 'progress.cjs'])
     assert.ok(TEMP_CONFIG_TEXT.includes(JSON.stringify(path.join(HERE, f).split(path.sep).join('/'))), f);
   assert.ok(!TEMP_CONFIG_TEXT.includes('tools/run-history'));
+});
+
+test('the temporary config keeps the repo reporters, a list or one name', { skip: !process.features?.typescript && 'needs Node with TypeScript type stripping' }, async () => {
+  const dir = tmp();
+  const kit = (r) => (Array.isArray(r) ? r[0] : r);
+  for (const [i, [given, want]] of [
+    [`'html'`, ['html']],
+    [`[['list'], ['html', { open: 'never' }]]`, ['list', 'html']],
+    ['undefined', []],
+  ].entries()) {
+    const sub = path.join(dir, String(i));
+    fs.mkdirSync(sub);
+    fs.writeFileSync(path.join(sub, 'playwright.config.mts'), `export default { reporter: ${given}, workers: 1 };\n`);
+    fs.writeFileSync(path.join(sub, 'temp.mts'), TEMP_CONFIG_TEXT.replace("'./playwright.config'", "'./playwright.config.mts'"));
+    const cfg = (await import(pathToFileURL(path.join(sub, 'temp.mts')).href)).default;
+    assert.equal(cfg.workers, 1, 'the repo config is kept');
+    const names = cfg.reporter.map(kit);
+    assert.deepEqual(names.slice(0, want.length), want, given);
+    assert.equal(names.length, want.length + 4, 'then the 3 kit reporters and json');
+  }
 });
 
 test('.git/info/exclude gets the temporary config once, after what is there', () => {

@@ -80,7 +80,7 @@ const writeConfig = (c) => fs.writeFileSync(path.join(FOLDER, 'run-history.confi
 writeConfig(CONFIG);
 
 test('secret names are never offered: any part of the name (split on _) that is a secret word', () => {
-  for (const n of ['QA_ADMIN_SUPER_PASSWORD_1', 'QA_WEB_COMPANY_ADMIN_EMAIL_2', 'QA_MFA_DEFAULT_FIRST_CAR', 'QA_JIRA_TOKEN', 'QA_RESET_URL_TC_US_028', 'QA_ADMIN_RESET_LINK_1', 'QA_ADMIN_SUPER_USER_ID_1', 'API_KEY', 'QA_JIRA_LOGIN', 'CLIENT_SECRET', 'QA_PASSWORD2', 'QA_SECRET1', 'QA_APITOKEN', 'QA_ACCESSTOKEN', 'QA_CLIENTSECRET', 'QA_PIN2', 'QA_SESSIONCOOKIE']) assert.equal(isSecretName(n), true, n);
+  for (const n of ['QA_ADMIN_SUPER_PASSWORD_1', 'QA_WEB_COMPANY_ADMIN_EMAIL_2', 'QA_MFA_DEFAULT_FIRST_CAR', 'QA_JIRA_TOKEN', 'QA_RESET_URL_TC_US_028', 'QA_ADMIN_RESET_LINK_1', 'QA_ADMIN_SUPER_USER_ID_1', 'API_KEY', 'QA_JIRA_LOGIN', 'CLIENT_SECRET', 'QA_PASSWORD2', 'QA_SECRET1', 'QA_APITOKEN', 'QA_ACCESSTOKEN', 'QA_CLIENTSECRET', 'QA_PIN2', 'QA_SESSIONCOOKIE', 'QA_PASSPHRASE', 'QA_ADMINPASS', 'QA_ADMINPASS2', 'QA_PASSCODE_1']) assert.equal(isSecretName(n), true, n);
   for (const n of ['BASE_URL', 'QA_COMPANY_MAX_USERS', 'QA_COMPANY_PRIMARY', 'QA_SWEEP_MIN_AGE_HOURS', 'QA_GLOBAL_CALLER_COUNTRY', 'QA_IDLE_TIMEOUT_MINUTES']) assert.equal(isSecretName(n), false, n);
   const all = ['BASE_URL', 'QA_ADMIN_SUPER_DISPLAY_NAME_1', 'QA_COMPANY_MAX_USERS', 'QA_COMPANY_PRIMARY', 'QA_SN_INSTANCE', 'QA_STORAGE_STATE', 'QA_SWEEP_MIN_AGE_HOURS', 'QA_WEB_NO_ACCESS_DISPLAY_NAME_1'];
   // Explanations in comments (`#   WEB   = website`, `# NAME = …`) are not variables; `# NAME=…` is.

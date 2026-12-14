@@ -106,12 +106,14 @@ export function findCiFiles(root) {
 // Whole labels only, so devices., latest., backstage., aqua. or ?qa=1 in the path do not count.
 const TEST_LABEL = /^(?:preprod|nonprod|staging|stage|stg|tests?|testing|qa|dev|develop|development|uat|sandbox|localhost)\d*(?:api|app|web|admin|portal)?\d*$/;
 
-/** The host name of a URL or a bare host ('stage.example.com', 'localhost:3000'); '' when there is none. */
+/** The host name of a URL or a bare host ('stage.example.com', 'localhost:3000', '::1'); '' when there is none. */
 export function hostOf(url) {
   const s = String(url || '').trim();
   if (!s) return '';
+  // A bare IPv6 address needs its brackets to parse as a host.
+  const bare = /^[\da-f:.]+$/i.test(s) && (s.match(/:/g) || []).length >= 2 ? `[${s}]` : s;
   try {
-    return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `http://${s}`).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `http://${bare}`).hostname.toLowerCase().replace(/^\[|\]$/g, '');
   } catch {
     return '';
   }

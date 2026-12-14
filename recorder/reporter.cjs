@@ -130,8 +130,8 @@ class RunHistoryReporter {
       const file = (test.location && test.location.file) || '';
       const mod = lib.moduleOf(file, project && project.testDir);
       if (!mod || !modulesWanted.includes(mod)) continue;
-      const tcId =
-        lib.tcIdOf(test.title, pattern) || lib.tcIdOf(test.titlePath().join(' '), pattern);
+      // The test's own title must start with the TC ID (a TC ID in a describe title alone does not count).
+      const tcId = lib.tcIdOf(test.title, pattern);
       if (!tcId) continue;
       let status = lib.statusOf(test.results);
       let reason = '';

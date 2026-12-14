@@ -1955,7 +1955,7 @@ function editLabel(r) {
 function editFolder(v) {
   const m = modal(
     'Run history folder',
-    `<label class="field">Folder with run-history.config.json for ${esc(S.repo)}<input id="rh-f" value="${esc(v.folderSetting)}" placeholder="(default)"><span class="help">Empty = the default: the kit recorder’s folder for this repo (~/.ai-kit/run-history/repos/${esc(S.repo)}, made by <span class="mono">record.mjs --setup</span>), else tools/run-history in the repo. Relative to the repo, or a full path.</span></label>`,
+    `<label class="field">Folder with run-history.config.json for ${esc(S.repo)}<input id="rh-f" value="${esc(v.folderSetting)}" placeholder="(default)"><span class="help">Empty = the default: the kit recorder’s folder for this repo (~/.ai-kit/run-history/repos/${esc(S.repo)}, made by <span class="mono">record.mjs --setup</span>), else tools/run-history in the repo. KCT_HISTORY_HOME, when set for the recorder and the dashboard, moves the default. Relative to the repo, or a full path.</span></label>`,
     {
       okLabel: 'Save',
       onOk: async () => {

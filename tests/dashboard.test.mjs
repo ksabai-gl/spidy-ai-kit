@@ -884,6 +884,10 @@ test('progress: Excel and CSV import with a guessed mapping, merge keeps comment
   const both = modulesFromTests(repo, rec);
   assert.deepEqual(both.modules.map((m) => [m.name, m.total, m.passed, m.failed, m.blocked, m.specFiles, m.resultsFrom]), [['api', 10, 5, 2, 1, 0, 'run-history'], ['settings', 6, 3, 1, 0, 1, 'run-history']]);
   assert.deepEqual(both.recordedOnly, ['api']);
+  // Recorded results: the recorded total, not the spec count (test() in comments, helper tests without a TC ID), so a
+  // fully passing recorded module is Done.
+  const green = modulesFromTests(repo, { settings: { passed: 1, failed: 0, flaky: 0, skipped: 0, total: 1, at: '2026-12-10T08:00:00Z' } });
+  assert.deepEqual(green.modules.map((m) => [m.total, m.passed, m.status]), [[1, 1, 'Done']]);
   const noTests = path.join(tmp, 'r9-java');
   fs.mkdirSync(noTests, { recursive: true });
   assert.match(modulesFromTests(noTests).error, /no tests\/.*no Run history/);

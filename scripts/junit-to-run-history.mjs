@@ -37,6 +37,7 @@
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { isMain, parseArgs, usageError } from './lib/args.mjs';
@@ -133,21 +134,8 @@ const kids = (el, name) => (el.children || []).filter((c) => local(c.name) === n
 // JUnit → test results
 // ---------------------------------------------------------------------------------------------------------------
 
-// eslint-disable-next-line no-control-regex
-const ANSI = /\u001b\[[0-9;]*[A-Za-z]/g;
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-const TOKEN = /[A-Za-z0-9+/_=-]{32,}/g;
-
-/** First line of an error, without colour codes, emails or long tokens, at most 300 characters (as the recorder). */
-export function maskError(message) {
-  const first =
-    String(message || '')
-      .replace(ANSI, '')
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .find(Boolean) || '';
-  return first.replace(EMAIL, '[email]').replace(TOKEN, '[token]').slice(0, 300);
-}
+/** First line of an error, without colour codes, emails or secrets, at most 300 characters: the recorder's own rule. */
+export const { maskError } = createRequire(import.meta.url)('../recorder/lib.cjs');
 
 const errorText = (el) => (el ? el.attrs.message || el.text || el.attrs.type || '' : '');
 

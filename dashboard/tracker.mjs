@@ -337,9 +337,13 @@ export function modulesFromTests(repoPath, recorded = null) {
         resultsAt = h.at;
         fromHistory.push(name);
       }
-      // Total: every TC the module is known to have: tests in its specs, TCs Run history knows (recorded, or in its
-      // imported test-case sheet), and the results themselves.
-      const m = { name, total: Math.max(c.tests, h?.total || 0, r.passed + r.failed + r.blocked), passed: r.passed, failed: r.failed, blocked: r.blocked, specFiles: c.files, resultsFrom, resultsAt };
+      // Total: every TC the module is known to have. With recorded results, the TCs Run history knows (recorded, or in
+      // its imported test-case sheet): the spec count also takes test() in comments and helper tests without a TC ID
+      // (seed, clean-up), which are never recorded, so a fully passing module could never be Done. Otherwise the
+      // tests in its specs, the TCs Run history knows and the results themselves.
+      const done = r.passed + r.failed + r.blocked;
+      const total = resultsFrom === 'run-history' && h.total > 0 ? Math.max(h.total, done) : Math.max(c.tests, h?.total || 0, done);
+      const m = { name, total, passed: r.passed, failed: r.failed, blocked: r.blocked, specFiles: c.files, resultsFrom, resultsAt };
       return { ...m, status: autoStatus(m) };
     });
   return { modules, folder: root ? path.relative(repoPath, root) : '', lastRun: run?.at || null, fromHistory, recordedOnly };

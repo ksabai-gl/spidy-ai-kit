@@ -143,9 +143,30 @@ function didNotRunReason(failedDependencies = []) {
 // eslint-disable-next-line no-control-regex
 const ANSI = /\u001b\[[0-9;]*[A-Za-z]/g;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-const TOKEN = /[A-Za-z0-9+/_=-]{32,}/g;
+const JWT = /\beyJ[\w-]+\.[\w-]+\.[\w-]*/g;
+const AUTH_HEADER = /\b(Bearer|Basic)\s+[\w.~+/=-]+/gi;
+// A value after a key that names a secret: password=…, token: …, api_key=…, ?access_token=… (the key stays).
+const SECRET_VALUE =
+  /\b([\w-]*(?:token|secret|passw(?:or)?d|pwd|api[-_]?key|cookie|session[-_]?id)[\w-]*)(\s*[=:]\s*)(["']?)[^\s"'&,;)]+\3/gi;
+const LONG_RUN = /[A-Za-z0-9+/_=-]{32,}/g;
 
-/** First line of an error, without colour codes, emails or long tokens, at most 300 characters. */
+/**
+ * Does a long run of characters look like a random key rather than a name? Names stay: FE ids (kebab-case), env names
+ * (SNAKE_CASE) and URL paths are words joined by -, _ or / in one case. A key: letters and digits with no separator,
+ * upper and lower case mixed with digits (base64, API keys), or hex only (hashes, UUIDs).
+ */
+function looksRandom(s) {
+  if (!/\d/.test(s) || !/[A-Za-z]/.test(s)) return false;
+  if (!/[-_/]/.test(s)) return true;
+  if (/[A-Z]/.test(s) && /[a-z]/.test(s)) return true;
+  return /^[0-9a-f-]+$/i.test(s);
+}
+
+/**
+ * First line of an error, without colour codes, emails or secrets, at most 300 characters. Secrets: JWTs, Bearer /
+ * Basic values, the value of a key such as password= or token:, and long random keys (see looksRandom). Locators,
+ * env names and URLs stay, so errors group and read as they are.
+ */
 function maskError(message) {
   const first =
     String(message || '')
@@ -153,7 +174,13 @@ function maskError(message) {
       .split(/\r?\n/)
       .map((l) => l.trim())
       .find(Boolean) || '';
-  return first.replace(EMAIL, '[email]').replace(TOKEN, '[token]').slice(0, 300);
+  return first
+    .replace(EMAIL, '[email]')
+    .replace(JWT, '[token]')
+    .replace(AUTH_HEADER, '$1 [token]')
+    .replace(SECRET_VALUE, '$1$2[token]')
+    .replace(LONG_RUN, (s) => (looksRandom(s) ? '[token]' : s))
+    .slice(0, 300);
 }
 
 /** The first error message of the last attempt that failed. */

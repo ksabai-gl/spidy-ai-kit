@@ -124,7 +124,8 @@ export function readDotenv(file) {
     out[line.slice(0, eq).trim()] = line
       .slice(eq + 1)
       .trim()
-      .replace(/^["']+|["']+$/g, '');
+      // One matching pair of quotes only (as record.mjs): a value that ends in a quote keeps it.
+      .replace(/^(['"])(.*)\1$/, '$2');
   }
   return out;
 }
@@ -295,7 +296,7 @@ async function main() {
     return 1;
   }
   const minAge =
-    o.minAge ?? (Number(dotenv.QA_SWEEP_MIN_AGE_HOURS || process.env.QA_SWEEP_MIN_AGE_HOURS) || 6);
+    o.minAge ?? (Number(process.env.QA_SWEEP_MIN_AGE_HOURS || dotenv.QA_SWEEP_MIN_AGE_HOURS) || 6); // the environment wins, as for every other name
   const result = {
     startedAt: new Date().toISOString(),
     finishedAt: '',
