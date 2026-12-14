@@ -28,8 +28,8 @@ import { createRequire } from 'node:module';
 import { baseUrlHost, looksLikeProd, takeLock } from './record.mjs';
 
 const lib = createRequire(import.meta.url)('./lib.cjs');
-// The test repo: the folder this is run from (as record.mjs), or KCT_REPO_ROOT.
-const ROOT = path.resolve(process.env.KCT_REPO_ROOT || process.cwd());
+// The test repo, found as record.mjs finds it (lib.repoRoot).
+const ROOT = lib.repoRoot();
 // The self-test points KCT_SWEEP_OUT (and the spec folder and config below) at its own folders.
 const OUT = process.env.KCT_SWEEP_OUT || path.join(lib.historyFolder(ROOT), '.local', 'sweep');
 const LOCK = process.env.KCT_SWEEP_OUT ? path.join(OUT, 'run.lock') : undefined;

@@ -31,8 +31,9 @@ const require = createRequire(import.meta.url);
 const lib = require('./lib.cjs');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-// The test repo: the folder this is run from (the dashboard runs it there too), or KCT_REPO_ROOT.
-const ROOT = path.resolve(process.env.KCT_REPO_ROOT || process.cwd());
+// The test repo: the folder this is run from or the nearest one above with a package.json (the dashboard runs it in
+// the repo), or KCT_REPO_ROOT.
+const ROOT = lib.repoRoot();
 // The repo's run-history folder: config, .env and .local/ (see lib.historyFolder).
 const FOLDER = lib.historyFolder(ROOT);
 const CONFIG = path.join(FOLDER, 'run-history.config.json');
@@ -618,6 +619,8 @@ export function configTemplates(dir = path.join(HERE, 'configs')) {
  * data (.local/runs, state.json, sweep), never over files that are there already. Nothing in the repo is changed.
  */
 export function setupFolder({ root = ROOT, folder = FOLDER, config = '', from = '', templates = path.join(HERE, 'configs'), exclude = excludeTempConfig } = {}) {
+  const src = from ? path.resolve(root, from) : '';
+  if (src && !fs.existsSync(src)) return { error: `--from: ${src} not found` };
   const names = configTemplates(templates);
   const pkgName = String(readJson(path.join(root, 'package.json'), {}).name || '');
   const name = config || (names.includes(pkgName) ? pkgName : '');
@@ -634,8 +637,6 @@ export function setupFolder({ root = ROOT, folder = FOLDER, config = '', from = 
     fs.writeFileSync(target, text);
     done.push(before === null ? `config written from the kit's ${name} template` : `config refreshed from the kit's ${name} template (the old one is run-history.config.json.bak)`);
   }
-  const src = from ? path.resolve(root, from) : '';
-  if (src && !fs.existsSync(src)) return { error: `--from: ${src} not found` };
   const envFile = path.join(folder, '.env');
   if (fs.existsSync(envFile)) done.push('.env kept');
   else if (src && fs.existsSync(path.join(src, '.env'))) {
@@ -664,6 +665,26 @@ export function setupFolder({ root = ROOT, folder = FOLDER, config = '', from = 
   return { folder, done };
 }
 
+/**
+ * A note when the folder's config differs from the kit's template for this repo (a kit update changed it, or it was
+ * edited here): `--setup` refreshes it. '' when they are the same or there is no template.
+ */
+export function templateNote(root = ROOT, config = CONFIG, templates = path.join(HERE, 'configs')) {
+  const name = String(readJson(path.join(root, 'package.json'), {}).name || '');
+  if (!configTemplates(templates).includes(name)) return '';
+  let a = '';
+  let b = '';
+  try {
+    a = fs.readFileSync(path.join(templates, `${name}.json`), 'utf8');
+    b = fs.readFileSync(config, 'utf8');
+  } catch {
+    return '';
+  }
+  return a === b
+    ? ''
+    : `note: ${config} differs from the kit's ${name} template (a kit update, or an edit here). To take the template: node ${path.join(HERE, 'record.mjs')} --setup (the current one is kept as run-history.config.json.bak)`;
+}
+
 function main() {
   const o = parseArgs(process.argv.slice(2));
   if (o.help) {
@@ -687,6 +708,10 @@ function main() {
     return 1;
   }
   loadOwnEnv();
+  if (!o.stop && !o.flush) {
+    const note = templateNote();
+    if (note) say(note);
+  }
   const s = settings();
   if (o.flush) return flush(s);
   if (o.stop) {

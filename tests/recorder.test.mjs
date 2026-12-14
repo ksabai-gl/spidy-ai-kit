@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import {
   TEMP_CONFIG_TEXT,
   configTemplates,
+  templateNote,
   excludeTempConfig,
   looksLikeProd,
   modulesSetting,
@@ -46,6 +47,8 @@ delete process.env.KCT_HISTORY_HOME;
 // The stand-in repo the Playwright checks run in.
 const ROOT = tmp();
 const SELF = path.join(ROOT, 'selftest');
+// A repo root has a package.json: the recorder looks for the nearest one from where it runs.
+fs.writeFileSync(path.join(ROOT, 'package.json'), '{"name":"stand-in"}');
 if (PW_MODULES) {
   fs.cpSync(path.join(HERE, 'selftest'), SELF, { recursive: true });
   fs.symlinkSync(PW_MODULES, path.join(ROOT, 'node_modules'), 'junction');
@@ -1091,6 +1094,7 @@ test('record.mjs end to end in a repo without the recorder: run file in the run-
   fs.symlinkSync(PW_MODULES, path.join(repo, 'node_modules'), 'junction');
   try {
     fs.cpSync(path.join(SELF, 'tests'), path.join(repo, 'tests'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'package.json'), '{"name":"e2e-repo"}');
     fs.writeFileSync(
       path.join(repo, 'playwright.config.ts'),
       "import { defineConfig } from '@playwright/test';\nexport default defineConfig({ testDir: './tests', workers: 1, reporter: [['line']] });\n",
@@ -1127,4 +1131,26 @@ test('record.mjs end to end in a repo without the recorder: run file in the run-
   } finally {
     fs.rmSync(path.join(repo, 'node_modules'), { force: true });
   }
+});
+
+test('the repo is the nearest folder with a package.json (a run from a subfolder finds it); KCT_REPO_ROOT wins', () => {
+  const root = tmp();
+  fs.writeFileSync(path.join(root, 'package.json'), '{}');
+  const sub = path.join(root, 'tests', 'company-tenancy');
+  fs.mkdirSync(sub, { recursive: true });
+  assert.equal(lib.repoRoot(sub, {}), root);
+  assert.equal(lib.repoRoot(root, {}), root);
+  assert.equal(lib.repoRoot(sub, { KCT_REPO_ROOT: sub }), sub);
+});
+
+test('a note when the folder config differs from the kit template; none when equal or there is no template', () => {
+  const root = tmp();
+  const config = path.join(tmp(), 'run-history.config.json');
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'kc-app-testing' }));
+  fs.copyFileSync(TEMPLATE, config);
+  assert.equal(templateNote(root, config), '');
+  fs.writeFileSync(config, '{}');
+  assert.match(templateNote(root, config), /differs from the kit's kc-app-testing template.*--setup/);
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'other' }));
+  assert.equal(templateNote(root, config), '');
 });

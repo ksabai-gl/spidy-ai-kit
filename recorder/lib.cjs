@@ -18,6 +18,18 @@ const aiHome = (env = process.env) => env.AI_KIT_HOME || path.join(os.homedir(),
  *   3. <AI kit home>/run-history/repos/<repo folder name>, which `record.mjs --setup` creates.
  * The dashboard finds the folder the same way, so both sides read and write the same files.
  */
+/**
+ * The test repo the recorder works on: KCT_REPO_ROOT, else the nearest folder from `cwd` up that has a package.json
+ * (so a run from a subfolder of the repo still finds it), else `cwd`.
+ */
+function repoRoot(cwd = process.cwd(), env = process.env) {
+  if (String(env.KCT_REPO_ROOT || '').trim()) return path.resolve(env.KCT_REPO_ROOT.trim());
+  for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, 'package.json'))) return dir;
+    if (path.dirname(dir) === dir) return path.resolve(cwd);
+  }
+}
+
 function historyFolder(root, env = process.env) {
   if (String(env.KCT_HISTORY_HOME || '').trim()) return path.resolve(root, env.KCT_HISTORY_HOME.trim());
   const name = path.basename(path.resolve(root));
@@ -324,6 +336,7 @@ function nextFailed(previous, ran, failed, skipped = []) {
 module.exports = {
   aiHome,
   historyFolder,
+  repoRoot,
   nextFailed,
   COLUMNS,
   DEFAULT_TC_PATTERN,
