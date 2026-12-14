@@ -1,0 +1,349 @@
+'use strict';
+/**
+ * Shared helpers for the run-history recorder (reporter.cjs and record.mjs).
+ * Self-contained: nothing in the test framework imports this folder, and nothing of it lives in the test repo.
+ * File format: see RUN-FILE-FORMAT.md.
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const aiHome = (env = process.env) => env.AI_KIT_HOME || path.join(os.homedir(), '.ai-kit');
+
+/**
+ * The run-history folder of a test repo: its run-history.config.json, its .env and its .local/ (run files, state,
+ * lock, live counts, clean-up results). Never inside the repo unless asked:
+ *   1. KCT_HISTORY_HOME (relative to the repo, or a full path);
+ *   2. the folder chosen for this repo on the AI kit dashboard (Run history → Change folder);
+ *   3. <AI kit home>/run-history/repos/<repo folder name>, which `record.mjs --setup` creates.
+ * The dashboard finds the folder the same way, so both sides read and write the same files.
+ */
+function historyFolder(root, env = process.env) {
+  if (String(env.KCT_HISTORY_HOME || '').trim()) return path.resolve(root, env.KCT_HISTORY_HOME.trim());
+  const name = path.basename(path.resolve(root));
+  try {
+    const chosen = JSON.parse(fs.readFileSync(path.join(aiHome(env), 'run-history', 'choices.json'), 'utf8')).repos?.[name]?.folder;
+    if (typeof chosen === 'string' && chosen.trim()) return path.resolve(root, chosen.trim());
+  } catch {
+    /* no choices yet */
+  }
+  return path.join(aiHome(env), 'run-history', 'repos', name);
+}
+
+const FORMAT_TAG = '#kc-run-history,v1';
+const COLUMNS = [
+  'run_id',
+  'run_type',
+  'parent_run_id',
+  'rerun_no',
+  'label',
+  'run_started_at',
+  'run_finished_at',
+  'run_status',
+  'run_scope',
+  'team',
+  'runner',
+  'machine',
+  'env',
+  'branch',
+  'commit',
+  'module',
+  'spec_file',
+  'project',
+  'tc_id',
+  'title',
+  'status',
+  'attempts',
+  'duration_s',
+  'error',
+];
+const STATUSES = ['Pass', 'Fail', 'Flaky', 'Skipped'];
+// At the start of the title only: SEED / CLEANUP helpers name the TCs they serve later in their title and must not
+// be recorded as those TCs. Optional letter suffix for IDs like TC-US-192A.
+const DEFAULT_TC_PATTERN = '^\\s*([A-Z]{2,12}-(?:[A-Z]+-)?J?\\d+[A-Z]?)\\b';
+/** The TC ID pattern from run-history.config.json (record.mjs passes its path as KCT_HISTORY_CONFIG), else the default. */
+function tcPattern(configFile = process.env.KCT_HISTORY_CONFIG || '') {
+  try {
+    const cfg = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+    if (cfg && typeof cfg.tcIdPattern === 'string' && cfg.tcIdPattern) return cfg.tcIdPattern;
+  } catch {
+    /* no config: default */
+  }
+  return DEFAULT_TC_PATTERN;
+}
+
+/**
+ * The TC ID a title starts with, or '' when there is none. Case-sensitive: the rerun filter (PW_GREP) is too, so a
+ * TC recorded here can always be re-run, and "iso-8859 export" is not read as a TC ID.
+ */
+function tcIdOf(title, pattern = DEFAULT_TC_PATTERN) {
+  const m = String(title || '').match(new RegExp(pattern));
+  return m ? m[1] || m[0] : '';
+}
+
+/**
+ * Did a run cover its modules in full? Partial when it was stopped, or when Playwright's config narrowed it (grep,
+ * grep-invert or shard, which --grep, PW_GREP and STLC_* end up in). record.mjs adds what the config cannot show
+ * (file arguments, --project, --last-failed …) as `narrowedBy`.
+ */
+function runScope({ runStatus = 'complete', grep, grepInvert, shard, narrowedBy = '' } = {}) {
+  if (runStatus !== 'complete' || narrowedBy) return 'partial';
+  const greps = (Array.isArray(grep) ? grep : grep ? [grep] : []).map(String);
+  if (greps.some((g) => g !== '/.*/')) return 'partial';
+  if (grepInvert && (!Array.isArray(grepInvert) || grepInvert.length)) return 'partial';
+  if (shard) return 'partial';
+  return 'full';
+}
+
+/**
+ * The real result of a test across its attempts (not Playwright's "expected"): test.fail() marks a
+ * failure as expected, but it is still a failure here.
+ *   null     not run, or interrupted (Ctrl+C / global timeout): not recorded
+ *   Skipped  last attempt skipped
+ *   Flaky    failed, then passed on a retry
+ *   Pass     last attempt passed
+ *   Fail     last attempt failed or timed out
+ */
+function statusOf(results) {
+  const list = Array.isArray(results) ? results : [];
+  if (!list.length) return null;
+  const last = list[list.length - 1];
+  const st = String(last && last.status);
+  if (st === 'interrupted') return null;
+  if (st === 'skipped') return 'Skipped';
+  if (st === 'passed') {
+    const failedBefore = list.slice(0, -1).some((r) => ['failed', 'timedOut'].includes(r.status));
+    return failedBefore ? 'Flaky' : 'Pass';
+  }
+  if (st === 'failed' || st === 'timedOut') return 'Fail';
+  return null;
+}
+
+/**
+ * Why a test of a complete run has no result: it was planned but never started, e.g. a setup project it depends on
+ * failed. Recorded as Skipped with this reason, so the run still lists every TC it covered.
+ */
+function didNotRunReason(failedDependencies = []) {
+  const deps = [...new Set(failedDependencies)].filter(Boolean);
+  return deps.length ? `did not run: ${deps.join(', ')} failed` : 'did not run';
+}
+
+// eslint-disable-next-line no-control-regex
+const ANSI = /\u001b\[[0-9;]*[A-Za-z]/g;
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const TOKEN = /[A-Za-z0-9+/_=-]{32,}/g;
+
+/** First line of an error, without colour codes, emails or long tokens, at most 300 characters. */
+function maskError(message) {
+  const first =
+    String(message || '')
+      .replace(ANSI, '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .find(Boolean) || '';
+  return first.replace(EMAIL, '[email]').replace(TOKEN, '[token]').slice(0, 300);
+}
+
+/** The first error message of the last attempt that failed. */
+function errorOf(results) {
+  const list = Array.isArray(results) ? results : [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const r = list[i];
+    const e = (r && r.error) || (r && Array.isArray(r.errors) && r.errors[0]);
+    if (e && (e.message || e.value)) return maskError(e.message || e.value);
+  }
+  return '';
+}
+
+function csvCell(v) {
+  const s = String(v === undefined || v === null ? '' : v).replace(/\r?\n/g, ' ');
+  return /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** The whole run file: format tag, header, one line per row, end marker with the row count. */
+function buildCsv(rows) {
+  const lines = [FORMAT_TAG, COLUMNS.join(',')];
+  for (const r of rows) lines.push(COLUMNS.map((c) => csvCell(r[c])).join(','));
+  lines.push(`#END,${rows.length}`);
+  return `${lines.join('\n')}\n`;
+}
+
+/** Split one CSV line (quotes, doubled quotes, commas). */
+function splitCsvLine(line) {
+  const out = [];
+  let cur = '';
+  let q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) {
+      if (c === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (c === '"') q = false;
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') {
+      out.push(cur);
+      cur = '';
+    } else cur += c;
+  }
+  out.push(cur);
+  return out;
+}
+
+/** Read a run file. complete = the end marker is there and its count matches. */
+function parseRunFile(text) {
+  const lines = String(text || '')
+    .replace(/^./u, (c) => (c.charCodeAt(0) === 0xfeff ? '' : c))
+    .split(/\r?\n/)
+    .filter((l) => l.length);
+  if (lines[0] !== FORMAT_TAG)
+    return { rows: [], complete: false, error: 'not a run-history file' };
+  const head = splitCsvLine(lines[1] || '');
+  const rows = [];
+  let end = null;
+  for (const l of lines.slice(2)) {
+    if (l.startsWith('#END,')) {
+      end = Number(l.slice(5));
+      continue;
+    }
+    if (l.startsWith('#')) continue;
+    const cells = splitCsvLine(l);
+    const row = {};
+    head.forEach((h, i) => (row[h] = cells[i] === undefined ? '' : cells[i]));
+    rows.push(row);
+  }
+  return { rows, complete: end !== null && end === rows.length };
+}
+
+const slug = (s) =>
+  String(s || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'unknown';
+
+const pad = (n) => String(n).padStart(2, '0');
+
+/** yyyyMMdd-HHmmss_<TEAM>_<runner-slug>_<4hex>, local time. */
+function makeRunId(date, team, runner, hex) {
+  const d = date;
+  const ts = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  return `${ts}_${String(team || 'GL').toUpperCase()}_${slug(runner)}_${hex}`;
+}
+
+/** Module = first folder under the project's testDir (tests/<module>/...), else the folder after /tests/. */
+function moduleOf(file, testDir) {
+  const f = String(file || '');
+  if (testDir) {
+    const rel = path.relative(testDir, f);
+    if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) {
+      const parts = rel.split(/[\\/]/);
+      if (parts.length > 1) return parts[0];
+    }
+  }
+  const m = f.match(/[\\/]tests[\\/]([^\\/]+)[\\/]/);
+  return m ? m[1] : '';
+}
+
+/** run_id, run_type, parent_run_id and started time of a run file, from its first row. */
+function runFileInfo(file) {
+  try {
+    const { rows, complete } = parseRunFile(fs.readFileSync(file, 'utf8'));
+    const r = rows[0] || {};
+    return {
+      file,
+      runId: r.run_id || path.basename(file, '.csv'),
+      type: r.run_type || 'automation',
+      parent: r.parent_run_id || '',
+      startedAt: r.run_started_at || '',
+      // Files written before run_scope existed: a stopped run is partial, anything else full.
+      scope:
+        r.run_scope === 'partial' || (r.run_status && r.run_status !== 'complete')
+          ? 'partial'
+          : 'full',
+      rows,
+      complete,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Every run file in a module folder (not _older), oldest first. */
+function listRunFiles(dir) {
+  let names = [];
+  try {
+    names = fs.readdirSync(dir).filter((n) => n.endsWith('.csv'));
+  } catch {
+    return [];
+  }
+  return names
+    .map((n) => runFileInfo(path.join(dir, n)))
+    .filter(Boolean)
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.file.localeCompare(b.file));
+}
+
+/**
+ * Keep the newest `keep` full runs (and their reruns) in the module folder, plus the partial runs since the oldest
+ * of them; move the rest to _older/. Partial runs do not use up the limit. Nothing is deleted. Returns the moved names.
+ */
+function pruneRuns(dir, keep) {
+  const files = listRunFiles(dir);
+  const parents = files.filter((f) => f.type !== 'rerun');
+  const full = parents.filter((f) => f.scope !== 'partial');
+  const keptFull = full.slice(-Math.max(1, keep));
+  const since = keptFull.length ? keptFull[0].startedAt : '';
+  const kept = new Set(
+    parents
+      .filter((f) => (f.scope === 'partial' ? f.startedAt >= since : keptFull.includes(f)))
+      .map((f) => f.runId),
+  );
+  const moved = [];
+  for (const f of files) {
+    const owner = f.type === 'rerun' ? f.parent : f.runId;
+    if (kept.has(owner)) continue;
+    const older = path.join(dir, '_older');
+    fs.mkdirSync(older, { recursive: true });
+    fs.renameSync(f.file, path.join(older, path.basename(f.file)));
+    moved.push(path.basename(f.file));
+  }
+  return moved;
+}
+
+/**
+ * Failures still open after a rerun: the earlier failures the rerun did not run, plus what failed in the rerun.
+ * A rerun narrowed with --grep therefore keeps the other failures for the next --failed. `ran` lists the TCs that
+ * got a result: a TC skipped in the rerun did not, so it stays open (pass `skipped` when `ran` includes them).
+ */
+function nextFailed(previous, ran, failed, skipped = []) {
+  const skip = new Set(skipped || []);
+  const ranSet = new Set((ran || []).filter((t) => !skip.has(t)));
+  return [...new Set([...(previous || []).filter((t) => !ranSet.has(t)), ...(failed || [])])];
+}
+
+module.exports = {
+  aiHome,
+  historyFolder,
+  nextFailed,
+  COLUMNS,
+  DEFAULT_TC_PATTERN,
+  FORMAT_TAG,
+  STATUSES,
+  buildCsv,
+  csvCell,
+  didNotRunReason,
+  errorOf,
+  listRunFiles,
+  makeRunId,
+  maskError,
+  moduleOf,
+  parseRunFile,
+  pruneRuns,
+  runFileInfo,
+  runScope,
+  slug,
+  splitCsvLine,
+  statusOf,
+  tcIdOf,
+  tcPattern,
+};

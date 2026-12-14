@@ -9,11 +9,12 @@
  *     "cmd": "node <script> --modules {modules}",                 the modules, comma-separated, as one argument
  *     "options": { "dryRun": "--dry-run", "minAge": "--min-age {value}", "account": "--account {value}" },
  *     "list": "node <script> --list",        prints { sweepers: [{ module, kinds }], accounts: [slot numbers] }
- *     "result": "<file in the repo>",        what the last clean-up found or removed (JSON, see readResult)
- *     "history": "<file in the repo>"        the removals so far: [{ at, module, removed, failed, status, account }]
+ *     "result": "<file in the repo, or {folder}/…>",   what the last clean-up found or removed (JSON, see readResult)
+ *     "history": "<file in the repo, or {folder}/…>"   the removals so far: [{ at, module, removed, failed, status, account }]
  *   }
  *
- * Every command must be `node <script in the repo> …` (no shell); the result and history files must be in the repo.
+ * Every command must be `node <script in the repo> …` or `node {recorder}/sweep.mjs …` (the kit's recorder; no shell);
+ * the result and history files must be in the repo or in the run-history folder ({folder}/…).
  * cmd must take {modules} (so only the ticked modules are cleaned), dryRun must be a flag, minAge and account must take
  * {value}; a blank option would silently run without it, so the tab refuses such a config. Account 1 is the default
  * (no argument); with an account option, only the complete accounts the list command prints can be picked, 1 too.
@@ -22,8 +23,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import path from 'node:path';
-import { recordedRuns } from './run-history.mjs';
+import { configPath, recordedRuns, runHistoryFolder } from './run-history.mjs';
 import { fill, nodeCommand, quote } from './run-module.mjs';
 
 const NAME_OK = /^(?!\.+$)[\w.-]{1,120}$/;
@@ -46,12 +46,9 @@ const readJson = (f, fallback) => {
   }
 };
 
-/** A file the config names, only inside the repo; '' otherwise. */
-function repoFile(repoPath, rel) {
-  if (typeof rel !== 'string' || !rel.trim() || path.isAbsolute(rel)) return '';
-  const full = path.resolve(repoPath, rel);
-  const r = path.relative(repoPath, full);
-  return !r || r.startsWith('..') || path.isAbsolute(r) ? '' : full;
+/** A file the config names, only inside the repo or the run-history folder ({folder}/…); '' otherwise. */
+function repoFile(repo, rel, env) {
+  return configPath(repo.path, runHistoryFolder(repo, env), rel);
 }
 
 /** The clean-up result the repo's script wrote, with only the known fields. */
@@ -202,7 +199,7 @@ export function cleanOptions(repo, env = process.env, { nodePath = process.execP
   for (const k of ['minAge', 'account']) if (opt[k] !== undefined && !(typeof opt[k] === 'string' && opt[k].includes('{value}'))) return { error: `cleanCommand.options.${k} must take {value} (or leave it out)` };
   const list = listSweepers(repo, cc, nodePath, force);
   if (list.error) return { error: list.error };
-  const history = readHistory(repoFile(repo.path, cc.history));
+  const history = readHistory(repoFile(repo, cc.history, env));
   const by = Object.fromEntries(list.sweepers.map((s) => [s.module, s]));
   const ids = [...new Set([...Object.keys(rec.config.modules || {}), ...rec.runs.map((r) => r.module), ...list.sweepers.map((s) => s.module)])].filter((m) => MODULE_OK.test(m) && NAME_OK.test(m)).sort();
   return {
@@ -211,7 +208,7 @@ export function cleanOptions(repo, env = process.env, { nodePath = process.execP
     modules: ids.map((id) => ({ id, title: rec.config.modules?.[id]?.title || id, sweeper: !!by[id], kinds: by[id]?.kinds || [], lastClean: history.find((h) => h.module === id) || null })),
     accounts: list.accounts,
     options: { minAge: typeof opt.minAge === 'string', account: typeof opt.account === 'string' },
-    last: readResult(repoFile(repo.path, cc.result)),
+    last: readResult(repoFile(repo, cc.result, env)),
     history: history.slice(0, 20),
     previewForMin: PREVIEW_FOR_MIN,
   };

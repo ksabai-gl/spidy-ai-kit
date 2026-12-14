@@ -6,8 +6,12 @@
  * run-history.config.json, joins an uploaded test-case sheet, and builds the screen: trend, TC × run grid,
  * what needs attention, the sheet view with a computed status column, and the copy for the sheet's result column.
  *
- *   <repo>/<folder>/run-history.config.json       folder defaults to tools/run-history (changeable per repo)
- *   <repo>/<folder>/<runsDir>/<module>/*.csv      runsDir from the config, default .local/runs
+ *   <folder>/run-history.config.json              the repo's run-history folder (folderOf; changeable per repo)
+ *   <folder>/<runsDir>/<module>/*.csv              runsDir from the config, default .local/runs
+ *
+ * The folder: the one chosen on the screen; else ~/.ai-kit/run-history/repos/<repo> when it has a config (the kit's
+ * recorder, recorder/record.mjs --setup); else <repo>/tools/run-history (a repo with its own recorder). Commands in the
+ * config may name the kit's recorder as {recorder}/<script>, and files as {folder}/<path>.
  *
  * Nothing in the repo is changed. Choices (runs left out, label edits, folder) and uploaded sheets are kept in
  * ~/.ai-kit/run-history/. No project-specific values here: TC ID pattern, sheet columns and status rules come
@@ -16,8 +20,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { looksLikeProd } from '../scripts/run-cd-tests.mjs';
 import { readSheet } from './tracker.mjs';
+
+/** The kit's recorder (recorder/ next to dashboard/, in the clone and in ~/.ai-kit alike): {recorder} in commands. */
+export const RECORDER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'recorder');
 
 const FORMAT_TAG = '#kc-run-history,v1';
 const STATUSES = ['Pass', 'Fail', 'Flaky', 'Skipped'];
@@ -92,7 +100,7 @@ export function setLabel(repo, runId, label, env = process.env) {
   return { ok: true };
 }
 
-/** Use another folder for this repo's run history ('' = the default tools/run-history). */
+/** Use another folder for this repo's run history ('' = the default, see folderOf). */
 export function setFolder(repo, repoPath, folder, env = process.env) {
   const f = String(folder || '').trim();
   if (f) {
@@ -460,7 +468,50 @@ function sheetView(stored, modCfg) {
 
 function folderOf(repo, env) {
   const c = repoChoices(repo.name, env);
-  return { folder: c.folder ? path.resolve(repo.path, c.folder) : path.join(repo.path, 'tools', 'run-history'), choices: c };
+  if (c.folder) return { folder: path.resolve(repo.path, c.folder), choices: c };
+  // The kit recorder's folder for this repo (same rule as recorder/lib.cjs historyFolder), else a recorder in the repo.
+  const kit = path.join(home(env), 'repos', repo.name);
+  const folder = fs.existsSync(path.join(kit, 'run-history.config.json')) ? kit : path.join(repo.path, 'tools', 'run-history');
+  return { folder, choices: c };
+}
+
+/** The repo's run-history folder (see folderOf). */
+export function runHistoryFolder(repo, env = process.env) {
+  return folderOf(repo, env).folder;
+}
+
+const inside = (base, full) => {
+  const r = path.relative(base, full);
+  return !!r && !r.startsWith('..') && !path.isAbsolute(r);
+};
+
+// The kit recorder's entry points: the only kit scripts a config command may name.
+const RECORDER_SCRIPTS = new Set(['record.mjs', 'sweep.mjs']);
+
+/**
+ * The script of a config command: a file inside the repo, or {recorder}/record.mjs or {recorder}/sweep.mjs of the kit.
+ * Returns { full, shown } or { error }. Nothing else runs: no full path, nothing that climbs out with '..'.
+ */
+export function resolveScript(repoPath, script, what) {
+  const s = String(script || '');
+  const kit = s.match(/^\{recorder\}[\\/](.+)$/);
+  if (kit && !RECORDER_SCRIPTS.has(kit[1])) return { error: `${what}: the kit's recorder runs only ${[...RECORDER_SCRIPTS].join(' or ')}, not ${kit[1]}` };
+  const base = kit ? RECORDER_DIR : repoPath;
+  const rel = kit ? kit[1] : s;
+  const full = path.resolve(base, rel);
+  if (!rel || path.isAbsolute(rel) || !inside(base, full) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return { error: `${what}: script not found ${kit ? "in the kit's recorder" : 'in the repo'}: ${s}` };
+  return { full, shown: kit ? full : s };
+}
+
+/** A path the config names: inside the repo, or {folder}/<path> inside the run-history folder; '' otherwise. */
+export function configPath(repoPath, folder, rel) {
+  if (typeof rel !== 'string' || !rel.trim()) return '';
+  const m = rel.match(/^\{folder\}[\\/](.+)$/);
+  const base = m ? folder : repoPath;
+  const r = m ? m[1] : rel;
+  if (!base || path.isAbsolute(r)) return '';
+  const full = path.resolve(base, r);
+  return inside(base, full) ? full : '';
 }
 
 /**
@@ -698,6 +749,15 @@ function commandsOf(config) {
   // clean: it can clean up leftover test data from the dashboard (cleanCommand; checked in run-clean.mjs).
   // stop: it can stop a recorded run gently (Stop after current tests).
   return { rerunAll: typeof c.all === 'string' ? c.all : '', rerunSome: typeof c.some === 'string' ? c.some : '', run: !!(r.single?.cmd || r.parallel?.cmd), stop: typeof r.stop === 'string' && !!r.stop.trim(), clean: typeof config.cleanCommand?.cmd === 'string' };
+}
+
+/** The terminal command that records a run of `mod` (the config's runCommand.single), as the screen shows it; '' when there is none. */
+function recordCommand(repo, config, mod) {
+  const words = splitCommand(config.runCommand?.single?.cmd || '');
+  if (!words || words.length < 2 || !/^node(\.exe)?$/i.test(words[0])) return '';
+  const sc = resolveScript(repo.path, words[1], 'runCommand.single');
+  if (sc.error) return '';
+  return ['node', sc.shown, ...words.slice(2).map((w) => w.replace(/\{module\}/g, mod))].map((a) => (/^[\w\-.:/\\=,@]+$/.test(a) ? a : `"${a}"`)).join(' ');
 }
 
 /** Everything the Run history screen shows for one repo and module. */
@@ -944,6 +1004,7 @@ export function runHistoryView(repo, module, env = process.env) {
       : null,
     failCategories: catList,
     commands: commandsOf(config),
+    recordCmd: mod ? recordCommand(repo, config, mod) : '',
     rcaSheet: rcaTypes(config).length > 0,
     slow: slowTcs(shownParents, infoOf),
     errorHistory: errorsSeen.slice(0, 40),
@@ -1386,7 +1447,7 @@ const TC_OK = /^[\w.-]{1,80}$/;
 
 /**
  * The process that re-runs the failures of a run (all, or the TCs in `tcs`), from the repo's `rerunCommand` template.
- * Only `node <script inside the repo> …` is accepted. The template is split into words first and the values are put
+ * Only `node <script inside the repo, or {recorder}/<script> in the kit>` is accepted. The template is split into words first and the values are put
  * into the words afterwards, so a run ID or TC ID can never add a word; there is no shell. Returns
  * { cmd, args, cwd, shown, label, target, module, runId, count } or { error }.
  */
@@ -1420,11 +1481,11 @@ export function rerunPlan(repo, { module, runId, tcs } = {}, env = process.env, 
   const tpl = some ? c.rerunSome : c.rerunAll;
   if (!tpl) return { error: `the repo's run-history.config.json has no rerunCommand.${some ? 'some' : 'all'}` };
   const words = splitCommand(tpl);
-  if (!words || words.length < 2 || !/^node(\.exe)?$/i.test(words[0])) return { error: 'rerunCommand must start with: node <script in the repo>' };
-  const script = words[1];
-  const full = path.resolve(repo.path, script);
-  const rel = path.relative(repo.path, full);
-  if (path.isAbsolute(script) || !rel || rel.startsWith('..') || path.isAbsolute(rel) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return { error: `rerunCommand script not found in the repo: ${script}` };
+  if (!words || words.length < 2 || !/^node(\.exe)?$/i.test(words[0])) return { error: 'rerunCommand must start with: node <script in the repo, or {recorder}/<script>>' };
+  const sc = resolveScript(repo.path, words[1], 'rerunCommand');
+  if (sc.error) return sc;
+  const { full } = sc;
+  const script = sc.shown;
   const values = { run: parent.id, module: m.mod, tcs: some ? some.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') : '' };
   const args = [full, ...words.slice(2).map((w) => w.replace(/\{(run|module|tcs)\}/g, (_, k) => values[k]))];
   const count = some ? some.length : open.length;

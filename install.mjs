@@ -25,7 +25,7 @@
  * the first change keeps a copy as settings.json.ai-kit-backup. Rules and levels: docs/guardrails.md.
  *
  * Where things go (each folder can be moved with an env var, which the tests use):
- *   ~/.ai-kit/            scripts, hooks, docs, rules, templates, commands, agents, code-review, dashboard (AI_KIT_HOME)
+ *   ~/.ai-kit/            scripts, hooks, docs, rules, templates, commands, agents, code-review, dashboard, recorder (AI_KIT_HOME)
  *   ~/.claude/commands    one file per command, <ai-kit> rendered to the absolute path              (CLAUDE_HOME)
  *   ~/.claude/agents      one file per agent
  *   ~/.cursor/commands    same commands for Cursor                                                  (CURSOR_HOME)
@@ -44,7 +44,7 @@ import { fileURLToPath } from 'node:url';
 import { validate } from './scripts/validate-kit.mjs';
 
 const KIT = path.dirname(fileURLToPath(import.meta.url));
-const COPY_DIRS = ['scripts', 'hooks', 'docs', 'rules', 'templates', 'commands', 'agents', 'code-review', 'dashboard'];
+const COPY_DIRS = ['scripts', 'hooks', 'docs', 'rules', 'templates', 'commands', 'agents', 'code-review', 'dashboard', 'recorder'];
 const SKIP_NAMES = new Set(['.git', 'node_modules', '.DS_Store', 'Thumbs.db']);
 const SKIP_EXT = /\.(swp|swo|log)$/i;
 const RENDER_EXT = /\.(md|json|mjs)$/i;

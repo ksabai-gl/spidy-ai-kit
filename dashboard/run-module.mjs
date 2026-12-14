@@ -10,7 +10,7 @@
  *     "parallel": { "cmd": "node <recorder> --parallel --modules {module}", "options": { "label": …, "grep": …,
  *                   "accounts": "--accounts {value}", "noSweep": "--no-sweep" } },
  *     "stop": "node <recorder> --stop",                  Stop after current tests (optional)
- *     "progress": "<folder in the repo>",                live TC counts the recorder keeps while it runs (optional)
+ *     "progress": "<folder in the repo, or {folder}/…>", live TC counts the recorder keeps while it runs (optional)
  *     "projects": ["…"],                                 for the project option
  *     "envExample": ".env.example",                      the names a run may set (non-secret ones only)
  *     "envSkip": ["QA_STORAGE_STATE", "QA_*_DISPLAY_NAME_*"],   names not offered (the runner sets them, nothing reads them)
@@ -18,7 +18,7 @@
  *     "before": [{ "id", "label", "help", "cmd", "on" }]           steps before the run (a failing one stops it)
  *   }
  *
- * Every command must be `node <script in the repo> …` (no shell). Option values go in as single arguments. A run
+ * Every command must be `node <script in the repo> …` or `node {recorder}/record.mjs …` (the kit's recorder; no shell). Option values go in as single arguments. A run
  * needs `rerunChecksHost: true` (the recorder checks the base URL host of every dashboard run itself). Secret names
  * (password, token, secret, MFA, email, login, user, key, reset links …) are never offered and are refused.
  */
@@ -26,7 +26,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { looksLikeProd } from '../scripts/run-cd-tests.mjs';
-import { recordedRuns, splitCommand } from './run-history.mjs';
+import { configPath, recordedRuns, resolveScript, runHistoryFolder, splitCommand } from './run-history.mjs';
 
 const NAME_OK = /^(?!\.+$)[\w.-]{1,120}$/;
 const ENV_NAME = /^[A-Z][A-Z0-9_]{0,79}$/;
@@ -90,15 +90,13 @@ export function envNames(repoPath, file, skip = []) {
   return [...names].sort();
 }
 
-/** `node <script in the repo> …` → { script, words } (words after the script), or { error }. */
+/** `node <script in the repo, or {recorder}/<script>> …` → { script, full, words } (words after the script), or { error }. */
 export function nodeCommand(repoPath, tpl, what) {
   const words = splitCommand(String(tpl || ''));
-  if (!words || words.length < 2 || !/^node(\.exe)?$/i.test(words[0])) return { error: `${what} must start with: node <script in the repo>` };
-  const script = words[1];
-  const full = path.resolve(repoPath, script);
-  const rel = path.relative(repoPath, full);
-  if (path.isAbsolute(script) || !rel || rel.startsWith('..') || path.isAbsolute(rel) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return { error: `${what}: script not found in the repo: ${script}` };
-  return { script, full, words: words.slice(2) };
+  if (!words || words.length < 2 || !/^node(\.exe)?$/i.test(words[0])) return { error: `${what} must start with: node <script in the repo, or {recorder}/<script>>` };
+  const sc = resolveScript(repoPath, words[1], what);
+  if (sc.error) return sc;
+  return { script: sc.shown, full: sc.full, words: words.slice(2) };
 }
 
 export const fill = (words, values) => words.map((w) => w.replace(/\{(\w+)\}/g, (all, k) => (k in values ? values[k] : all)));
@@ -135,7 +133,7 @@ export function runOptions(repo, env = process.env) {
     before: (Array.isArray(rc.before) ? rc.before : []).filter((b) => b && NAME_OK.test(String(b.id || '')) && b.cmd).map((b) => ({ id: String(b.id), label: String(b.label || b.id), help: String(b.help || ''), on: b.on === true })),
     allure: !!(rc.allure?.env && ENV_NAME.test(rc.allure.env) && rc.allure.dir),
     stop: !!rc.stop,
-    progress: !!progressDir(repo.path, rc.progress),
+    progress: !!progressDir(repo, rc.progress, env),
     reruns: !!(rec.config.rerunCommand?.all || rec.config.rerunCommand?.some),
     presets: readJson(presetsFile(env), { repos: {} }).repos?.[repo.name] || {},
   };
@@ -245,18 +243,15 @@ export function runModulePlan(repo, o = {}, env = process.env, nodePath = proces
     allure,
     allureDir: allure ? String(rc.allure.dir) : '',
     // A grep, a project or a narrower template makes the run partial; the recorder decides and writes it.
-    progressDir: progressDir(repo.path, rc.progress),
+    progressDir: progressDir(repo, rc.progress, env),
     filtered: !!(text(o.grep, 300) || text(o.grepInvert, 300) || o.project),
     lastFull: mod.lastFull,
   };
 }
 
-/** The repo's live-count folder (runCommand.progress), only inside the repo; '' when there is none. */
-function progressDir(repoPath, rel) {
-  if (typeof rel !== 'string' || !rel.trim() || path.isAbsolute(rel)) return '';
-  const full = path.resolve(repoPath, rel);
-  const r = path.relative(repoPath, full);
-  return !r || r.startsWith('..') || path.isAbsolute(r) ? '' : full;
+/** The repo's live-count folder (runCommand.progress), only inside the repo or the run-history folder; '' when there is none. */
+function progressDir(repo, rel, env) {
+  return configPath(repo.path, runHistoryFolder(repo, env), rel);
 }
 
 const PROC_NAME = /^[\w.-]{1,60}$/;

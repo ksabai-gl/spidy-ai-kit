@@ -35,12 +35,21 @@ A screen for test runs a repo **records** itself: trends across runs, a TC × ru
 and the repo's test-case sheet next to the results. Script only: no AI, no tokens, nothing in the repo is changed, except
 the opt-in AI help below (asked first, one AI task at a time).
 
-**What the repo provides** (the kit only reads it): a folder, by default `<repo>/tools/run-history`, with
-`run-history.config.json` and one CSV per recorded run in `<runsDir>/<module>/` (format tag `#kc-run-history,v1`, one
-row per TC with status Pass / Fail / Flaky / Skipped, an `#END,<rows>` line). Reruns carry `run_type=rerun` and the
-`parent_run_id` of the run they re-ran. The config holds everything project-specific: the TC ID pattern, the sheet's
-column letters and the ordered rules for a computed status column. kc-app-testing's recorder documents the format in
-`tools/run-history/RUN-FILE-FORMAT.md`. The folder can be changed per repo on the screen.
+**The run-history folder** (the kit only reads it): `run-history.config.json` and one CSV per recorded run in
+`<runsDir>/<module>/` (format tag `#kc-run-history,v1`, one row per TC with status Pass / Fail / Flaky / Skipped, an
+`#END,<rows>` line). Reruns carry `run_type=rerun` and the `parent_run_id` of the run they re-ran. The config holds
+everything project-specific: the TC ID pattern, the sheet's column letters and the ordered rules for a computed status
+column. Which folder: the one picked on the screen (**Change folder…**); else `~/.ai-kit/run-history/repos/<repo>/` when
+it has a config; else `<repo>/tools/run-history` (a repo with its own recorder).
+
+**The kit's recorder (Playwright repos such as kc-app-testing).** `recorder/` in the kit (installed to
+`~/.ai-kit/recorder/`) records Playwright runs with nothing of it in the test repo: from the repo's root,
+`node $HOME/.ai-kit/recorder/record.mjs --setup` once (the config from `recorder/configs/<package name>.json` and a
+`.env` in `~/.ai-kit/run-history/repos/<repo>/`), then `node $HOME/.ai-kit/recorder/record.mjs tests/<module>`. Its
+config names the kit's scripts as `{recorder}/record.mjs` and `{recorder}/sweep.mjs` (the only two a command may name),
+and its files as `{folder}/…` (the run-history folder). Parallel runs need the repo's runner to add the reporters in
+`KCT_EXTRA_REPORTERS` to its shards (kc-app-testing's `scripts/run-parallel.mts` does). Details and the format:
+`recorder/README.md` and `recorder/RUN-FILE-FORMAT.md`.
 
 **Any test framework (JUnit XML).** A repo without its own recorder writes the run files from its JUnit XML report
 (Playwright, Jest, Vitest, pytest, JUnit / TestNG / RestAssured through Maven Surefire, Newman, k6 …), after each run:
@@ -81,13 +90,13 @@ recorder as a dashboard job (live output, Stop, one test run at a time with the 
 
 ```json
 "runCommand": {
-  "single":   { "cmd": "node tools/run-history/record.mjs tests/{module}",
+  "single":   { "cmd": "node {recorder}/record.mjs tests/{module}",
                 "options": { "label": "--label {value}", "grep": "--grep {value}", "grepInvert": "--grep-invert {value}",
                              "project": "--project {value}", "headed": "--headed" } },
-  "parallel": { "cmd": "node tools/run-history/record.mjs --parallel --modules {module}",
+  "parallel": { "cmd": "node {recorder}/record.mjs --parallel --modules {module}",
                 "options": { "label": "--label {value}", "accounts": "--accounts {value}", "noSweep": "--no-sweep" } },
-  "stop": "node tools/run-history/record.mjs --stop",
-  "progress": "tools/run-history/.local/progress",
+  "stop": "node {recorder}/record.mjs --stop",
+  "progress": "{folder}/.local/progress",
   "projects": ["chromium-website", "chromium-admin"],
   "envExample": ".env.example",
   "envSkip": ["QA_STORAGE_STATE", "QA_ADMIN_*_DISPLAY_NAME_*"],
@@ -96,7 +105,7 @@ recorder as a dashboard job (live output, Stop, one test run at a time with the 
 }
 ```
 
-Every command is `node <script in the repo> …` (no shell); each option value goes in as one argument; the dialog only
+Every command is `node <script in the repo> …` or `node {recorder}/record.mjs …` (no shell); each option value goes in as one argument; the dialog only
 shows the options the picked runner's template has. **Environment for this run**: names from `envExample` only
 (`NAME=` lines, and commented ones written `# NAME=`; an explanation in a comment such as `#   WEB   = website` is
 not a name), less `envSkip` (exact names or `*` patterns: names the runner sets itself or nothing reads), and
@@ -112,7 +121,7 @@ step, the time and the last full run's time, with **Output** (the terminal, in t
 after current tests** (shown when the repo has `runCommand.stop`, or before the run starts: the running TCs finish and
 are recorded as a partial run; no later step starts; if the stop command fails, the run goes on as it was) and **Stop
 now** (ends it at once: not recorded, no clean-up; the card says the processes are ending). After the run and each
-rerun the report is kept in the background ("keeping the report…"), so the dashboard stays responsive. With `progress` (a folder in the repo where the
+rerun the report is kept in the background ("keeping the report…"), so the dashboard stays responsive. With `progress` (a folder in the repo, or `{folder}/…`, where the
 recorder keeps live counts) the card also shows the TCs finished of all, by result (passed, flaky, failed, skipped) with
 a bar, and for a parallel run each shard: its phases (admin, website, the mixed run last) as done / all, waiting or
 running, a small bar and the TCs running now. The page asks for them every 3 seconds (`run-history/run/progress`);
@@ -125,11 +134,11 @@ repo's own sweepers through its clean-up script, from `cleanCommand` in `run-his
 
 ```json
 "cleanCommand": {
-  "cmd": "node tools/run-history/sweep.mjs --modules {modules}",
+  "cmd": "node {recorder}/sweep.mjs --modules {modules}",
   "options": { "dryRun": "--dry-run", "minAge": "--min-age {value}", "account": "--account {value}" },
-  "list": "node tools/run-history/sweep.mjs --list",
-  "result": "tools/run-history/.local/sweep/last.json",
-  "history": "tools/run-history/.local/sweep/history.json"
+  "list": "node {recorder}/sweep.mjs --list",
+  "result": "{folder}/.local/sweep/last.json",
+  "history": "{folder}/.local/sweep/history.json"
 }
 ```
 
@@ -198,7 +207,7 @@ the run detail can re-run what still fails. The page asks first and shows the co
 dashboard job (live output, Stop) in the repo folder and is recorded as a rerun of that run, and the page loads the
 result when it ends. The page sends the TCs it shows as still failing (the `some` template, also for "all"), so what
 runs is what it shows, whatever **Include** leaves out. One recorded run at a time: another rerun, or the recorder's
-lock in the repo (a recorded run started in a terminal), refuses it. Only `node <script inside the repo> …` is accepted
+lock (a recorded run started in a terminal), refuses it. Only `node <script inside the repo> …` or `node {recorder}/record.mjs …` is accepted
 from the template; run and TC IDs are put inside its words (no shell); the test process gets the dashboard's own
 environment without the kit's Jira / GitHub tokens. A run recorded on a host that does not look like a test
 environment is refused (same rule as `/qa rerun`); a run with no recorded host only when the repo's config says its

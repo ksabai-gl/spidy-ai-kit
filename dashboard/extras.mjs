@@ -495,7 +495,8 @@ export function pulse(reportsDir) {
 const syncText = (t) =>
   String(t || '')
     .replace(/\r\n/g, '\n')
-    .replace(/<ai-kit>/g, 'P')
+    // [-]: the installer replaces the literal token in .mjs files, which would break this regex in ~/.ai-kit.
+    .replace(/<ai[-]kit>/g, 'P')
     .replace(/"[^"\n]*[\\/][^"\n]*"/g, 'P')
     .replace(/[\w.:~$%-]*[\\/][\w./\\:$%*-]*/g, 'P')
     .replace(/\s+/g, ' ')

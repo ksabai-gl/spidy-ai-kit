@@ -1955,7 +1955,7 @@ function editLabel(r) {
 function editFolder(v) {
   const m = modal(
     'Run history folder',
-    `<label class="field">Folder in ${esc(S.repo)} with run-history.config.json<input id="rh-f" value="${esc(v.folderSetting)}" placeholder="tools/run-history"><span class="help">Empty = tools/run-history. Relative to the repo, or a full path.</span></label>`,
+    `<label class="field">Folder with run-history.config.json for ${esc(S.repo)}<input id="rh-f" value="${esc(v.folderSetting)}" placeholder="(default)"><span class="help">Empty = the default: the kit recorder’s folder for this repo (~/.ai-kit/run-history/repos/${esc(S.repo)}, made by <span class="mono">record.mjs --setup</span>), else tools/run-history in the repo. Relative to the repo, or a full path.</span></label>`,
     {
       okLabel: 'Save',
       onOk: async () => {
@@ -2151,7 +2151,7 @@ function topHtml(v, full) {
       <button id="rh-report">${icon('docs')}Report<small>One page to print or save as PDF</small></button></div></details>`
     : '';
   const more = `<details class="rh-menu"><summary class="icon-btn" title="Settings">${icon('settings')}</summary><div class="rh-menu-list r" style="min-width:320px">
-      <div class="hd">Run history folder<br><b>${esc(v.folderSetting || 'tools/run-history')}</b> <span class="faint">in ${esc(S.repo)}</span>${v.runsDir ? `<br>Run files: <span class="mono" style="word-break:break-all">${esc(v.runsDir)}</span>` : ''}</div>
+      <div class="hd">Run history folder${v.folderSetting ? '' : ' <span class="faint">(default)</span>'}<br><b style="word-break:break-all">${esc(v.folder || v.folderSetting || '')}</b>${v.runsDir ? `<br>Run files: <span class="mono" style="word-break:break-all">${esc(v.runsDir)}</span>` : ''}</div>
       <button id="rh-folder">${icon('folder')}Change folder…<small>Where run-history.config.json is</small></button>
       ${v.runsDir ? `<button data-rh-copy="${esc(v.runsDir)}">${icon('copy')}Copy the run files path</button>` : ''}</div></details>`;
   // One card: repo and module with Re-run on the same line, the latest run under them, then (below a divider) the
@@ -2207,14 +2207,14 @@ function draw() {
       'test',
       v.configFound ? 'No recorded runs yet' : 'Run history is not set up in this repo',
       v.configFound
-        ? `Record a run from the repo with its recorder (see the README in <code>${esc(v.folderSetting || 'tools/run-history')}</code>). Runs show here when they finish.${
+        ? `Record a run with the recorder, from the repo’s root${v.recordCmd ? ' (the command below; see the README next to the recorder)' : ''}. Runs show here when they finish.${
             v.module
               ? `<br>The module must be in <code>KCT_HISTORY_MODULES</code> of the recorder’s <code>.env</code> (or set to <code>all</code>).`
               : ''
           }`
         : `${esc(v.note || '')}. The repo needs a recorder that writes run files and a <code>run-history.config.json</code>.`,
-      v.configFound && v.module && !v.folderSetting
-        ? `<div class="row" style="justify-content:center;gap:8px;margin-top:4px"><code class="mono small">node tools/run-history/record.mjs tests/${esc(v.module)}</code><button class="btn sm" data-rh-copy="node tools/run-history/record.mjs tests/${esc(v.module)}">${icon('copy')} Copy</button></div>`
+      v.configFound && v.recordCmd
+        ? `<div class="row" style="justify-content:center;gap:8px;margin-top:4px"><code class="mono small" style="word-break:break-all">${esc(v.recordCmd)}</code><button class="btn sm" data-rh-copy="${esc(v.recordCmd)}">${icon('copy')} Copy</button></div>`
         : '',
     )}</div>${cleanAlone ? '<div id="rh-body" class="mt"></div>' : ''}</div>`;
     bindRoot();
