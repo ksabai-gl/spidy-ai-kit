@@ -245,6 +245,16 @@ const autoStatus = (m) => (!m.total && !m.passed ? 'Not started' : m.total && m.
 // ---------------------------------------------------------------------------------------------------------------
 
 const TEST_RE = /\b(?:test|it)(?:\.(?:only|skip|fixme|fail|slow))?\s*\(\s*['"`]/g;
+// The start of each test() title, for counting the tests whose title starts with a TC ID (lines that are comments skipped).
+const TITLE_RE = /\b(?:test|it)(?:\.(?:only|skip|fixme|fail|slow))?\s*\(\s*['"`]([^'"`\n]{0,80})/g;
+const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/;
+const tcRegex = (p) => {
+  try {
+    return p ? new RegExp(String(p)) : null;
+  } catch {
+    return null;
+  }
+};
 const SPEC_RE = /\.(spec|test)\.[cm]?[jt]sx?$/;
 
 /**
@@ -278,10 +288,13 @@ export function modulesFromTests(repoPath, recorded = null) {
       if (e.isDirectory()) walk(p, mod || nameOf(e.name), depth + 1);
       else if (SPEC_RE.test(e.name)) {
         const key = mod || '(top level)';
-        const c = counts.get(key) || { files: 0, tests: 0 };
+        const c = counts.get(key) || { files: 0, tests: 0, titles: [] };
         c.files++;
         try {
-          c.tests += (fs.readFileSync(p, 'utf8').match(TEST_RE) || []).length;
+          const text = fs.readFileSync(p, 'utf8');
+          c.tests += (text.match(TEST_RE) || []).length;
+          const code = text.split(/\r?\n/).filter((l) => !COMMENT_LINE.test(l)).join('\n');
+          for (const t of code.matchAll(TITLE_RE)) c.titles.push(t[1]);
         } catch {
           /* unreadable */
         }
@@ -299,7 +312,7 @@ export function modulesFromTests(repoPath, recorded = null) {
     if (!was || (Date.parse(recorded[n]?.at) || 0) > (Date.parse(was.at) || 0)) recByName.set(k, recorded[n]);
   }
   const recordedOnly = [...recByName.keys()].filter((n) => !counts.has(n)).sort();
-  for (const n of recordedOnly) counts.set(n, { files: 0, tests: 0 });
+  for (const n of recordedOnly) counts.set(n, { files: 0, tests: 0, titles: [] });
   // The newest run /qa triage saw: test keys are "project::file::title".
   let run = null;
   try {
@@ -337,12 +350,16 @@ export function modulesFromTests(repoPath, recorded = null) {
         resultsAt = h.at;
         fromHistory.push(name);
       }
-      // Total: every TC the module is known to have. With recorded results, the TCs Run history knows (recorded, or in
-      // its imported test-case sheet): the spec count also takes test() in comments and helper tests without a TC ID
-      // (seed, clean-up), which are never recorded, so a fully passing module could never be Done. Otherwise the
-      // tests in its specs, the TCs Run history knows and the results themselves.
+      // Total: every TC the module is known to have: tests in its specs, TCs Run history knows (recorded, or in its
+      // imported test-case sheet), and the results themselves. With recorded results, only the TC IDs that spec test titles
+      // start with count (what the recorder can record): every test() would also take helper tests
+      // without one (seed, clean-up), so a fully passing module could never be Done. Tests not recorded yet still count.
       const done = r.passed + r.failed + r.blocked;
-      const total = resultsFrom === 'run-history' && h.total > 0 ? Math.max(h.total, done) : Math.max(c.tests, h?.total || 0, done);
+      const tcRe = resultsFrom === 'run-history' ? tcRegex(h.tcIdPattern) : null;
+      // Each TC ID once, as Run history records it (two tests may share one: a variant per project or account).
+      const tcIds = tcRe ? new Set(c.titles.map((t) => t.match(tcRe)).filter(Boolean).map((m) => m[1] || m[0])) : null;
+      const specTests = tcIds ? tcIds.size : c.tests;
+      const total = Math.max(specTests, h?.total || 0, done);
       const m = { name, total, passed: r.passed, failed: r.failed, blocked: r.blocked, specFiles: c.files, resultsFrom, resultsAt };
       return { ...m, status: autoStatus(m) };
     });

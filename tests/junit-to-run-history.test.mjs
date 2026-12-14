@@ -148,7 +148,9 @@ test('convert: needs a config or --init; writes run files the dashboard reads; r
   assert.deepEqual(v.modules.map((m) => m.id), ['orders', 'users']);
   assert.equal(v.latestRun.id, r.runId);
   assert.deepEqual(Object.fromEntries(v.tcs.map((t) => [t.id, t.latest])), { 'API-001': 'Pass', 'API-002': 'Fail', 'API-003': 'Skipped', 'API-004': 'Flaky' });
-  assert.deepEqual(moduleResults(repo, ENV).orders, { passed: 1, failed: 1, flaky: 1, skipped: 1, total: 4, at: '2026-12-10T10:00:12.500Z' });
+  const { tcIdPattern, ...orders } = moduleResults(repo, ENV).orders;
+  assert.deepEqual(orders, { passed: 1, failed: 1, flaky: 1, skipped: 1, total: 4, at: '2026-12-10T10:00:12.500Z' });
+  assert.ok(tcIdPattern, 'the TC ID pattern, for counting the spec tests in Module progress');
 
   // A rerun of the failure: linked to the run, numbered, and it fixes API-002 in the run's final result.
   const rr = write('rerun.xml', `<testsuites><testsuite name="orders/create.spec.ts" timestamp="2026-12-10T11:00:00Z" time="2"><testcase name="API-002 rejects a bad body" classname="orders/create.spec.ts" time="2"/></testsuite></testsuites>`);

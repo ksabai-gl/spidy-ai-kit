@@ -584,7 +584,8 @@ export function moduleResults(repo, env = process.env) {
       if (ms > atMs) [at, atMs] = [end, ms];
     }
     // total: every TC the module is known to have (recorded, or in its imported test-case sheet).
-    if (c.passed + c.failed + c.flaky + c.skipped) out[m.id] = { ...c, total: v.tcs.length, at: at || v.latestRun.finishedAt || v.latestRun.at };
+    // tcIdPattern: Module progress counts the spec tests whose title starts with a TC ID (the ones that can be recorded).
+    if (c.passed + c.failed + c.flaky + c.skipped) out[m.id] = { ...c, total: v.tcs.length, tcIdPattern: v.tcIdPattern, at: at || v.latestRun.finishedAt || v.latestRun.at };
   }
   return out;
 }
@@ -1010,6 +1011,7 @@ export function runHistoryView(repo, module, env = process.env) {
     failCategories: catList,
     commands: commandsOf(config),
     recordCmd: mod ? recordCommand(repo, config, mod) : '',
+    tcIdPattern: typeof config.tcIdPattern === 'string' && config.tcIdPattern ? config.tcIdPattern : recorderLib.DEFAULT_TC_PATTERN,
     rcaSheet: rcaTypes(config).length > 0,
     slow: slowTcs(shownParents, infoOf),
     errorHistory: errorsSeen.slice(0, 40),
