@@ -19,7 +19,7 @@ The one change the recorder needs in the test repo is a generic hook in `scripts
 | `KCT_HISTORY_ENABLED` | off                     | Master switch for this machine                                                                                                                                                         |
 | `KCT_HISTORY_TEAM`    | `GL`                    | Team on every row                                                                                                                                                                      |
 | `KCT_RUNNER_NAME`     | `git config user.name`  | Name shown on the dashboard                                                                                                                                                            |
-| `KCT_HISTORY_MODULES` | `company-tenancy`       | `tests/<folder>` modules to record; `all` = every module in the config (see [Modules](#modules))                                                                                       |
+| `KCT_HISTORY_MODULES` | `company-tenancy`       | `tests/<folder>` modules to record; `all` = every module in the config and every `tests/<folder>` with TCs (see [Modules](#modules))                                                                                       |
 | `KCT_HISTORY_RETRIES` | `1`                     | Retries for recorded runs (see [Retries](#retries-and-flaky)); `0` for a quicker run                                                                                                   |
 | `KCT_HISTORY_KEEP`    | `30`                    | Full runs kept per module (partial runs do not count); older ones move to `<module>/_older/`                                                                                           |
 | `KCT_HISTORY_DIR`     | `runsDir` of the config | Override for this machine only (relative to the repo). The dashboard reads `runsDir` in `run-history.config.json`, so change the folder there (a shared folder later); `record.mjs` warns when the two differ |
@@ -28,7 +28,7 @@ The root `.env` (stage accounts) is used as usual.
 
 ## Modules
 
-`.env.example` records `all`: every module listed under `modules` in `run-history.config.json`. That is every test pack of kc-main:
+`.env.example` records `all`: every module listed under `modules` in `run-history.config.json`, and every `tests/<folder>` with a test whose title starts with a TC ID (so a new module folder is recorded, and listed on the dashboard, without any setting). Today that is every test pack of kc-main:
 
 | Module (`tests/<folder>`) | Dashboard name        | TC IDs                | Sheet layout |
 | ------------------------- | --------------------- | --------------------- | ------------ |
@@ -40,10 +40,10 @@ The root `.env` (stage accounts) is used as usual.
 | `settings`                | Settings              | `TC-SET-001`          | default      |
 | `user-access`             | User Access           | `TC-US-…`, `TC-UAC-…` | default      |
 
-`maintenance` (clean-up sweeps) and `smoke` (one base-URL check) have no TC IDs, so there is nothing to record for them; they are not in the config. `fixtures/`, `setup/` and `support/` hold no specs.
+`maintenance` (clean-up sweeps) and `smoke` (one base-URL check) have no TC IDs, so there is nothing to record for them; they are not modules. `fixtures/`, `setup/` and `support/` hold no specs.
 
 - **A test is recorded only when its title starts with its TC ID, in upper case** (`tcIdPattern`; `TC-US-192A` style suffixes count; the rerun filter is case-sensitive too, so every recorded TC can be re-run). Helpers that name TCs later in the title (`SEED … for TC-UAC-040 to 050`, `CLEANUP … left by TC-UAC-047`) are not recorded, so they cannot overwrite those TCs' results. A test without a TC ID is not recorded, nor one whose TC ID is only in its `describe` title.
-- **Add a module:** add `"<folder>": { "title": "…" }` under `modules` in `run-history.config.json`. With `KCT_HISTORY_MODULES=all` nothing else changes; with a list, add the folder to the list.
+- **Add a module:** add its `tests/<folder>` with tests whose titles start with TC IDs; the recorder (with `KCT_HISTORY_MODULES=all`) and the dashboard pick it up. With a list in `KCT_HISTORY_MODULES`, add the folder there for terminal runs (a dashboard run records its module anyway). Optional: `"<folder>": { "title": "…" }` under `modules` in `run-history.config.json` for a nicer name on the dashboard. The repo's own env check (`utils/env-requirements.ts` in kc-app-testing) must know the module for the step before a run that checks the `.env` names the module needs.
 - **One sheet layout for every module:** the top-level `sheet` in `run-history.config.json` (the Company & Tenancy layout: header in row 1, TC ID in D, title E, sub-module C, priority G, GL result S, KC result W, fail category X, status AB; Q, R, T, V, X–AC shown). Every module's imported sheet is read with it.
 - **A sheet that does not fit is highlighted** on the dashboard (red dot on **Sheet**, the reasons in the menu, a warning on top), from its content: the TC ID column must hold TC IDs, the KC result column values the status rules use, the fail category column values from `failCategories`, and the sheet must reach the last column the layout uses. Fix the file, or give that module its own layout with `modules.<folder>.sheet` (same keys), which wins over the default.
 - **One module at a time is safest.** Modules share stage personas; a new login ends another run's sessions. A full multi-module run goes through `--parallel` (run-parallel.mts gives each shard its own accounts).

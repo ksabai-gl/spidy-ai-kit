@@ -271,6 +271,60 @@ function makeRunId(date, team, runner, hex) {
 }
 
 /** Module = first folder under the project's testDir (tests/<module>/...), else the folder after /tests/. */
+const SPEC_FILE = /\.(spec|test)\.[cm]?[jt]sx?$/;
+const MODULE_NAME = /^(?!\.+$)[\w.-]{1,120}$/;
+// The start of a test() title in a spec file.
+const TEST_TITLE = /\b(?:test|it)(?:\.(?:only|skip|fixme|fail|slow))?\s*\(\s*['"`]([^'"`\n]{0,80})/g;
+
+/**
+ * The modules of a test repo: the folders under <root>/tests with a spec file that has a test whose title starts with
+ * a TC ID (tcPattern; at any depth, up to 6 folders down). A new tests/<folder> of TCs is a module without any
+ * setting; a folder of helpers, data or tests without TC IDs (clean-up sweeps, a smoke check) is not, since nothing of
+ * it could be recorded.
+ */
+function testModules(root, pattern = DEFAULT_TC_PATTERN) {
+  const base = path.join(root, 'tests');
+  let tcRe;
+  try {
+    tcRe = new RegExp(pattern || DEFAULT_TC_PATTERN);
+  } catch {
+    tcRe = new RegExp(DEFAULT_TC_PATTERN);
+  }
+  const hasTc = (file) => {
+    let text = '';
+    try {
+      text = fs.readFileSync(file, 'utf8');
+    } catch {
+      return false;
+    }
+    for (const m of text.matchAll(TEST_TITLE)) if (tcRe.test(m[1])) return true;
+    return false;
+  };
+  const hasTcSpec = (dir, depth) => {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return false;
+    }
+    return entries.some((e) =>
+      e.isDirectory()
+        ? depth < 6 && !e.name.startsWith('.') && e.name !== 'node_modules' && hasTcSpec(path.join(dir, e.name), depth + 1)
+        : SPEC_FILE.test(e.name) && hasTc(path.join(dir, e.name)),
+    );
+  };
+  let dirs = [];
+  try {
+    dirs = fs.readdirSync(base, { withFileTypes: true }).filter((e) => e.isDirectory());
+  } catch {
+    return [];
+  }
+  return dirs
+    .map((e) => e.name)
+    .filter((n) => !n.startsWith('.') && n !== 'node_modules' && MODULE_NAME.test(n) && hasTcSpec(path.join(base, n), 1))
+    .sort();
+}
+
 function moduleOf(file, testDir) {
   const f = String(file || '');
   if (testDir) {
@@ -377,6 +431,7 @@ module.exports = {
   makeRunId,
   maskError,
   moduleOf,
+  testModules,
   parseRunFile,
   pruneRuns,
   runFileInfo,

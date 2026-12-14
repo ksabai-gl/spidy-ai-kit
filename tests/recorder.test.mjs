@@ -261,17 +261,31 @@ test('rerun arguments: one process on the module folder, or run-parallel on the 
   assert.equal(rerunGrep(['A.B-1']), '\\b(A\\.B-1)\\b', 'regex characters escaped');
 });
 
-test('KCT_HISTORY_MODULES: a list, `all` from the config, unset = company-tenancy', () => {
+test('KCT_HISTORY_MODULES: a list, `all` from the config and the tests/ folders with TCs, unset = company-tenancy', () => {
   assert.deepEqual(modulesSetting(' user-access , settings '), ['user-access', 'settings']);
   assert.deepEqual(modulesSetting(''), ['company-tenancy']);
   const cfg = JSON.parse(fs.readFileSync(TEMPLATE, 'utf8'));
-  assert.deepEqual(modulesSetting('all', TEMPLATE), Object.keys(cfg.modules));
-  assert.deepEqual(modulesSetting('ALL', TEMPLATE), Object.keys(cfg.modules));
+  const empty = tmp();
+  assert.deepEqual(modulesSetting('all', TEMPLATE, empty), Object.keys(cfg.modules).sort());
+  assert.deepEqual(modulesSetting('ALL', TEMPLATE, empty), Object.keys(cfg.modules).sort());
   assert.deepEqual(
-    modulesSetting('all', path.join(tmp(), 'missing.json')),
+    modulesSetting('all', path.join(tmp(), 'missing.json'), empty),
     [],
-    'no config: nothing to record',
+    'no config and no tests/ folder: nothing to record',
   );
+  // A new tests/<folder> whose tests start with a TC ID is a module at once; helpers and tests without TC IDs are not.
+  const repo = tmp();
+  for (const [dir, file, text] of [
+    ['new-module/deep', 'a.spec.ts', "test.describe('x', () => {\n  test('NEW-001 opens', async () => {});\n});\n"],
+    ['maintenance', 'sweep.spec.ts', "test('sweep leftovers', async () => {});\n"],
+    ['support', 'helpers.ts', "export const x = 'TC-HLP-001';\n"],
+  ]) {
+    fs.mkdirSync(path.join(repo, 'tests', dir), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'tests', dir, file), text);
+  }
+  assert.deepEqual(lib.testModules(repo), ['new-module']);
+  assert.deepEqual(modulesSetting('all', TEMPLATE, repo), [...Object.keys(cfg.modules), 'new-module'].sort());
+  assert.deepEqual(lib.testModules(repo, '^\\s*(TC-\\d+)'), [], "the repo's own TC ID pattern");
 });
 
 test('a TC that did not run (its setup project failed) is Skipped with the reason', { skip: NO_PW }, () => {

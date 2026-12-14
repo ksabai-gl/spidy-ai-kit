@@ -23,10 +23,14 @@
  * (password, token, secret, MFA, email, login, user, key, reset links …) are never offered and are refused.
  */
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { looksLikeProd } from '../scripts/run-cd-tests.mjs';
 import { configPath, recordedRuns, resolveScript, runHistoryFolder, splitCommand } from './run-history.mjs';
+
+// The kit recorder's helpers (its rule for which tests/ folders are modules).
+const recorderLib = createRequire(import.meta.url)('../recorder/lib.cjs');
 
 const NAME_OK = /^(?!\.+$)[\w.-]{1,120}$/;
 const ENV_NAME = /^[A-Z][A-Z0-9_]{0,79}$/;
@@ -126,7 +130,9 @@ export function runOptions(repo, env = process.env) {
     const s = (Date.parse(r.finishedAt) - Date.parse(r.startedAt)) / 1000;
     lastFull[r.module] = { at: r.startedAt, durationS: Number.isFinite(s) && s > 0 ? Math.round(s) : null, env: r.env, total: r.counts.total };
   }
-  const ids = [...new Set([...Object.keys(rec.config.modules || {}), ...rec.runs.map((r) => r.module)])].filter((m) => NAME_OK.test(m)).sort();
+  // Modules: those in the config, those with recorded runs, and every tests/<folder> with a TC in it (a new module
+  // needs no setting).
+  const ids = [...new Set([...Object.keys(rec.config.modules || {}), ...rec.runs.map((r) => r.module), ...recorderLib.testModules(repo.path, rec.config.tcIdPattern)])].filter((m) => NAME_OK.test(m)).sort();
   return {
     modes,
     error: usable ? '' : Object.values(modes).find((m) => m.error)?.error || 'runCommand has no single or parallel command',
@@ -212,6 +218,8 @@ export function runModulePlan(repo, o = {}, env = process.env, nodePath = proces
     else if (/^https?:\/\//i.test(value.trim()) && looksLikeProd(value)) problems.push(`${name}: ${value.trim().slice(0, 80)} does not look like a test environment`);
     else runEnv[name] = value;
   }
+  // The recorder records the module this run is for, whatever the module list in its .env says.
+  runEnv.KCT_HISTORY_MODULES = mod.id;
   const allure = o.allure === true;
   if (allure && !opts.allure) problems.push('this repo has no Allure setting (runCommand.allure)');
   if (allure) runEnv[rc.allure.env] = '1';

@@ -641,7 +641,8 @@ function loadModule(repo, module, env) {
   if (!config) return { early: { ...base, modules: [], note: `No run-history.config.json in ${folder}` } };
   const runsDir = path.resolve(folder, config.runsDir || '.local/runs');
   const fromDisk = isDir(runsDir) ? fs.readdirSync(runsDir).filter((n) => NAME_OK.test(n) && isDir(path.join(runsDir, n))) : [];
-  const modules = [...new Set([...Object.keys(config.modules || {}), ...fromDisk])]
+  // Modules: the config's, those with run files, and every tests/<folder> with a TC in it (a new one needs no setting).
+  const modules = [...new Set([...Object.keys(config.modules || {}), ...fromDisk, ...recorderLib.testModules(repo.path, config.tcIdPattern).filter((n) => NAME_OK.test(n))])]
     .sort()
     .map((id) => ({ id, title: config.modules?.[id]?.title || id }));
   const mod = modules.find((m) => m.id === module)?.id || modules[0]?.id;

@@ -118,7 +118,8 @@ test('a run plan: the commands with each value as one argument, the env for this
   assert.deepEqual(ok.steps[0].args.slice(1), ['--module', 'alpha']);
   assert.deepEqual(ok.steps[1].args.slice(1), ['tests/alpha', '--label', 'after FE drop 42', '--grep', 'TC-1|TC-2', '--project', 'web', '--headed']);
   assert.equal(ok.steps[1].shown, 'node tools/run-history/record.mjs tests/alpha --label "after FE drop 42" --grep "TC-1|TC-2" --project web --headed');
-  assert.deepEqual(ok.env, { QA_COMPANY_PRIMARY: 'QA Regression Co', BASE_URL: 'https://stage.example.com', KCT_ALLURE: '1' });
+  // KCT_HISTORY_MODULES: the recorder records the module of this run, whatever its .env lists.
+  assert.deepEqual(ok.env, { QA_COMPANY_PRIMARY: 'QA Regression Co', BASE_URL: 'https://stage.example.com', KCT_HISTORY_MODULES: 'alpha', KCT_ALLURE: '1' });
   assert.equal(ok.filtered, true);
   assert.equal(ok.reruns, 2);
 
@@ -322,4 +323,22 @@ test('looksLikeProd: whole host labels only, the path and query do not count', a
     assert.equal(looksLikeProd(u), false, u);
   for (const u of ['', 'https://app.example.com', 'devices.example.com', 'latest.example.com', 'https://backstage.example.com', 'aqua.example.com', 'https://app.example.com/?qa=1', 'https://app.example.com/test/x', 'contest.example.com'])
     assert.equal(looksLikeProd(u), true, u || '(empty)');
+});
+
+test('a new tests/<folder> with TCs is a module without any setting; helpers and tests without TC IDs are not', () => {
+  const made = ['beta', 'helpers'].map((n) => path.join(REPO.path, 'tests', n));
+  try {
+    fs.mkdirSync(path.join(made[0], 'deep'), { recursive: true });
+    fs.mkdirSync(made[1], { recursive: true });
+    fs.writeFileSync(path.join(made[0], 'deep', 'b.spec.ts'), "test('TC-BET-001 opens', async () => {});\n");
+    fs.writeFileSync(path.join(made[1], 'sweep.spec.ts'), "test('clean up leftovers', async () => {});\n");
+    const ids = runOptions(REPO, ENV).modules.map((m) => m.id);
+    assert.ok(ids.includes('beta'), ids.join(','));
+    assert.ok(!ids.includes('helpers'), 'no TC ID in its test titles');
+    const plan = runModulePlan(REPO, { module: 'beta', mode: 'single' }, ENV);
+    assert.equal(plan.error, undefined, plan.error);
+    assert.equal(plan.env.KCT_HISTORY_MODULES, 'beta');
+  } finally {
+    for (const d of made) fs.rmSync(d, { recursive: true, force: true });
+  }
 });

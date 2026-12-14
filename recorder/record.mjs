@@ -269,16 +269,17 @@ function git(args) {
 }
 
 /**
- * KCT_HISTORY_MODULES: comma-separated tests/<folder> names, or `all` = every module in run-history.config.json
- * (so adding a module there is enough). Unset = company-tenancy.
+ * KCT_HISTORY_MODULES: comma-separated tests/<folder> names, or `all` = every module in run-history.config.json and
+ * every tests/<folder> with a test whose title starts with a TC ID (so a new module folder needs no setting). Unset = company-tenancy. A run
+ * started from the dashboard sets it to the module it runs.
  */
-export function modulesSetting(value, configFile = CONFIG) {
+export function modulesSetting(value, configFile = CONFIG, root = ROOT) {
   const list = String(value || 'company-tenancy')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
   if (list.length === 1 && list[0].toLowerCase() === 'all') {
-    return Object.keys(readJson(configFile, {}).modules || {});
+    return [...new Set([...Object.keys(readJson(configFile, {}).modules || {}), ...lib.testModules(root, lib.tcPattern(configFile))])].sort();
   }
   return list;
 }
