@@ -147,8 +147,23 @@ test('errors keep env names, locators and URL paths, and mask secrets', () => {
   assert.equal(lib.maskError('jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig found'), 'jwt [token] found');
   assert.equal(
     lib.maskError('GET /api?access_token=s3cr3t&x=1; password: hunter22; apiKey="abc123"'),
-    'GET /api?access_token=[token]&x=1; password: [token]; apiKey=[token]',
+    'GET /api?access_token=[token]&x=1; password: [token]; apiKey="[token]"',
   );
+  assert.equal(
+    lib.maskError('400 body {"email":"a@b.co","password":"Abc123!x"}'),
+    '400 body {"email":"[email]","password":"[token]"}',
+    'a JSON-quoted secret',
+  );
+  assert.equal(lib.maskError("{'token': 'abcdef'}"), "{'token': '[token]'}", 'a quoted value, even letters only');
+  assert.equal(lib.maskError('password=secret'), 'password=[token]', 'after =, every value');
+  for (const line of [
+    "name: 'Basic info' not found",
+    'Basic details section missing',
+    'Bearer of bad news',
+    'reset-password: link expired',
+    'Expected "password": "" got',
+  ])
+    assert.equal(lib.maskError(line), line, 'ordinary words stay');
   assert.equal(lib.maskError('key sk_live_51HxYzAbCdEf1234567890QwErTy'), 'key [token]');
   assert.equal(lib.maskError('id 123e4567-e89b-12d3-a456-426614174000'), 'id [token]');
 });
@@ -718,6 +733,25 @@ test('one recorded run at a time: a live lock refuses, a stale one is replaced',
   assert.ok(takeLock({}, file).busy, 'a lock being written this moment counts as held');
   fs.utimesSync(file, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
   assert.equal(typeof takeLock({}, file), 'function', 'an old unreadable lock is stale');
+});
+
+test('a stale lock is replaced only by the start that holds the takeover file', () => {
+  const file = path.join(tmp(), 'run.lock');
+  const guard = `${file}.takeover`;
+  const stale = JSON.stringify({ pid: 2147483646, startedAt: 'x' });
+  fs.writeFileSync(file, stale);
+  fs.writeFileSync(guard, '1\n');
+  assert.deepEqual(takeLock({}, file).busy, { pid: '?', startedAt: 'just now' }, 'another start is replacing it');
+  assert.equal(fs.readFileSync(file, 'utf8'), stale, 'the lock is left to that start');
+  fs.utimesSync(guard, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
+  const release = takeLock({}, file);
+  assert.equal(typeof release, 'function', 'an old takeover file was left by a start that ended');
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).pid, process.pid);
+  assert.equal(fs.existsSync(guard), false, 'the takeover file is removed after use');
+  release();
+  fs.writeFileSync(file, JSON.stringify({ pid: process.ppid, startedAt: 'x' }));
+  assert.equal(takeLock({}, file).busy.pid, process.ppid, 'a live lock is never replaced');
+  assert.equal(fs.existsSync(guard), false);
 });
 
 test('--stop: asks the running recorded run to stop; nothing to stop without one', () => {

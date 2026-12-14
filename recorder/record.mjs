@@ -551,23 +551,53 @@ export function takeLock(info, file = LOCK) {
   const release = () => {
     if (readJson(file, null)?.pid === process.pid) fs.rmSync(file, { force: true });
   };
+  const justNow = { pid: '?', startedAt: 'just now' };
+  const age = (f) => Date.now() - (fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? 0);
+  // 'mine', what holds the lock ({ busy }), or null when it is missing or stale (its process is gone).
+  const holder = () => {
+    const held = readJson(file, null);
+    if (held && Number(held.pid) === process.pid) return 'mine';
+    if (held && Number(held.pid) > 0 && alive(Number(held.pid))) return { busy: held };
+    // Unreadable: another run may be writing it this moment, unless it is old.
+    if (!held && fs.existsSync(file) && age(file) < 10_000) return { busy: justNow };
+    return null;
+  };
+  // A stale lock is replaced only by the start that holds this takeover file, after it checks again. Without it, two
+  // starts that both saw the stale lock would each remove it, and the later one could remove the other's fresh lock.
+  const guard = `${file}.takeover`;
   // Created only when missing ('wx'), so two runs started together cannot both take it.
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     try {
       fs.writeFileSync(file, body, { flag: 'wx' });
       return release;
     } catch (e) {
       if (e?.code !== 'EEXIST') throw e;
     }
-    const held = readJson(file, null);
-    if (held && Number(held.pid) === process.pid) return release;
-    if (held && Number(held.pid) > 0 && alive(Number(held.pid))) return { busy: held };
-    // Unreadable: another run may be writing it this moment, unless it is old.
-    if (!held && Date.now() - (fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0) < 10_000)
-      return { busy: { pid: '?', startedAt: 'just now' } };
-    fs.rmSync(file, { force: true }); // stale: its process is gone
+    const seen = holder();
+    if (seen === 'mine') return release;
+    if (seen) return seen;
+    try {
+      fs.writeFileSync(guard, `${process.pid}\n`, { flag: 'wx' });
+    } catch (e) {
+      if (e?.code !== 'EEXIST') throw e;
+      if (age(guard) < 10_000) return { busy: justNow }; // another start is replacing it this moment
+      fs.rmSync(guard, { force: true }); // left by a start that ended while replacing it
+      continue;
+    }
+    try {
+      const now = holder();
+      if (now === 'mine') return release;
+      if (now) return now;
+      fs.rmSync(file, { force: true });
+      fs.writeFileSync(file, body, { flag: 'wx' });
+      return release;
+    } catch (e) {
+      if (e?.code !== 'EEXIST') throw e; // a run took it after the removal: the next attempt reports it
+    } finally {
+      fs.rmSync(guard, { force: true });
+    }
   }
-  return { busy: readJson(file, null) || { pid: '?', startedAt: 'just now' } };
+  return { busy: readJson(file, null) || justNow };
 }
 
 /**

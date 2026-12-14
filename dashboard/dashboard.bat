@@ -6,7 +6,7 @@ setlocal
 title AI kit dashboard
 where node >nul 2>nul
 if errorlevel 1 (
-  echo Node.js is not installed or not on PATH. Install Node 20 or newer, then try again.
+  echo Node.js is not installed or not on PATH. Install Node 18 or newer, then try again.
   pause
   exit /b 1
 )

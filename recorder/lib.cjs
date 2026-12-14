@@ -144,10 +144,22 @@ function didNotRunReason(failedDependencies = []) {
 const ANSI = /\u001b\[[0-9;]*[A-Za-z]/g;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const JWT = /\beyJ[\w-]+\.[\w-]+\.[\w-]*/g;
-const AUTH_HEADER = /\b(Bearer|Basic)\s+[\w.~+/=-]+/gi;
-// A value after a key that names a secret: password=…, token: …, api_key=…, ?access_token=… (the key stays).
+// Bearer / Basic as written in a header (capitalised), then a token-like value: 8 or more characters with a digit, a
+// symbol other than - (. ~ + / = _), or a capital after a small letter. "Basic info" and "Basic details" stay.
+const AUTH_HEADER = /\b(Bearer|Basic)\s+(?=[\w.~+/=-]{8})(?=[\w.~+/=-]*?(?:[\d.~+/=_]|[a-z][A-Z]))[\w.~+/=-]+/g;
+// A value after a key that names a secret: password=…, token: …, api_key=…, ?access_token=…, "password":"…" (JSON).
+// The key and any quotes stay. Groups: key, separator (with the key's closing quote), = or :, value quote, value.
 const SECRET_VALUE =
-  /\b([\w-]*(?:token|secret|passw(?:or)?d|pwd|api[-_]?key|cookie|session[-_]?id)[\w-]*)(\s*[=:]\s*)(["']?)[^\s"'&,;)]+\3/gi;
+  /\b([\w-]*(?:token|secret|passw(?:or)?d|pwd|api[-_]?key|cookie|session[-_]?id)[\w-]*)(["']?\s*([=:])\s*)(["']?)([^\s"'&,;)]+)\4/gi;
+
+/**
+ * Masks the value of a secret key. After "key: " an unquoted value of letters only is a word, not a secret
+ * ("reset-password: link expired"), so it stays; after =, or in quotes, every value is masked.
+ */
+function maskSecretValue(all, key, sep, op, quote, value) {
+  if (op === ':' && !quote && /^[A-Za-z]+$/.test(value)) return all;
+  return `${key}${sep}${quote}[token]${quote}`;
+}
 const LONG_RUN = /[A-Za-z0-9+/_=-]{32,}/g;
 
 /**
@@ -178,7 +190,7 @@ function maskError(message) {
     .replace(EMAIL, '[email]')
     .replace(JWT, '[token]')
     .replace(AUTH_HEADER, '$1 [token]')
-    .replace(SECRET_VALUE, '$1$2[token]')
+    .replace(SECRET_VALUE, maskSecretValue)
     .replace(LONG_RUN, (s) => (looksRandom(s) ? '[token]' : s))
     .slice(0, 300);
 }

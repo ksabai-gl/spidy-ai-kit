@@ -331,6 +331,7 @@ export function serverIsStale() {
     path.join(KIT, 'scripts', 'lib', 'project.mjs'),
     path.join(KIT, 'scripts', 'run-cd-tests.mjs'),
     path.join(KIT, 'hooks', 'guardrails.mjs'),
+    path.join(KIT, 'recorder', 'lib.cjs'), // Run history folder rule, TC pattern, test modules
   ];
   return files.some((f) => {
     try {
