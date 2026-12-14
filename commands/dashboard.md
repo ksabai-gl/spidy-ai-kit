@@ -14,6 +14,6 @@ description: Open the AI kit dashboard in the browser — reviews and findings, 
 
 Options: `--port <n>` · `--root <folder with the repos>` · `--reports <review-reports folder>`. Both folders can also be set on the page under **Settings** (saved in `~/.ai-kit/dashboard.json`).
 
-From a terminal without Claude: `npm run dashboard` in the ai-kit folder, or `node ~/.ai-kit/dashboard/server.mjs --open`.
+From a terminal without Claude: `npm run dashboard` in the ai-kit folder, or `node ~/.ai-kit/dashboard/server.mjs --open`. On Windows, double-click `~/.ai-kit/dashboard/dashboard.bat` (the same options can follow it).
 
 What it can do: see [docs/dashboard.md](<ai-kit>/docs/dashboard.md).

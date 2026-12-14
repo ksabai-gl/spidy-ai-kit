@@ -10,8 +10,9 @@ commands. All the review and test logic stays in the kit.
 | Claude Code / Cursor | `/dashboard` |
 | Terminal, in the ai-kit folder | `npm run dashboard` |
 | Terminal, anywhere | `node ~/.ai-kit/dashboard/server.mjs --open` |
+| Windows, no terminal | double-click `~/.ai-kit/dashboard/dashboard.bat` (or `dashboard\dashboard.bat` in the ai-kit folder); a desktop shortcut to it works too |
 
-It prints a link like `http://127.0.0.1:4477/?k=…` and opens it. Keep the window open; Ctrl+C stops it.
+It prints a link like `http://127.0.0.1:4477/?k=…` and opens it. Keep the window open; Ctrl+C or closing it stops it. If 4477 is taken it uses the next free port (up to 4487), unless `--port` is given.
 Options: `--port <n>`, `--root <folder with your repos>`, `--reports <review-reports folder>`, `--open`.
 
 ## Restart after an update

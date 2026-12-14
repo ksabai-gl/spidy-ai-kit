@@ -24,7 +24,7 @@ Writes to `~/.ai-kit` (scripts, rules, docs, code-review kit), `~/.claude/{comma
 | Token-usage hooks (printed, never applied) | `--with-hooks` |
 | Pre-push review hook / CI workflow | `--with-hook <repo>` · `--with-ci <repo>` (`--unhook <repo>` removes) |
 | Check this machine and repo | `/doctor`, `npm run doctor` or `node ~/.ai-kit/scripts/run-doctor.mjs` |
-| Dashboard (reviews, trends, tests, health in the browser) | `/dashboard` or `npm run dashboard`; see [docs/dashboard.md](docs/dashboard.md) |
+| Dashboard (reviews, trends, tests, health in the browser) | `/dashboard`, `npm run dashboard` or (Windows) double-click `~/.ai-kit/dashboard/dashboard.bat`; see [docs/dashboard.md](docs/dashboard.md) |
 | Run a module from the dashboard, recorded (options, environment for this run, steps before the run, automatic reruns and Allure after it, presets, live TC counts per shard) | Dashboard → Run history → **Run module** (needs `runCommand` in the repo's run-history config); see [docs/dashboard.md](docs/dashboard.md#run-history-qa--testing) |
 | Clean up leftover test data with the repo's sweepers (dry run first, then remove) | Dashboard → Run history → **Clean up** (needs `cleanCommand` in the repo's run-history config); see [docs/dashboard.md](docs/dashboard.md#run-history-qa--testing) |
 | Keep each recorded run's Playwright report (HTML only, a few MB; open, download, pin) | Dashboard → Run history → **Reports**; see [docs/dashboard.md](docs/dashboard.md#run-history-qa--testing) |
