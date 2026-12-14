@@ -273,29 +273,80 @@ tr.click:hover .rh-sticky{background:var(--panel-2)}
 .rh-dl dt{color:var(--muted);font-weight:600}
 .rh-dl dd{margin:0;white-space:pre-wrap}
 .rh-rm{display:flex;flex-direction:column;gap:14px}
-.rh-rm-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.rh-rm-top{display:flex;justify-content:space-between;align-items:center;gap:12px 18px;flex-wrap:wrap;padding:12px 16px;border-radius:14px;border:1px solid color-mix(in srgb,var(--brand) 24%,var(--line));background:linear-gradient(120deg,color-mix(in srgb,var(--brand) 12%,var(--panel)),color-mix(in srgb,var(--brand) 2%,var(--panel)) 70%)}
+.rh-rm-lead{display:flex;gap:11px;align-items:flex-start;margin:0;font-size:12.5px;color:var(--muted);max-width:600px;line-height:1.45}
+.rh-rm-lead .ic{flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--brand);color:#fff;box-shadow:0 4px 12px color-mix(in srgb,var(--brand) 35%,transparent)}
+.rh-rm-lead .ic svg{width:15px;height:15px}
+.rh-rm-lead b{display:block;color:var(--text);font-size:13.5px;margin-bottom:1px}
+.rh-rm-presets{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);padding:4px 4px 4px 10px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+.rh-rm-presets select{width:auto;padding:4px 8px}
+.rh-rm-sec{border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;background:var(--panel);min-width:0}
+.rh-rm-h{display:flex;align-items:center;gap:10px;min-width:0}
+.rh-rm-h .n{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand)}
+.rh-rm-h .n svg{width:14px;height:14px}
+.rh-rm-h b{font-size:13.5px}
+.rh-rm-h small{display:block;color:var(--faint);font-size:11.5px;font-weight:400;line-height:1.35}
+.rh-rm-h .aside{margin-left:auto;flex:none}
+.rh-rm-sub{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:2px 0 -4px}
+.rh-rm-mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:8px}
+.rh-rm-mod{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:5px;background:var(--panel);transition:border-color .15s,box-shadow .15s,transform .15s;min-width:0}
+.rh-rm-mod:hover{border-color:color-mix(in srgb,var(--brand) 45%,var(--line));transform:translateY(-1px)}
+.rh-rm-mod:focus-visible,.rh-rm-mode:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.rh-rm-mod.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,var(--panel));box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 16%,transparent)}
+.rh-rm-mod .t{font-weight:650;font-size:13px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rh-rm-mod .m{font-size:11.5px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rh-rm-mod .c{display:flex;gap:5px;flex-wrap:wrap}
+.rh-rm-mod .c span{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--panel-2);color:var(--muted)}
+.rh-rm-mod.on .c span{background:var(--brand-soft);color:var(--brand)}
+.rh-rm-run{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px 16px;align-items:start}
+.rh-rm-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.rh-rm-mode{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;transition:border-color .15s,background .15s}
+.rh-rm-mode:hover{border-color:color-mix(in srgb,var(--brand) 45%,var(--line))}
+.rh-rm-mode .ic{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--panel-2);color:var(--muted)}
+.rh-rm-mode .ic svg{width:15px;height:15px}
+.rh-rm-mode b{display:block;font-size:13px;color:var(--text)}
+.rh-rm-mode small{display:block;font-size:11.5px;color:var(--faint);line-height:1.35;margin-top:1px}
+.rh-rm-mode.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,var(--panel))}
+.rh-rm-mode.on .ic{background:var(--brand);color:#fff}
+.rh-rm-tgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.rh-tg{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1px solid var(--line);border-radius:11px;cursor:pointer;font-size:13px;position:relative;transition:border-color .15s,background .15s;min-width:0}
+.rh-tg:hover{border-color:color-mix(in srgb,var(--brand) 35%,var(--line))}
+.rh-tg input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.rh-tg .sw{flex:none;width:32px;height:18px;border-radius:999px;background:color-mix(in srgb,var(--faint) 45%,var(--line));position:relative;margin-top:1px;transition:background .15s}
+.rh-tg .sw::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
+.rh-tg input:checked+.sw{background:var(--brand)}
+.rh-tg input:checked+.sw::after{transform:translateX(14px)}
+.rh-tg input:focus-visible+.sw{outline:2px solid var(--brand);outline-offset:2px}
+.rh-tg:has(input:checked){border-color:color-mix(in srgb,var(--brand) 50%,var(--line));background:color-mix(in srgb,var(--brand) 6%,var(--panel))}
+.rh-tg .tx{min-width:0}
+.rh-tg small{display:block;color:var(--faint);font-size:11.5px;line-height:1.35;margin-top:2px}
+.rh-tg .tag{display:table;margin-top:6px;font:600 10.5px var(--mono);padding:2px 7px;border-radius:6px;background:var(--panel-2);color:var(--muted)}
+.rh-tg input:checked~.tx .tag{background:var(--brand-soft);color:var(--brand)}
+.rh-tg.key{border-color:color-mix(in srgb,var(--brand) 30%,var(--line))}
 .rh-rm-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
-.rh-rm-box{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
-.rh-rm-box h3{margin:0;font-size:14px}
-.rh-rm-box h4{margin:4px 0 0;font-size:12.5px;color:var(--muted);font-weight:650}
 .rh-rm label.field{margin:0}
 .rh-rm .rh-hint{font-size:12px;color:var(--faint);line-height:1.4}
-.rh-rm-stack{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
-.rh-rm-seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
-.rh-rm-seg button{border:0;background:var(--panel);padding:6px 12px;margin:0;font:inherit;cursor:pointer;color:var(--muted)}
-.rh-rm-seg button.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
-.rh-rm-chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;cursor:pointer}
-.rh-rm-chk input{margin-top:3px}
-.rh-rm-chk small{display:block;color:var(--faint);font-size:11.5px}
 .rh-rm-env{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:6px;align-items:center}
 .rh-rm-env select,.rh-rm-env input{font-size:12.5px;padding:5px 8px}
-.rh-rm-cmd{font:12px var(--mono);white-space:pre-wrap;word-break:break-all;padding:10px 12px;border-radius:9px;background:var(--panel-2);margin:0}
-.rh-rm-foot{display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:wrap}
-.rh-rm-foot .err{color:var(--bad);font-size:12.5px;margin-right:auto}
-.rh-rm-foot .note{color:var(--muted);font-size:12.5px;margin-right:auto}
-.rh-rm-presets{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
-.rh-rm-presets select{width:auto;padding:4px 8px}
-@media (max-width:900px){.rh-rm-row,.rh-rm-cols{grid-template-columns:1fr}}
+.rh-rm-term{border-radius:12px;overflow:hidden;border:1px solid #1e293b;background:#0b1220}
+.rh-rm-term .bar{display:flex;align-items:center;gap:6px;padding:7px 10px 7px 12px;background:#121b2f;color:#94a3b8;font-size:11.5px;font-weight:600}
+.rh-rm-term .bar i{width:9px;height:9px;border-radius:50%;background:#f87171}
+.rh-rm-term .bar i+i{background:#fbbf24}
+.rh-rm-term .bar i+i+i{background:#34d399}
+.rh-rm-term .bar span{margin-left:8px}
+.rh-rm-term .bar button{margin-left:auto;display:inline-flex;align-items:center;gap:5px;border:1px solid #334155;background:transparent;color:#cbd5e1;border-radius:7px;padding:3px 8px;font:inherit;cursor:pointer}
+.rh-rm-term .bar button:hover{background:#1e293b}
+.rh-rm-term .bar button svg{width:12px;height:12px}
+.rh-rm-cmd{font:12px/1.6 var(--mono);white-space:pre-wrap;word-break:break-all;padding:12px 14px;margin:0;color:#e2e8f0;background:transparent;max-height:220px;overflow:auto}
+.rh-rm-foot{position:sticky;bottom:0;z-index:2;margin:0 -22px -22px;padding:12px 22px 14px;display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;border-top:1px solid var(--line);background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(8px)}
+.rh-rm-sum{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-right:auto;min-width:0}
+.rh-rm-sum span{font-size:11.5px;padding:2px 9px;border-radius:999px;background:var(--panel-2);color:var(--muted);white-space:nowrap}
+.rh-rm-sum span.b{background:var(--brand-soft);color:var(--brand);font-weight:600}
+.rh-rm-sum span.w{background:var(--warn-soft);color:var(--warn)}
+.rh-rm-foot #rm-note{flex-basis:100%;order:3;font-size:12px}
+.rh-rm-foot .note{color:var(--muted)}
+.rh-rm-foot .err{color:var(--bad)}
+@media (max-width:900px){.rh-rm-cols,.rh-rm-run{grid-template-columns:1fr}}
 .rh-rep-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .rh-rep-head h2{margin:0}
 .rh-rep-keep{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
@@ -899,7 +950,7 @@ function runsHtml(v) {
 // ---------------------------------------------------------------------------------------------------------------
 // Run module: a recorded run of a module started here (run-module.mjs builds and checks it from the repo's config).
 
-const RUN_FORM = { module: '', mode: '', label: '', grep: '', grepInvert: '', project: '', headed: false, accounts: 0, sweep: true, env: [], before: null, reruns: 0, allure: false };
+const RUN_FORM = { module: '', mode: '', label: '', grep: '', grepInvert: '', project: '', headed: false, accounts: 0, sweep: true, env: [], switches: null, before: null, reruns: 0, allure: false };
 
 /** The banner of the module run: running (step, time, usual time, stops) or just ended (until closed). */
 function runLiveHtml(v) {
@@ -1054,6 +1105,7 @@ async function openRunModule() {
     body.innerHTML = `<div class="notice bad">${icon('warn')}<div>${esc(o.error)}</div></div>`;
     return;
   }
+  o.switches = Array.isArray(o.switches) ? o.switches : [];
   const modes = Object.keys(o.modes).filter((k) => !o.modes[k].error);
   let saved = {};
   try {
@@ -1067,59 +1119,111 @@ async function openRunModule() {
   // Only steps the repo still has (a kept choice or preset can name one it no longer has; the server refuses those).
   const knownBefore = () => (f.before = (Array.isArray(f.before) ? f.before : []).filter((id) => o.before.some((b) => b.id === id)));
   knownBefore();
-  f.env = (Array.isArray(f.env) ? f.env : []).filter(([n]) => o.envNames.includes(n));
+  // Checkboxes (runCommand.switches): the ticked ids. A kept choice or preset from before the checkbox has no list but
+  // may set its name as a variable (QA_POST_MODERNIZATION=true): that value ticks it or not, and the variable goes.
+  const knownSwitches = (list) => {
+    const env = Array.isArray(f.env) ? f.env : [];
+    let on = Array.isArray(list) ? list.map(String) : o.switches.filter((s) => s.on).map((s) => s.id);
+    if (!Array.isArray(list))
+      for (const s of o.switches) {
+        const kept = env.find(([n]) => n === s.env);
+        if (kept) on = String(kept[1]).trim().toLowerCase() === String(s.onValue).trim().toLowerCase() ? [...on, s.id] : on.filter((x) => x !== s.id);
+      }
+    f.switches = [...new Set(on)].filter((id) => o.switches.some((s) => s.id === id));
+    f.env = env.filter(([n]) => o.envNames.includes(n));
+  };
+  if (!Array.isArray(f.env)) f.env = [];
+  knownSwitches(f.switches);
   const can = (k) => o.modes[f.mode]?.options?.includes(k);
   const mod = () => o.modules.find((x) => x.id === f.module);
   const usedNames = () => new Set(f.env.map(([n]) => n));
   const optionList = (list, cur, first = '') => `${first ? `<option value="">${esc(first)}</option>` : ''}${list.map((x) => `<option ${String(x) === String(cur) ? 'selected' : ''}>${esc(x)}</option>`).join('')}`;
+  // A checkbox drawn as a switch; `attrs` say what it sets (an id or data attributes the change handler reads).
+  const toggle = (attrs, on, label, help = '', tag = '', cls = '') =>
+    `<label class="rh-tg ${cls}"><input type="checkbox" ${attrs} ${on ? 'checked' : ''}><span class="sw"></span><span class="tx">${label}${help ? `<small>${help}</small>` : ''}${tag ? `<span class="tag">${esc(tag)}</span>` : ''}</span></label>`;
+  const head = (ic, title, sub = '', aside = '') => `<div class="rh-rm-h"><span class="n">${icon(ic)}</span><div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</div>${aside ? `<div class="aside">${aside}</div>` : ''}</div>`;
 
+  const modTile = (x) => {
+    const lf = x.lastFull;
+    const meta = lf ? `Last full run ${esc(ago(lf.at) || when(lf.at))}${lf.durationS ? ` · took ${esc(dur(lf.durationS))}` : ''}` : 'No full run recorded yet';
+    const chips = [lf?.total ? `${lf.total} TCs` : '', lf?.env || ''].filter(Boolean);
+    return `<button type="button" class="rh-rm-mod ${x.id === f.module ? 'on' : ''}" data-mod="${esc(x.id)}" aria-pressed="${x.id === f.module}" title="${esc(lf ? `${x.id} · last full run ${when(lf.at)}` : x.id)}"><span class="t">${esc(x.title)}</span><span class="m">${meta}</span>${chips.length ? `<span class="c">${chips.map((c) => `<span>${esc(c)}</span>`).join('')}</span>` : ''}</button>`;
+  };
+  const modeCard = (k) =>
+    `<button type="button" class="rh-rm-mode ${f.mode === k ? 'on' : ''}" data-mode="${k}" aria-pressed="${f.mode === k}"><span class="ic">${icon(k === 'parallel' ? 'users' : 'play')}</span><span><b>${k === 'parallel' ? 'Parallel' : 'Single runner'}</b><small>${k === 'parallel' ? 'One account per shard; the repo’s parallel runner splits the tests.' : 'One Playwright process with the repo’s own workers.'}</small></span></button>`;
   const envRows = () =>
     f.env
       .map(
         ([n, val], i) => `<div class="rh-rm-env"><select data-envname="${i}">${o.envNames.filter((x) => x === n || !usedNames().has(x)).map((x) => `<option ${x === n ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select><input data-envval="${i}" value="${esc(val)}" placeholder="value for this run" autocomplete="off" spellcheck="false"><button class="icon-btn" data-envdel="${i}" title="Remove">${icon('x')}</button></div>`,
       )
       .join('');
+  // The chips in the footer: what this run is, at a glance (kept up to date without redrawing the form).
+  const summary = () => {
+    const chips = [[mod()?.title || f.module, 'b'], [f.mode === 'parallel' ? 'Parallel' : 'Single runner', '']];
+    for (const s of o.switches) if (f.switches.includes(s.id)) chips.push([s.label, 'b']);
+    if ((can('grep') && String(f.grep || '').trim()) || (can('grepInvert') && String(f.grepInvert || '').trim()) || (can('project') && f.project)) chips.push(['Partial (filtered)', 'w']);
+    if (can('headed') && f.headed) chips.push(['Headed', '']);
+    if (can('accounts') && Number(f.accounts) > 0) chips.push([`${f.accounts} account(s)`, '']);
+    if (f.env.some(([n]) => n)) chips.push([`${f.env.filter(([n]) => n).length} variable(s)`, '']);
+    if (Number(f.reruns) > 0) chips.push([`Up to ${f.reruns} rerun(s)`, '']);
+    if (f.allure) chips.push(['Allure', '']);
+    return chips.map(([t, c]) => `<span class="${c}">${esc(t)}</span>`).join('');
+  };
   const draw = () => {
-    const lf = mod()?.lastFull;
+    const runToggles = [
+      ...o.switches.map((s) => toggle(`data-switch="${esc(s.id)}"`, f.switches.includes(s.id), esc(s.label), esc(s.help), `${s.env}=${f.switches.includes(s.id) ? s.onValue : s.offValue ?? '(.env)'}`, 'key')),
+      can('noSweep') ? toggle('id="rm-sweep"', f.sweep, 'Clean up leftover test data first', 'The module’s sweep spec, when it has one (runtime records older than QA_SWEEP_MIN_AGE_HOURS)') : '',
+      can('headed') ? toggle('id="rm-headed"', f.headed, 'Headed', 'Show the browsers on this machine') : '',
+    ].filter(Boolean);
     body.innerHTML = `<div class="rh-rm">
-      <div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap"><div class="muted small" style="max-width:640px">Runs the module with the repo's recorder, as a dashboard job: live output, one test run at a time, recorded in Run history with its report kept under Reports. The recorder checks the base URL host first and refuses one that does not look like a test environment.</div>
-        <div class="rh-rm-presets">Preset <select id="rm-preset">${optionList(Object.keys(o.presets), '', '— none —')}</select><button class="btn ghost sm" id="rm-psave">Save as…</button><button class="btn ghost sm" id="rm-pdel" title="Delete the picked preset">${icon('trash')}</button></div></div>
-      <div class="rh-rm-row">
-        <label class="field">Module<select id="rm-module">${o.modules.map((x) => `<option value="${esc(x.id)}" ${x.id === f.module ? 'selected' : ''}>${esc(x.title)}${x.lastFull?.total ? ` (${x.lastFull.total} TCs)` : ''}</option>`).join('')}</select>
-          <span class="rh-hint">${lf ? `Last full run ${esc(when(lf.at))}${lf.durationS ? `, took ${esc(dur(lf.durationS))}` : ''}${lf.env ? ` on ${esc(lf.env)}` : ''}` : 'No full run recorded yet'}</span></label>
-        <label class="field">Label<input id="rm-label" maxlength="120" value="${esc(f.label)}" placeholder="e.g. nightly, after FE drop 42"><span class="rh-hint">Shown with the run in Run history</span></label>
-        <div class="field rh-rm-stack">Runner<div class="rh-rm-seg">${modes.map((k) => `<button data-mode="${k}" class="${f.mode === k ? 'on' : ''}">${k === 'parallel' ? 'Parallel' : 'Single runner'}</button>`).join('')}</div>
-          <span class="rh-hint">${f.mode === 'parallel' ? 'One account per shard; the repo’s parallel runner splits the tests.' : 'One Playwright process, the repo’s own workers.'}</span></div>
+      <div class="rh-rm-top">
+        <p class="rh-rm-lead"><span class="ic">${icon('play')}</span><span><b>Recorded run, live in the dashboard</b>The repo’s recorder runs it as a dashboard job: live output, one test run at a time, recorded in Run history with its report under Reports. It checks the base URL host first and refuses one that does not look like a test environment.</span></p>
+        <div class="rh-rm-presets">Preset <select id="rm-preset">${optionList(Object.keys(o.presets), '', '— none —')}</select><button class="btn ghost sm" id="rm-psave">Save as…</button><button class="btn ghost sm" id="rm-pdel" title="Delete the picked preset">${icon('trash')}</button></div>
       </div>
+      <section class="rh-rm-sec">
+        ${head('folder', 'Module', `${o.modules.length} in this repo · a new tests/&lt;folder&gt; with TCs shows up by itself`)}
+        <div class="rh-rm-mods">${o.modules.map(modTile).join('')}</div>
+      </section>
+      <section class="rh-rm-sec">
+        ${head('settings', 'How it runs', 'Runner, label and the checkboxes this repo offers')}
+        <div class="rh-rm-run">
+          <div class="rh-rm-modes">${modes.map(modeCard).join('')}</div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <label class="field">Label<input id="rm-label" maxlength="120" value="${esc(f.label)}" placeholder="e.g. nightly, after FE drop 42"><span class="rh-hint">Shown with the run in Run history</span></label>
+            ${can('accounts') ? `<label class="field">Accounts (shards)<select id="rm-accounts">${[0, 1, 2, 3, 4].map((n) => `<option value="${n}" ${Number(f.accounts) === n ? 'selected' : ''}>${n ? n : 'Auto: every ready account'}</option>`).join('')}</select></label>` : ''}
+          </div>
+        </div>
+        ${runToggles.length ? `<div class="rh-rm-tgs">${runToggles.join('')}</div>` : ''}
+      </section>
       <div class="rh-rm-cols">
-        <div class="rh-rm-box"><h3>How it runs</h3>
-          ${can('accounts') ? `<label class="field">Accounts (shards)<select id="rm-accounts">${[0, 1, 2, 3, 4].map((n) => `<option value="${n}" ${Number(f.accounts) === n ? 'selected' : ''}>${n ? n : 'Auto: every ready account'}</option>`).join('')}</select></label>` : ''}
-          ${can('noSweep') ? `<label class="rh-rm-chk"><input type="checkbox" id="rm-sweep" ${f.sweep ? 'checked' : ''}><span>Clean up leftover test data first<small>The module’s sweep spec, when it has one (runtime records older than QA_SWEEP_MIN_AGE_HOURS)</small></span></label>` : ''}
-          ${can('headed') ? `<label class="rh-rm-chk"><input type="checkbox" id="rm-headed" ${f.headed ? 'checked' : ''}><span>Headed<small>Show the browsers on this machine</small></span></label>` : ''}
+        <section class="rh-rm-sec">
+          ${head('search', 'Which TCs', 'Leave empty for the whole module')}
           ${can('project') && o.projects.length ? `<label class="field">Project<select id="rm-project">${optionList(o.projects, f.project, 'Every project')}</select></label>` : ''}
-          <h4>Which TCs</h4>
           ${can('grep') ? `<label class="field">Only TCs matching (regular expression)<input id="rm-grep" value="${esc(f.grep)}" placeholder="e.g. TC-SET-0(4|5)\\d" spellcheck="false"></label>` : ''}
           ${can('grepInvert') ? `<label class="field">Leave out TCs matching<input id="rm-grepinv" value="${esc(f.grepInvert)}" placeholder="e.g. @slow" spellcheck="false"></label>` : ''}
           <span class="rh-hint">A filter or a project makes the run <b>partial</b>: its results count as the newest result of its TCs, but it does not become the module’s latest full run.</span>
-        </div>
-        <div class="rh-rm-box"><h3>Environment for this run</h3>
-          <span class="rh-hint">This run only; <b>.env is not changed</b>. Only names from ${esc('.env.example')} that are not secrets can be set: passwords, tokens, MFA answers, emails, logins and links always come from .env and are never shown.</span>
-          <div id="rm-env" style="display:flex;flex-direction:column;gap:6px">${envRows()}</div>
-          ${f.env.length < 30 ? `<select id="rm-envadd" style="width:auto">${optionList(o.envNames.filter((x) => !usedNames().has(x)), '', '+ Add variable…')}</select>` : ''}
-          ${o.before.length ? `<h4>Before the run</h4>${o.before.map((b) => `<label class="rh-rm-chk"><input type="checkbox" data-before="${esc(b.id)}" ${f.before.includes(b.id) ? 'checked' : ''}><span>${esc(b.label)}${b.help ? `<small>${esc(b.help)}</small>` : ''}</span></label>`).join('')}` : ''}
-          ${o.reruns || o.allure ? '<h4>After the run</h4>' : ''}
+        </section>
+        <section class="rh-rm-sec">
+          ${head('check', 'Before and after', 'Checks first, reruns and extras when it ends')}
+          ${o.before.length ? `<div class="rh-rm-sub">Before the run</div>${o.before.map((b) => toggle(`data-before="${esc(b.id)}"`, f.before.includes(b.id), esc(b.label), esc(b.help))).join('')}` : ''}
+          ${o.reruns || o.allure ? '<div class="rh-rm-sub">After the run</div>' : ''}
           ${o.reruns ? `<label class="field">Re-run what still fails<select id="rm-reruns">${[0, 1, 2, 3].map((n) => `<option value="${n}" ${Number(f.reruns) === n ? 'selected' : ''}>${n ? `up to ${n} time(s)` : 'No'}</option>`).join('')}</select><span class="rh-hint">Each one is recorded as a rerun of this run, like Re-run on this screen; it stops when nothing fails.</span></label>` : ''}
-          ${o.allure ? `<label class="rh-rm-chk"><input type="checkbox" id="rm-allure" ${f.allure ? 'checked' : ''}><span>Keep the Allure results too<small>Raw results as a zip with the report (no screenshots, videos or traces); view with npx allure serve (Java 17+)</small></span></label>` : ''}
-        </div>
+          ${o.allure ? toggle('id="rm-allure"', f.allure, 'Keep the Allure results too', 'Raw results as a zip with the report (no screenshots, videos or traces); view with npx allure serve (Java 17+)') : ''}
+        </section>
       </div>
-      <div><div class="small muted" style="margin-bottom:4px">What runs</div><pre class="rh-rm-cmd" id="rm-cmd">…</pre></div>
-      <div class="rh-rm-foot"><span class="note" id="rm-note"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="rm-go" disabled>${icon('play')} Start recorded run</button></div>
+      <section class="rh-rm-sec">
+        ${head('lock', 'Environment for this run', `This run only; <b>.env is not changed</b>. Only names from ${esc('.env.example')} that are not secrets: passwords, tokens, MFA answers, emails, logins and links always come from .env and are never shown.`, f.env.length < 30 ? `<select id="rm-envadd" style="width:auto">${optionList(o.envNames.filter((x) => !usedNames().has(x)), '', '+ Add variable…')}</select>` : '')}
+        ${f.env.length ? `<div id="rm-env" style="display:flex;flex-direction:column;gap:6px">${envRows()}</div>` : '<span class="rh-hint">No variables: the run uses the repo’s .env as it is.</span>'}
+      </section>
+      <div class="rh-rm-term"><div class="bar"><i></i><i></i><i></i><span>What runs</span><button type="button" id="rm-copy" title="Copy the commands">${icon('copy')} Copy</button></div><pre class="rh-rm-cmd" id="rm-cmd">…</pre></div>
+      <div class="rh-rm-foot"><div class="rh-rm-sum" id="rm-sum">${summary()}</div><span class="note" id="rm-note"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="rm-go" disabled>${icon('play')} Start recorded run</button></div>
     </div>`;
     preview();
   };
   // Only what the picked runner takes (a choice kept from the other runner is not sent).
   const bodyOf = () => {
     const b = { repo: S.repo, module: f.module, mode: f.mode, label: f.label, env: Object.fromEntries(f.env.filter(([n]) => n)), before: f.before, reruns: f.reruns, allure: f.allure };
+    if (o.switches.length) b.switches = f.switches;
     if (can('grep')) b.grep = f.grep;
     if (can('grepInvert')) b.grepInvert = f.grepInvert;
     if (can('project')) b.project = f.project;
@@ -1131,6 +1235,8 @@ async function openRunModule() {
   let seq = 0;
   let timer;
   const preview = () => {
+    const sum = body.querySelector('#rm-sum');
+    if (sum) sum.innerHTML = summary();
     clearTimeout(timer);
     timer = setTimeout(async () => {
       const my = ++seq;
@@ -1166,9 +1272,11 @@ async function openRunModule() {
   body.onclick = async (e) => {
     const t = e.target;
     let el;
+    if ((el = t.closest('[data-mod]'))) return (f.module = el.dataset.mod), draw();
     if ((el = t.closest('[data-mode]'))) return (f.mode = el.dataset.mode), draw();
     if ((el = t.closest('[data-envdel]'))) return f.env.splice(Number(el.dataset.envdel), 1), draw();
     if (t.closest('[data-close]')) return m.close();
+    if (t.closest('#rm-copy')) return copy(body.querySelector('#rm-cmd')?.textContent || '');
     if (t.closest('#rm-psave')) {
       const name = prompt('Name of the preset (e.g. Full parallel nightly):', body.querySelector('#rm-preset').value || '');
       if (!name) return;
@@ -1218,17 +1326,19 @@ async function openRunModule() {
     if (t.id === 'rm-preset') {
       const pr = o.presets[t.value];
       if (!pr) return;
-      Object.assign(f, RUN_FORM, { before: o.before.filter((b) => b.on).map((b) => b.id) }, pr, { env: Object.entries(pr.env || {}).filter(([n]) => o.envNames.includes(n)) });
+      Object.assign(f, RUN_FORM, { before: o.before.filter((b) => b.on).map((b) => b.id) }, pr, { env: Object.entries(pr.env || {}) });
       knownBefore();
+      knownSwitches(pr.switches);
       if (!o.modules.some((x) => x.id === f.module)) f.module = o.modules[0]?.id || '';
       if (!modes.includes(f.mode)) f.mode = modes[0];
       draw();
       body.querySelector('#rm-preset').value = t.value;
       return;
     }
-    if (t.id === 'rm-module') return (f.module = t.value), draw();
     if (t.id === 'rm-envadd') return t.value && f.env.push([t.value, '']), draw(), body.querySelector(`[data-envval="${f.env.length - 1}"]`)?.focus();
     if (t.dataset.envname) return (f.env[Number(t.dataset.envname)][0] = t.value), draw();
+    // A checkbox's tag shows the value it sets, so it is redrawn.
+    if (t.dataset.switch) return (f.switches = t.checked ? [...new Set([...f.switches, t.dataset.switch])] : f.switches.filter((x) => x !== t.dataset.switch)), draw();
     if (t.dataset.before) f.before = t.checked ? [...new Set([...f.before, t.dataset.before])] : f.before.filter((x) => x !== t.dataset.before);
     if (t.id === 'rm-accounts') f.accounts = Number(t.value);
     if (t.id === 'rm-reruns') f.reruns = Number(t.value);

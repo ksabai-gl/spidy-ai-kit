@@ -159,6 +159,41 @@ test('presets are kept per repo in the kit home, without secret names', () => {
   assert.match(deletePreset(REPO, 'Nightly (parallel)', ENV).error, /not found/);
 });
 
+test('checkboxes (runCommand.switches) set one name each, ticked or not, and that name is no longer a variable', () => {
+  const switches = [
+    { id: 'post-modernization', label: 'Post-modernisation locators', help: 'FE ids', env: 'QA_POST_MODERNIZATION', onValue: 'true', offValue: 'false' },
+    { id: 'sn', label: 'Other SN instance', env: 'QA_SN_INSTANCE', onValue: 'dev2', on: true },
+    { id: 'secret', label: 'Bad', env: 'QA_ADMIN_PASSWORD', onValue: 'x' },
+    { id: 'post-modernization', label: 'Same id again', env: 'QA_OTHER', onValue: '1' },
+    { id: 'no-value', env: 'QA_OTHER', onValue: 1 },
+  ];
+  writeConfig({ ...CONFIG, runCommand: { ...CONFIG.runCommand, switches } });
+  try {
+    const o = runOptions(REPO, ENV);
+    assert.deepEqual(o.switches.map((s) => [s.id, s.env, s.onValue, s.offValue, s.on]), [['post-modernization', 'QA_POST_MODERNIZATION', 'true', 'false', false], ['sn', 'QA_SN_INSTANCE', 'dev2', null, true]], 'a secret name, a repeated id and a value that is not text are left out');
+    assert.equal(o.envNames.includes('QA_SN_INSTANCE'), false, 'a name a checkbox sets is not a variable');
+    assert.equal(o.envNames.includes('QA_COMPANY_PRIMARY'), true);
+
+    const plan = (sw, extra = {}) => runModulePlan(REPO, { module: 'alpha', mode: 'single', switches: sw, ...extra }, ENV, 'node');
+    assert.deepEqual(plan(['post-modernization', 'sn']).env, { QA_POST_MODERNIZATION: 'true', QA_SN_INSTANCE: 'dev2', KCT_HISTORY_MODULES: 'alpha' });
+    assert.deepEqual(plan(['post-modernization']).switches, ['post-modernization']);
+    // Unticked: the off value when there is one (so .env cannot turn it on unseen), otherwise not set.
+    assert.deepEqual(plan([]).env, { QA_POST_MODERNIZATION: 'false', KCT_HISTORY_MODULES: 'alpha' });
+    assert.match(plan([]).shownEnv, /QA_POST_MODERNIZATION=false/);
+    // A call without the list (from before checkboxes) sets none of them, as before.
+    assert.deepEqual(plan(undefined).env, { KCT_HISTORY_MODULES: 'alpha' });
+    assert.match(plan(['nope']).error, /unknown checkbox: nope/);
+    assert.match(plan('post-modernization').error, /list of ids/);
+    assert.match(plan(undefined, { env: { QA_POST_MODERNIZATION: 'true' } }).error, /set by the "Post-modernisation locators" checkbox/);
+
+    const saved = savePreset(REPO, 'Post', { module: 'alpha', switches: ['post-modernization', 7, '../x'] }, ENV);
+    assert.deepEqual(saved.presets.Post, { module: 'alpha', switches: ['post-modernization', '7'] });
+    deletePreset(REPO, 'Post', ENV);
+  } finally {
+    writeConfig(CONFIG);
+  }
+});
+
 function request(port, { method = 'GET', path: p = '/', headers = {}, body } = {}) {
   return new Promise((resolve, reject) => {
     const req = http.request({ host: '127.0.0.1', port, method, path: p, headers: { Host: `127.0.0.1:${port}`, ...headers } }, (res) => {

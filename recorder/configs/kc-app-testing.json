@@ -60,6 +60,17 @@
       "QA_WEB_NO_ACCESS_DISPLAY_NAME_1"
     ],
     "allure": { "env": "KCT_ALLURE", "dir": "allure-results" },
+    "switches": [
+      {
+        "id": "post-modernization",
+        "label": "Post-modernisation locators",
+        "help": "Migrated modules use locators/postmodernization/ and getByTestId reads the FE id. Unticked runs pre-modernisation, whatever .env says.",
+        "env": "QA_POST_MODERNIZATION",
+        "onValue": "true",
+        "offValue": "false",
+        "on": false
+      }
+    ],
     "before": [
       {
         "id": "env-check",

@@ -105,9 +105,17 @@ recorder as a dashboard job (live output, Stop, one test run at a time with the 
   "envExample": ".env.example",
   "envSkip": ["QA_STORAGE_STATE", "QA_ADMIN_*_DISPLAY_NAME_*"],
   "allure": { "env": "KCT_ALLURE", "dir": "allure-results" },
-  "before": [{ "id": "env-check", "label": "Check the .env names", "cmd": "node <script> --module {module}", "on": true }]
+  "before": [{ "id": "env-check", "label": "Check the .env names", "cmd": "node <script> --module {module}", "on": true }],
+  "switches": [{ "id": "post-modernization", "label": "Post-modernisation locators", "help": "…",
+                 "env": "QA_POST_MODERNIZATION", "onValue": "true", "offValue": "false", "on": false }]
 }
 ```
+
+**Switches** are checkboxes under **How it runs**: ticked sets `env` to `onValue` for the run, unticked to `offValue`
+(so the repo's `.env` cannot turn it on unseen; without `offValue` the name is left unset), and `"on": true` ticks it
+by default. A switch's name leaves the **+ Add variable…** list, and the server refuses it as a variable. A secret
+name cannot be a switch. Presets and the kept choices remember the ticked switches; a preset saved before the switch
+that set its name as a variable ticks it from that value.
 
 Every command is `node <script in the repo> …` or `node {recorder}/record.mjs …` (no shell); each option value goes in as one argument; the dialog only
 shows the options the picked runner's template has. **Environment for this run**: names from `envExample` only

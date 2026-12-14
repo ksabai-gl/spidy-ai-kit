@@ -16,6 +16,9 @@
  *     "envSkip": ["QA_STORAGE_STATE", "QA_*_DISPLAY_NAME_*"],   names not offered (the runner sets them, nothing reads them)
  *     "allure": { "env": "KCT_ALLURE", "dir": "allure-results" },   Allure results, kept with the run's report
  *     "before": [{ "id", "label", "help", "cmd", "on" }]           steps before the run (a failing one stops it)
+ *     "switches": [{ "id", "label", "help", "env", "onValue", "offValue", "on" }]   checkboxes: ticked sets env=onValue,
+ *                   unticked env=offValue (left unset without one); that name leaves the variable list; "on" ticks
+ *                   it by default; a secret name cannot be a switch
  *   }
  *
  * Every command must be `node <script in the repo> …` or `node {recorder}/record.mjs …` (the kit's recorder; no shell). Option values go in as single arguments. A run
@@ -110,6 +113,26 @@ export function nodeCommand(repoPath, tpl, what) {
 export const fill = (words, values) => words.map((w) => w.replace(/\{(\w+)\}/g, (all, k) => (k in values ? values[k] : all)));
 export const quote = (a) => (/^[\w\-.:/\\=,@]+$/.test(a) ? a : `"${String(a).replace(/"/g, '\\"')}"`);
 
+const oneLine = (v) => typeof v === 'string' && v.length <= 200 && !/[\r\n\0]/.test(v);
+
+/**
+ * The repo's checkboxes (runCommand.switches) that are well formed: an id, a non-secret env name, a value when
+ * ticked and, optionally, one when unticked. At most 10; a repeated id or name keeps the first.
+ */
+export function switchList(rc) {
+  const out = [];
+  for (const s of Array.isArray(rc?.switches) ? rc.switches : []) {
+    if (!s || typeof s !== 'object' || out.length >= 10) continue;
+    const id = String(s.id || '');
+    const name = String(s.env || '');
+    if (!NAME_OK.test(id) || !ENV_NAME.test(name) || isSecretName(name) || !oneLine(s.onValue)) continue;
+    if (s.offValue !== undefined && !oneLine(s.offValue)) continue;
+    if (out.some((x) => x.id === id || x.env === name)) continue;
+    out.push({ id, label: String(s.label || id).slice(0, 80), help: String(s.help || '').slice(0, 300), env: name, onValue: s.onValue, offValue: s.offValue, on: s.on === true });
+  }
+  return out;
+}
+
 /** What the repo lets a dashboard run be: modes and their options, modules, names, steps, presets. */
 export function runOptions(repo, env = process.env) {
   const rec = recordedRuns(repo, env);
@@ -133,13 +156,16 @@ export function runOptions(repo, env = process.env) {
   // Modules: those in the config, those with recorded runs, and every tests/<folder> with a TC in it (a new module
   // needs no setting).
   const ids = [...new Set([...Object.keys(rec.config.modules || {}), ...rec.runs.map((r) => r.module), ...recorderLib.testModules(repo.path, rec.config.tcIdPattern)])].filter((m) => NAME_OK.test(m)).sort();
+  const switches = switchList(rc);
   return {
     modes,
     error: usable ? '' : Object.values(modes).find((m) => m.error)?.error || 'runCommand has no single or parallel command',
     checksHost: rec.config.rerunChecksHost === true,
     modules: ids.map((id) => ({ id, title: rec.config.modules?.[id]?.title || id, lastFull: lastFull[id] || null })),
     projects: Array.isArray(rc.projects) ? rc.projects.map(String).filter((p) => NAME_OK.test(p)) : [],
-    envNames: envNames(repo.path, rc.envExample, rc.envSkip),
+    // A name a checkbox sets is not a variable too.
+    envNames: envNames(repo.path, rc.envExample, rc.envSkip).filter((n) => !switches.some((s) => s.env === n)),
+    switches: switches.map((s) => ({ id: s.id, label: s.label, help: s.help, env: s.env, onValue: s.onValue, offValue: s.offValue ?? null, on: s.on })),
     before: (Array.isArray(rc.before) ? rc.before : []).filter((b) => b && NAME_OK.test(String(b.id || '')) && b.cmd).map((b) => ({ id: String(b.id), label: String(b.label || b.id), help: String(b.help || ''), on: b.on === true })),
     allure: !!(rc.allure?.env && ENV_NAME.test(rc.allure.env) && rc.allure.dir),
     stop: !!rc.stop,
@@ -210,13 +236,31 @@ export function runModulePlan(repo, o = {}, env = process.env, nodePath = proces
   const runEnv = {};
   const given = o.env && typeof o.env === 'object' && !Array.isArray(o.env) ? Object.entries(o.env) : [];
   if (given.length > 30) problems.push('at most 30 variables');
+  const switches = switchList(rc);
   for (const [name, raw] of given.slice(0, 30)) {
     const value = typeof raw === 'string' ? raw : String(raw ?? '');
+    const sw = switches.find((s) => s.env === name);
     if (!ENV_NAME.test(name) || isSecretName(name)) problems.push(`${String(name).slice(0, 60)} cannot be set from here (secrets come from .env only)`);
+    else if (sw) problems.push(`${name} is set by the "${sw.label}" checkbox, not as a variable`);
     else if (!opts.envNames.includes(name)) problems.push(`${name} is not one of the names a run may set here (${rc.envExample || 'the env example file'}, less runCommand.envSkip)`);
     else if (value.length > 500 || !plainText(value)) problems.push(`${name}: one line, up to 500 characters`);
     else if (/^https?:\/\//i.test(value.trim()) && looksLikeProd(value)) problems.push(`${name}: ${value.trim().slice(0, 80)} does not look like a test environment`);
     else runEnv[name] = value;
+  }
+  // Checkboxes: the ids of the ticked ones. Without the list (a call from before switches) none is set, as before.
+  const ticked = [];
+  if (o.switches !== undefined) {
+    if (!Array.isArray(o.switches)) problems.push('switches must be a list of ids');
+    else {
+      const want = new Set(o.switches.map(String));
+      for (const id of want) if (!switches.some((s) => s.id === id)) problems.push(`unknown checkbox: ${id.slice(0, 60)}`);
+      for (const s of switches) {
+        const on = want.has(s.id);
+        if (on) ticked.push(s.id);
+        const v = on ? s.onValue : s.offValue;
+        if (v !== undefined) runEnv[s.env] = v;
+      }
+    }
   }
   // The recorder records the module this run is for, whatever the module list in its .env says.
   runEnv.KCT_HISTORY_MODULES = mod.id;
@@ -251,6 +295,7 @@ export function runModulePlan(repo, o = {}, env = process.env, nodePath = proces
     title: mod.title,
     mode,
     label,
+    switches: ticked,
     reruns,
     allure,
     allureDir: allure ? String(rc.allure.dir) : '',
@@ -355,7 +400,7 @@ export function stopPlan(repo, env = process.env, nodePath = process.execPath) {
 }
 
 const PRESET_NAME = /^[\w .,()+-]{1,60}$/;
-const PRESET_KEYS = ['module', 'mode', 'label', 'grep', 'grepInvert', 'project', 'headed', 'accounts', 'sweep', 'env', 'before', 'reruns', 'allure'];
+const PRESET_KEYS = ['module', 'mode', 'label', 'grep', 'grepInvert', 'project', 'headed', 'accounts', 'sweep', 'env', 'switches', 'before', 'reruns', 'allure'];
 
 /** Save a named set of run options for a repo (kept in the kit home). */
 export function savePreset(repo, name, options, env = process.env) {
@@ -364,6 +409,7 @@ export function savePreset(repo, name, options, env = process.env) {
   const o = options && typeof options === 'object' ? options : {};
   const keep = Object.fromEntries(PRESET_KEYS.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
   if (keep.env && typeof keep.env === 'object') keep.env = Object.fromEntries(Object.entries(keep.env).filter(([k]) => ENV_NAME.test(k) && !isSecretName(k)));
+  if (keep.switches !== undefined) keep.switches = Array.isArray(keep.switches) ? keep.switches.map(String).filter((id) => NAME_OK.test(id)).slice(0, 10) : [];
   if (JSON.stringify(keep).length > 8000) return { error: 'the preset is too big' };
   const all = readJson(presetsFile(env), { repos: {} });
   all.repos ||= {};
