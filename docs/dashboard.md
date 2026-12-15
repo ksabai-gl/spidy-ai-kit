@@ -105,7 +105,9 @@ recorder as a dashboard job (live output, Stop, one test run at a time with the 
   "envExample": ".env.example",
   "envSkip": ["QA_STORAGE_STATE", "QA_ADMIN_*_DISPLAY_NAME_*"],
   "allure": { "env": "KCT_ALLURE", "dir": "allure-results" },
-  "before": [{ "id": "env-check", "label": "Check the .env names", "cmd": "node <script> --module {module}", "on": true }],
+  "authFiles": ["auth/*.json"],
+  "before": [{ "id": "fresh-login", "label": "Remove saved logins first", "cmd": "node {recorder}/record.mjs --clear-auth", "on": false },
+             { "id": "env-check", "label": "Check the .env names", "cmd": "node <script> --module {module}", "on": true }],
   "switches": [{ "id": "post-modernization", "label": "Post-modernisation locators", "help": "…",
                  "env": "QA_POST_MODERNIZATION", "onValue": "true", "offValue": "false", "on": false }]
 }
@@ -123,8 +125,14 @@ shows the options the picked runner's template has. **Environment for this run**
 not a name), less `envSkip` (exact names or `*` patterns: names the runner sets itself or nothing reads), and
 never a secret one (a name with a part such as PASSWORD, TOKEN, SECRET, MFA, OTP, EMAIL, LOGIN, USER, KEY, AUTH,
 RESET or LINK; split on `_`): they are not listed and the server refuses them; values are one line, and a URL that does
-not look like a test environment is refused; `.env` is not changed. **Before the run**: the `before` steps (ticked
-when `"on": true`); one that fails stops the run. **After the run**: re-run what still fails up to 3 times (each a
+not look like a test environment is refused; `.env` is not changed. **Retries per failed TC** (under **How it runs**):
+Default keeps the recorder's `KCT_HISTORY_RETRIES` (shown, from the run-history folder's `.env`; 1 when unset), or 0
+to 3 for this run and its automatic reruns (`KCT_HISTORY_RETRIES` for the run only; `.env` is not changed). A TC that
+passes only on a retry is recorded as Flaky; with 0 a failure is final and nothing is Flaky. **Before the run**: the
+`before` steps (ticked when `"on": true`), in the config's order; one that fails stops the run.
+`record.mjs --clear-auth` (kc-app-testing: **Remove saved logins first**, off by default) deletes the saved sessions
+matching `authFiles` (a folder in the repo, then a file name with `*`; only files git ignores, never a tracked one),
+so the setup projects and persona fixtures log in again; it refuses while a recorded run holds the lock. **After the run**: re-run what still fails up to 3 times (each a
 recorded rerun, through `rerunCommand`; it stops when nothing fails), and keep the run's Allure results (the files the
 run wrote, text only, as a zip with its kept report). **What runs** shows the checked commands before you start;
 **presets** keep a set of choices per repo (`~/.ai-kit/run-history/run-presets.json`). It needs `rerunChecksHost: true`:

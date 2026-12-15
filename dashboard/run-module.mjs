@@ -15,11 +15,16 @@
  *     "envExample": ".env.example",                      the names a run may set (non-secret ones only)
  *     "envSkip": ["QA_STORAGE_STATE", "QA_*_DISPLAY_NAME_*"],   names not offered (the runner sets them, nothing reads them)
  *     "allure": { "env": "KCT_ALLURE", "dir": "allure-results" },   Allure results, kept with the run's report
- *     "before": [{ "id", "label", "help", "cmd", "on" }]           steps before the run (a failing one stops it)
+ *     "before": [{ "id", "label", "help", "cmd", "on" }]           steps before the run, in this order (a failing one
+ *                   stops it); e.g. "node {recorder}/record.mjs --clear-auth" removes the saved logins first
+ *     "authFiles": ["auth/*.json"]                       the saved logins --clear-auth removes (git-ignored files only)
  *     "switches": [{ "id", "label", "help", "env", "onValue", "offValue", "on" }]   checkboxes: ticked sets env=onValue,
  *                   unticked env=offValue (left unset without one); that name leaves the variable list; "on" ticks
  *                   it by default; a secret name cannot be a switch
  *   }
+ *
+ * Retries: a run can set them (0 to 3) for itself through KCT_HISTORY_RETRIES; without one the recorder's
+ * setting in the run-history folder's .env holds (1 when unset).
  *
  * Every command must be `node <script in the repo> …` or `node {recorder}/record.mjs …` (the kit's recorder; no shell). Option values go in as single arguments. A run
  * needs `rerunChecksHost: true` (the recorder checks the base URL host of every dashboard run itself). Secret names
@@ -52,6 +57,7 @@ export const isSecretName = (name) => {
 };
 const OPTION_KEYS = ['label', 'grep', 'grepInvert', 'project', 'headed', 'accounts', 'noSweep'];
 const MAX_RERUNS = 3;
+const MAX_RETRIES = 3;
 
 const presetsFile = (env) => path.join(env.AI_KIT_HOME || path.join(os.homedir(), '.ai-kit'), 'run-history', 'run-presets.json');
 const readJson = (f, fallback) => {
@@ -133,6 +139,21 @@ export function switchList(rc) {
   return out;
 }
 
+/**
+ * Retries a recorded run gets when the dashboard does not set them: KCT_HISTORY_RETRIES in the run-history folder's
+ * .env (only that line is read), else the recorder's default, 1.
+ */
+export function defaultRetries(repo, env = process.env) {
+  let text = '';
+  try {
+    text = fs.readFileSync(path.join(runHistoryFolder(repo, env), '.env'), 'utf8');
+  } catch {
+    return 1;
+  }
+  const m = text.match(/^\s*KCT_HISTORY_RETRIES\s*=\s*['"]?(\d+)['"]?\s*$/m);
+  return m ? Number(m[1]) : 1;
+}
+
 /** What the repo lets a dashboard run be: modes and their options, modules, names, steps, presets. */
 export function runOptions(repo, env = process.env) {
   const rec = recordedRuns(repo, env);
@@ -171,6 +192,7 @@ export function runOptions(repo, env = process.env) {
     stop: !!rc.stop,
     progress: !!progressDir(repo, rc.progress, env),
     reruns: !!(rec.config.rerunCommand?.all || rec.config.rerunCommand?.some),
+    retries: { default: defaultRetries(repo, env), max: MAX_RETRIES },
     presets: readJson(presetsFile(env), { repos: {} }).repos?.[repo.name] || {},
   };
 }
@@ -270,14 +292,25 @@ export function runModulePlan(repo, o = {}, env = process.env, nodePath = proces
   const reruns = Number(o.reruns) || 0;
   if (!Number.isInteger(reruns) || reruns < 0 || reruns > MAX_RERUNS) problems.push(`automatic reruns: 0 to ${MAX_RERUNS}`);
   if (reruns && !opts.reruns) problems.push('the repo has no rerunCommand for automatic reruns');
+  // Retries per failed TC for this run (and its automatic reruns); none given = the recorder's own setting.
+  let retries = null;
+  if (o.retries !== undefined && o.retries !== null && o.retries !== '') {
+    const n = Number(o.retries);
+    if (!Number.isInteger(n) || n < 0 || n > MAX_RETRIES) problems.push(`retries: 0 to ${MAX_RETRIES}`);
+    else {
+      retries = n;
+      runEnv.KCT_HISTORY_RETRIES = String(n);
+    }
+  }
   const firstProblem = problems.find(Boolean);
   if (firstProblem) return { error: firstProblem };
 
   const steps = [];
   const want = Array.isArray(o.before) ? o.before.map(String) : [];
-  for (const id of want) {
-    const b = (rc.before || []).find((x) => String(x?.id) === id);
-    if (!b) return { error: `unknown step before the run: ${id.slice(0, 60)}` };
+  for (const id of want) if (!(rc.before || []).some((x) => String(x?.id) === id)) return { error: `unknown step before the run: ${id.slice(0, 60)}` };
+  // In the config's order (removing the saved logins before the env check, say), whatever order they were ticked in.
+  for (const b of (rc.before || []).filter((x) => want.includes(String(x?.id)))) {
+    const id = String(b.id);
     const c = nodeCommand(repo.path, b.cmd, `runCommand.before ${id}`);
     if (c.error) return { error: c.error };
     const bArgs = fill(c.words, { module: mod.id });
@@ -296,6 +329,7 @@ export function runModulePlan(repo, o = {}, env = process.env, nodePath = proces
     mode,
     label,
     switches: ticked,
+    retries,
     reruns,
     allure,
     allureDir: allure ? String(rc.allure.dir) : '',
@@ -400,7 +434,7 @@ export function stopPlan(repo, env = process.env, nodePath = process.execPath) {
 }
 
 const PRESET_NAME = /^[\w .,()+-]{1,60}$/;
-const PRESET_KEYS = ['module', 'mode', 'label', 'grep', 'grepInvert', 'project', 'headed', 'accounts', 'sweep', 'env', 'switches', 'before', 'reruns', 'allure'];
+const PRESET_KEYS = ['module', 'mode', 'label', 'grep', 'grepInvert', 'project', 'headed', 'accounts', 'sweep', 'env', 'switches', 'before', 'retries', 'reruns', 'allure'];
 
 /** Save a named set of run options for a repo (kept in the kit home). */
 export function savePreset(repo, name, options, env = process.env) {

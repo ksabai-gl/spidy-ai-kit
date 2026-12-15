@@ -71,7 +71,15 @@
         "on": false
       }
     ],
+    "authFiles": ["auth/*.json"],
     "before": [
+      {
+        "id": "fresh-login",
+        "label": "Remove saved logins first (fresh login)",
+        "help": "Deletes the saved sessions in auth/*.json (git-ignored files only), so setup and the persona fixtures log in again. Refused while another recorded run is going",
+        "cmd": "node {recorder}/record.mjs --clear-auth",
+        "on": false
+      },
       {
         "id": "env-check",
         "label": "Check the .env names the module needs",

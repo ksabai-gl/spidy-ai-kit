@@ -194,6 +194,35 @@ test('checkboxes (runCommand.switches) set one name each, ticked or not, and tha
   }
 });
 
+test('retries: a run sets them for itself (0 to 3) through KCT_HISTORY_RETRIES; none given leaves the recorder setting', () => {
+  const ownEnv = path.join(FOLDER, '.env');
+  const plan = (extra = {}) => runModulePlan(REPO, { module: 'alpha', mode: 'single', ...extra }, ENV, 'node');
+  assert.deepEqual(runOptions(REPO, ENV).retries, { default: 1, max: 3 }, 'no run-history .env: the recorder default, 1');
+  fs.writeFileSync(ownEnv, 'KCT_HISTORY_TEAM=GL\nKCT_HISTORY_RETRIES=2\n');
+  try {
+    assert.equal(runOptions(REPO, ENV).retries.default, 2, 'the setting in the run-history folder .env');
+    assert.deepEqual(plan({ retries: 0 }).env, { KCT_HISTORY_MODULES: 'alpha', KCT_HISTORY_RETRIES: '0' });
+    assert.equal(plan({ retries: 0 }).retries, 0);
+    assert.match(plan({ retries: 3 }).shownEnv, /KCT_HISTORY_RETRIES=3/);
+    for (const none of [undefined, null, '']) {
+      assert.deepEqual(plan({ retries: none }).env, { KCT_HISTORY_MODULES: 'alpha' }, 'nothing given: not set');
+      assert.equal(plan({ retries: none }).retries, null);
+    }
+    for (const bad of [4, -1, 1.5, 'x']) assert.match(plan({ retries: bad }).error, /retries: 0 to 3/);
+    const saved = savePreset(REPO, 'No retries', { module: 'alpha', retries: 0 }, ENV);
+    assert.deepEqual(saved.presets['No retries'], { module: 'alpha', retries: 0 });
+    deletePreset(REPO, 'No retries', ENV);
+  } finally {
+    fs.rmSync(ownEnv, { force: true });
+  }
+});
+
+test('steps before the run go in the config order, whatever order they were ticked in', () => {
+  const plan = runModulePlan(REPO, { module: 'alpha', mode: 'single', before: ['broken', 'check'] }, ENV, 'node');
+  assert.deepEqual(plan.steps.map((s) => s.id || s.kind), ['check', 'broken', 'run']);
+  assert.match(runModulePlan(REPO, { module: 'alpha', mode: 'single', before: ['check', 'gone'] }, ENV, 'node').error, /unknown step before the run: gone/);
+});
+
 function request(port, { method = 'GET', path: p = '/', headers = {}, body } = {}) {
   return new Promise((resolve, reject) => {
     const req = http.request({ host: '127.0.0.1', port, method, path: p, headers: { Host: `127.0.0.1:${port}`, ...headers } }, (res) => {

@@ -950,7 +950,7 @@ function runsHtml(v) {
 // ---------------------------------------------------------------------------------------------------------------
 // Run module: a recorded run of a module started here (run-module.mjs builds and checks it from the repo's config).
 
-const RUN_FORM = { module: '', mode: '', label: '', grep: '', grepInvert: '', project: '', headed: false, accounts: 0, sweep: true, env: [], switches: null, before: null, reruns: 0, allure: false };
+const RUN_FORM = { module: '', mode: '', label: '', grep: '', grepInvert: '', project: '', headed: false, accounts: 0, sweep: true, env: [], switches: null, before: null, retries: '', reruns: 0, allure: false };
 
 /** The banner of the module run: running (step, time, usual time, stops) or just ended (until closed). */
 function runLiveHtml(v) {
@@ -1164,6 +1164,7 @@ async function openRunModule() {
     if ((can('grep') && String(f.grep || '').trim()) || (can('grepInvert') && String(f.grepInvert || '').trim()) || (can('project') && f.project)) chips.push(['Partial (filtered)', 'w']);
     if (can('headed') && f.headed) chips.push(['Headed', '']);
     if (can('accounts') && Number(f.accounts) > 0) chips.push([`${f.accounts} account(s)`, '']);
+    if (f.retries !== '' && f.retries != null) chips.push([Number(f.retries) ? `${f.retries} retr${Number(f.retries) === 1 ? 'y' : 'ies'}` : 'No retries', '']);
     if (f.env.some(([n]) => n)) chips.push([`${f.env.filter(([n]) => n).length} variable(s)`, '']);
     if (Number(f.reruns) > 0) chips.push([`Up to ${f.reruns} rerun(s)`, '']);
     if (f.allure) chips.push(['Allure', '']);
@@ -1190,6 +1191,7 @@ async function openRunModule() {
           <div class="rh-rm-modes">${modes.map(modeCard).join('')}</div>
           <div style="display:flex;flex-direction:column;gap:10px">
             <label class="field">Label<input id="rm-label" maxlength="120" value="${esc(f.label)}" placeholder="e.g. nightly, after FE drop 42"><span class="rh-hint">Shown with the run in Run history</span></label>
+            ${o.retries ? `<label class="field">Retries per failed TC<select id="rm-retries"><option value="" ${f.retries === '' || f.retries == null ? 'selected' : ''}>Default (${o.retries.default}, run-history .env)</option>${Array.from({ length: o.retries.max + 1 }, (_, n) => `<option value="${n}" ${String(f.retries) === String(n) ? 'selected' : ''}>${n}${n ? '' : ': a failure is final'}</option>`).join('')}</select><span class="rh-hint">This run and its automatic reruns. A TC that passes only on a retry is recorded as Flaky; with 0 there is no Flaky.</span></label>` : ''}
             ${can('accounts') ? `<label class="field">Accounts (shards)<select id="rm-accounts">${[0, 1, 2, 3, 4].map((n) => `<option value="${n}" ${Number(f.accounts) === n ? 'selected' : ''}>${n ? n : 'Auto: every ready account'}</option>`).join('')}</select></label>` : ''}
           </div>
         </div>
@@ -1223,6 +1225,7 @@ async function openRunModule() {
   // Only what the picked runner takes (a choice kept from the other runner is not sent).
   const bodyOf = () => {
     const b = { repo: S.repo, module: f.module, mode: f.mode, label: f.label, env: Object.fromEntries(f.env.filter(([n]) => n)), before: f.before, reruns: f.reruns, allure: f.allure };
+    if (o.retries && f.retries !== '' && f.retries != null) b.retries = Number(f.retries);
     if (o.switches.length) b.switches = f.switches;
     if (can('grep')) b.grep = f.grep;
     if (can('grepInvert')) b.grepInvert = f.grepInvert;
@@ -1342,6 +1345,7 @@ async function openRunModule() {
     if (t.dataset.before) f.before = t.checked ? [...new Set([...f.before, t.dataset.before])] : f.before.filter((x) => x !== t.dataset.before);
     if (t.id === 'rm-accounts') f.accounts = Number(t.value);
     if (t.id === 'rm-reruns') f.reruns = Number(t.value);
+    if (t.id === 'rm-retries') f.retries = t.value === '' ? '' : Number(t.value);
     if (t.id === 'rm-project') f.project = t.value;
     if (t.id === 'rm-sweep') f.sweep = t.checked;
     if (t.id === 'rm-headed') f.headed = t.checked;
