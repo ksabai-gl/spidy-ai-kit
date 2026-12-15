@@ -273,13 +273,17 @@ tr.click:hover .rh-sticky{background:var(--panel-2)}
 .rh-dl dt{color:var(--muted);font-weight:600}
 .rh-dl dd{margin:0;white-space:pre-wrap}
 .rh-rm{display:flex;flex-direction:column;gap:14px}
-.rh-rm-top{display:flex;justify-content:space-between;align-items:center;gap:12px 18px;flex-wrap:wrap;padding:12px 16px;border-radius:14px;border:1px solid color-mix(in srgb,var(--brand) 24%,var(--line));background:linear-gradient(120deg,color-mix(in srgb,var(--brand) 12%,var(--panel)),color-mix(in srgb,var(--brand) 2%,var(--panel)) 70%)}
-.rh-rm-lead{display:flex;gap:11px;align-items:flex-start;margin:0;font-size:12.5px;color:var(--muted);max-width:600px;line-height:1.45}
+.rh-rm-top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px 18px;padding:12px 16px;border-radius:14px;border:1px solid color-mix(in srgb,var(--brand) 24%,var(--line));background:linear-gradient(120deg,color-mix(in srgb,var(--brand) 12%,var(--panel)),color-mix(in srgb,var(--brand) 2%,var(--panel)) 70%)}
+.rh-rm-lead{display:flex;gap:11px;align-items:flex-start;margin:0;font-size:12.5px;color:var(--muted);line-height:1.45;min-width:0}
 .rh-rm-lead .ic{flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--brand);color:#fff;box-shadow:0 4px 12px color-mix(in srgb,var(--brand) 35%,transparent)}
 .rh-rm-lead .ic svg{width:15px;height:15px}
 .rh-rm-lead b{display:block;color:var(--text);font-size:13.5px;margin-bottom:1px}
-.rh-rm-presets{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);padding:4px 4px 4px 10px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
-.rh-rm-presets select{width:auto;padding:4px 8px}
+.rh-rm-presets{display:flex;flex-direction:column;gap:4px;width:230px;padding:7px 8px 8px 10px;border-radius:11px;background:var(--panel);border:1px solid var(--line);box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.rh-rm-presets .lb{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.rh-rm-presets .row{display:flex;align-items:center;gap:4px}
+.rh-rm-presets select{flex:1;min-width:0;width:auto;padding:4px 8px;font-size:12.5px}
+.rh-rm-presets .icon-btn{flex:none;width:28px;height:28px}
+.rh-rm-presets .icon-btn svg{width:14px;height:14px}
 .rh-rm-sec{border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;background:var(--panel);min-width:0}
 .rh-rm-h{display:flex;align-items:center;gap:10px;min-width:0}
 .rh-rm-h .n{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand)}
@@ -298,9 +302,19 @@ tr.click:hover .rh-sticky{background:var(--panel-2)}
 .rh-rm-mod .c{display:flex;gap:5px;flex-wrap:wrap}
 .rh-rm-mod .c span{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--panel-2);color:var(--muted)}
 .rh-rm-mod.on .c span{background:var(--brand-soft);color:var(--brand)}
-.rh-rm-run{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px 16px;align-items:start}
-.rh-rm-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
-.rh-rm-mode{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;transition:border-color .15s,background .15s}
+.rh-rm-run{display:flex;flex-direction:column;gap:12px}
+.rh-rm-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.rh-rm-mode{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;transition:border-color .15s,background .15s;min-width:0}
+.rh-rm-mode .tx{flex:1;min-width:0}
+.rh-rm-mode .rd{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid color-mix(in srgb,var(--faint) 60%,var(--line));box-sizing:border-box;transition:border-color .15s,box-shadow .15s}
+.rh-rm-mode.on .rd{border-color:var(--brand);box-shadow:inset 0 0 0 3px var(--panel),inset 0 0 0 8px var(--brand)}
+.rh-rm-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 14px;align-items:start}
+.rh-rm-fields .field{min-width:0}
+.rh-rm-ex{display:flex;flex-direction:column;gap:4px;margin-top:-4px;font-size:11.5px;color:var(--faint)}
+.rh-rm-ex button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:68px minmax(0,1fr);align-items:baseline;gap:8px;padding:4px 9px;border-radius:7px;border:1px dashed color-mix(in srgb,var(--brand) 35%,var(--line));background:color-mix(in srgb,var(--brand) 4%,var(--panel));color:var(--muted);width:100%}
+.rh-rm-ex button:hover{border-style:solid;border-color:var(--brand);color:var(--text)}
+.rh-rm-ex button:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.rh-rm-ex button code{font:600 11px var(--mono);color:var(--brand);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rh-rm-mode:hover{border-color:color-mix(in srgb,var(--brand) 45%,var(--line))}
 .rh-rm-mode .ic{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--panel-2);color:var(--muted)}
 .rh-rm-mode .ic svg{width:15px;height:15px}
@@ -346,7 +360,7 @@ tr.click:hover .rh-sticky{background:var(--panel-2)}
 .rh-rm-foot #rm-note{flex-basis:100%;order:3;font-size:12px}
 .rh-rm-foot .note{color:var(--muted)}
 .rh-rm-foot .err{color:var(--bad)}
-@media (max-width:900px){.rh-rm-cols,.rh-rm-run{grid-template-columns:1fr}}
+@media (max-width:900px){.rh-rm-cols{grid-template-columns:1fr}.rh-rm-top{grid-template-columns:1fr}}
 .rh-rep-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .rh-rep-head h2{margin:0}
 .rh-rep-keep{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
@@ -1143,14 +1157,61 @@ async function openRunModule() {
     `<label class="rh-tg ${cls}"><input type="checkbox" ${attrs} ${on ? 'checked' : ''}><span class="sw"></span><span class="tx">${label}${help ? `<small>${help}</small>` : ''}${tag ? `<span class="tag">${esc(tag)}</span>` : ''}</span></label>`;
   const head = (ic, title, sub = '', aside = '') => `<div class="rh-rm-h"><span class="n">${icon(ic)}</span><div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</div>${aside ? `<div class="aside">${aside}</div>` : ''}</div>`;
 
+  // TCs: the count in the code on the branch checked out (the last full run's count when the server has none).
+  // Meta: the last full run, else the last run of any scope (a filtered run is partial), else none yet.
   const modTile = (x) => {
     const lf = x.lastFull;
-    const meta = lf ? `Last full run ${esc(ago(lf.at) || when(lf.at))}${lf.durationS ? ` · took ${esc(dur(lf.durationS))}` : ''}` : 'No full run recorded yet';
-    const chips = [lf?.total ? `${lf.total} TCs` : '', lf?.env || ''].filter(Boolean);
-    return `<button type="button" class="rh-rm-mod ${x.id === f.module ? 'on' : ''}" data-mod="${esc(x.id)}" aria-pressed="${x.id === f.module}" title="${esc(lf ? `${x.id} · last full run ${when(lf.at)}` : x.id)}"><span class="t">${esc(x.title)}</span><span class="m">${meta}</span>${chips.length ? `<span class="c">${chips.map((c) => `<span>${esc(c)}</span>`).join('')}</span>` : ''}</button>`;
+    const lr = x.lastRun && (!lf || Date.parse(x.lastRun.at) > Date.parse(lf.at)) ? x.lastRun : null;
+    const meta = lf
+      ? `Last full run ${esc(ago(lf.at) || when(lf.at))}${lf.durationS ? ` · took ${esc(dur(lf.durationS))}` : ''}`
+      : lr
+        ? `Last run ${esc(ago(lr.at) || when(lr.at))} · ${lr.scope === 'full' ? 'full' : 'partial'}`
+        : 'No run recorded yet';
+    const tcs = Number.isInteger(x.tcs) ? x.tcs : lf?.total || 0;
+    const chips = [
+      tcs ? [`${tcs} TCs`, `TC IDs in tests/${x.id} on the branch checked out`] : Number.isInteger(x.tcs) ? ['No TCs on this branch', `No TC IDs in tests/${x.id} on the branch checked out`] : null,
+      lr && lr.scope !== 'full' && lr.total ? [`${lr.total} in last run`, `The last run was partial (filtered): ${lr.total} TCs, ${when(lr.at)}`] : null,
+      (lf || lr)?.env ? [(lf || lr).env, 'Environment of that run'] : null,
+    ].filter(Boolean);
+    const tip = [x.id, lf ? `last full run ${when(lf.at)}${lf.total ? ` (${lf.total} TCs)` : ''}` : '', lr ? `last run ${when(lr.at)} (${lr.scope}${lr.total ? `, ${lr.total} TCs` : ''})` : ''].filter(Boolean).join(' · ');
+    return `<button type="button" class="rh-rm-mod ${x.id === f.module ? 'on' : ''}" data-mod="${esc(x.id)}" aria-pressed="${x.id === f.module}" title="${esc(tip)}"><span class="t">${esc(x.title)}</span><span class="m">${meta}</span>${chips.length ? `<span class="c">${chips.map(([c, t]) => `<span title="${esc(t)}">${esc(c)}</span>`).join('')}</span>` : ''}</button>`;
+  };
+  // Filter examples from the picked module's own TC IDs (a range, a few, one); a click puts one in the field.
+  const rangeRe = (lo, hi, w) => {
+    const pad = (n) => String(n).padStart(w, '0');
+    const part = (head, a, b) => `${head}${a === b ? a : `[${a}-${b}]`}`;
+    const out = [];
+    for (let n = lo; n <= hi; ) {
+      const dec = Math.floor(n / 10);
+      const end = Math.min(hi, dec * 10 + 9);
+      if (n % 10 === 0 && end === dec * 10 + 9 && w >= 2) {
+        let last = dec;
+        while ((last + 1) * 10 + 9 <= hi && Math.floor((last + 1) / 10) === Math.floor(dec / 10)) last++;
+        out.push(`${part(pad(dec * 10).slice(0, -2), dec % 10, last % 10)}\\d`);
+        n = last * 10 + 10;
+      } else {
+        out.push(part(pad(n).slice(0, -1), n % 10, end % 10));
+        n = end + 1;
+      }
+    }
+    return out.length === 1 ? out[0] : `(${out.join('|')})`;
+  };
+  const esc4re = (v) => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const examples = () => {
+    const t = mod()?.tcSample;
+    if (!t || !t.prefix || !(t.max >= t.min)) return [];
+    const p = esc4re(t.prefix);
+    const pad = (n) => String(n).padStart(t.width, '0');
+    const lo = t.min;
+    const hi = Math.min(t.max, lo + 19);
+    const out = [];
+    if (hi > lo) out.push([`Range ${t.prefix}${pad(lo)} to ${pad(hi)}`, `${p}${rangeRe(lo, hi, t.width)}\\b`]);
+    if (t.some.length > 1) out.push([`Some TCs: ${t.some.join(', ')}`, `\\b(${t.some.map(esc4re).join('|')})\\b`]);
+    out.push([`One TC: ${t.some[0]}`, `${esc4re(t.some[0])}\\b`]);
+    return out;
   };
   const modeCard = (k) =>
-    `<button type="button" class="rh-rm-mode ${f.mode === k ? 'on' : ''}" data-mode="${k}" aria-pressed="${f.mode === k}"><span class="ic">${icon(k === 'parallel' ? 'users' : 'play')}</span><span><b>${k === 'parallel' ? 'Parallel' : 'Single runner'}</b><small>${k === 'parallel' ? 'One account per shard; the repo’s parallel runner splits the tests.' : 'One Playwright process with the repo’s own workers.'}</small></span></button>`;
+    `<button type="button" class="rh-rm-mode ${f.mode === k ? 'on' : ''}" data-mode="${k}" role="radio" aria-checked="${f.mode === k}"><span class="ic">${icon(k === 'parallel' ? 'users' : 'play')}</span><span class="tx"><b>${k === 'parallel' ? 'Parallel' : 'Single runner'}</b><small>${k === 'parallel' ? 'One account per shard; the repo’s parallel runner splits the tests.' : 'One Playwright process with the repo’s own workers.'}</small></span><span class="rd" aria-hidden="true"></span></button>`;
   const envRows = () =>
     f.env
       .map(
@@ -1179,7 +1240,7 @@ async function openRunModule() {
     body.innerHTML = `<div class="rh-rm">
       <div class="rh-rm-top">
         <p class="rh-rm-lead"><span class="ic">${icon('play')}</span><span><b>Recorded run, live in the dashboard</b>The repo’s recorder runs it as a dashboard job: live output, one test run at a time, recorded in Run history with its report under Reports. It checks the base URL host first and refuses one that does not look like a test environment.</span></p>
-        <div class="rh-rm-presets">Preset <select id="rm-preset">${optionList(Object.keys(o.presets), '', '— none —')}</select><button class="btn ghost sm" id="rm-psave">Save as…</button><button class="btn ghost sm" id="rm-pdel" title="Delete the picked preset">${icon('trash')}</button></div>
+        <div class="rh-rm-presets"><span class="lb">Preset</span><div class="row"><select id="rm-preset" aria-label="Preset" title="Fill the form from a saved set of choices">${optionList(Object.keys(o.presets), '', Object.keys(o.presets).length ? '— pick one —' : '— none saved —')}</select><button class="icon-btn" id="rm-psave" title="Save these choices as a preset…" aria-label="Save as preset">${icon('save')}</button><button class="icon-btn" id="rm-pdel" title="Delete the picked preset" aria-label="Delete preset">${icon('trash')}</button></div></div>
       </div>
       <section class="rh-rm-sec">
         ${head('folder', 'Module', `${o.modules.length} in this repo · a new tests/&lt;folder&gt; with TCs shows up by itself`)}
@@ -1188,11 +1249,11 @@ async function openRunModule() {
       <section class="rh-rm-sec">
         ${head('settings', 'How it runs', 'Runner, label and the checkboxes this repo offers')}
         <div class="rh-rm-run">
-          <div class="rh-rm-modes">${modes.map(modeCard).join('')}</div>
-          <div style="display:flex;flex-direction:column;gap:10px">
+          <div class="rh-rm-modes" role="radiogroup" aria-label="Runner">${modes.map(modeCard).join('')}</div>
+          <div class="rh-rm-fields">
             <label class="field">Label<input id="rm-label" maxlength="120" value="${esc(f.label)}" placeholder="e.g. nightly, after FE drop 42"><span class="rh-hint">Shown with the run in Run history</span></label>
-            ${o.retries ? `<label class="field">Retries per failed TC<select id="rm-retries"><option value="" ${f.retries === '' || f.retries == null ? 'selected' : ''}>Default (${o.retries.default}, run-history .env)</option>${Array.from({ length: o.retries.max + 1 }, (_, n) => `<option value="${n}" ${String(f.retries) === String(n) ? 'selected' : ''}>${n}${n ? '' : ': a failure is final'}</option>`).join('')}</select><span class="rh-hint">This run and its automatic reruns. A TC that passes only on a retry is recorded as Flaky; with 0 there is no Flaky.</span></label>` : ''}
-            ${can('accounts') ? `<label class="field">Accounts (shards)<select id="rm-accounts">${[0, 1, 2, 3, 4].map((n) => `<option value="${n}" ${Number(f.accounts) === n ? 'selected' : ''}>${n ? n : 'Auto: every ready account'}</option>`).join('')}</select></label>` : ''}
+            ${o.retries ? `<label class="field">Retries per failed TC<select id="rm-retries"><option value="" ${f.retries === '' || f.retries == null ? 'selected' : ''}>Default (${o.retries.default}, run-history .env)</option>${Array.from({ length: o.retries.max + 1 }, (_, n) => `<option value="${n}" ${String(f.retries) === String(n) ? 'selected' : ''}>${n}${n ? '' : ': a failure is final'}</option>`).join('')}</select><span class="rh-hint" title="This run and its automatic reruns. A TC that passes only on a retry is recorded as Flaky; with 0 a failure is final and nothing is Flaky.">Passes only on a retry = Flaky</span></label>` : ''}
+            ${can('accounts') ? `<label class="field">Accounts (shards)<select id="rm-accounts">${[0, 1, 2, 3, 4].map((n) => `<option value="${n}" ${Number(f.accounts) === n ? 'selected' : ''}>${n ? n : 'Auto: every ready account'}</option>`).join('')}</select><span class="rh-hint">One shard per account</span></label>` : ''}
           </div>
         </div>
         ${runToggles.length ? `<div class="rh-rm-tgs">${runToggles.join('')}</div>` : ''}
@@ -1201,8 +1262,8 @@ async function openRunModule() {
         <section class="rh-rm-sec">
           ${head('search', 'Which TCs', 'Leave empty for the whole module')}
           ${can('project') && o.projects.length ? `<label class="field">Project<select id="rm-project">${optionList(o.projects, f.project, 'Every project')}</select></label>` : ''}
-          ${can('grep') ? `<label class="field">Only TCs matching (regular expression)<input id="rm-grep" value="${esc(f.grep)}" placeholder="e.g. TC-SET-0(4|5)\\d" spellcheck="false"></label>` : ''}
-          ${can('grepInvert') ? `<label class="field">Leave out TCs matching<input id="rm-grepinv" value="${esc(f.grepInvert)}" placeholder="e.g. @slow" spellcheck="false"></label>` : ''}
+          ${can('grep') ? `<label class="field">Only TCs matching (regular expression)<input id="rm-grep" value="${esc(f.grep)}" placeholder="${esc(examples()[0]?.[1] || 'e.g. TC-SET-0(4|5)\\d')}" spellcheck="false"></label>${examples().length ? `<div class="rh-rm-ex"><span>Examples from this module’s TC IDs (click one to use it):</span>${examples().map(([l, re]) => `<button type="button" data-ex="${esc(re)}" title="${esc(l)}">${esc(l.split(':')[0].replace(/ \S+ to .*$/, ''))}<code>${esc(re)}</code></button>`).join('')}</div>` : ''}` : ''}
+          ${can('grepInvert') ? `<label class="field">Leave out TCs matching<input id="rm-grepinv" value="${esc(f.grepInvert)}" placeholder="${esc(examples().at(-1)?.[1] ? `e.g. ${examples().at(-1)[1]}` : 'e.g. @slow')}" spellcheck="false"></label>` : ''}
           <span class="rh-hint">A filter or a project makes the run <b>partial</b>: its results count as the newest result of its TCs, but it does not become the module’s latest full run.</span>
         </section>
         <section class="rh-rm-sec">
@@ -1280,6 +1341,12 @@ async function openRunModule() {
     if ((el = t.closest('[data-envdel]'))) return f.env.splice(Number(el.dataset.envdel), 1), draw();
     if (t.closest('[data-close]')) return m.close();
     if (t.closest('#rm-copy')) return copy(body.querySelector('#rm-cmd')?.textContent || '');
+    if ((el = t.closest('[data-ex]'))) {
+      f.grep = el.dataset.ex;
+      const input = body.querySelector('#rm-grep');
+      if (input) (input.value = f.grep), input.focus();
+      return preview();
+    }
     if (t.closest('#rm-psave')) {
       const name = prompt('Name of the preset (e.g. Full parallel nightly):', body.querySelector('#rm-preset').value || '');
       if (!name) return;

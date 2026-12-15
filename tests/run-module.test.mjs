@@ -5,7 +5,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { deletePreset, envNames, isSecretName, progressSnapshot, readProgress, runModulePlan, runOptions, runStartedSince, savePreset, stopPlan } from '../dashboard/run-module.mjs';
+import { deletePreset, envNames, isSecretName, progressSnapshot, readProgress, runModulePlan, runOptions, runStartedSince, savePreset, stopPlan, tcInfo } from '../dashboard/run-module.mjs';
 import { createServer } from '../dashboard/server.mjs';
 
 // Synthetic repo with a fake recorder: no real project data, no real tests.
@@ -379,6 +379,32 @@ test('the run a step recorded: one that started after the step, not an earlier r
   file('Z3', '2026-12-12T10:01:30Z');
   assert.equal(runStartedSince(REPO, 'zeta', step, ENV)?.id, 'Z3', 'the newest');
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('module tiles: the TC IDs in the code, the last full run and the newest run of any scope', () => {
+  const dir = path.join(RUNS, 'eta');
+  const specs = path.join(REPO.path, 'tests', 'eta');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.mkdirSync(path.join(specs, 'deep'), { recursive: true });
+  const file = (id, at, scope, n) =>
+    fs.writeFileSync(path.join(dir, id + '.csv'), ['#kc-run-history,v1', HEAD, ...Array.from({ length: n }, (_, i) => [id, 'automation', '', '', '', at, at, 'complete', scope, 'stage.example', 'main', `TC-ETA-00${i + 1}`, 'Pass'].join(',')), `#END,${n}`].join('\n') + '\n');
+  try {
+    fs.writeFileSync(path.join(specs, 'a.spec.ts'), "test('TC-ETA-001 opens', async () => {});\ntest('TC-ETA-002 saves', async () => {});\ntest('no id here', async () => {});\n");
+    fs.writeFileSync(path.join(specs, 'deep', 'b.spec.ts'), "test.skip('TC-ETA-010 later', async () => {});\ntest('TC-ETA-001 again', async () => {});\n");
+    file('E1', '2026-12-12T10:00:00Z', 'full', 3);
+    file('E2', '2026-12-12T11:00:00Z', 'partial', 1);
+    const eta = runOptions(REPO, ENV, { counts: true }).modules.find((m) => m.id === 'eta');
+    assert.equal(eta.tcs, 3, 'distinct TC IDs, at any depth, skipped tests included');
+    assert.deepEqual(eta.tcSample, { prefix: 'TC-ETA-', width: 3, min: 1, max: 10, some: ['TC-ETA-001', 'TC-ETA-002', 'TC-ETA-010'] });
+    assert.equal(eta.lastFull.total, 3);
+    assert.deepEqual([eta.lastRun.scope, eta.lastRun.total, eta.lastRun.at], ['partial', 1, '2026-12-12T11:00:00.000Z']);
+    assert.equal('tcs' in runOptions(REPO, ENV).modules.find((m) => m.id === 'eta'), false, 'counted only when asked (not on every preview)');
+    assert.deepEqual(tcInfo([]), { tcs: 0, tcSample: null });
+    assert.equal(tcInfo(['A-1', 'B-001', 'B-002', 'B-003']).tcSample.prefix, 'B-', 'the most common prefix');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(specs, { recursive: true, force: true });
+  }
 });
 
 test('looksLikeProd: whole host labels only, the path and query do not count', async () => {

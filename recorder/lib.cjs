@@ -289,6 +289,51 @@ const MODULE_NAME = /^(?!\.+$)[\w.-]{1,120}$/;
 const TEST_TITLE = /\b(?:test|it)(?:\.(?:only|skip|fixme|fail|slow))?\s*\(\s*['"`]([^'"`\n]{0,80})/g;
 
 /**
+ * The TCs a module has in the code now: the distinct TC IDs that start a test() title in the spec files of
+ * <root>/tests/<module> (up to 6 folders down), sorted. Empty when the folder is missing or has none.
+ */
+function moduleTcIds(root, module, pattern = DEFAULT_TC_PATTERN) {
+  if (!MODULE_NAME.test(String(module))) return [];
+  let tcRe;
+  try {
+    tcRe = new RegExp(pattern || DEFAULT_TC_PATTERN);
+  } catch {
+    tcRe = new RegExp(DEFAULT_TC_PATTERN);
+  }
+  const ids = new Set();
+  const walk = (dir, depth) => {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) {
+        if (depth < 6 && !e.name.startsWith('.') && e.name !== 'node_modules') walk(full, depth + 1);
+      } else if (SPEC_FILE.test(e.name)) {
+        let text = '';
+        try {
+          text = fs.readFileSync(full, 'utf8');
+        } catch {
+          continue;
+        }
+        for (const m of text.matchAll(TEST_TITLE)) {
+          const id = m[1].match(tcRe);
+          if (id) ids.add(id[1] || id[0]);
+        }
+      }
+    }
+  };
+  walk(path.join(root, 'tests', String(module)), 1);
+  return [...ids].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+}
+
+/** How many TCs a module has in the code now (moduleTcIds). */
+const moduleTcCount = (root, module, pattern) => moduleTcIds(root, module, pattern).length;
+
+/**
  * The modules of a test repo: the folders under <root>/tests with a spec file that has a test whose title starts with
  * a TC ID (tcPattern; at any depth, up to 6 folders down). A new tests/<folder> of TCs is a module without any
  * setting; a folder of helpers, data or tests without TC IDs (clean-up sweeps, a smoke check) is not, since nothing of
@@ -444,6 +489,8 @@ module.exports = {
   maskError,
   moduleOf,
   testModules,
+  moduleTcCount,
+  moduleTcIds,
   parseRunFile,
   pruneRuns,
   runFileInfo,

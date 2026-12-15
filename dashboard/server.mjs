@@ -2050,7 +2050,7 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
       if (p === 'run-history/run-options') {
         const repo = listRepos(settings.root).find((r) => r.name === q('repo'));
         if (!repo) return send(res, 400, { error: 'pick one of the listed repos' });
-        return send(res, 200, runOptions(repo, env));
+        return send(res, 200, runOptions(repo, env, { counts: true }));
       }
       if (p === 'run-history/clean') {
         // The Clean up tab: modules with a sweeper, accounts, the last clean-up and the removals, the clean-up running.

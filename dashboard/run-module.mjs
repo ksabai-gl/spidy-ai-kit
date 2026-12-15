@@ -154,8 +154,27 @@ export function defaultRetries(repo, env = process.env) {
   return m ? Number(m[1]) : 1;
 }
 
-/** What the repo lets a dashboard run be: modes and their options, modules, names, steps, presets. */
-export function runOptions(repo, env = process.env) {
+/**
+ * A module's TCs in the code, for its tile and the filter examples: { tcs: count, tcSample: { prefix, width, min, max,
+ * some } } — the most common ID prefix (TC-NUM-), its number width, lowest and highest number, and three of its IDs.
+ */
+export function tcInfo(ids) {
+  const list = Array.isArray(ids) ? ids.map(String) : [];
+  const parts = list.map((id) => id.match(/^(.*?)(\d+)$/)).filter(Boolean);
+  const byPrefix = {};
+  for (const m of parts) (byPrefix[m[1]] ||= []).push(m);
+  const main = Object.values(byPrefix).sort((a, b) => b.length - a.length)[0];
+  if (!main) return { tcs: list.length, tcSample: null };
+  const nums = main.map((m) => Number(m[2]));
+  const some = [main[0], main[Math.floor(main.length / 2)], main[main.length - 1]].map((m) => m[0]);
+  return { tcs: list.length, tcSample: { prefix: main[0][1], width: main[0][2].length, min: Math.min(...nums), max: Math.max(...nums), some: [...new Set(some)] } };
+}
+
+/**
+ * What the repo lets a dashboard run be: modes and their options, modules, names, steps, presets. With `counts`, each
+ * module also has `tcs`: its TC IDs in the code now (tests/<module> on the branch checked out), for the module tiles.
+ */
+export function runOptions(repo, env = process.env, { counts = false } = {}) {
   const rec = recordedRuns(repo, env);
   if (!rec) return { error: 'the repo has no run history (run-history.config.json not found)' };
   const rc = rec.config.runCommand;
@@ -168,11 +187,18 @@ export function runOptions(repo, env = process.env) {
     modes[mode] = ok.error ? { error: ok.error } : { options: OPTION_KEYS.filter((k) => typeof m.options?.[k] === 'string') };
   }
   const usable = Object.values(modes).some((m) => !m.error);
+  // The newest full run of each module, and the newest run of any scope (a filtered run is partial).
   const lastFull = {};
-  for (const r of rec.runs) {
-    if (r.type !== 'run' || r.scope !== 'full' || !r.include) continue;
+  const lastRun = {};
+  const brief = (r) => {
     const s = (Date.parse(r.finishedAt) - Date.parse(r.startedAt)) / 1000;
-    lastFull[r.module] = { at: r.startedAt, durationS: Number.isFinite(s) && s > 0 ? Math.round(s) : null, env: r.env, total: r.counts.total };
+    return { at: r.startedAt, durationS: Number.isFinite(s) && s > 0 ? Math.round(s) : null, env: r.env, total: r.counts.total, scope: r.scope };
+  };
+  const newer = (a, r) => !a || Date.parse(r.startedAt) >= Date.parse(a.at);
+  for (const r of rec.runs) {
+    if (r.type !== 'run' || !r.include) continue;
+    if (newer(lastRun[r.module], r)) lastRun[r.module] = brief(r);
+    if (r.scope === 'full' && newer(lastFull[r.module], r)) lastFull[r.module] = brief(r);
   }
   // Modules: those in the config, those with recorded runs, and every tests/<folder> with a TC in it (a new module
   // needs no setting).
@@ -182,7 +208,7 @@ export function runOptions(repo, env = process.env) {
     modes,
     error: usable ? '' : Object.values(modes).find((m) => m.error)?.error || 'runCommand has no single or parallel command',
     checksHost: rec.config.rerunChecksHost === true,
-    modules: ids.map((id) => ({ id, title: rec.config.modules?.[id]?.title || id, lastFull: lastFull[id] || null })),
+    modules: ids.map((id) => ({ id, title: rec.config.modules?.[id]?.title || id, lastFull: lastFull[id] || null, lastRun: lastRun[id] || null, ...(counts ? tcInfo(recorderLib.moduleTcIds(repo.path, id, rec.config.tcIdPattern)) : {}) })),
     projects: Array.isArray(rc.projects) ? rc.projects.map(String).filter((p) => NAME_OK.test(p)) : [],
     // A name a checkbox sets is not a variable too.
     envNames: envNames(repo.path, rc.envExample, rc.envSkip).filter((n) => !switches.some((s) => s.env === n)),

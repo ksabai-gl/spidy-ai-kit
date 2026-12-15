@@ -134,7 +134,10 @@ passes only on a retry is recorded as Flaky; with 0 a failure is final and nothi
 matching `authFiles` (a folder in the repo, then a file name with `*`; only files git ignores, never a tracked one),
 so the setup projects and persona fixtures log in again; it refuses while a recorded run holds the lock. **After the run**: re-run what still fails up to 3 times (each a
 recorded rerun, through `rerunCommand`; it stops when nothing fails), and keep the run's Allure results (the files the
-run wrote, text only, as a zip with its kept report). **What runs** shows the checked commands before you start;
+run wrote, text only, as a zip with its kept report). The module tiles show each module's TC count in the code (`tests/<module>` on the branch checked out) and its last full
+run, or its last run of any scope when that is newer (a filtered run is partial). Under **Only TCs matching**, examples
+built from the picked module's own TC IDs (a range such as `TC-NUM-(00[1-9]|01\d|020)\b`, some TCs, one TC) fill the
+field on a click. **What runs** shows the checked commands before you start;
 **presets** keep a set of choices per repo (`~/.ai-kit/run-history/run-presets.json`). It needs `rerunChecksHost: true`:
 the recorder checks the base URL host of every dashboard run itself. While it runs a card above the tabs shows the
 step, the time and the last full run's time, with **Output** (the terminal, in the drawer as for every job), **Stop
