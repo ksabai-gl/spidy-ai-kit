@@ -12,6 +12,7 @@ const esc = (v) =>
 const SEV = ['Critical', 'High', 'Medium', 'Low'];
 
 const ICON = {
+  gitrepo: '<circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 8v8M18 10c0 4-6 3-12 6"/>',
   queue: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
   chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/><path d="M8 11h8M8 14h5"/>',
   book: '<path d="M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-4a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h5z"/>',
@@ -668,6 +669,7 @@ async function openGithubAccess({ tab = 'account', onDone = null } = {}) {
   }
   const m = modal('GitHub access', '<div id="ga"></div>', { foot: false });
   let current = tab;
+  let rerun = null; // a check to run again after the page redraws (account changed, token saved)
   const draw = () => {
     const a = d.auth || { ok: false, label: 'no working GitHub access', problems: [] };
     const opts = [
@@ -702,9 +704,17 @@ async function openGithubAccess({ tab = 'account', onDone = null } = {}) {
             ? '<p class="muted small">GitHub CLI is not installed. <a href="https://cli.github.com" target="_blank" rel="noopener">cli.github.com</a></p>'
             : d.gh.accounts.length
               ? `<table><tbody>${d.gh.accounts
-                  .map((g) => `<tr><td><b>${esc(g.user)}</b> <span class="faint small">${esc(g.host)}</span></td><td>${g.active ? '<span class="chip ok">active</span>' : ''}</td><td class="num">${g.active ? '' : `<button class="btn sm" data-switch="${esc(g.user)}">Make active in gh</button>`}</td></tr>`)
-                  .join('')}</tbody></table><p class="faint small">To add another account: <code>gh auth login</code> in a terminal. "Make active" runs <code>gh auth switch</code> and also changes which account gh uses in your terminal.</p>`
-              : '<p class="muted small">gh is installed but not logged in: run <code>gh auth login</code> in a terminal, then reopen this window.</p>'
+                  .map((g) => `<tr><td><b>${esc(g.user)}</b> <span class="faint small">${esc(g.host)}</span><div class="small" data-test-out="${esc(g.user)}"></div></td><td>${g.active ? '<span class="chip ok">active</span>' : ''}</td><td class="num"><div class="row" style="gap:6px;justify-content:flex-end"><button class="btn sm" data-test-gh="${esc(g.user)}">Test</button>${g.active ? '' : `<button class="btn sm primary" data-switch="${esc(g.user)}">Switch to ${esc(g.user)}</button>`}</div></td></tr>`)
+                  .join('')}</tbody></table><p class="faint small">"Test" checks that account's token with GitHub (nothing changes). "Switch" runs <code>gh auth switch</code>, which also changes the account gh uses in your terminal.${d.gh.accounts.length < 2 ? ' Only one account is logged in: add another below to switch.' : ''}</p>`
+              : '<p class="muted small">gh is installed but not logged in yet: add an account below (or run <code>gh auth login</code> in a terminal).</p>'
+        }
+        ${
+          d.gh.installed
+            ? `<div class="section-label">Add another gh account</div>
+        <div class="row" style="gap:6px"><input id="ga-new-token" type="password" autocomplete="off" placeholder="Paste a token of the other account (ghp_… or github_pat_…)" style="flex:1"><button class="btn sm" id="ga-new-test">Test</button><button class="btn sm primary" id="ga-new-add">Add and switch</button></div>
+        <div class="small mt" id="ga-new-out"></div>
+        <p class="faint small">The token is tested first, then given to <code>gh auth login --with-token</code> privately (never on a command line). gh keeps both accounts, so you can switch back above. Create the token on github.com → Settings → Developer settings while signed in as the other account.</p>`
+            : ''
         }
       </div>`;
       $('#ga-save', body).onclick = async () => {
@@ -720,6 +730,48 @@ async function openGithubAccess({ tab = 'account', onDone = null } = {}) {
           toast(e.message);
         }
       };
+      const testOut = (el, r) => (el.innerHTML = r.ok ? `<span class="chip ok">works</span> ${esc(r.login || '')}${r.name ? ` · ${esc(r.name)}` : ''} · ${esc(r.tokenKind || '')}${r.scopes?.length ? ` · ${esc(r.scopes.join(', '))}` : ''}` : `<span class="chip bad">not working</span> ${esc(r.message || r.error || '')}`);
+      $$('[data-test-gh]', body).forEach(
+        (b) =>
+          (b.onclick = async () => {
+            const out = $(`[data-test-out="${b.dataset.testGh}"]`, body);
+            out.textContent = 'Testing…';
+            try {
+              testOut(out, await api('github/test-account', { body: { user: b.dataset.testGh } }));
+            } catch (e) {
+              testOut(out, { ok: false, message: e.message });
+            }
+          }),
+      );
+      if ($('#ga-new-test', body)) {
+        const tokenOf = () => $('#ga-new-token', body).value.trim();
+        $('#ga-new-test', body).onclick = async () => {
+          const out = $('#ga-new-out', body);
+          out.textContent = 'Testing…';
+          try {
+            const r = await api('integrations/test', { body: { service: 'github', token: tokenOf() } });
+            testOut(out, { ok: r.ok, login: r.account, tokenKind: r.tokenKind, message: r.message });
+          } catch (e) {
+            testOut(out, { ok: false, message: e.message });
+          }
+        };
+        $('#ga-new-add', body).onclick = async () => {
+          const out = $('#ga-new-out', body);
+          if (!tokenOf()) return (out.textContent = 'Paste the other account\'s token first.');
+          if (!confirm('Add this account to the GitHub CLI and make it the active one? Your current account stays logged in; switch back here any time.')) return;
+          out.textContent = 'Adding…';
+          try {
+            const r = await api('github/add-account', { body: { token: tokenOf(), confirmed: true } });
+            $('#ga-new-token', body).value = '';
+            d = await api('github/access?fresh=1');
+            draw();
+            toast(`gh: ${r.login} added and active`);
+            onDone?.();
+          } catch (e) {
+            testOut(out, { ok: false, message: e.message });
+          }
+        };
+      }
       $$('[data-switch]', body).forEach(
         (b) =>
           (b.onclick = async () => {
@@ -752,7 +804,8 @@ async function openGithubAccess({ tab = 'account', onDone = null } = {}) {
         $('#ga-res', body).textContent = 'Testing…';
         try {
           const r = await api('integrations/test', { body: payload() });
-          $('#ga-res', body).innerHTML = `<span style="color:var(--ok)">${esc(r.message)}</span> Next: open <b>Repos</b> and press <b>Check access</b>.`;
+          $('#ga-res', body).innerHTML = `<span style="color:var(--ok)">${esc(r.message)}</span> <button class="btn sm" id="ga-test-repos">Test it on the repos (not saved)</button>`;
+          $('#ga-test-repos', body).onclick = () => ((rerun = { opts: { token: payload().token }, scope: 'project' }), (current = 'repos'), draw());
         } catch (e) {
           $('#ga-res', body).innerHTML = `<span style="color:var(--bad)">${esc(e.message)}</span>`;
         }
@@ -773,30 +826,168 @@ async function openGithubAccess({ tab = 'account', onDone = null } = {}) {
         }
       };
     } else {
+      const st = S.data?.settings || {};
+      const bn = (f) => String(f).split(/[\\/]/).filter(Boolean).pop() || f;
+      const folders = [st.root, ...(st.folders || [])].filter(Boolean);
+      const projN = d.repos.filter((r) => r.project).length;
+      const scopes = [
+        ['project', `Project repos${projN ? ` (${projN})` : ''}`],
+        ['view', st.activeFolder ? `Folder in use: ${bn(st.activeFolder)}` : 'Every repo in view'],
+        ['all', 'All folders'],
+        ...folders.map((f) => [`folder:${f}`, `Folder: ${bn(f)}`]),
+        ...d.repos.map((r) => [`repo:${r.name}`, `Repo: ${r.name}`]),
+      ];
       body.innerHTML = `<div class="stack">
-        <div class="row"><b style="flex:1">Can the kit see each repo?</b><button class="btn primary sm" id="ga-check">${icon('refresh')} Check access</button></div>
-        <div id="ga-check-res" class="muted small">Press Check access: one quick read per repo, with the reason when a repo is refused.</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><b>Can the kit see</b><select id="ga-scope" style="max-width:280px">${scopes.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select><span class="spacer"></span><button class="btn sm" id="ga-check">${icon('refresh')} Check the access in use</button><button class="btn primary sm" id="ga-every">Try every access</button></div>
+        <div class="row" style="gap:8px"><input type="password" id="ga-try" autocomplete="off" spellcheck="false" placeholder="Or paste a token to test on these repos (nothing is saved until you press Save)" style="flex:1"><button class="btn sm" id="ga-try-btn">Test this token</button></div>
+        <div id="ga-check-res" class="muted small">Pick a project, folder or repo. <b>Check the access in use</b> reads each repo once with the access the kit uses now. <b>Try every access</b> tries the saved token, GH_TOKEN, GITHUB_TOKEN and every gh account side by side, so you can switch to the one that works.</div>
         <div class="section-label">Repos on the Pull requests screen</div>
         <div class="repo-pick">${
           repoRows.length
             ? repoRows.map((r) => `<label class="check-row"><input type="checkbox" value="${esc(r.name)}" ${chosen.includes(r.name) ? 'checked' : ''}><span><b>${esc(r.name)}</b> <span class="faint small">${esc(r.github)}${r.project ? ' · project' : ''}</span></span></label>`).join('')
-            : '<p class="muted small">No local repo has a GitHub origin remote. Set the repos folder in Settings.</p>'
+            : '<p class="muted small">No local repo has a GitHub origin remote. Load a folder on Projects or set the repos folder in Settings.</p>'
         }</div>
         ${d.repos.some((r) => !r.github) ? `<p class="faint small">Not on GitHub (no origin remote): ${esc(d.repos.filter((r) => !r.github).map((r) => r.name).join(', '))}.</p>` : ''}
         <div class="row"><button class="btn sm ghost" id="ga-reset">Back to the project's repos</button><span class="spacer"></span><button class="btn primary" id="ga-repos">Save repos</button></div>
       </div>`;
-      $('#ga-check', body).onclick = async () => {
+      let last = null;
+      let lastOpts = {};
+      const cell = (x) =>
+        !x
+          ? '<span class="faint">–</span>'
+          : x.ok
+            ? `<span class="chip ok" title="${x.private ? 'private' : 'public'} repo${x.canPush ? ' · can push' : ''}">can see it</span>`
+            : x.skipped
+              ? `<span class="chip" title="${esc(x.reason)}">skipped</span>`
+              : `<span class="chip bad" title="${esc(x.reason)}">refused</span>`;
+      const seeN = (acc) => last.repos.filter((r) => acc.repos[r.name]?.ok).length;
+      const render = () => {
+        const out = $('#ga-check-res', body);
+        const c = last;
+        if (!c.accesses.length) return (out.innerHTML = '<span style="color:var(--bad)">No GitHub access found on this machine. Paste a token above, or log in with gh on the Account tab.</span>');
+        const one = c.accesses.length === 1;
+        const head = c.accesses
+          .map((x) => {
+            const btn = x.id
+              ? d.preference === x.id
+                ? '<span class="chip ok">in use</span>'
+                : `<button class="btn sm" data-ga-use="${esc(x.id)}">Use this</button>`
+              : x.source === 'pasted' && seeN(x)
+                ? '<button class="btn sm primary" id="ga-try-save">Save and use</button>'
+                : x.source === 'GH_TOKEN' || x.source === 'GITHUB_TOKEN'
+                  ? '<span class="faint small">env variable</span>'
+                  : '';
+            return `<th style="text-align:left;vertical-align:top">${esc(x.label)}${x.login ? `<div class="faint small">${esc(x.login)}</div>` : ''}${x.works ? '' : '<div><span class="chip bad">token rejected</span></div>'}<div class="small">${seeN(x)} / ${c.repos.length}</div><div>${btn}</div></th>`;
+          })
+          .join('');
+        const rows = c.repos
+          .map((r) => `<tr><td><b>${esc(r.name)}</b><div class="faint small">${esc(r.full || 'no GitHub remote')}</div></td>${c.accesses.map((x) => `<td>${cell(x.repos[r.name])}</td>`).join('')}${one ? `<td class="small">${esc(c.accesses[0].repos[r.name]?.ok ? '' : c.accesses[0].repos[r.name]?.reason || '')}</td>` : ''}<td class="num"><div class="row" style="gap:4px;justify-content:flex-end">${r.full === null || c.accesses.some((x) => x.repos[r.name] && !x.repos[r.name].ok) ? `<button class="btn sm" data-ga-diag="${esc(r.name)}">${icon('search')} Diagnose</button>` : ''}<button class="btn sm ghost" data-ga-retry="${esc(r.name)}">${icon('refresh')} Retry</button></div></td></tr>`)
+          .join('');
+        const why = [...new Set(c.accesses.flatMap((x) => c.repos.filter((r) => x.repos[r.name] && !x.repos[r.name].ok && !x.repos[r.name].skipped).map((r) => `${x.label}${x.login ? ` (${x.login})` : ''}: ${x.repos[r.name].reason}`)))];
+        const best = c.best && c.best.id !== d.preference ? `<div class="notice brand no-x">${icon('check')}<div><b>${esc(c.best.label)}</b> can see ${c.best.n} of ${c.best.of} repos. <button class="btn sm primary" data-ga-use="${esc(c.best.id)}">Use it</button></div></div>` : '';
+        out.innerHTML = `${best}<div style="overflow:auto"><table><thead><tr><th style="text-align:left">Repo</th>${head}${one ? '<th style="text-align:left">Reason</th>' : ''}<th></th></tr></thead><tbody>${rows}</tbody></table></div>${
+          why.length
+            ? `<details class="mt"><summary class="small">Why some repos are refused (${why.length})</summary><ul class="small">${why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul><div class="small">Fine-grained token: Resource owner = the organisation, Repository access = these repos, Contents + Pull requests read. With SSO, authorize the token for the organisation. Or use a gh account that is a member. <a href="#" id="ga-to-token">Paste a new token</a></div></details>`
+            : ''
+        }<div id="ga-diag"></div>`;
+        $$('[data-ga-diag]', out).forEach(
+          (b) =>
+            (b.onclick = async () => {
+              const box = $('#ga-diag', out);
+              box.innerHTML = '<div class="skeleton mt"></div>';
+              try {
+                const r = await api('github/diagnose', { body: { repo: b.dataset.gaDiag } });
+                box.innerHTML = `<div class="card card-pad mt"><div class="row"><b>Diagnosis · ${esc(r.name)}</b>${r.repo ? `<span class="faint small">${esc(r.repo)}</span>` : ''}</div>
+                  <ol class="small" style="margin:8px 0 0;padding-left:18px">${r.steps.map((x) => `<li><span style="color:var(--${x.ok ? 'ok' : 'bad'})">${x.ok ? '✓' : '✗'}</span> <b>${esc(x.step)}</b>: ${esc(x.detail)}</li>`).join('')}</ol>
+                  <div class="notice ${/^No problem/.test(r.cause) ? 'brand' : 'warn'} no-x mt">${icon('info')}<div><b>Cause: ${esc(r.cause)}</b><ol class="small" style="margin:6px 0 0;padding-left:18px">${r.fix.map((f) => `<li>${esc(f)}</li>`).join('')}</ol>
+                  <div class="row mt" style="gap:8px">${r.use ? `<button class="btn sm primary" data-ga-use="${esc(r.use)}">Use ${esc(r.useLabel)}</button>` : ''}<button class="btn sm" id="ga-diag-token">Paste a new token</button><button class="btn sm ghost" data-ga-retry="${esc(r.name)}">${icon('refresh')} Retry</button></div></div></div>
+                  ${r.remotes ? `<details class="mt"><summary class="faint small">git remote -v</summary><pre class="small mono" style="white-space:pre-wrap">${esc(r.remotes)}</pre></details>` : ''}</div>`;
+                bindRowButtons(box);
+                $('#ga-diag-token', box).onclick = () => ($('#ga-try', body).focus(), $('#ga-try', body).scrollIntoView({ block: 'center' }));
+              } catch (e) {
+                box.innerHTML = `<div class="mt small" style="color:var(--bad)">${esc(e.message)}</div>`;
+              }
+            }),
+        );
+        bindRowButtons(out);
+      };
+      // "Use this" and "Retry" buttons, in the table and in a diagnosis.
+      const bindRowButtons = (out) => {
+        $$('[data-ga-use]', out).forEach(
+          (b) =>
+            (b.onclick = async () => {
+              try {
+                const r = await api('github/prefer', { body: { source: b.dataset.gaUse } });
+                d = await api('github/access?fresh=1');
+                d.auth = r.auth;
+                rerun = { opts: lastOpts.token ? {} : lastOpts, scope: $('#ga-scope', body).value };
+                toast(`GitHub access: ${b.dataset.gaUse.replace(/^gh:/, 'gh account ')}`);
+                onDone?.();
+                draw();
+              } catch (e) {
+                toast(e.message);
+              }
+            }),
+        );
+        $$('[data-ga-retry]', out).forEach(
+          (b) =>
+            (b.onclick = async () => {
+              b.disabled = true;
+              try {
+                const r = await api('github/access-check', { body: { scope: `repo:${b.dataset.gaRetry}`, ...lastOpts } });
+                for (const x of r.accesses) {
+                  const mine = last.accesses.find((y) => y.label === x.label);
+                  if (mine) mine.repos[b.dataset.gaRetry] = x.repos[b.dataset.gaRetry];
+                }
+                render();
+                toast(`Checked ${b.dataset.gaRetry} again`);
+              } catch (e) {
+                toast(e.message);
+                b.disabled = false;
+              }
+            }),
+        );
+        if ($('#ga-to-token', out)) $('#ga-to-token', out).onclick = (e) => (e.preventDefault(), (current = 'token'), draw());
+        if ($('#ga-try-save', out))
+          $('#ga-try-save', out).onclick = async () => {
+            try {
+              await api('integrations/save', { body: { service: 'github', token: lastOpts.token } });
+              const r = await api('github/prefer', { body: { source: 'saved' } });
+              d = await api('github/access?fresh=1');
+              d.auth = r.auth;
+              rerun = { opts: { current: true }, scope: $('#ga-scope', body).value };
+              toast('Token saved in Connections and in use');
+              onDone?.();
+              draw();
+            } catch (e) {
+              toast(e.message);
+            }
+          };
+      };
+      const run = async (opts, scope = $('#ga-scope', body).value) => {
+        lastOpts = opts;
         $('#ga-check-res', body).innerHTML = '<div class="skeleton"></div>';
         try {
-          const c = await api('github/repo-check');
-          if (c.error) return ($('#ga-check-res', body).innerHTML = `<span style="color:var(--bad)">${esc(c.error)}</span>`);
-          $('#ga-check-res', body).innerHTML = `<div class="small" style="margin-bottom:6px">With ${esc(c.auth.label)}${c.auth.login ? ` (${esc(c.auth.login)})` : ''}:</div><table><tbody>${c.repos
-            .map((x) => `<tr><td><b>${esc(x.repo)}</b><div class="faint small">${esc(x.full || '')}</div></td><td>${x.ok ? '<span class="chip ok">can see it</span>' : x.skipped ? '<span class="chip">skipped</span>' : '<span class="chip bad">refused</span>'}</td><td class="small">${esc(x.ok ? (x.private ? 'private repo' : 'public repo') : x.reason)}</td></tr>`)
-            .join('')}</tbody></table>`;
+          last = await api('github/access-check', { body: { scope, ...opts } });
+          render();
         } catch (e) {
           $('#ga-check-res', body).innerHTML = `<span style="color:var(--bad)">${esc(e.message)}</span>`;
         }
       };
+      $('#ga-check', body).onclick = () => run({ current: true });
+      $('#ga-every', body).onclick = () => run({});
+      $('#ga-try-btn', body).onclick = () => {
+        const t = $('#ga-try', body).value.trim();
+        if (!t) return toast('Paste a token first');
+        run({ token: t });
+      };
+      if (rerun) {
+        const x = rerun;
+        rerun = null;
+        if ([...$('#ga-scope', body).options].some((o) => o.value === x.scope)) $('#ga-scope', body).value = x.scope;
+        if (x.opts.token) $('#ga-try', body).value = x.opts.token;
+        run(x.opts, $('#ga-scope', body).value);
+      }
       const saveRepos = async (list) => {
         try {
           await api('github/repos', { body: { repos: list } });
@@ -814,6 +1005,63 @@ async function openGithubAccess({ tab = 'account', onDone = null } = {}) {
     $$('[data-gt]', m.el).forEach((b) => (b.onclick = () => ((current = b.dataset.gt), draw())));
   };
   draw();
+}
+
+/** Add GitHub's MCP server to Claude Code / Cursor with an access that can see the repos (or with sign-in). */
+async function openGithubMcp(onDone) {
+  let d;
+  try {
+    d = await api('github/access?fresh=1');
+  } catch (e) {
+    return toast(e.message);
+  }
+  const opts = [
+    ...(d.saved.connected ? [['saved', `Saved token (${d.saved.token})`, 'The token saved in Connections']] : []),
+    ...d.gh.accounts.map((g) => [`gh:${g.user}`, `gh account ${g.user}`, `Your gh login${g.active ? ' · active in gh' : ''}. Usually the best choice: it already has your organisation access and SSO.`]),
+    ['oauth', 'Sign in with GitHub (no token stored here)', 'Claude Code / Cursor opens GitHub in the browser the first time. Needs your organisation to allow the GitHub MCP app.'],
+  ];
+  const pick = d.preference && opts.some(([v]) => v === d.preference) ? d.preference : opts[0][0];
+  const m = modal(
+    'Add GitHub MCP',
+    `<div class="stack">
+      <div class="notice no-x">${icon('info')}<div class="small">An MCP server uses the same GitHub access as the REST API. If a token cannot see your organisation's repos over REST, the MCP server cannot see them either. So pick an access that can, and press <b>Check</b> first. The token goes only into Claude Code's / Cursor's own settings file on this computer, never into the kit or a repo.</div></div>
+      <div class="field"><span>Access for the MCP server</span>${opts.map(([v, l, h]) => `<label class="check-row" style="padding:6px 0"><input type="radio" name="gm-acc" value="${esc(v)}" ${v === pick ? 'checked' : ''}><span><b>${esc(l)}</b><div class="muted small">${esc(h)}</div></span></label>`).join('')}</div>
+      <div class="row" style="gap:14px;flex-wrap:wrap"><label class="check-row"><input type="checkbox" id="gm-claude" checked><span>Claude Code</span></label><label class="check-row"><input type="checkbox" id="gm-cursor"><span>Cursor</span></label><label class="check-row"><input type="checkbox" id="gm-replace"><span>Replace an existing "github" server</span></label></div>
+      <div id="gm-out" class="small muted">Server: <code>https://api.githubcopilot.com/mcp/</code> (GitHub's own MCP server).</div>
+      <div class="row"><span class="spacer"></span><button class="btn" id="gm-check">${icon('search')} Check</button><button class="btn primary" id="gm-add">${icon('plus')} Add the server</button></div>
+    </div>`,
+    { foot: false },
+  );
+  const acc = () => $('input[name="gm-acc"]:checked', m.el).value;
+  const out = $('#gm-out', m.el);
+  const line = (ok, text) => `<div><span style="color:var(--${ok === true ? 'ok' : ok === false ? 'bad' : 'warn'})">${ok === true ? '✓' : ok === false ? '✗' : '•'}</span> ${esc(text)}</div>`;
+  const showRepo = (rc) => (rc ? line(rc.seen > 0, `${rc.login ? `${rc.login}: ` : ''}can see ${rc.seen} of ${rc.of} project repos${rc.refused.length ? ` (refused: ${rc.refused.join(', ')})` : ''}`) : '');
+  $('#gm-check', m.el).onclick = async () => {
+    out.innerHTML = '<div class="skeleton"></div>';
+    try {
+      const r = await api('mcp/github-check', { body: { access: acc() } });
+      out.innerHTML = showRepo(r.repoCheck) + line(r.mcp.ok, r.mcp.message) + (r.repoCheck && !r.repoCheck.seen ? `<div class="mt">This access cannot see the repos. Try a gh account, or open <a href="#" id="gm-diag">GitHub access → Repos → Diagnose</a> for the cause.</div>` : '');
+      if ($('#gm-diag', out)) $('#gm-diag', out).onclick = (e) => (e.preventDefault(), m.close(), openGithubAccess({ tab: 'repos', onDone }));
+    } catch (e) {
+      out.innerHTML = line(false, e.message);
+    }
+  };
+  $('#gm-add', m.el).onclick = async () => {
+    const tools = [['#gm-claude', 'claude'], ['#gm-cursor', 'cursor']].filter(([id]) => $(id, m.el).checked).map(([, t]) => t);
+    out.innerHTML = '<div class="skeleton"></div>';
+    try {
+      const r = await api('mcp/github-add', { body: { access: acc(), tools, replace: $('#gm-replace', m.el).checked, confirmed: true } });
+      out.innerHTML = `${showRepo(r.repoCheck)}${line(true, `Added "github" to ${r.done.join(' and ')}.`)}<ol style="margin:6px 0 0;padding-left:18px">${
+        r.oauth
+          ? '<li>Open Claude Code and run <code>/mcp</code> → <b>github</b> → <b>Authenticate</b> (Cursor: Settings → MCP → github → Login).</li><li>Sign in on GitHub and, if asked, <b>Authorize</b> your organisation (SSO).</li><li>Start a new chat: the GitHub tools are there.</li>'
+          : '<li>Start a new Claude Code session (or reload Cursor) to load it.</li><li>Run <code>/mcp</code> in Claude Code: github should show <b>connected</b>.</li>'
+      }<li>Kit commands still read GitHub over REST; set <b>Kit commands use</b> on the GitHub card to MCP or REST, then MCP if you want them to use it too.</li></ol>`;
+      toast('GitHub MCP added');
+      onDone?.();
+    } catch (e) {
+      out.innerHTML = (e.data?.repoCheck ? showRepo(e.data.repoCheck) : '') + line(false, e.message);
+    }
+  };
 }
 
 /** Every way the kit can work on one PR, in one place. */
@@ -952,15 +1200,9 @@ ROUTES.review = async (view, [repo, tag, runName]) => {
       }`
         : scanOnlyView(run, pr)
     }
-    <div class="card mt">
-      <div class="card-head"><h2>Files in this run</h2></div>
-      <table><tbody>${run.files
-        .map(
-          (f) => `<tr><td>${icon('file', 'style="width:16px;vertical-align:-3px;color:var(--faint)"')} <a href="${fileUrl(f.name)}" target="_blank">${esc(f.name)}</a></td><td class="muted small">${esc(
-            { pdf: 'PDF report', html: 'Web report', summary: 'PR summary', findings: 'Findings data', scan: 'Scan data' }[f.kind] || 'File',
-          )}</td><td class="num muted small">${fmtK(f.size)}B</td></tr>`,
-        )
-        .join('')}</tbody></table>
+    <div class="card mt" id="run-files">
+      <div class="card-head"><h2>Files in this run</h2><span class="muted small">${plural(run.files.length, 'file')}</span><span class="spacer"></span>${fileSortSelect()}</div>
+      ${fileTable(run.files, (f, dl) => `${fileUrl(f.name)}${dl ? '?download=1' : ''}`)}
     </div>`;
 
   const drawFindings = () => {
@@ -1015,6 +1257,12 @@ ROUTES.review = async (view, [repo, tag, runName]) => {
     );
   }
   if (mainDoc) drawFindings();
+  const runFiles = $('#run-files', view);
+  const paintRunFiles = () => {
+    runFiles.innerHTML = `<div class="card-head"><h2>Files in this run</h2><span class="muted small">${plural(run.files.length, 'file')}</span><span class="spacer"></span>${fileSortSelect()}</div>${fileTable(run.files, (f, dl) => `${fileUrl(f.name)}${dl ? '?download=1' : ''}`)}`;
+    bindFileTable(runFiles, paintRunFiles);
+  };
+  if (runFiles) bindFileTable(runFiles, paintRunFiles);
   $$('[data-open-job]', view).forEach((b) => (b.onclick = () => openDrawer(b.dataset.openJob)));
   if ($('[data-scan-ai]', view)) $('[data-scan-ai]', view).onclick = () => openReviewActions({ repo: pr.repo, prUrl: pr.prUrl || '' });
 };
@@ -1727,11 +1975,14 @@ ROUTES.agents = async (view) => {
         ['commands', `Commands (${cat.commands.length})`],
         ['ask', 'Ask Claude'],
         ['mine', 'My kit'],
+        ['all', 'Everything in Claude'],
       ]
         .map(([k, l]) => `<button class="${agentTab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`)
         .join('')}</div>
       ${
-        agentTab === 'mine'
+        agentTab === 'all'
+          ? '<div id="allc"><div class="card card-pad"><div class="skeleton"></div></div></div>'
+          : agentTab === 'mine'
           ? '<div id="mykit"><div class="card card-pad"><div class="skeleton"></div></div></div>'
           : agentTab === 'agents'
           ? `<div class="grid g3">${cat.agents
@@ -1765,6 +2016,7 @@ ROUTES.agents = async (view) => {
               </div></div>`
       }`;
     $$('[data-tab]', view).forEach((b) => (b.onclick = () => ((agentTab = b.dataset.tab), draw())));
+    if (agentTab === 'all') everythingTab($('#allc'));
     if (agentTab === 'mine') myKit($('#mykit'), async () => {
       Object.assign(cat, await api('catalog'));
       S.data.catalog = cat;
@@ -2407,13 +2659,13 @@ ROUTES.connections = async (view) => {
       <div class="stack">${['github', 'jira', 'confluence'].map(card).join('')}</div>
       <div class="card mt"><div class="card-head"><h2>GitHub CLI (gh)</h2>${
         !gh.installed ? '<span class="chip warn">Not installed</span>' : gh.loggedIn ? `<span class="chip ok">Logged in as ${esc(gh.account)}</span>` : '<span class="chip warn">Not logged in</span>'
-      }<div class="right">${gh.installed && sv.github.connected ? `<button class="btn sm" id="gh-login">Log gh in with the saved token</button>` : ''}</div></div>
+      }<div class="right row" style="gap:6px">${gh.installed ? `<button class="btn sm" id="gh-switch">Switch / add account</button>` : ''}${gh.installed && sv.github.connected ? `<button class="btn sm" id="gh-login">Log gh in with the saved token</button>` : ''}</div></div>
         <div class="card-pad muted">${
           gh.installed
             ? `The review scripts use <code>gh</code> for the PR diff and for posting comments. You can also log it in yourself with <code>gh auth login</code> in a terminal.${data.githubAuth?.problems.some((p) => p.source === 'GH_TOKEN' || p.source === 'GITHUB_TOKEN') ? ' <b>Note:</b> in a normal terminal an expired GH_TOKEN / GITHUB_TOKEN still wins over this login until you remove it; runs started from this page are not affected.' : ''}`
             : 'Install GitHub CLI from <a href="https://cli.github.com" target="_blank" rel="noopener">cli.github.com</a>; the review scripts use it for the PR diff and for posting comments.'
         }</div></div>
-      <div class="card mt"><div class="card-head"><h2>MCP servers</h2><span class="muted small">Each server that is on adds its tool list to every chat in that tool</span></div>
+      <div class="card mt"><div class="card-head"><h2>MCP servers</h2><span class="muted small">Each server that is on adds its tool list to every chat in that tool</span><div class="right"><button class="btn sm primary" id="mcp-gh-add">${icon('plus')} Add GitHub MCP</button></div></div>
         ${
           mcp.length
             ? `<table><thead><tr><th>Server</th><th>Where</th><th>Connects to</th><th></th><th class="num">On / off</th></tr></thead><tbody>${mcp
@@ -2428,6 +2680,7 @@ ROUTES.connections = async (view) => {
         <div class="card-pad muted small">Turning a server off keeps its settings in <code>~/.ai-kit/mcp-parked.json</code>, so turning it on brings it back as it was. Connectors added on claude.ai are managed in claude.ai settings, not here.</div></div>`;
 
     $$('[data-connect]', view).forEach((b) => (b.onclick = () => openConnect(b.dataset.connect)));
+    if ($('#gh-switch')) $('#gh-switch').onclick = () => openGithubAccess({ onDone: async () => ((data = await api('integrations?fresh=1')), draw()) });
     if ($('#gh-access')) $('#gh-access').onclick = () => openGithubAccess({ onDone: async () => ((data = await api('integrations?fresh=1')), draw()) });
     if ($('#auth-recheck'))
       $('#auth-recheck').onclick = async (e) => {
@@ -2497,6 +2750,7 @@ ROUTES.connections = async (view) => {
             toast('gh is logged in');
           },
         });
+    if ($('#mcp-gh-add')) $('#mcp-gh-add').onclick = () => openGithubMcp(async () => ((data = await api('integrations?fresh=1')), draw()));
     $$('[data-mcp]', view).forEach(
       (b) =>
         (b.onclick = () => {
@@ -2802,12 +3056,13 @@ function openProjectForm(p) {
       <div class="grid g2">${f('pf-api', 'API rules file', v.rules?.api, '', 'acme-api.md')}${f('pf-overlay', 'Review overlay (optional)', v.reviewOverlay || '', 'A file in code-review/…/overlays/, without .md.', '')}</div>
       <div class="grid g2">${f('pf-prod', 'Production hosts', (v.productionHosts || []).join(', '), 'Added to the guardrails (never replacing the built-in ones).', 'acme.com')}${f('pf-stage', 'Stage / test hosts', (v.nonProductionHosts || []).join(', '), '', 'staging.acme.com')}</div>
       <div class="grid g2">${f('pf-root', 'Repos folder for this project', v.folders?.root, 'Optional: the dashboard switches to it.', '')}${f('pf-reports', 'Reports folder for this project', v.folders?.reportsDir, 'Optional.', '')}</div>
+      <div class="row" style="gap:8px"><button class="btn sm" type="button" data-pf-browse="pf-root">${icon('folder')} Pick the repos folder</button><button class="btn sm" type="button" data-pf-browse="pf-reports">${icon('folder')} Pick the reports folder</button><span class="spacer"></span><label class="row small" style="gap:6px"><input type="checkbox" id="pf-use" ${p ? '' : 'checked'}> Use this project now</label></div>
     </div>`,
     {
       okLabel: 'Save project',
       onOk: async () => {
         const list = (id) => $(id).value;
-        await api('projects/save', {
+        const saved = await api('projects/save', {
           body: {
             name: list('#pf-name'),
             repoMatch: { prefixes: list('#pf-prefix'), keywords: list('#pf-kw'), names: [] },
@@ -2820,11 +3075,17 @@ function openProjectForm(p) {
             reportsDir: list('#pf-reports'),
           },
         });
-        toast('Project saved. Press Use to switch to it.');
+        const slug = saved.slug;
+        if ($('#pf-use')?.checked && slug) {
+          await api('projects/activate', { body: { slug, confirmed: true } });
+          toast(`Project saved and in use: ${list('#pf-name')}`);
+          await load(true);
+        } else toast('Project saved. Pick it in the Project list to use it.');
         route();
       },
     },
   );
+  $$('[data-pf-browse]', m.el).forEach((b) => (b.onclick = () => openBrowser({ title: 'Pick a folder', start: $(`#${b.dataset.pfBrowse}`).value, onPick: (p2) => ($(`#${b.dataset.pfBrowse}`).value = p2) })));
   return m;
 }
 
@@ -3274,13 +3535,11 @@ function openDrawer(id, host = null) {
     const files = j.files || [];
     $('#dr-files-wrap', el).hidden = !files.length;
     $('#dr-files-n', el).textContent = files.length ? `Files (${files.length})` : '';
-    $('#dr-files', el).innerHTML = files
-      .map(
-        (f) =>
-          `<div class="file-row">${icon('file', 'style="width:16px;flex:none;color:var(--faint)"')}<span class="grow" style="min-width:0"><span class="ellipsis" style="display:block"><b>${esc(FILE_LABEL[f.kind] || 'File')}</b> <span class="faint small">${esc(f.name)}</span></span><span class="faint small file-meta">${f.at ? `${esc(dateStr(f.at))}${f.size ? ` · ${fmtK(f.size)}B` : ''}` : ''}</span><span class="mono small file-path ellipsis" title="${esc(f.path || f.parts.join('/'))}">${esc(f.path || f.parts.join('/'))}</span></span><button class="icon-btn" data-copy-path="${esc(f.path || f.parts.join('/'))}" title="Copy the location">${icon('copy')}</button><a class="btn sm" href="${fileHref(f)}" target="_blank">Open</a><a class="btn sm" href="${fileHref(f, true)}" title="Download">${icon('download')}</a></div>`,
-      )
-      .join('');
-    $$('[data-copy-path]', el).forEach((b) => (b.onclick = (e) => (e.stopPropagation(), copy(b.dataset.copyPath))));
+    const paintFiles = () => {
+      $('#dr-files', el).innerHTML = `<div class="ft-head"><b>Files from this run</b>${fileSortSelect()}</div>${fileTable(files, fileHref)}`;
+      bindFileTable($('#dr-files', el), paintFiles);
+    };
+    paintFiles();
   };
   const drawLog = () => {
     const stick = atBottom();
@@ -3296,12 +3555,14 @@ function openDrawer(id, host = null) {
     } else if (v === 'result') {
       box.className = '';
       const text = state.job?.ai ? state.log.filter((e) => e.kind === 'result').map((e) => e.text).pop() || state.log.filter((e) => e.kind === 'text').map((e) => e.text).join('\n\n') : plain();
-      box.innerHTML = text ? `<div class="result-box"><button class="btn sm" id="dr-copy-result">${icon('copy')} Copy result</button>${md(text)}</div>` : emptyState('file', 'No result yet', 'The result shows here when the run finishes.');
+      box.innerHTML = `<div id="dr-outcome"></div>${text ? `<div class="result-box"><div class="row mb"><b>Claude's answer</b><span class="spacer"></span><button class="btn sm" id="dr-copy-result">${icon('copy')} Copy</button></div>${md(text)}</div>` : emptyState('file', 'No result yet', 'The result shows here when the run finishes.')}`;
       if ($('#dr-copy-result', el)) $('#dr-copy-result', el).onclick = () => copy(text);
+      if (state.job?.status !== 'running') drawOutcome($('#dr-outcome', el), id, (t) => send(t));
     } else {
       box.className = `chat ${$('#dr-steps', el).checked ? '' : 'hide-steps'}`;
       state.lastText = '';
-      box.innerHTML = state.log.map(chatItem).join('');
+      box.innerHTML = `${state.log.map(chatItem).join('')}${state.job && state.job.status !== 'running' && state.job.kind === 'review' ? '<div id="dr-outcome" class="mt"></div>' : ''}`;
+      if ($('#dr-outcome', el)) drawOutcome($('#dr-outcome', el), id, (t) => send(t));
     }
     if (stick || v === 'term') body.scrollTop = body.scrollHeight;
   };
@@ -4607,12 +4868,19 @@ let homeRepo = (() => {
 ROUTES.home = async (view) => {
   const d = S.data;
   const mine = d.repos.filter((r) => r.project);
-  const repoChoices = (mine.length ? mine : d.repos).map((r) => r.name);
+  const repoChoices = [...mine, ...d.repos.filter((r) => !r.project)].map((r) => r.name);
+  const folderChoices = [d.settings.root, ...(d.settings.folders || [])];
+  const baseName = (f) => String(f).split(/[\\/]/).filter(Boolean).pop() || f;
   if (homeRepo === null) homeRepo = d.settings.defaultRepo && repoChoices.includes(d.settings.defaultRepo) ? d.settings.defaultRepo : '';
   if (homeRepo && !repoChoices.includes(homeRepo)) homeRepo = '';
-  const inRepo = (name) => !homeRepo || name === homeRepo;
+  // With one folder picked, the numbers count only that folder's repos (by folder name or GitHub name).
+  const ghName = (r) => (r.github ? r.github.split('/').pop() : null);
+  const inView = new Set(d.repos.flatMap((r) => [r.name, ghName(r)].filter(Boolean)));
+  const homeGh = homeRepo ? ghName(d.repos.find((r) => r.name === homeRepo) || {}) : null;
+  const scoped = !!d.settings.activeFolder;
+  const inRepo = (name) => (homeRepo ? name === homeRepo || (!!homeGh && name === homeGh) : !scoped || inView.has(name));
   const hour = new Date().getHours();
-  setTitle(`Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}`, 'Pick a project; everything below follows it. Click any number to open the details');
+  setTitle(`Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}`, `${esc(d.project.name)} · ${scoped ? `folder ${esc(baseName(d.settings.activeFolder))}` : `${plural(folderChoices.length, 'folder')}`} · ${plural(d.repos.length, 'repo')}. Everything below follows the project, folder and repo you pick.`);
   const reviewed = latestReviews(d).filter((r) => inRepo(r.repo));
   const allReviews = d.reviews.filter((r) => inRepo(r.repo));
   const scores = reviewed.map((r) => r.latest.score).filter((x) => Number.isFinite(x));
@@ -4622,13 +4890,15 @@ ROUTES.home = async (view) => {
   const projects = await api('projects').catch(() => null);
   const notices = [];
   if (!d.reportsFound) notices.push(`<div class="notice warn">${icon('warn')}<div><b>No review reports folder found.</b> Set it in <a href="#/settings" data-st="s-folders">Settings → Folders</a>.</div></div>`);
-  if (!d.repos.length) notices.push(`<div class="notice warn">${icon('warn')}<div><b>No repos found in ${esc(d.settings.root)}.</b> Point the dashboard at the folder that holds your repos in <a href="#/settings" data-st="s-folders">Settings</a>.</div></div>`);
+  if (!d.repos.length) notices.push(`<div class="notice warn">${icon('warn')}<div><b>No repos found in ${esc(d.settings.activeFolder || d.settings.root)}.</b> Load another folder from the Folder list above, or Point the dashboard at the folder that holds your repos in <a href="#/settings" data-st="s-folders">Settings</a>.</div></div>`);
   if (!d.claude) notices.push(`<div class="notice">${icon('info')}<div>Claude Code was not found, so the AI buttons are off. Script buttons still work.</div></div>`);
   const tile = (go, label, value, hint, id = '') => `<a class="card stat link" data-go="${go}" ${homeRepo && /^(prs|reviews)/.test(go) ? `data-repo="${esc(homeRepo)}"` : ''} ${id ? `id="${id}"` : ''} href="#"><div class="label">${label}</div><div class="value">${value}</div><div class="hint">${hint}</div></a>`;
   view.innerHTML = `
     <div class="card card-pad mb home-bar"><div class="row" style="gap:14px;flex-wrap:wrap">
       <span class="proj-label">${icon('folder')} Project</span>
-      <select id="h-proj" class="proj-pick">${(projects?.profiles || [{ slug: '', name: d.project.name }]).map((p) => `<option value="${esc(p.slug)}" ${p.slug === projects?.activeSlug ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+      <select id="h-proj" class="proj-pick">${(projects?.profiles || [{ slug: '', name: d.project.name }]).map((p) => `<option value="${esc(p.slug)}" ${p.slug === projects?.activeSlug ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}<option value="__add">+ Add project…</option></select>
+      <span class="proj-label">${icon('folder')} Folder</span>
+      <select id="h-folder" class="proj-pick" title="${esc(d.settings.activeFolder || 'Every loaded folder')}"><option value="">All folders (${folderChoices.length})</option>${folderChoices.map((f) => `<option value="${esc(f)}" title="${esc(f)}" ${d.settings.activeFolder === f ? 'selected' : ''}>${esc(baseName(f))}</option>`).join('')}<option value="__load">+ Load folder…</option></select>
       <span class="proj-label">${icon('pr')} Repo</span>
       <select id="h-repo" class="proj-pick" title="Show the numbers below for one repo">${repoChoices.length ? `<option value="">All repos (${repoChoices.length})</option>${repoChoices.map((n) => `<option ${n === homeRepo ? 'selected' : ''}>${esc(n)}</option>`).join('')}` : '<option value="">no repos of this project in the folder</option>'}</select>
       <span class="spacer"></span><a class="btn sm" href="#/projects">${icon('settings')} Projects</a>
@@ -4654,8 +4924,8 @@ ROUTES.home = async (view) => {
       <div class="card"><div class="card-head"><h2>Who opens PRs${homeRepo ? ` · ${esc(homeRepo)}` : ''}</h2><div class="right"><a href="#" data-go="trends:people" data-repo="${esc(homeRepo)}" class="small">People</a></div></div><div id="h-people"><div class="card-pad"><div class="skeleton"></div></div></div></div>
     </div>
     <div class="grid g2 mt">
-      <div class="card"><div class="card-head"><h2>Module progress</h2><div class="right"><a href="#/progress" class="small">Open progress</a></div></div><div id="h-prog"><div class="card-pad"><div class="skeleton"></div></div></div></div>
-      <div class="card"><div class="card-head"><h2>My queue</h2><div class="right"><a href="#/queue" class="small">Open my queue</a></div></div><div id="h-queue"><div class="card-pad"><div class="skeleton"></div></div></div></div>
+      <div class="card"><div class="card-head"><h2>Module progress · ${esc(d.project.name)}</h2><div class="right"><a href="#/progress" class="small">Open progress</a></div></div><div id="h-prog"><div class="card-pad"><div class="skeleton"></div></div></div></div>
+      <div class="card"><div class="card-head"><h2>My queue · ${esc(d.project.name)}${homeRepo ? ` · ${esc(homeRepo)}` : ''}</h2><div class="right"><a href="#/queue" class="small">Open my queue</a></div></div><div id="h-queue"><div class="card-pad"><div class="skeleton"></div></div></div></div>
     </div>`;
   bindReviewLinks(view);
   $$('[data-task]', view).forEach((b) => (b.onclick = () => openTask(b.dataset.task)));
@@ -4666,7 +4936,29 @@ ROUTES.home = async (view) => {
     } catch {}
     ROUTES.home(view);
   };
+  $('#h-folder', view).onchange = async (e) => {
+    const v = e.target.value;
+    const useFolder = async (path, add) => {
+      try {
+        const r = await api(add ? 'folders/add' : 'folders/active', { body: add ? { path, use: true } : { path } });
+        toast(path ? `Folder: ${baseName(path)} · ${plural(r.repos || 0, 'repo')}` : 'All folders');
+        homeRepo = '';
+        await load(true);
+        route();
+      } catch (err) {
+        toast(err.message);
+        ROUTES.home(view);
+      }
+    };
+    if (v !== '__load') return useFolder(v, false);
+    e.target.value = d.settings.activeFolder || '';
+    openBrowser({ title: 'Pick a folder with your repos (or one repo)', onPick: (p) => (folderChoices.some((f) => f.toLowerCase() === String(p).toLowerCase()) ? useFolder(p, false) : useFolder(p, true)) });
+  };
   $('#h-proj', view).onchange = async (e) => {
+    if (e.target.value === '__add') {
+      e.target.value = projects?.activeSlug || '';
+      return openProjectForm(null);
+    }
     try {
       await api('projects/activate', { body: { slug: e.target.value, confirmed: true } });
       toast(`Project: ${e.target.selectedOptions[0].textContent}`);
@@ -4741,7 +5033,8 @@ ROUTES.home = async (view) => {
     .then((q) => {
       if (!$('#h-queue')) return;
       S.queue = q;
-      const open = q.items.filter((i) => !i.done).sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9'))).slice(0, 6);
+      const act = projects?.activeSlug || '';
+      const open = q.items.filter((i) => !i.done && (!i.project || !act || i.project === act) && (!homeRepo || !i.workflow?.repo || i.workflow.repo === homeRepo)).sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9'))).slice(0, 6);
       $('#h-queue').innerHTML = open.length ? open.map(queueRow).join('') : `<div class="card-pad">${emptyState('queue', 'Nothing queued', 'Add a task, a checklist, a reminder or a scheduled workflow.', '<a class="btn sm" href="#/queue">Add one</a>')}</div>`;
       bindQueueRows($('#h-queue'), () => route());
     })
@@ -5150,6 +5443,74 @@ async function viewRuleFile(src) {
   }
 }
 
+// ----- Folders: load local folders; each lists its git repos (GitHub ones show owner/repo, the others can be removed) ---
+
+function foldersCard() {
+  return `<div class="card" id="pj-folders"><div class="card-head"><h2>Folders</h2><span class="muted small">Local folders with your project repos</span><span class="spacer"></span><button class="btn sm primary" id="fd-add">${icon('folder')} Load folder</button></div><div id="fd-body" class="card-pad muted small">Reading the folders…</div></div>`;
+}
+
+async function bindFolders(view, again) {
+  const box = $('#pj-folders', view);
+  if (!box) return;
+  const done = async (msg) => {
+    if (msg) toast(msg);
+    await load(true);
+    again();
+  };
+  const post = async (path, body, msg) => {
+    try {
+      await api(path, { body });
+      await done(msg);
+    } catch (e) {
+      toast(e.message);
+    }
+  };
+  $('#fd-add', box).onclick = () =>
+    openBrowser({
+      title: 'Pick a folder with your repos (or one repo)',
+      onPick: async (p) => {
+        try {
+          const r = await api('folders/add', { body: { path: p } });
+          await done(`Folder loaded: ${plural(r.repos || 0, 'repo')} found`);
+        } catch (e) {
+          toast(e.message);
+        }
+      },
+    });
+  let d;
+  try {
+    d = await api('folders');
+  } catch (e) {
+    $('#fd-body', box).textContent = e.message;
+    return;
+  }
+  const repoRow = (r) =>
+    `<div class="list-item fd-repo">${icon('gitrepo', 'class="fd-ico"')}<div class="grow"><b>${esc(r.name)}</b><div class="faint small">${esc(r.kind || '')}${r.duplicate ? ' · same name as another repo, not used' : ''}</div></div>${
+      r.github
+        ? `<span class="chip ok" title="Connected to GitHub (${esc(r.host || '')})">GitHub · ${esc(r.github)}</span>`
+        : `<span class="chip">local only</span><button class="icon-btn" data-fd-hide="${esc(r.path)}" title="Remove from the list (the files stay on disk)">${icon('minus')}</button>`
+    }</div>`;
+  $('#fd-body', box).outerHTML = `<div id="fd-body">${d.folders
+    .map((f) => {
+      const shown = f.repos.filter((r) => !r.hidden);
+      const hid = f.repos.filter((r) => r.hidden);
+      return `<div class="fd-folder"><div class="row fd-head">${icon('folder', 'class="fd-ico"')}<div class="grow"><b class="mono small">${esc(f.path)}</b><div class="faint small">${f.root ? 'Main repos folder (change it in Settings)' : 'Loaded folder'} · ${f.missing ? 'not found' : plural(shown.length, 'repo')}</div></div>${
+        f.active ? '<span class="chip ok">in use</span>' : `<button class="btn sm" data-fd-use="${esc(f.path)}" title="Show only this folder's repos on every page">Use only this</button>`
+      }${
+        f.root ? '' : `<button class="icon-btn" data-fd-remove="${esc(f.path)}" title="Remove this folder from the dashboard (the files stay on disk)">${icon('minus')}</button>`
+      }</div>
+        ${shown.map(repoRow).join('') || '<div class="faint small fd-empty">No git repos found here.</div>'}
+        ${hid.length ? `<details class="fd-hidden"><summary class="faint small">Removed from the list (${hid.length})</summary>${hid.map((r) => `<div class="list-item fd-repo"><div class="grow">${esc(r.name)}<div class="faint small mono">${esc(r.path)}</div></div><button class="btn sm" data-fd-unhide="${esc(r.path)}">Restore</button></div>`).join('')}</details>` : ''}</div>`;
+    })
+    .join('')}</div>`;
+  if (d.folders.some((f) => f.active)) $('.card-head .muted', box).innerHTML = 'Showing one folder on every page · <a href="#" id="fd-all">show all folders</a>';
+  if ($('#fd-all', box)) $('#fd-all', box).onclick = (e) => (e.preventDefault(), post('folders/active', { path: '' }, 'All folders'));
+  $$('[data-fd-use]', box).forEach((b) => (b.onclick = () => post('folders/active', { path: b.dataset.fdUse }, 'Folder in use on every page')));
+  $$('[data-fd-hide]', box).forEach((b) => (b.onclick = () => post('repos/hide', { path: b.dataset.fdHide }, 'Removed from the list. The files stay on disk.')));
+  $$('[data-fd-unhide]', box).forEach((b) => (b.onclick = () => post('repos/unhide', { path: b.dataset.fdUnhide }, 'Repo restored')));
+  $$('[data-fd-remove]', box).forEach((b) => (b.onclick = () => confirm(`Remove ${b.dataset.fdRemove} from the dashboard? The files stay on disk.`) && post('folders/remove', { path: b.dataset.fdRemove }, 'Folder removed')));
+}
+
 // ----- Progress: imported sheets can be changed or removed ------------------------------------------------------
 
 async function manageSheet(sh, done) {
@@ -5181,29 +5542,39 @@ ROUTES.projects = async (view) => {
   const list = pr.profiles || [];
   const cur = list.find((p) => p.slug === (projectPick || pr.activeSlug)) || list[0];
   if (!cur) return (view.innerHTML = `<div class="card">${emptyState('folder', 'No projects', 'Add one in Settings → Project.')}</div>`);
-  const repos = S.data.repos.filter((r) => (cur.repoMatch?.prefixes || []).some((x) => r.name.startsWith(x)) || (cur.repoMatch?.names || []).includes(r.name) || (cur.slug === pr.activeSlug && r.project));
+  const matched = S.data.repos.filter((r) => (cur.repoMatch?.prefixes || []).some((x) => r.name.startsWith(x)) || (cur.repoMatch?.names || []).includes(r.name) || (cur.slug === pr.activeSlug && r.project));
+  // No repo matches the project's names: show every repo in view (the picked folder, or all folders).
+  const repos = matched.length || cur.slug !== pr.activeSlug ? matched : S.data.repos;
   const tasks = q.items.filter((i) => (i.project || pr.activeSlug) === cur.slug);
   const reviews = latestReviews(S.data);
-  view.innerHTML = `<div class="grid" style="grid-template-columns:260px 1fr;align-items:start;gap:16px">
-    <div class="card"><div class="card-head"><h2>Projects</h2><button class="btn sm" id="pj-add">${icon('plus')}</button></div>${list
+  const st = S.data.settings || {};
+  const bn = (f) => String(f || '').split(/[\\/]/).filter(Boolean).pop() || f;
+  const hasKit = S.data.repos.some((r) => r.kit);
+  const openN = (prs.items || []).filter((p) => repos.some((r) => r.name === p.repo)).length;
+  const stat = (label, value, hint = '') => `<div class="pj-stat"><div class="faint small">${label}</div><b>${value}</b>${hint ? `<div class="faint small">${hint}</div>` : ''}</div>`;
+  view.innerHTML = `<div class="pj-row pj-top">
+    <div class="card pj-col"><div class="card-head"><h2>Projects</h2><span class="muted small">${list.length}</span><span class="spacer"></span><button class="btn sm" id="pj-add" title="Add a project">${icon('plus')}</button></div><div class="pj-scroll">${list
       .map((p) => `<button class="list-item proj-item ${p.slug === cur.slug ? 'on' : ''}" data-pj="${esc(p.slug)}"><div class="grow" style="text-align:left"><b>${esc(p.name)}</b><div class="faint small">${p.slug === pr.activeSlug ? 'active' : 'not active'}${p.builtIn ? ' · built-in' : ''}</div></div>${p.slug === pr.activeSlug ? '<span class="chip ok">active</span>' : ''}</button>`)
-      .join('')}</div>
-    <div class="stack" style="gap:16px">
-      <div class="card card-pad"><div class="row"><h2 style="margin:0">${esc(cur.name)}</h2>${cur.slug === pr.activeSlug ? '<span class="chip ok">active</span>' : `<button class="btn sm primary" id="pj-use">Make it active</button>`}<span class="spacer"></span>${cur.builtIn ? '' : `<button class="btn sm" id="pj-edit">${icon('edit')} Edit</button>`}</div>
-        <div class="kv mt"><div>Rules</div><div class="mono small">${esc(Object.values(cur.rules || {}).filter(Boolean).join(', ') || '–')}</div><div>Repos match</div><div class="small">${esc([...(cur.repoMatch?.prefixes || []).map((x) => `${x}*`), ...(cur.repoMatch?.names || [])].join(', ') || 'by the repo text')}</div>${cur.productionHosts?.length ? `<div>Production hosts</div><div class="mono small">${esc(cur.productionHosts.join(', '))}</div>` : ''}</div></div>
-      <div class="grid g2" style="align-items:start">
-        <div class="card"><div class="card-head"><h2>Repos</h2><span class="muted small">${repos.length} in your folder</span></div>${repos
-          .map((r) => {
-            const open = (prs.items || []).filter((p) => p.repo === r.name).length;
-            const rv = reviews.filter((x) => x.repo === r.name);
-            const sc = rv.map((x) => x.latest.score).filter((n) => Number.isFinite(n));
-            const a = sc.length ? Math.round(sc.reduce((s2, n) => s2 + n, 0) / sc.length) : null;
-            return `<a href="#" class="list-item" data-go="prs:open" data-repo="${esc(r.name)}">${scoreBadge(a)}<div class="grow"><b>${esc(r.name)}</b><div class="faint small">${esc(r.kind || '')} · ${open} open PRs · ${rv.length} reviewed</div></div>${icon('chev', 'style="width:14px;color:var(--faint)"')}</a>`;
-          })
-          .join('') || '<div class="card-pad muted small">No repo of this project is in your folder.</div>'}</div>
-        <div class="card"><div class="card-head"><h2>Project checklist</h2><button class="btn sm primary" id="pj-task">${icon('plus')} Add</button></div>${tasks.length ? tasks.map(queueRow).join('') : `<div class="card-pad muted small">Tasks, checklists and reminders for this project. They also show in My queue.</div>`}</div>
-      </div>
-    </div></div>`;
+      .join('')}</div></div>
+    <div class="card pj-col"><div class="card-head"><h2>${esc(cur.name)}</h2>${cur.slug === pr.activeSlug ? '<span class="chip ok">active</span>' : `<button class="btn sm primary" id="pj-use">Make it active</button>`}<span class="spacer"></span>${cur.builtIn ? '' : `<button class="btn sm" id="pj-edit">${icon('edit')} Edit</button>`}</div>
+      <div class="pj-scroll card-pad">
+        <div class="pj-stats">${stat('Repos', repos.length, matched.length ? 'match the project' : 'in the folder in use')}${stat('On GitHub', repos.filter((r) => r.github).length, `of ${repos.length}`)}${stat('Open PRs', openN, 'in these repos')}${hasKit ? stat('Kit installed', repos.filter((r) => r.kit?.installed).length, `of ${repos.length}`) : stat('Checklist', tasks.filter((t) => !t.done).length, 'open items')}</div>
+        <div class="kv mt"><div>Folder in use</div><div class="mono small">${esc(st.activeFolder || `all folders (${1 + (st.folders || []).length})`)}</div><div>Rules</div><div class="mono small">${esc(Object.values(cur.rules || {}).filter(Boolean).join(', ') || '–')}</div><div>Repos match</div><div class="small">${esc([...(cur.repoMatch?.prefixes || []).map((x) => `${x}*`), ...(cur.repoMatch?.names || [])].join(', ') || 'by the repo text')}</div>${cur.productionHosts?.length ? `<div>Production hosts</div><div class="mono small">${esc(cur.productionHosts.join(', '))}</div>` : ''}${cur.folders?.root ? `<div>Project folder</div><div class="mono small">${esc(cur.folders.root)}</div>` : ''}</div>
+      </div></div>
+  </div>
+  <div class="pj-row pj-mid">
+    <div class="card pj-col"><div class="card-head"><h2>Repos</h2><span class="muted small">${matched.length ? `${repos.length} in your folder` : repos.length ? `${repos.length} in ${esc(st.activeFolder ? bn(st.activeFolder) : 'your folders')} (none match the project names)` : '0 in your folder'}</span></div><div class="pj-scroll">${repos
+      .map((r) => {
+        const open = (prs.items || []).filter((p) => p.repo === r.name).length;
+        const rv = reviews.filter((x) => x.repo === r.name);
+        const sc = rv.map((x) => x.latest.score).filter((n) => Number.isFinite(n));
+        const a2 = sc.length ? Math.round(sc.reduce((s2, n) => s2 + n, 0) / sc.length) : null;
+        return `<a href="#" class="list-item" data-go="prs:open" data-repo="${esc(r.name)}">${scoreBadge(a2)}<div class="grow"><b>${esc(r.name)}</b><div class="faint small">${esc(r.kind || '')} · ${open} open PRs · ${rv.length} reviewed${r.github ? ` · ${esc(r.github)}` : ' · local only'}</div></div>${icon('chev', 'style="width:14px;color:var(--faint)"')}</a>`;
+      })
+      .join('') || '<div class="card-pad muted small">No repo of this project is in your folder. Load a folder below.</div>'}</div></div>
+    <div class="card pj-col"><div class="card-head"><h2>Project checklist</h2><span class="muted small">${tasks.filter((t) => !t.done).length} open</span><span class="spacer"></span><button class="btn sm primary" id="pj-task">${icon('plus')} Add</button></div><div class="pj-scroll">${tasks.length ? tasks.map(queueRow).join('') : `<div class="card-pad muted small">Tasks, checklists and reminders for this project. They also show in My queue.</div>`}</div></div>
+  </div>
+    ${foldersCard()}`;
   const again = () => ROUTES.projects(view);
   $$('[data-pj]', view).forEach((b) => (b.onclick = () => ((projectPick = b.dataset.pj), again())));
   if ($('#pj-use', view)) $('#pj-use', view).onclick = async () => (await api('projects/activate', { body: { slug: cur.slug, confirmed: true } }), toast(`Project: ${cur.name}`), await load(true), again());
@@ -5211,6 +5582,7 @@ ROUTES.projects = async (view) => {
   $('#pj-add', view).onclick = () => openProjectForm(null);
   $('#pj-task', view).onclick = () => editQueueItem(null, again, 'checklist', cur.slug);
   bindQueueRows(view, again);
+  bindFolders(view, again);
 };
 
 // ----- Health: your own guardrails and eval cases, and AI analysis ---------------------------------------------
@@ -5418,6 +5790,7 @@ const KEEP = {
   peopleRepo: [() => peopleRepo, (v) => (peopleRepo = v)],
   healthTab: [() => healthTab, (v) => (healthTab = v)],
   settingsTab: [() => settingsTab, (v) => (settingsTab = v)],
+  fileSort: [() => fileSort, (v) => (fileSort = v)],
 };
 function restoreKept() {
   try {
@@ -5534,7 +5907,7 @@ async function drawFlow(box, id) {
   };
   const statusNode = d.status === 'running' ? '<div class="fl-end run"><span class="spin-dot"></span> Running…</div>' : `<div class="fl-end ${d.status === 'done' ? 'ok' : d.status === 'stopped' ? 'paused' : 'err'}">${icon(d.status === 'done' ? 'check' : d.status === 'stopped' ? 'pause' : 'warn')} ${d.status === 'done' ? 'Finished' : d.status === 'stopped' ? 'Paused' : 'Stopped with an error'} · ${fmtDur(sum.totalMs)}</div>`;
   const tips = [];
-  if (sum.blocked) tips.push(`<b>${plural(sum.blocked, 'step was', 'steps were')} blocked</b> (not allowed for dashboard runs, or stopped by a guardrail), so Claude had to try another way. That costs time. ${sum.denials.length ? `Blocked: ${sum.denials.slice(0, 4).map((x) => `<code>${esc(x.tool)}${x.what ? ` ${esc(x.what.slice(0, 60))}` : ''}</code>`).join(', ')}.` : 'Open the steps marked <i>blocked</i> to see which.'} If one is safe, add it in <a href="#/settings" data-st="s-safety">Settings → Safety</a>.`);
+  if (sum.blocked) tips.push(`<b>${plural(sum.blocked, 'step was', 'steps were')} refused</b>${sum.denials.length ? `: ${sum.denials.slice(0, 3).map((x) => `<code>${esc(x.tool)}${x.what ? ` ${esc(x.what.slice(0, 50))}` : ''}</code>`).join(', ')}` : ''}. You don't need to change any setting: dashboard runs refuse anything that is not read-only or that leaves the repo and the reports folder, on purpose. Claude then uses another way, which costs a little time. Open the steps marked <i>blocked</i> to see each one.`);
   if (sum.startupMs > 15_000) tips.push(`Claude Code took ${fmtDur(sum.startupMs)} to start (MCP servers and settings load first). Fewer MCP servers start faster.`);
   if (sum.mdReads > 12) tips.push(`${sum.mdReads} rule and guide files were read. Quick review reads fewer; your own rules (My kit) add more.`);
   box.innerHTML = `<div class="flow">
@@ -5618,6 +5991,306 @@ function updatePrChips() {
     const b = cell.querySelector('[data-openjob]');
     if (b) b.onclick = (e) => (e.stopPropagation(), openDrawer(b.dataset.openjob));
   });
+}
+
+// ----- Files: one table everywhere (name, type, size, modified, location), sorted the way you pick ------------------
+
+let fileSort = 'date-desc';
+const FILE_SORTS = [
+  ['date-desc', 'Newest first'],
+  ['date-asc', 'Oldest first'],
+  ['name-asc', 'Name A–Z'],
+  ['name-desc', 'Name Z–A'],
+  ['size-desc', 'Largest first'],
+  ['size-asc', 'Smallest first'],
+  ['type-asc', 'Type'],
+];
+const FILE_TYPE = { pdf: 'PDF report', html: 'Web report', summary: 'Summary', findings: 'Findings data', scan: 'Scan data', other: 'File' };
+const fileTypeOf = (f) => (/-pr-summary\.md$/.test(f.name) ? 'PR summary' : /-brief\.md$/.test(f.name) ? 'Review brief' : /\.diff$/.test(f.name) ? 'Diff' : FILE_TYPE[f.kind] || 'File');
+const fileSortSelect = () => `<label class="row small ft-sort" style="gap:6px"><span class="muted">Sort</span><select data-fsort>${FILE_SORTS.map(([v, l]) => `<option value="${v}" ${fileSort === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
+function sortFiles(files) {
+  const [by, dir] = fileSort.split('-');
+  const k = (f) => (by === 'date' ? Date.parse(f.at || 0) || 0 : by === 'size' ? f.size || 0 : by === 'type' ? fileTypeOf(f) : f.name.toLowerCase());
+  return [...files].sort((a, b) => {
+    const x = k(a);
+    const y = k(b);
+    const c = typeof x === 'number' ? x - y : String(x).localeCompare(String(y));
+    return dir === 'desc' ? -c : c || a.name.localeCompare(b.name);
+  });
+}
+function fileTable(files, href, { compact = false } = {}) {
+  if (!files.length) return emptyState('file', 'No files', 'This run has not written any files yet.');
+  return `<table class="ftable"><thead><tr><th>Name</th><th>Type</th><th class="num">Size</th><th class="num">Modified</th><th></th></tr></thead><tbody>${sortFiles(files)
+    .map(
+      (f) => `<tr><td class="ft-name"><span class="row" style="gap:8px;flex-wrap:nowrap">${icon(f.kind === 'pdf' ? 'file' : 'docs', 'style="width:15px;flex:none;color:var(--faint)"')}<span style="min-width:0"><a class="ellipsis" style="display:block" href="${href(f)}" target="_blank" title="${esc(f.name)}">${esc(f.name)}</a>${f.path && !compact ? `<span class="mono ft-path ellipsis" title="${esc(f.path)}">${esc(f.path)}</span>` : ''}</span></span></td>
+        <td class="small muted nowrap">${esc(fileTypeOf(f))}</td><td class="num small muted">${f.size != null ? `${fmtK(f.size)}B` : '–'}</td><td class="num small muted nowrap" title="${esc(f.at ? dateStr(f.at) : '')}">${f.at ? `${ago(f.at)}${compact ? '' : `<div class="faint" style="font-size:11px">${esc(dateStr(f.at))}</div>`}` : '–'}</td>
+        <td class="num nowrap"><span class="row" style="gap:4px;justify-content:flex-end;flex-wrap:nowrap">${f.path ? `<button class="icon-btn" data-copy-path="${esc(f.path)}" title="Copy the location">${icon('copy')}</button>` : ''}<a class="btn sm" href="${href(f)}" target="_blank">Open</a><a class="btn sm icon-only" href="${href(f, true)}" title="Download">${icon('download')}</a></span></td></tr>`,
+    )
+    .join('')}</tbody></table>`;
+}
+function bindFileTable(root, repaint) {
+  const sel = $('[data-fsort]', root);
+  if (sel) {
+    sel.onclick = (e) => e.stopPropagation();
+    sel.onchange = (e) => ((fileSort = e.target.value), storeKept(), repaint());
+  }
+  $$('[data-copy-path]', root).forEach((b) => (b.onclick = (e) => (e.stopPropagation(), copy(b.dataset.copyPath))));
+}
+
+// ----- What a review produced: verdict, score %, counts, summary, files and next steps (read by script) -------------
+
+async function drawOutcome(box, id, reply) {
+  if (!box) return;
+  const o = await api(`jobs/${encodeURIComponent(id)}/outcome`).catch(() => null);
+  if (!o || !o.found) {
+    if (o && o.kind === 'review') box.innerHTML = `<div class="notice warn">${icon('warn')}<div><b>No report from this run yet.</b> No findings file was written for this PR after the run started. If Claude said an agent is still working, it was cut off when the run ended: reply <i>wait for the review and write the report</i>, or Retry.</div></div>`;
+    return;
+  }
+  const c = o.counts || {};
+  const pct = Number.isFinite(o.score) ? Math.max(0, Math.min(100, o.score)) : null;
+  const href = (f, dl) => `/files/${f.parts.map(encodeURIComponent).join('/')}${dl ? '?download=1' : ''}`;
+  const pdf = o.files.filter((f) => f.kind === 'pdf').pop();
+  const steps = [
+    pdf ? `<a class="btn sm primary" href="${href(pdf)}" target="_blank">${icon('file')} Open the PDF</a>` : `<button class="btn sm primary" data-next="Generate the HTML and PDF report from the findings and scan JSON of this run (scripts/code-review-report.mjs), then give the paths.">${icon('file')} Make the PDF</button>`,
+    o.pdfOlder ? `<button class="btn sm" data-next="The findings file changed after the PDF was made. Regenerate the HTML and PDF report from the current findings JSON (scripts/code-review-report.mjs) and give the paths.">${icon('refresh')} Update the PDF</button>` : '',
+    o.review ? `<a class="btn sm" href="#/review/${encodeURIComponent(o.review.repo)}/${encodeURIComponent(o.review.tag)}/${encodeURIComponent(o.review.run)}">${icon('review')} Open the review</a>` : '',
+    o.missing.length ? `<button class="btn sm" data-next="The findings file of this run is missing: ${esc(o.missing.join(', '))}. Add them from your review (summary, mergeRecommendation, score with the kit formula, prUrl, title), keep everything else, then regenerate the report.">${icon('edit')} Complete the report</button>` : '',
+    o.prUrl ? `<a class="btn sm" href="#/points" data-go="points">${icon('chat')} Feedback points</a>` : '',
+    `<button class="btn sm" data-copy-sum>${icon('copy')} Copy summary</button>`,
+  ].filter(Boolean);
+  const sumText = `${o.title || 'Review'}\n${o.merge || ''}${pct != null ? ` · score ${pct}% (target ${o.target}%)` : ''}\nCritical ${c.Critical || 0} · High ${c.High || 0} · Medium ${c.Medium || 0} · Low ${c.Low || 0}\n${o.summary || ''}\nReport folder: ${o.folder}`;
+  box.innerHTML = `<div class="outcome card">
+    <div class="oc-top">
+      <div class="oc-ring ${pct == null ? '' : pct >= o.target ? 'ok' : pct >= 60 ? 'warn' : 'bad'}" style="--p:${pct ?? 0}"><b>${pct == null ? '–' : `${pct}%`}</b><span>score</span></div>
+      <div class="grow" style="min-width:0">
+        <div class="row" style="gap:8px;flex-wrap:wrap">${mergeChip(o.merge)}<span class="muted small">target ${o.target}%${pct != null ? ` · ${pct >= o.target ? 'meets it' : `${o.target - pct} below`}` : ''}</span>${o.derived ? '<span class="chip outline" title="The run did not write it; worked out from the findings with the kit rule">worked out</span>' : ''}</div>
+        <div class="oc-title ellipsis">${esc(o.title || 'Review')}</div>
+        <div class="oc-counts">${['Critical', 'High', 'Medium', 'Low'].map((k) => `<span class="sev-pill ${k.toLowerCase()}"><b>${c[k] || 0}</b> ${k}</span>`).join('')}</div>
+      </div>
+    </div>
+    ${o.summary ? `<div class="oc-sum md">${md(o.summary)}</div>` : ''}
+    ${o.missing.length ? `<div class="notice warn small mt">${icon('warn')}<div>The findings file has no <b>${esc(o.missing.join(', '))}</b>, so the PDF shows less. <i>Complete the report</i> fixes it in this session.</div></div>` : ''}
+    ${o.pdfOlder ? `<div class="notice warn small mt">${icon('warn')}<div>The findings changed after the PDF was made: the PDF is out of date.</div></div>` : ''}
+    <div class="oc-files"><div class="row small mb" style="gap:8px"><b>Files</b><span class="mono faint ellipsis" title="${esc(o.folder)}">${esc(o.folder)}</span><button class="icon-btn" data-copy-path="${esc(o.folder)}" title="Copy the folder">${icon('copy')}</button><span class="spacer"></span>${fileSortSelect()}</div><div class="oc-ft">${fileTable(o.files, href, { compact: true })}</div></div>
+    <div class="oc-next"><b class="small">Next</b>${steps.join('')}</div>
+  </div>`;
+  const repaint = () => {
+    $('.oc-ft', box).innerHTML = fileTable(o.files, href, { compact: true });
+    bindFileTable(box, repaint);
+  };
+  bindFileTable(box, repaint);
+  $$('[data-next]', box).forEach((b) => (b.onclick = () => reply(b.dataset.next)));
+  const cs = $('[data-copy-sum]', box);
+  if (cs) cs.onclick = () => copy(sumText);
+}
+
+// ----- Everything in Claude: every command, agent and skill, where it comes from, who can change it, what it may do --
+
+const debounce = (fn, ms) => {
+  let t;
+  return (...a) => {
+    clearTimeout(t);
+    t = setTimeout(() => fn(...a), ms);
+  };
+};
+let allFilter = { source: 'all', type: 'all', q: '', issues: false };
+let allInv = null;
+const SRC = [
+  ['builtin', 'Built into Claude Code', 'claude'],
+  ['kit', 'Spidy AI Kit', 'spark'],
+  ['yours', 'Yours', 'edit'],
+  ['repo', 'In your repos', 'repo'],
+  ['plugin', 'Plugins', 'plug'],
+];
+const ACCESS_CHIP = {
+  'read-only': ['outline', 'Read only'],
+  kit: ['brand', 'Kit: change in the kit'],
+  editable: ['ok', 'Editable'],
+  'ask-first': ['warn', 'Edit asks first'],
+};
+function capBadges(c) {
+  if (c.builtin) return '<span class="faint small">Claude Code</span>';
+  if (c.inherits) return '<span class="cap all" title="No tool list: it can use every tool of the session (read, write, shell, GitHub, web)">all tools</span>';
+  const caps = [['read', 'Read', 'reads files'], ['write', 'Write', 'changes files'], ['shell', 'Shell', 'runs commands'], ['github', 'GitHub', 'talks to GitHub'], ['web', 'Web', 'opens web pages']].filter(([k]) => c[k]);
+  return caps.length ? caps.map(([k, l, t]) => `<span class="cap ${k}" title="${t}">${l}</span>`).join('') : '<span class="faint small">no tools</span>';
+}
+
+async function everythingTab(box, { usage = false } = {}) {
+  if (!allInv || usage) allInv = await api(`claude-items${usage ? '?usage=1' : ''}`).catch((e) => ({ error: e.message }));
+  if (allInv.error) return (box.innerHTML = `<div class="notice bad">${esc(allInv.error)}</div>`);
+  const inv = allInv;
+  const draw = () => {
+    const f = allFilter;
+    const q = f.q.toLowerCase();
+    const shown = inv.items.filter(
+      (x) => (f.source === 'all' || x.source === f.source) && (f.type === 'all' || x.type === f.type) && (!f.issues || x.issues.length) && (!q || `${x.name} ${x.description} ${x.repo || ''} ${x.plugin || ''}`.toLowerCase().includes(q)),
+    );
+    const typeN = (t) => inv.items.filter((x) => (f.source === 'all' || x.source === f.source) && (t === 'all' || x.type === t)).length;
+    const row = (x) => {
+      const [cc, cl] = ACCESS_CHIP[x.access] || ['outline', x.access];
+      const can = ['editable', 'ask-first'].includes(x.access);
+      return `<tr class="${x.disabled ? 'off' : ''}" data-it="${esc(x.path || '')}">
+        <td><div class="row" style="gap:6px;flex-wrap:nowrap"><b class="mono">${x.type === 'command' ? '/' : ''}${esc(x.name)}</b>${x.disabled ? '<span class="chip">off</span>' : ''}${x.repo ? `<span class="chip outline">${esc(x.repo)} only</span>` : ''}${x.plugin ? `<span class="chip outline">${esc(x.plugin)}</span>` : ''}${x.installState === 'not installed' ? '<span class="chip warn" title="In the kit but not in ~/.claude: run node install.mjs --update">not installed</span>' : ''}</div><div class="muted small it-desc">${esc(x.description || 'No description')}</div>${x.issues.map((i) => `<div class="it-issue">${icon('warn')} ${esc(i)}</div>`).join('')}</td>
+        <td class="small">${esc(x.type)}</td>
+        <td><span class="chip ${cc}" title="${esc(x.accessNote)}">${cl}</span></td>
+        <td><span class="caps">${capBadges(x.caps)}</span></td>
+        ${inv.usage ? `<td class="num small">${x.used ?? '–'}</td>` : ''}
+        <td>${x.issues.length ? `<span class="chip warn" title="${esc(x.issues.join('\n'))}">${icon('warn', 'style="width:12px;vertical-align:-2px"')} ${x.issues.length}</span>` : x.mentions?.length ? `<span class="chip outline" title="Its steps mention: ${esc(x.mentions.join(', '))}">mentions ${esc(x.mentions[0])}</span>` : '<span class="faint small">ok</span>'}</td>
+        <td class="num nowrap">${x.path ? `<button class="btn sm" data-view="${esc(x.path)}">${can ? `${icon('edit')} Edit` : 'View'}</button>` : ''}${can ? `<button class="btn sm ghost" data-onoff="${esc(x.path)}" data-on="${x.disabled ? 1 : 0}" title="${x.disabled ? 'Switch on: Claude loads it again' : 'Switch off: Claude stops loading it (the file stays)'}">${x.disabled ? 'Switch on' : 'Switch off'}</button>` : ''}</td></tr>`;
+    };
+    box.innerHTML = `
+      <div class="src-tiles">${SRC.map(([k, l, ic]) => `<button class="src-tile ${f.source === k ? 'on' : ''}" data-src="${k}">${icon(ic === 'claude' ? 'bot' : ic === 'repo' ? 'pr' : ic)}<span>${l}</span><b>${inv.totals.bySource[k] || 0}</b></button>`).join('')}</div>
+      <div class="row mb mt" style="gap:10px;flex-wrap:wrap">
+        <div class="seg">${[['all', 'All'], ['command', 'Commands'], ['agent', 'Agents'], ['skill', 'Skills']].map(([k, l]) => `<button class="${f.type === k ? 'on' : ''}" data-ty="${k}">${l} <span class="faint">${typeN(k)}</span></button>`).join('')}</div>
+        <label class="row small" style="gap:6px"><input type="checkbox" id="it-issues" ${f.issues ? 'checked' : ''}> Only with something to check <span class="faint">(${inv.totals.issues})</span></label>
+        <span class="spacer"></span>
+        <div class="search">${icon('search')}<input type="text" id="it-q" placeholder="Search name or description" value="${esc(f.q)}"></div>
+        <button class="btn sm" id="it-usage" title="Count how often each was used in the last 30 days (reads Claude Code's local history; no AI)">${icon('chart')} ${inv.usage ? 'Use counted' : 'Count use'}</button>
+        <button class="btn sm primary" id="it-new">${icon('plus')} New</button>
+      </div>
+      <div class="card">${
+        shown.length
+          ? `<table class="it-table"><thead><tr><th>Name</th><th>Type</th><th>Who can change it</th><th>Allowed to</th>${inv.usage ? `<th class="num">Used (${inv.usage.days} d)</th>` : ''}<th>Check</th><th></th></tr></thead><tbody>${SRC.filter(([k]) => shown.some((x) => x.source === k))
+              .map(([k, l]) => `<tr class="grp-row"><td colspan="${inv.usage ? 7 : 6}"><b>${esc(l)}</b> <span class="faint small">${plural(shown.filter((x) => x.source === k).length, 'item')}${k === 'builtin' ? ` · list as of ${esc(inv.builtinVersion)}, type /help in Claude Code for yours` : ''}</span></td></tr>${shown.filter((x) => x.source === k).sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name)).map(row).join('')}`)
+              .join('')}</tbody></table>`
+          : emptyState('search', 'Nothing matches', 'Clear the filters to see everything.')
+      }</div>
+      <p class="faint small">Read from <code>${esc(inv.claudeHome)}</code>, the kit and each repo's <code>.claude</code> folder. Listing and checks are a script (no AI): <code>node scripts/claude-inventory.mjs</code> shows the same in a terminal. Changes keep a backup in <code>~/.ai-kit/backups/claude</code>; nothing is committed.</p>`;
+    $$('[data-src]', box).forEach((b) => (b.onclick = () => ((f.source = f.source === b.dataset.src ? 'all' : b.dataset.src), draw())));
+    $$('[data-ty]', box).forEach((b) => (b.onclick = () => ((f.type = b.dataset.ty), draw())));
+    $('#it-issues', box).onchange = (e) => ((f.issues = e.target.checked), draw());
+    $('#it-q', box).oninput = debounce((e) => {
+      f.q = e.target.value;
+      draw();
+      const i = $('#it-q', box);
+      i.focus();
+      i.setSelectionRange(i.value.length, i.value.length);
+    }, 200);
+    $('#it-usage', box).onclick = () => everythingTab(box, { usage: true });
+    $('#it-new', box).onclick = () => newClaudeItemModal(() => ((allInv = null), everythingTab(box)));
+    $$('[data-view]', box).forEach((b) => (b.onclick = () => openClaudeItem(b.dataset.view, () => ((allInv = null), everythingTab(box)))));
+    $$('[data-onoff]', box).forEach(
+      (b) =>
+        (b.onclick = async () => {
+          const it = inv.items.find((x) => x.path === b.dataset.onoff);
+          const on = b.dataset.on === '1';
+          if (it.source === 'repo' && !confirm(`/${it.name} is inside ${it.repo}. Switching it ${on ? 'on' : 'off'} renames the file in that repo (nothing is committed). Go ahead?`)) return;
+          try {
+            await api('claude-items/toggle', { body: { path: it.path, on, confirmedRepo: it.source === 'repo' } });
+            toast(`${it.name} switched ${on ? 'on' : 'off'}. Claude Code picks it up in its next session.`);
+            allInv = null;
+            everythingTab(box);
+          } catch (e) {
+            toast(e.message);
+          }
+        }),
+    );
+  };
+  draw();
+}
+
+/** Line diff (old → new) for the save preview: kept, removed and added lines. */
+function lineDiff(a, b) {
+  const x = a.split('\n');
+  const y = b.split('\n');
+  if (x.length * y.length > 4_000_000) return [{ t: '~', s: 'Too long to compare line by line.' }];
+  const m = x.length;
+  const n = y.length;
+  const L = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = [];
+  let i = 0;
+  let j = 0;
+  while (i < m && j < n) {
+    if (x[i] === y[j]) out.push({ t: ' ', s: x[i++] }), j++;
+    else if (L[i + 1][j] >= L[i][j + 1]) out.push({ t: '-', s: x[i++] });
+    else out.push({ t: '+', s: y[j++] });
+  }
+  while (i < m) out.push({ t: '-', s: x[i++] });
+  while (j < n) out.push({ t: '+', s: y[j++] });
+  return out;
+}
+const diffHtml = (d) => {
+  const changed = d.map((l, i) => (l.t !== ' ' ? i : -1)).filter((i) => i >= 0);
+  if (!changed.length) return '<p class="muted">No changes.</p>';
+  const keep = new Set(changed.flatMap((i) => [i - 2, i - 1, i, i + 1, i + 2]));
+  let last = -1;
+  return `<pre class="diff">${d
+    .map((l, i) => {
+      if (!keep.has(i)) return '';
+      const gap = last >= 0 && i > last + 1 ? '<span class="d-gap">…</span>\n' : '';
+      last = i;
+      return `${gap}<span class="d-${l.t === '+' ? 'add' : l.t === '-' ? 'del' : 'eq'}">${l.t} ${esc(l.s)}</span>\n`;
+    })
+    .join('')}</pre>`;
+};
+
+async function openClaudeItem(file, after) {
+  let r;
+  try {
+    r = await api(`claude-items/file?path=${encodeURIComponent(file)}`);
+  } catch (e) {
+    return toast(e.message);
+  }
+  const it = r.item;
+  const can = ['editable', 'ask-first'].includes(it.access);
+  const [cc, cl] = ACCESS_CHIP[it.access] || ['outline', it.access];
+  const m = modal(
+    `${it.type === 'command' ? '/' : ''}${it.name}`,
+    `<div class="row small mb" style="gap:8px;flex-wrap:wrap"><span class="chip ${cc}">${cl}</span><span class="caps">${capBadges(it.caps)}</span><span class="mono faint ellipsis" title="${esc(it.path)}" style="max-width:420px">${esc(it.path)}</span><button class="icon-btn" data-copy-path="${esc(it.path)}" title="Copy the location">${icon('copy')}</button></div>
+      <p class="muted small" style="margin-top:0">${esc(it.accessNote)}</p>
+      ${it.issues.length ? `<div class="notice warn small mb">${icon('warn')}<div>${it.issues.map(esc).join('<br>')}</div></div>` : ''}
+      ${can ? `<textarea id="ci-text" class="mono" rows="22" spellcheck="false" style="width:100%;font-size:12.5px">${esc(r.text)}</textarea><div id="ci-diff"></div>` : `<pre class="code-view">${esc(r.text)}</pre>`}`,
+    can
+      ? {
+          wide: true,
+          okLabel: 'Review changes',
+          onOk: async () => {
+            const text = $('#ci-text', m.el).value;
+            const box = $('#ci-diff', m.el);
+            if (!box.dataset.ready || box.dataset.ready !== text) {
+              box.innerHTML = `<div class="mt"><b class="small">What changes</b>${diffHtml(lineDiff(r.text, text))}</div>`;
+              box.dataset.ready = text;
+              $('.modal-foot .btn.primary', m.el).textContent = 'Save';
+              throw new Error('Check the changes below, then press Save.');
+            }
+            if (it.source === 'repo' && !confirm(`This changes the file inside ${it.repo} (nothing is committed). Save?`)) throw new Error('Not saved.');
+            const s = await api('claude-items/save', { body: { path: it.path, text, confirmedRepo: it.source === 'repo' } });
+            toast(`Saved. The old version is in the backups folder. Claude Code uses it from its next session.`);
+            after?.();
+            return s;
+          },
+        }
+      : { wide: true, okLabel: 'Close', onOk: () => {} },
+  );
+  $$('[data-copy-path]', m.el).forEach((b) => (b.onclick = () => copy(b.dataset.copyPath)));
+  const ta = $('#ci-text', m.el);
+  if (ta) ta.oninput = () => (($('#ci-diff', m.el).innerHTML = ''), delete $('#ci-diff', m.el).dataset.ready, ($('.modal-foot .btn.primary', m.el).textContent = 'Review changes'));
+}
+
+function newClaudeItemModal(after) {
+  const m = modal(
+    'New command, agent or skill',
+    `<div class="stack">
+      <div class="seg" id="ni-type"><button class="on" data-t="command">Slash command</button><button data-t="agent">Agent</button><button data-t="skill">Skill</button></div>
+      <label class="field">Name<input id="ni-name" placeholder="for example: release-notes" autocomplete="off"><span class="help">lower-case letters, digits and -; a command is then /name</span></label>
+      <label class="field">What it does and when to use it<textarea id="ni-desc" rows="3" placeholder="Claude reads this to decide when to use it. For example: Write release notes from the merged PRs since the last tag."></textarea></label>
+      <p class="faint small" style="margin:0">Saved in your own folder (<code>~/.claude</code>), so it works in every repo. It starts read-only (Read, Grep, Glob); open it to write the steps.</p>
+    </div>`,
+    {
+      narrow: true,
+      okLabel: 'Create',
+      onOk: async () => {
+        const type = $('#ni-type .on', m.el).dataset.t;
+        const r = await api('claude-items/new', { body: { type, name: $('#ni-name', m.el).value, description: $('#ni-desc', m.el).value } });
+        toast('Created. Opening it so you can write the steps.');
+        after?.();
+        setTimeout(() => openClaudeItem(r.path, after), 300);
+        return r;
+      },
+    },
+  );
+  $$('#ni-type button', m.el).forEach((b) => (b.onclick = () => ($$('#ni-type button', m.el).forEach((x) => x.classList.toggle('on', x === b)))));
 }
 
 // Boot
