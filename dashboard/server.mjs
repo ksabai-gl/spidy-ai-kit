@@ -36,13 +36,14 @@ import {
   listMcp,
   mcpOff,
   mcpOn,
+  addGithubMcp,
   resolveInput,
   saveService,
   serviceStatus,
   setTransport,
   testConnection,
 } from './integrations.mjs';
-import { checkRepoAccess, clearGithubCache, prComments, ghAccounts, ghSwitch, githubAuthInfo, githubPreference, githubToken, listPRs, people, prDetails, remoteOf, setGithubPreference } from './github.mjs';
+import { accessMatrix, accessToken, checkRepoAccess, diagnoseRepo, GITHUB_MCP_URL, testGithubMcp, clearGithubCache, prComments, ghAccounts, ghAddAccount, ghSwitch, ghTestAccount, githubAuthInfo, githubPreference, githubToken, listPRs, people, prDetails, remoteOf, setGithubPreference } from './github.mjs';
 import {
   activateProfile,
   addIdea,
@@ -69,6 +70,7 @@ import {
 import { inspect as inspectCustom, linkClaudeMd, listCustom, readForImport, removeCustom, restoreCustom, ruleScopeOf, RULE_SCOPES, rulesPrompt, saveCustom, template as customTemplate, withRuleScope } from './custom.mjs';
 import { nativePickerAvailable, pickNative } from './picker.mjs';
 import { clearSaved, listSaved, removeSaved, saveResult } from './saved.mjs';
+import { listClaudeItems, newClaudeItem, readClaudeItem, saveClaudeItem, toggleClaudeItem } from './claude-items.mjs';
 import { addLocalRule, checklistCatalog, exportLocalRules, LOCAL_LENSES, localRulesDir, removeLocalRule, updateLocalRule } from './rules.mjs';
 import {
   addComment,
@@ -228,6 +230,12 @@ export function resolveSettings(flags = {}, env = process.env) {
     autoRefresh: saved.autoRefresh !== false,
     refreshMinutes: [1, 2, 5, 10, 15, 30, 60].includes(saved.refreshMinutes) ? saved.refreshMinutes : 5,
     prRepos: Array.isArray(saved.prRepos) ? saved.prRepos.filter((n) => typeof n === 'string' && NAME_RE.test(n)).slice(0, 50) : [],
+    // More local folders with repos (Projects → Load folder), next to the main repos folder.
+    // The folder the whole dashboard works in ('' = every folder). Picked on Home or Projects.
+    activeFolder: typeof saved.activeFolder === 'string' && path.isAbsolute(saved.activeFolder) ? path.resolve(saved.activeFolder) : '',
+    folders: Array.isArray(saved.folders) ? saved.folders.filter((f) => typeof f === 'string' && path.isAbsolute(f)).map((f) => path.resolve(f)).slice(0, 20) : [],
+    // Repos removed from the lists with (−). Only hidden here: the files stay on disk.
+    hiddenRepos: Array.isArray(saved.hiddenRepos) ? saved.hiddenRepos.filter((f) => typeof f === 'string' && path.isAbsolute(f)).slice(0, 500) : [],
     // True until folders were confirmed once (first-run setup).
     needsSetup: !flags.root && !saved.root && !saved.setupDone,
   };
@@ -278,6 +286,70 @@ export function listRepos(root) {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+// Paths compare without case on Windows.
+const samePath = (a, b) => (process.platform === 'win32' ? path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase() : path.resolve(a) === path.resolve(b));
+
+/** The git repos of a loaded folder: the folder itself when it is a repo, else the repos one level down. */
+function reposIn(dir) {
+  if (!isDir(dir)) return [];
+  if (fs.existsSync(path.join(dir, '.git'))) {
+    const name = path.basename(dir);
+    return NAME_RE.test(name) ? [{ name, path: dir, ...repoFacts(name, dir) }] : [];
+  }
+  return listRepos(dir);
+}
+const foldersOf = (settings) => [settings.root, ...(settings.folders || []).filter((f) => !samePath(f, settings.root))];
+
+/** Every repo the dashboard works with: the main repos folder plus the loaded folders, without the hidden ones. One repo per name. */
+export function allRepos(settings) {
+  const hidden = settings.hiddenRepos || [];
+  const seen = new Set();
+  const out = [];
+  const active = settings.activeFolder || '';
+  foldersOf(settings).forEach((dir, i) => {
+    // A picked folder narrows every list to its repos (a folder that is no longer loaded is ignored).
+    if (active && foldersOf(settings).some((f) => samePath(f, active)) && !samePath(dir, active)) return;
+    for (const r of i === 0 ? listRepos(dir) : reposIn(dir)) {
+      if (seen.has(r.name) || hidden.some((h) => samePath(h, r.path))) continue;
+      seen.add(r.name);
+      out.push(r);
+    }
+  });
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * The repos the PR lists and Home use by default: the ones chosen for the Pull requests screen, else the active
+ * project's. With one folder picked, or when no repo matches the project, every repo in view.
+ */
+function repoPicker(settings, all) {
+  if (settings.prRepos.length && all.some((r) => settings.prRepos.includes(r.name))) return (r) => settings.prRepos.includes(r.name);
+  if (settings.activeFolder || !all.some((r) => r.project)) return () => true;
+  return (r) => r.project;
+}
+
+/** The folders with their repos for the Projects page: GitHub ones carry owner/repo, the others can be hidden. */
+export function folderList(settings) {
+  const hidden = settings.hiddenRepos || [];
+  const used = new Map();
+  return foldersOf(settings).map((dir, i) => ({
+    path: dir,
+    root: i === 0,
+    active: !!settings.activeFolder && samePath(settings.activeFolder, dir),
+    missing: !isDir(dir),
+    repos: (i === 0 ? listRepos(dir) : reposIn(dir)).map((r) => {
+      const isHidden = hidden.some((h) => samePath(h, r.path));
+      let duplicate = false;
+      if (!isHidden) {
+        if (used.has(r.name) && !samePath(used.get(r.name), r.path)) duplicate = true;
+        else used.set(r.name, r.path);
+      }
+      const rem = remoteOf(r.path);
+      return { name: r.name, path: r.path, kind: r.kind, hidden: isHidden, duplicate, github: rem ? `${rem.owner}/${rem.repo}` : null, host: rem?.host || null };
+    }),
+  }));
+}
+
 // The repo kind and project match are read again only when the repo's package.json / AGENTS.md or the project change.
 const repoCache = new Map();
 const mtimeOf = (f) => {
@@ -288,7 +360,7 @@ const mtimeOf = (f) => {
   }
 };
 function repoFacts(name, dir) {
-  const key = `${mtimeOf(dir)}#${mtimeOf(path.join(dir, 'package.json'))}#${mtimeOf(path.join(dir, 'AGENTS.md'))}#${JSON.stringify(loadProject())}`;
+  const key = `${mtimeOf(dir)}#${mtimeOf(path.join(dir, 'package.json'))}#${mtimeOf(path.join(dir, 'AGENTS.md'))}#${mtimeOf(path.join(dir, '.git', 'config'))}#${JSON.stringify(loadProject())}`;
   const hit = repoCache.get(dir);
   if (hit && hit.key === key) return hit.value;
   let kind = 'generic';
@@ -297,7 +369,14 @@ function repoFacts(name, dir) {
   } catch {
     /* unknown layout */
   }
-  const value = { kind, project: repoIsProject(name, dir) };
+  let github = null;
+  try {
+    const rem = remoteOf(dir);
+    github = rem ? `${rem.owner}/${rem.repo}` : null;
+  } catch {
+    /* no remote */
+  }
+  const value = { kind, project: repoIsProject(name, dir), github };
   repoCache.set(dir, { key, value });
   return value;
 }
@@ -582,7 +661,10 @@ export function getRun(reportsDir, repo, tag, run) {
     run,
     scan,
     job: job ? publicJob(job) : null,
-    files: files.map((n) => ({ name: n, kind: fileKind(n), size: fs.statSync(path.join(dir, n)).size })),
+    files: files.map((n) => {
+      const st = fs.statSync(path.join(dir, n));
+      return { name: n, kind: fileKind(n), size: st.size, at: new Date(st.mtimeMs).toISOString(), path: path.join(dir, n), parts: [repo, tag, run, n] };
+    }),
     main,
     findings: docs,
     summaryMd,
@@ -897,9 +979,27 @@ export const PUBLISH_TOOLS = ['git push', 'git commit', 'git reset', 'git merge'
 // you approve them once; a dashboard run cannot ask, so without these each one was refused and Claude tried again
 // another way, which made dashboard runs slower than the same command in the terminal.
 export const READ_SHELL = ['Bash(cd:*)', 'Bash(ls:*)', 'Bash(pwd:*)', 'Bash(wc:*)', 'Bash(head:*)', 'Bash(tail:*)', 'Bash(echo:*)'];
+// The pr-reviewer agent has no Write tool: it saves the findings file with `cat > file <<EOF`. Allowed only when the
+// guardrail hook is installed, because the hook is what keeps that write inside the reports and temp folders (and
+// stops cat from reading secret files).
+export const GUARDED_SHELL = ['Bash(cat:*)'];
+let hookSeen = { at: 0, on: false };
+export function guardHookInstalled(env = process.env) {
+  if (Date.now() - hookSeen.at < 60_000) return hookSeen.on;
+  const claudeHome = env.CLAUDE_HOME || path.join(env.AI_KIT_USER_HOME || os.homedir(), '.claude');
+  let on = false;
+  try {
+    on = /guardrails\.mjs/.test(JSON.stringify(JSON.parse(fs.readFileSync(path.join(claudeHome, 'settings.json'), 'utf8')).hooks || {}));
+  } catch {
+    on = false;
+  }
+  hookSeen = { at: Date.now(), on };
+  return on;
+}
 export function toolsFor(settings, allowEdits) {
   const list = String(settings.allowedTools || DEFAULT_TOOLS).split(',').map((t) => t.trim()).filter(Boolean);
   for (const t of READ_SHELL) if (!list.includes(t)) list.push(t);
+  if (guardHookInstalled()) for (const t of GUARDED_SHELL) if (!list.includes(t)) list.push(t);
   if (allowEdits) for (const t of EDIT_TOOLS) if (!list.includes(t)) list.push(t);
   return list.join(',');
 }
@@ -922,7 +1022,10 @@ const GROUNDING =
   'Prefer the kit scripts for mechanical steps and keep tool output short (grep, ranges) to save tokens. ' +
   'Stay in the repo you were started in (the working folder): do not list or search other repos or parent folders unless the user asks. ' +
   'When the repo, the PR or the scope is unclear, or a step would be slow or costly (installing packages, running a whole test suite, reading many files), ' +
-  'stop and ask one short question with numbered options instead of guessing or exploring; the user answers in the chat and the run continues from there.';
+  'stop and ask one short question with numbered options instead of guessing or exploring; the user answers in the chat and the run continues from there. ' +
+  'Run sub-agents in the foreground and wait for their result before you finish: this run ends when you stop, so a background agent would be cut off and its result lost. ' +
+  'Find files with the Glob and Grep tools (find and dir are not available here). ' +
+  'Finish with the result in a few lines (for a review: verdict, score as a percentage, counts, report paths) and then 2 to 4 numbered next steps the user can reply with.';
 
 export function extraSystemPrompt(kind, params, settings) {
   const parts = [GROUNDING];
@@ -1241,6 +1344,57 @@ export function trackSteps(job, ev, now = Date.now()) {
     for (const st of f.steps) if (!st.end) st.end = now;
     if (Array.isArray(ev.permission_denials)) for (const d of ev.permission_denials.slice(0, 50)) f.denials.push({ tool: String(d.tool_name || ''), what: String(d.tool_input?.command || d.tool_input?.file_path || '').slice(0, 200) });
   }
+}
+
+/**
+ * What a review run produced, read from its files by script (no tokens): verdict, score, counts, summary and every
+ * file of the run folder with its location. Also finds the run folder when the files were written after the run.
+ */
+export function jobOutcome(job, reportsDir) {
+  const n = prNumberOf(job.params?.prUrl || job.params?.args || job.target);
+  let runDir = null;
+  const fj = (job.files || []).filter((f) => f.kind === 'findings' && f.path).pop();
+  if (fj) runDir = path.dirname(fj.path);
+  if (!runDir && job.repo && n && reportsDir) {
+    const r = listReviews(reportsDir).find((x) => x.repo === job.repo && x.tag === `pr-${n}`);
+    const last = r?.runs?.[r.runs.length - 1];
+    if (last && Date.parse(last.updated) >= Date.parse(job.startedAt) - 1000) runDir = path.join(reportsDir, r.repo, r.tag, last.run);
+  }
+  if (!runDir || !isDir(runDir)) return { found: false, kind: job.kind || null };
+  const parts = path.relative(reportsDir || '', runDir).split(path.sep);
+  const s = runSummary(runDir);
+  const main = mainFindingsFile(fs.readdirSync(runDir));
+  const doc = main ? readJson(path.join(runDir, main)) : null;
+  const files = fs
+    .readdirSync(runDir)
+    .filter((x) => !x.startsWith('.'))
+    .map((x) => {
+      const st = fs.statSync(path.join(runDir, x));
+      return { name: x, kind: fileKind(x), size: st.size, at: new Date(st.mtimeMs).toISOString(), path: path.join(runDir, x), parts: [...parts, x] };
+    });
+  return {
+    found: true,
+    review: parts.length === 3 ? { repo: parts[0], tag: parts[1], run: parts[2] } : null,
+    folder: runDir,
+    title: s.title || doc?.title || null,
+    prUrl: s.prUrl || null,
+    merge: s.merge || null,
+    verdict: s.verdict || null,
+    score: s.score,
+    target: s.target || 85,
+    counts: s.counts || null,
+    total: s.total || 0,
+    derived: !!s.derived,
+    missing: s.missing || [],
+    summary: typeof doc?.summary === 'string' ? doc.summary.slice(0, 1200) : null,
+    pdf: files.some((f) => f.kind === 'pdf'),
+    pdfOlder: (() => {
+      const pdf = files.filter((f) => f.kind === 'pdf').pop();
+      const fd = files.find((f) => f.name === main);
+      return !!(pdf && fd && Date.parse(fd.at) - Date.parse(pdf.at) > 60_000);
+    })(),
+    files,
+  };
 }
 
 /** A short "where the time went" for a finished or running run. */
@@ -1618,7 +1772,7 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
   const ipaths = integrationPaths(env);
   setGithubPreference(settings.githubPreference);
   const COOKIE = 'aikit_dash';
-  const ctx = () => ({ settings, repos: listRepos(settings.root), env });
+  const ctx = () => ({ settings, repos: allRepos(settings), env });
   pruneUploads(7, env);
 
   const server = http.createServer(async (req, res) => {
@@ -1823,16 +1977,20 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
     if (req.method === 'GET') {
       if (p === 'overview') {
         const project = loadProject(env);
-        const reviews = listReviews(settings.reportsDir);
+        const inRepos = allRepos(settings);
+        // One folder picked: reviews and history of its repos only (by folder name or GitHub name).
+        const inView = settings.activeFolder ? new Set(inRepos.flatMap((r) => [r.name, r.github ? r.github.split('/').pop() : null].filter(Boolean))) : null;
+        const keep = (x) => !inView || !x?.repo || inView.has(x.repo);
+        const reviews = listReviews(settings.reportsDir).filter(keep);
         return send(res, 200, {
           project: { name: project.name, source: project.source, rules: project.rules, ticketSystem: project.ticketSystem, overlay: project.reviewOverlay },
           kitVersion: kitVersion(),
           kitDir: KIT,
           settings: { ...settings, settingsFile: settingsFile(env), defaultTools: DEFAULT_TOOLS },
           reportsFound: !!settings.reportsDir && isDir(settings.reportsDir),
-          repos: listRepos(settings.root),
+          repos: inRepos,
           reviews,
-          history: history(settings.reportsDir),
+          history: history(settings.reportsDir).filter(keep),
           ideas: ruleIdeas(settings.reportsDir).filter((i) => i.status === 'pending').length,
           integrations: serviceStatus(ipaths),
           catalog: catalog(env),
@@ -1860,7 +2018,7 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
       if (p === 'ideas') return send(res, 200, ruleIdeas(settings.reportsDir));
       if (p === 'suppressions') return send(res, 200, { text: NAME_RE.test(q('repo') || '') ? suppressions(settings.reportsDir, q('repo')) : '' });
       if (p === 'doctor') {
-        const repo = listRepos(settings.root).find((r) => r.name === q('repo'));
+        const repo = allRepos(settings).find((r) => r.name === q('repo'));
         const args = [kitScript('scripts/run-doctor.mjs'), '--json'];
         if (repo) args.push('--repo', repo.path);
         return send(res, 200, runJson(process.execPath, args));
@@ -1874,6 +2032,13 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
       if (p === 'pulse') return send(res, 200, { pulse: pulse(settings.reportsDir), running: [...jobs.values()].filter((j) => j.status === 'running').length, stale: serverIsStale() });
       if (p === 'usage-runs') return send(res, 200, usageSummary(Number(q('days')) || 30, env));
       if (p === 'saved') return send(res, 200, { items: listSaved(env) });
+      // Everything in Claude: commands, agents and skills from every source (read by script, no AI).
+      const itemOpts = () => ({ repos: allRepos(settings).map((r) => ({ name: r.name, path: r.path })), kit: KIT });
+      if (p === 'claude-items') return send(res, 200, listClaudeItems({ ...itemOpts(), usage: q('usage') === '1' }, env));
+      if (p === 'claude-items/file') {
+        const r = readClaudeItem(q('path'), itemOpts(), env);
+        return r.error ? send(res, 400, r) : send(res, 200, r);
+      }
       if (p === 'command-sync') return send(res, 200, commandSync({ kit: KIT, claudeHome: env.CLAUDE_HOME || path.join(env.AI_KIT_USER_HOME || os.homedir(), '.claude') }));
       if (p === 'activity-report') return send(res, 200, activityReport(Number(q('days')) || 30, env));
       if (p === 'checklist') return send(res, 200, checklistCatalog({ kit: KIT, env, project: loadProject(env) }));
@@ -1960,9 +2125,10 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         const q2 = loadQueue(env);
         return send(res, 200, { items: q2.items, kinds: KINDS, repeats: REPEATS, workflows: WORKFLOW_ACTIONS.map((a) => ({ action: a, label: ACTIONS[a].label, needsRepo: ACTIONS[a].need.includes('repo') })) });
       }
-      if (p === 'docs') return send(res, 200, { items: listDocs({ reportsDir: settings.reportsDir, repos: listRepos(settings.root), trackerExports: path.join(trackerDir(env), 'exports') }) });
+      if (p === 'folders') return send(res, 200, { folders: folderList(settings) });
+      if (p === 'docs') return send(res, 200, { items: listDocs({ reportsDir: settings.reportsDir, repos: allRepos(settings), trackerExports: path.join(trackerDir(env), 'exports') }) });
       if (p === 'doc') {
-        const f = docPath({ reportsDir: settings.reportsDir, repos: listRepos(settings.root), trackerExports: path.join(trackerDir(env), 'exports') }, q('source'), String(q('p') || '').split('/'));
+        const f = docPath({ reportsDir: settings.reportsDir, repos: allRepos(settings), trackerExports: path.join(trackerDir(env), 'exports') }, q('source'), String(q('p') || '').split('/'));
         if (!f) return send(res, 404, { error: 'not found' });
         const ext = path.extname(f).toLowerCase();
         const type = ext === '.md' || ext === '.txt' || ext === '.csv' ? 'text/plain; charset=utf-8' : TYPES[ext] || 'application/octet-stream';
@@ -1971,7 +2137,7 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         return send(res, 200, fs.readFileSync(f), type, extra);
       }
       if (p === 'pr-comments') {
-        const repo = listRepos(settings.root).find((r) => r.name === q('repo'));
+        const repo = allRepos(settings).find((r) => r.name === q('repo'));
         const n = Number(q('n'));
         if (!repo || !Number.isInteger(n) || n < 1) return send(res, 400, { error: 'pick a repo and PR number' });
         try {
@@ -1982,8 +2148,8 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
       }
       if (p === 'points') {
         // Feedback points of the newest open PRs (12 at most), people and review bots, ranked by priority.
-        const all = listRepos(settings.root);
-        const chosen = settings.prRepos.length ? (r) => settings.prRepos.includes(r.name) : (r) => r.project;
+        const all = allRepos(settings);
+        const chosen = repoPicker(settings, all);
         const repos = all.filter((r) => (q('repo') ? r.name === q('repo') : chosen(r)));
         if (q('fresh') === '1') clearGithubCache();
         // Which PRs: open (default), merged, closed without merge, or all; the newest 12 of them.
@@ -2009,8 +2175,8 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         return send(res, 200, { points, prs: prs.map((x) => ({ repo: x.repo, number: x.number, title: x.title, url: x.url, author: x.author, state: x.merged ? 'merged' : x.state })), state: want, problems, at: new Date().toISOString() });
       }
       if (p === 'prs') {
-        const all = listRepos(settings.root);
-        const chosen = settings.prRepos.length ? (r) => settings.prRepos.includes(r.name) : (r) => r.project;
+        const all = allRepos(settings);
+        const chosen = repoPicker(settings, all);
         const repos = all.filter((r) => (q('repo') ? r.name === q('repo') : q('all') === '1' || chosen(r)));
         const hidden = q('repo') || q('all') === '1' ? [] : all.filter((r) => !chosen(r)).map((r) => r.name);
         if (q('fresh') === '1') clearGithubCache();
@@ -2024,7 +2190,7 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         return send(res, 200, { ...r, hidden });
       }
       if (p === 'pr') {
-        const repo = listRepos(settings.root).find((r) => r.name === q('repo'));
+        const repo = allRepos(settings).find((r) => r.name === q('repo'));
         const n = Number(q('n'));
         if (!repo || !Number.isInteger(n) || n < 1) return send(res, 400, { error: 'pick a repo and PR number' });
         try {
@@ -2035,8 +2201,8 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
       }
       if (p === 'people') {
         try {
-          const all = listRepos(settings.root);
-          const mine = all.filter((r) => r.project);
+          const all = allRepos(settings);
+          const mine = all.filter(repoPicker(settings, all));
           const one = q('repo') ? all.filter((r) => r.name === q('repo')) : [];
           const repos = one.length ? one : q('all') === '1' || !mine.length ? all : mine;
           const r = await people({ repos, days: Number(q('days')) || 90, envFile: ipaths.envFile });
@@ -2049,15 +2215,15 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         if (q('fresh') === '1') clearGithubCache();
         const auth = await githubAuthInfo(ipaths.envFile).catch(() => null);
         const st = serviceStatus(ipaths).github;
-        const repos = listRepos(settings.root).map((r) => {
+        const repos = allRepos(settings).map((r) => {
           const rem = remoteOf(r.path);
           return { name: r.name, project: r.project, github: rem ? `${rem.owner}/${rem.repo}` : null };
         });
         return send(res, 200, { preference: githubPreference(), auth, saved: { connected: st.connected, token: st.token, host: st.host }, gh: ghAccounts(), repos, prRepos: settings.prRepos });
       }
       if (p === 'github/repo-check') {
-        const all = listRepos(settings.root);
-        const pick = settings.prRepos.length ? all.filter((r) => settings.prRepos.includes(r.name)) : all.filter((r) => r.project);
+        const all = allRepos(settings);
+        const pick = all.filter(repoPicker(settings, all));
         clearGithubCache();
         return send(res, 200, await checkRepoAccess({ repos: pick.length ? pick : all, envFile: ipaths.envFile }));
       }
@@ -2070,6 +2236,12 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
       if (p === 'evals') return send(res, 200, evalsView(KIT, env));
       if (p === 'projects') return send(res, 200, listProjects(env));
       if (p === 'browse') return send(res, 200, await browse(q('path') || '', { files: q('files') === '1' }));
+      const oc = /^jobs\/([\w-]+)\/outcome$/.exec(p);
+      if (oc) {
+        const job = jobs.get(oc[1]);
+        if (!job) return send(res, 404, { error: 'no such job' });
+        return send(res, 200, jobOutcome(job, settings.reportsDir));
+      }
       const fl = /^jobs\/([\w-]+)\/flow$/.exec(p);
       if (fl) {
         const job = jobs.get(fl[1]);
@@ -2093,7 +2265,7 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         const defs = Object.fromEntries(Object.entries(SERVICES).map(([k, d]) => [k, { label: d.label, used: d.used, tokenHelp: d.tokenHelp, tokenUrl: d.tokenUrl }]));
         if (q('fresh') === '1') clearGithubCache();
         const githubAuth = await githubAuthInfo(ipaths.envFile).catch(() => null);
-        return send(res, 200, { defs, services: serviceStatus(ipaths), gh: ghStatus(), githubAuth, mcp: listMcp(ipaths, listRepos(settings.root)), envFile: ipaths.envFile });
+        return send(res, 200, { defs, services: serviceStatus(ipaths), gh: ghStatus(), githubAuth, mcp: listMcp(ipaths, allRepos(settings)), envFile: ipaths.envFile });
       }
       const m = /^jobs\/([\w-]+)$/.exec(p);
       if (m) {
@@ -2209,6 +2381,30 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         return send(res, 200, { ok: true });
       }
       if (p.startsWith('integrations/') || p.startsWith('mcp/')) return await integrationsApi(res, p, body);
+      // GitHub access per repo, folder or project: the access in use, every access on this machine, or a pasted token (not saved).
+      if (p === 'github/diagnose') {
+        const repo = allRepos({ ...settings, activeFolder: '' }).find((r) => r.name === String(body.repo || ''));
+        if (!repo) return send(res, 400, { error: 'repo not found' });
+        return send(res, 200, await diagnoseRepo({ name: repo.name, repoPath: repo.path, envFile: ipaths.envFile }));
+      }
+      if (p === 'github/access-check') {
+        const all = allRepos({ ...settings, activeFolder: '' });
+        const scope = String(body.scope || 'project');
+        let repos;
+        if (scope.startsWith('repo:')) repos = all.filter((r) => r.name === scope.slice(5));
+        else if (scope.startsWith('folder:')) repos = (folderList(settings).find((f) => samePath(f.path, scope.slice(7)))?.repos || []).filter((r) => !r.hidden);
+        else if (scope === 'all') repos = all;
+        else if (scope === 'view') repos = allRepos(settings);
+        else {
+          const mine = allRepos(settings).filter((r) => r.project);
+          repos = mine.length ? mine : allRepos(settings);
+        }
+        if (!repos.length) return send(res, 400, { error: 'No repos in this choice' });
+        const tok = body.token ? cleanText(body.token, 400) : '';
+        if (tok && !/^(gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})$/.test(tok)) return send(res, 400, { error: 'This does not look like a GitHub token (ghp_… or github_pat_…)' });
+        const r = await accessMatrix({ repos: repos.slice(0, 60), envFile: ipaths.envFile, token: tok, current: body.current === true });
+        return send(res, 200, { scope, ...r });
+      }
       if (p === 'github/prefer') {
         const v = String(body.source || 'auto');
         if (!/^(auto|saved|gh:[A-Za-z0-9-]{1,39})$/.test(v)) return send(res, 400, { error: 'pick one of the listed accounts' });
@@ -2224,6 +2420,13 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         if (r.error) return send(res, 400, r);
         clearGithubCache();
         return send(res, 200, { ok: true, gh: ghAccounts() });
+      }
+      if (p === 'github/test-account') return send(res, 200, await ghTestAccount(String(body.user || '')));
+      if (p === 'github/add-account') {
+        if (body.confirmed !== true) return send(res, 400, { error: 'please confirm first' });
+        const r = await ghAddAccount(body.token);
+        clearGithubCache();
+        return r.error ? send(res, 400, r) : send(res, 200, r);
       }
       if (p === 'github/repos') {
         const names = Array.isArray(body.repos) ? body.repos.filter((n) => typeof n === 'string' && NAME_RE.test(n)).slice(0, 50) : [];
@@ -2268,7 +2471,7 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
       if (p === 'guardrails/test') {
         // What the hook would say about one command or file, with the settings as they are now (no model).
         const { evaluate, message } = await import(`${pathToFileURL(kitScript('hooks/guardrails.mjs')).href}?t=${Date.now()}`);
-        const cwd = listRepos(settings.root).find((r) => r.name === body.repo)?.path || settings.root;
+        const cwd = allRepos(settings).find((r) => r.name === body.repo)?.path || settings.root;
         const input = body.file ? { tool_name: ['Edit', 'Write', 'Read'].includes(body.tool) ? body.tool : 'Write', tool_input: { file_path: String(body.file).slice(0, 400) }, cwd } : { tool_name: 'Bash', tool_input: { command: String(body.command || '').slice(0, 2000) }, cwd };
         const r = evaluate(input, { ...process.env, ...(body.dashboard ? { AI_KIT_NO_PUSH: '1', AI_KIT_READ_ONLY: '1' } : {}) });
         return send(res, 200, { decision: r.decision, message: r.hits.length ? message(r) : '', rules: r.hits.map((h) => h.rule) });
@@ -2473,7 +2676,7 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
           let pdf = false;
           try {
             const { tryWritePdf } = await import(pathToFileURL(path.join(KIT, 'code-review', 'scripts', 'pdf-print.mjs')).href);
-            pdf = await tryWritePdf(html, path.join(dir, `${base}.pdf`), listRepos(settings.root).map((x) => x.path));
+            pdf = await tryWritePdf(html, path.join(dir, `${base}.pdf`), allRepos(settings).map((x) => x.path));
           } catch {
             pdf = false;
           }
@@ -2492,6 +2695,16 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         if (job.status === 'running') return send(res, 400, { error: 'wait for the run to finish' });
         const text = job.lastResult || job.log.filter((e) => e.kind === 'out').map((e) => e.text).join('').slice(-40_000);
         const r = saveResult({ key: job.saveKey || `job:${job.id}`, kind: job.action, title: job.label, target: job.target, text, meta: job.saveMeta }, env);
+        return r.error ? send(res, 400, r) : send(res, 200, r);
+      }
+      if (['claude-items/save', 'claude-items/toggle', 'claude-items/new'].includes(p)) {
+        const opts = { repos: allRepos(settings).map((r) => ({ name: r.name, path: r.path })), kit: KIT };
+        const r =
+          p === 'claude-items/new'
+            ? newClaudeItem(body, env)
+            : p === 'claude-items/save'
+              ? saveClaudeItem({ path: body.path, text: body.text, confirmedRepo: body.confirmedRepo === true }, opts, env)
+              : toggleClaudeItem({ path: body.path, on: body.on === true, confirmedRepo: body.confirmedRepo === true }, opts, env);
         return r.error ? send(res, 400, r) : send(res, 200, r);
       }
       if (p === 'saved/remove') {
@@ -2607,13 +2820,50 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         const r = activateProfile(String(body.slug || ''), env);
         if (r.error) return send(res, 400, r);
         const patch = { setupDone: true };
-        if (r.folders?.root && isDir(r.folders.root)) patch.root = r.folders.root;
+        if (r.folders?.root && isDir(r.folders.root) && !samePath(r.folders.root, settings.root)) {
+          patch.root = path.resolve(r.folders.root);
+          patch.folders = [settings.root, ...settings.folders].filter((f, i, a) => !samePath(f, patch.root) && a.findIndex((x) => samePath(x, f)) === i).slice(0, 20);
+          patch.activeFolder = patch.root;
+        }
         if (r.folders?.reportsDir && isDir(r.folders.reportsDir)) patch.reportsDir = r.folders.reportsDir;
         saveSettings(patch, env);
         flags = { ...flags, root: undefined, reports: undefined };
         settings = resolveSettings(flags, env);
         catalogCache = null;
         return send(res, 200, { ok: true, name: r.name, settings });
+      }
+      // Projects → Load folder: more local folders with repos, and repos hidden with (−). Nothing on disk changes.
+      if (p === 'folders/add') {
+        const v = cleanText(body.path, 500);
+        if (!v || !isDir(v)) return send(res, 400, { error: `Folder not found: ${v || '(empty)'}` });
+        const dir = path.resolve(v);
+        if (samePath(dir, settings.root) || settings.folders.some((f) => samePath(f, dir))) return send(res, 400, { error: 'This folder is already loaded' });
+        if (settings.folders.length >= 20) return send(res, 400, { error: 'At most 20 folders. Remove one first.' });
+        saveSettings({ folders: [...settings.folders, dir], ...(body.use === true ? { activeFolder: dir } : {}) }, env);
+        settings = resolveSettings(flags, env);
+        return send(res, 200, { ok: true, path: dir, repos: reposIn(dir).length });
+      }
+      if (p === 'folders/remove') {
+        const v = String(body.path || '');
+        if (!v || !settings.folders.some((f) => samePath(f, v))) return send(res, 400, { error: v && samePath(v, settings.root) ? 'The main repos folder is changed in Settings' : 'This folder is not loaded' });
+        saveSettings({ folders: settings.folders.filter((f) => !samePath(f, v)), ...(settings.activeFolder && samePath(settings.activeFolder, v) ? { activeFolder: '' } : {}) }, env);
+        settings = resolveSettings(flags, env);
+        return send(res, 200, { ok: true });
+      }
+      if (p === 'folders/active') {
+        const v = cleanText(body.path, 500);
+        if (v && !foldersOf(settings).some((f) => samePath(f, v))) return send(res, 400, { error: 'Load this folder first' });
+        saveSettings({ activeFolder: v ? path.resolve(v) : '' }, env);
+        settings = resolveSettings(flags, env);
+        return send(res, 200, { ok: true, activeFolder: settings.activeFolder, repos: allRepos(settings).length });
+      }
+      if (p === 'repos/hide' || p === 'repos/unhide') {
+        const v = cleanText(body.path, 500);
+        if (!v || !path.isAbsolute(v)) return send(res, 400, { error: 'repo path needed' });
+        const rest = settings.hiddenRepos.filter((h) => !samePath(h, v));
+        saveSettings({ hiddenRepos: p === 'repos/hide' ? [...rest, path.resolve(v)] : rest }, env);
+        settings = resolveSettings(flags, env);
+        return send(res, 200, { ok: true, hidden: p === 'repos/hide' });
       }
       if (p === 'settings') {
         const patch = {};
@@ -2707,11 +2957,41 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
       clearGithubCache();
       return r.error ? send(res, 400, r) : send(res, 200, r);
     }
+    // GitHub MCP: check an access (project repos over REST + an MCP handshake), then add the server with it.
+    if (p === 'mcp/github-check' || p === 'mcp/github-add') {
+      const access = String(body.access || '');
+      const oauth = access === 'oauth';
+      const token = oauth ? '' : accessToken(access, ipaths.envFile);
+      if (!oauth && !token) return send(res, 400, { error: 'This access has no token (connect it first, or log the gh account in)' });
+      let repoCheck = null;
+      if (!oauth) {
+        const view = allRepos(settings);
+        const mine = view.filter((r) => r.project);
+        const repos = (mine.length ? mine : view).filter((r) => r.github).slice(0, 30);
+        if (repos.length) {
+          const mx = await accessMatrix({ repos, envFile: ipaths.envFile, token });
+          const a = mx.accesses[0];
+          repoCheck = { seen: repos.filter((r) => a?.repos[r.name]?.ok).length, of: repos.length, login: a?.login || null, refused: repos.filter((r) => a && !a.repos[r.name]?.ok).map((r) => r.name) };
+        }
+      }
+      if (p === 'mcp/github-check') {
+        const mcpTest = oauth ? { ok: null, message: 'Sign-in happens in Claude Code or Cursor, so it cannot be tested here.' } : await testGithubMcp(token);
+        return send(res, 200, { repoCheck, mcp: mcpTest });
+      }
+      if (body.confirmed !== true) return send(res, 400, { error: 'please confirm first' });
+      if (repoCheck && !repoCheck.seen && body.force !== true) return send(res, 400, { error: `This access cannot see any of the project repos (${repoCheck.refused.join(', ')}), so the MCP server could not either. Pick another access, or press Diagnose in GitHub access → Repos.`, repoCheck });
+      const tools = (Array.isArray(body.tools) ? body.tools : ['claude']).filter((x) => x === 'claude' || x === 'cursor');
+      if (!tools.length) return send(res, 400, { error: 'pick Claude Code and/or Cursor' });
+      const run = (args, cwd) => runClaudeSync(settings, args, cwd);
+      const r = addGithubMcp(ipaths, { url: GITHUB_MCP_URL, token, tools, replace: body.replace === true }, run);
+      if (r.error) return send(res, 400, r);
+      return send(res, 200, { ...r, oauth, repoCheck, mcp: listMcp(ipaths, allRepos(settings)) });
+    }
     if (p === 'mcp/off' || p === 'mcp/on') {
       if (body.confirmed !== true) return send(res, 400, { error: 'please confirm first' });
       const run = (args, cwd) => runClaudeSync(settings, args, cwd);
       const r = p === 'mcp/off' ? mcpOff(ipaths, body.id, run) : mcpOn(ipaths, body.id, run);
-      return r.error ? send(res, 400, r) : send(res, 200, { ...r, mcp: listMcp(ipaths, listRepos(settings.root)) });
+      return r.error ? send(res, 400, r) : send(res, 200, { ...r, mcp: listMcp(ipaths, allRepos(settings)) });
     }
     return send(res, 404, { error: 'not found' });
   }
