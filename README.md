@@ -24,7 +24,13 @@ Writes to `~/.ai-kit` (scripts, rules, docs, code-review kit), `~/.claude/{comma
 | Token-usage hooks (printed, never applied) | `--with-hooks` |
 | Pre-push review hook / CI workflow | `--with-hook <repo>` · `--with-ci <repo>` (`--unhook <repo>` removes) |
 | Check this machine and repo | `/doctor`, `npm run doctor` or `node ~/.ai-kit/scripts/run-doctor.mjs` |
-| Dashboard (reviews, trends, tests, health in the browser) | `/dashboard` or `npm run dashboard`; see [docs/dashboard.md](docs/dashboard.md) |
+| Dashboard (reviews, trends, tests, health in the browser) | `/dashboard`, `npm run dashboard` or (Windows) double-click `~/.ai-kit/dashboard/dashboard.bat`; see [docs/dashboard.md](docs/dashboard.md) |
+| Run a module from the dashboard, recorded (options, environment for this run, steps before the run, automatic reruns and Allure after it, presets, live TC counts per shard) | Dashboard → Run history → **Run module** (needs `runCommand` in the repo's run-history config); see [docs/dashboard.md](docs/dashboard.md#run-history-qa--testing) |
+| Clean up leftover test data with the repo's sweepers (dry run first, then remove) | Dashboard → Run history → **Clean up** (needs `cleanCommand` in the repo's run-history config); see [docs/dashboard.md](docs/dashboard.md#run-history-qa--testing) |
+| Keep each recorded run's Playwright report (HTML only, a few MB; open, download, pin) | Dashboard → Run history → **Reports**; see [docs/dashboard.md](docs/dashboard.md#run-history-qa--testing) |
+| HTML-only copy of a Playwright report (no screenshots, videos or traces; a few MB) | `node ~/.ai-kit/scripts/strip-html-report.mjs playwright-report <copy folder>`; see [docs/dashboard.md](docs/dashboard.md#run-history-qa--testing) |
+| Record Playwright runs for Run history with nothing added to the test repo (kc-app-testing) | From the repo's root: `node ~/.ai-kit/recorder/record.mjs --setup` once, then `node ~/.ai-kit/recorder/record.mjs tests/<module>`; see [recorder/README.md](recorder/README.md) |
+| Run history for any test framework (from a JUnit XML report) | `node ~/.ai-kit/scripts/junit-to-run-history.mjs reports/junit.xml --module <id>`; see [docs/dashboard.md](docs/dashboard.md#run-history-qa--testing) |
 
 ## Commands
 

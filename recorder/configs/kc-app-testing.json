@@ -1,0 +1,249 @@
+{
+  "version": 1,
+  "tcIdPattern": "^\\s*([A-Z]{2,12}-(?:[A-Z]+-)?J?\\d+[A-Z]?)\\b",
+  "runsDir": ".local/runs",
+  "rerunCommand": {
+    "all": "node {recorder}/record.mjs --failed --module {module} --of {run}",
+    "some": "node {recorder}/record.mjs --failed --module {module} --of {run} --only \"^({tcs})$\" --exact"
+  },
+  "rerunChecksHost": true,
+  "cleanCommand": {
+    "cmd": "node {recorder}/sweep.mjs --modules {modules}",
+    "options": {
+      "dryRun": "--dry-run",
+      "minAge": "--min-age {value}",
+      "account": "--account {value}"
+    },
+    "list": "node {recorder}/sweep.mjs --list",
+    "result": "{folder}/.local/sweep/last.json",
+    "history": "{folder}/.local/sweep/history.json"
+  },
+  "runCommand": {
+    "single": {
+      "cmd": "node {recorder}/record.mjs tests/{module}",
+      "options": {
+        "label": "--label {value}",
+        "grep": "--grep {value}",
+        "grepInvert": "--grep-invert {value}",
+        "project": "--project {value}",
+        "headed": "--headed"
+      }
+    },
+    "parallel": {
+      "cmd": "node {recorder}/record.mjs --parallel --modules {module}",
+      "options": {
+        "label": "--label {value}",
+        "grep": "--grep {value}",
+        "accounts": "--accounts {value}",
+        "noSweep": "--no-sweep"
+      }
+    },
+    "stop": "node {recorder}/record.mjs --stop",
+    "progress": "{folder}/.local/progress",
+    "projects": ["chromium-website", "chromium-admin"],
+    "envExample": ".env.example",
+    "envSkip": [
+      "QA_STORAGE_STATE",
+      "QA_ADMIN_STORAGE_STATE",
+      "STLC_ONE_CASE",
+      "STLC_CASE_GREP",
+      "STLC_PW_CHANNEL",
+      "QA_SN_INSTANCE_NAME",
+      "QA_ADMIN_*_DISPLAY_NAME_*",
+      "QA_WEB_COMPANY_ADMIN_DISPLAY_NAME_2",
+      "QA_WEB_COMPANY_ADMIN_DISPLAY_NAME_3",
+      "QA_WEB_COMPANY_ADMIN_DISPLAY_NAME_4",
+      "QA_WEB_FULL_ACCESS_DISPLAY_NAME_1",
+      "QA_WEB_VIEW_ONLY_DISPLAY_NAME_1",
+      "QA_WEB_OWN_DATA_DISPLAY_NAME_1",
+      "QA_WEB_ADD_ONLY_DISPLAY_NAME_1",
+      "QA_WEB_NO_ACCESS_DISPLAY_NAME_1"
+    ],
+    "allure": { "env": "KCT_ALLURE", "dir": "allure-results" },
+    "switches": [
+      {
+        "id": "post-modernization",
+        "label": "Post-modernisation locators",
+        "help": "Migrated modules use locators/postmodernization/ and getByTestId reads the FE id. Unticked runs pre-modernisation, whatever .env says.",
+        "env": "QA_POST_MODERNIZATION",
+        "onValue": "true",
+        "offValue": "false",
+        "on": false
+      }
+    ],
+    "before": [
+      {
+        "id": "env-check",
+        "label": "Check the .env names the module needs",
+        "help": "env:check --strict: stops before any test when a required name is missing (names only, never values)",
+        "cmd": "node node_modules/tsx/dist/cli.mjs scripts/check-env.mts --module {module} --strict",
+        "on": true
+      }
+    ]
+  },
+  "failCategories": [
+    "Product defect",
+    "Account gap",
+    "Environment issue",
+    "Automation limitation",
+    "Test data limitation",
+    "Script failure (Fix needed)",
+    "Session limit (re-run)",
+    "Precondition",
+    "Timeout"
+  ],
+  "failCategorySuggest": [
+    {
+      "pattern": "\\[Product",
+      "value": "Product defect"
+    },
+    {
+      "pattern": "\\[(Account gap|Security Error)\\]",
+      "value": "Account gap"
+    },
+    {
+      "pattern": "\\[(Data gap|Test data)\\]",
+      "value": "Test data limitation"
+    },
+    {
+      "pattern": "\\[Environment gap\\]",
+      "value": "Environment issue"
+    },
+    {
+      "pattern": "\\[Precondition\\]",
+      "value": "Precondition"
+    },
+    {
+      "pattern": "^(?!.*expect\\().*(session lost|bounced to website /login|admin session not established|logged out|session (has )?expired)",
+      "value": "Session limit (re-run)"
+    },
+    {
+      "pattern": "(TimeoutError|Timeout \\d+ms exceeded|Test timeout of \\d+ms exceeded)",
+      "value": "Timeout"
+    }
+  ],
+  "rcaSheet": {
+    "unsetResponsible": "QA GL (to review)",
+    "types": [
+      {
+        "type": "Dev to Fix",
+        "responsible": "KC To Check",
+        "categories": ["Product defect"]
+      },
+      {
+        "type": "Test Data Dependency",
+        "responsible": "QA KC (configure account / test data in .env)",
+        "categories": ["Account gap", "Test data limitation", "Precondition"]
+      },
+      {
+        "type": "Manual Run",
+        "responsible": "QA manual (staging data or a step a person must run)",
+        "categories": ["Automation limitation"]
+      },
+      {
+        "type": "Environment",
+        "responsible": "KC To Check (DevOps - stage server)",
+        "categories": ["Environment issue"]
+      },
+      {
+        "type": "Automation Script",
+        "responsible": "QA GL (automation fix / stabilise)",
+        "categories": ["Script failure (Fix needed)", "Session limit (re-run)", "Timeout"]
+      }
+    ]
+  },
+  "sheet": {
+    "headerRow": 1,
+    "columns": {
+      "id": "D",
+      "title": "E",
+      "submodule": "C",
+      "priority": "G",
+      "gl": "S",
+      "kc": "W",
+      "failCategory": "X",
+      "ab": "AB"
+    },
+    "show": ["Q", "R", "T", "V", "X", "Y", "Z", "AA", "AB", "AC"]
+  },
+  "modules": {
+    "company-tenancy": {
+      "title": "Company & Tenancy"
+    },
+    "fax-tone-send": {
+      "title": "Fax Tone/Send"
+    },
+    "location-localisation": {
+      "title": "Location/Localisation"
+    },
+    "number-inventory": {
+      "title": "Number Inventory"
+    },
+    "providers-telecom": {
+      "title": "Telecom Providers"
+    },
+    "settings": {
+      "title": "Settings"
+    },
+    "user-access": {
+      "title": "User Access"
+    }
+  },
+  "match": [
+    {
+      "gl": "",
+      "result": "Execution pending from GL team"
+    },
+    {
+      "gl": "Fail",
+      "glCategory": "Script failure (Fix needed)",
+      "result": "Fix needed"
+    },
+    {
+      "kc": "",
+      "result": "Execution pending from KC team"
+    },
+    {
+      "gl": "Pass",
+      "kc": "PASSED",
+      "result": "Pass Matched"
+    },
+    {
+      "anyOf": {
+        "gl": "Flaky",
+        "kc": "FLAKY"
+      },
+      "result": "Flaky - re-run"
+    },
+    {
+      "anyOf": {
+        "gl": "Skipped",
+        "kc": "SKIPPED"
+      },
+      "result": "Not executed"
+    },
+    {
+      "kc": "FAILED",
+      "failCategory": "Script failure (Fix needed)",
+      "result": "Fix needed"
+    },
+    {
+      "gl": "Pass",
+      "kc": "FAILED",
+      "result": "Need attention"
+    },
+    {
+      "gl": "Fail",
+      "kc": "PASSED",
+      "result": "Need attention"
+    },
+    {
+      "gl": "Fail",
+      "kc": "FAILED",
+      "result": "Fail Matched"
+    },
+    {
+      "result": "Need attention"
+    }
+  ]
+}

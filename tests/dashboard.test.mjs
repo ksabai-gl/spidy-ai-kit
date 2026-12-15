@@ -765,7 +765,7 @@ test('My kit: rule scopes, and a removed file can be restored', () => {
 // Round 9: local rules, checklist catalog, progress tracking (sheets, test folders), queue, docs, feedback points
 // ---------------------------------------------------------------------------------------------------------------
 import { addLocalRule, checklistCatalog, exportLocalRules, parseRules, removeLocalRule, updateLocalRule } from '../dashboard/rules.mjs';
-import { applySheet, guessMapping, importSheet, listDocs, loadProgress, modulesFromTests, nextDue, normStatus, readCsv, readXlsx, rowsToModules, saveModule, saveQueueItem, dueWorkflows, markRan, syncFromTests, unzip } from '../dashboard/tracker.mjs';
+import { applySheet, guessMapping, importSheet, listDocs, loadProgress, modulesFromTests, nextDue, normStatus, readCsv, readXlsx, refreshFromTests, rowsToModules, saveModule, saveQueueItem, dueWorkflows, markRan, syncFromTests, unzip } from '../dashboard/tracker.mjs';
 import { commentPriority, commentSource } from '../dashboard/github.mjs';
 import zlib from 'node:zlib';
 
@@ -868,10 +868,69 @@ test('progress: Excel and CSV import with a guessed mapping, merge keeps comment
   fs.writeFileSync(path.join(repo, '.cursor', 'last-run', 'qa-history.jsonl'), JSON.stringify({ at: '2026-12-09T10:00:00Z', passed: ['c::tests/settings/a.spec.ts::one'], failed: ['c::tests/settings/a.spec.ts::two'], flaky: [] }) + '\n');
   const t = modulesFromTests(repo);
   assert.deepEqual(t.modules.map((m) => [m.name, m.total, m.passed, m.failed]), [['settings', 2, 1, 1]]);
+  // Recorded results (Run history) win when newer than the /qa triage run; flaky counts as blocked.
+  const newer = modulesFromTests(repo, { settings: { passed: 0, failed: 1, flaky: 1, skipped: 0, at: '2026-12-10T08:00:00Z' } });
+  assert.deepEqual(newer.modules.map((m) => [m.passed, m.failed, m.blocked, m.resultsFrom]), [[0, 1, 1, 'run-history']]);
+  assert.deepEqual(newer.fromHistory, ['settings']);
+  const older = modulesFromTests(repo, { settings: { passed: 2, failed: 0, flaky: 0, skipped: 0, at: '2026-12-01T08:00:00Z' } });
+  assert.deepEqual(older.modules.map((m) => [m.passed, m.failed, m.resultsFrom]), [[1, 1, 'triage']], 'an older recorded run does not replace a newer triage run');
   const sy = syncFromTests('Acme', { name: 'r9-repo', path: repo }, env);
   assert.deepEqual([sy.added, sy.updated], [0, 1], 'the tests/settings folder updates the Settings module of the sheet');
   const st = loadProgress('Acme', env).modules.find((m) => m.name === 'Settings');
   assert.deepEqual([st.total, st.passed, st.failed, st.status, st.owner], [2, 1, 1, 'In progress', 'Rahul'], 'counts from the run; the owner from the sheet stays');
+
+  // Run history modules no test folder has get their own row; the total is every TC a module is known to have.
+  const rec = { settings: { passed: 3, failed: 1, flaky: 0, skipped: 0, total: 6, at: '2026-12-10T08:00:00Z' }, api: { passed: 5, failed: 2, flaky: 1, skipped: 2, total: 10, at: '2026-12-10T09:00:00Z' } };
+  const both = modulesFromTests(repo, rec);
+  assert.deepEqual(both.modules.map((m) => [m.name, m.total, m.passed, m.failed, m.blocked, m.specFiles, m.resultsFrom]), [['api', 10, 5, 2, 1, 0, 'run-history'], ['settings', 6, 3, 1, 0, 1, 'run-history']]);
+  assert.deepEqual(both.recordedOnly, ['api']);
+  // Recorded results: only spec tests whose title starts with a TC ID count (not test() in comments or helper tests
+  // without one; each TC ID once), so a fully passing recorded module is Done; TCs in the specs not recorded yet count.
+  const tcRepo = path.join(tmp, 'r9-tc');
+  fs.mkdirSync(path.join(tcRepo, 'tests', 'billing'), { recursive: true });
+  fs.mkdirSync(path.join(tcRepo, 'tests', 'audit'), { recursive: true });
+  fs.writeFileSync(path.join(tcRepo, 'tests', 'billing', 'a.spec.ts'), "test('TC-BIL-001 pays', () => {});\ntest('TC-BIL-002 refunds', () => {});\n// per test (`test('QA_x')`)\n  // test('TC-BIL-009 old', () => {});\ntest('SEED data for TC-BIL-001', () => {});\n");
+  fs.writeFileSync(path.join(tcRepo, 'tests', 'audit', 'a.spec.ts'), "test('TC-AUD-001 a', () => {});\ntest('TC-AUD-002 b', () => {});\ntest('TC-AUD-003 c', () => {});\ntest('TC-AUD-003 c, second account', () => {});\n");
+  const pat = '^\\s*([A-Z]{2,12}-(?:[A-Z]+-)?J?\\d+[A-Z]?)\\b';
+  const green = modulesFromTests(tcRepo, {
+    billing: { passed: 2, failed: 0, flaky: 0, skipped: 0, total: 2, tcIdPattern: pat, at: '2026-12-10T08:00:00Z' },
+    audit: { passed: 1, failed: 0, flaky: 0, skipped: 0, total: 1, tcIdPattern: pat, at: '2026-12-10T08:00:00Z' },
+  });
+  assert.deepEqual(green.modules.map((m) => [m.name, m.total, m.passed, m.status]), [['audit', 3, 1, 'In progress'], ['billing', 2, 2, 'Done']]);
+  assert.deepEqual(modulesFromTests(tcRepo).modules.map((m) => [m.name, m.total]), [['audit', 4], ['billing', 6]], 'no recorded results: every test() as before (comments too)');
+  const noTests = path.join(tmp, 'r9-java');
+  fs.mkdirSync(noTests, { recursive: true });
+  assert.match(modulesFromTests(noTests).error, /no tests\/.*no Run history/);
+  assert.deepEqual(modulesFromTests(noTests, { api: rec.api }).modules.map((m) => [m.name, m.total]), [['api', 10]], 'no tests/ folder: Run history alone');
+
+  // Refresh (Module progress opening): results of modules read from test folders only; nothing added; the owner stays.
+  const r9 = { name: 'r9-repo', path: repo };
+  saveModule('Acme', { id: st.id, owner: 'Rahul', due: '2026-12-31' }, env);
+  const before = loadProgress('Acme', env).modules.length;
+  const rf = refreshFromTests('Acme', [r9, { name: 'other', path: noTests }], env, (x) => (x.name === 'r9-repo' ? rec : null));
+  assert.deepEqual(rf.changed, ['Settings']);
+  const st2 = loadProgress('Acme', env).modules.find((m) => m.name === 'Settings');
+  assert.deepEqual([st2.total, st2.passed, st2.failed, st2.resultsFrom, st2.owner, st2.due], [6, 3, 1, 'run-history', 'Rahul', '2026-12-31']);
+  assert.equal(loadProgress('Acme', env).modules.length, before, 'the api module is not added by a refresh');
+  assert.ok(loadProgress('Acme', env).refreshedAt);
+  const stamp = fs.statSync(path.join(env.AI_KIT_HOME, 'tracker', 'acme.json')).mtimeMs;
+  assert.deepEqual(refreshFromTests('Acme', [r9], env, () => rec).changed, [], 'nothing new: nothing changed');
+  assert.equal(fs.statSync(path.join(env.AI_KIT_HOME, 'tracker', 'acme.json')).mtimeMs, stamp, 'and nothing written');
+  // The sync button adds the recorded-only module.
+  const sy2 = syncFromTests('Acme', r9, env, rec);
+  assert.deepEqual([sy2.added, sy2.recordedOnly], [1, ['api']]);
+  assert.equal(loadProgress('Acme', env).modules.find((m) => m.name === 'api').total, 10);
+  // A recorded module and a folder that differ only in case are one module, named as the folder.
+  const cased = modulesFromTests(repo, { Settings: rec.settings, API: rec.api });
+  assert.deepEqual(cased.modules.map((m) => [m.name, m.total, m.resultsFrom]), [['API', 10, 'run-history'], ['settings', 6, 'run-history']]);
+  assert.deepEqual(cased.recordedOnly, ['API']);
+  // Importing the sheet again after the test folders: the sheet owns the results; the refresh leaves them alone.
+  assert.equal(loadProgress('Acme', env).modules.find((m) => m.name === 'Settings').resultsFrom, 'run-history');
+  applySheet('Acme', { sheetId: imp.sheet.id, headerRow: 1, map: g.map }, env);
+  const fromSheet = loadProgress('Acme', env).modules.find((m) => m.name === 'Settings');
+  assert.deepEqual([fromSheet.source, fromSheet.resultsFrom], ['sheet', '']);
+  assert.equal(refreshFromTests('Acme', [r9], env, () => rec).changed.includes('Settings'), false, 'the imported results stay');
+  assert.deepEqual(loadProgress('Acme', env).modules.find((m) => m.name === 'Settings').total, fromSheet.total);
 });
 
 test('queue: repeat moves the due date, workflows only kit scripts, due ones are found', () => {

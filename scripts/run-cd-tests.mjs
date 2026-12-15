@@ -102,11 +102,30 @@ export function findCiFiles(root) {
   return found;
 }
 
-/** A URL counts as a test environment only when it says so. Anything else is treated as production. */
+// One host label (split on . and -) that names a test environment: stage, qa1, uat, stageapi, dev-web ...
+// Whole labels only, so devices., latest., backstage., aqua. or ?qa=1 in the path do not count.
+const TEST_LABEL = /^(?:preprod|nonprod|staging|stage|stg|tests?|testing|qa|dev|develop|development|uat|sandbox|localhost)\d*(?:api|app|web|admin|portal)?\d*$/;
+
+/** The host name of a URL or a bare host ('stage.example.com', 'localhost:3000', '::1'); '' when there is none. */
+export function hostOf(url) {
+  const s = String(url || '').trim();
+  if (!s) return '';
+  // A bare IPv6 address needs its brackets to parse as a host.
+  const bare = /^[\da-f:.]+$/i.test(s) && (s.match(/:/g) || []).length >= 2 ? `[${s}]` : s;
+  try {
+    return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `http://${bare}`).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  } catch {
+    return '';
+  }
+}
+
+/** A URL counts as a test environment only when its host says so. Anything else is treated as production. */
 export function looksLikeProd(url) {
-  const u = String(url || '').toLowerCase();
-  if (/(preprod|pre-prod|nonprod|non-prod|staging|stage|stg|test|qa|dev|uat|sandbox|localhost|127\.0\.0\.1|\.local\b)/.test(u)) return false;
-  return true;
+  const h = hostOf(url);
+  if (!h) return true;
+  if (h === '::1' || /^127(?:\.\d{1,3}){3}$/.test(h) || h.endsWith('.local') || h.endsWith('.localhost')) return false;
+  const parts = h.split(/[.-]/);
+  return !parts.some((p, i) => TEST_LABEL.test(p) || ((p === 'pre' || p === 'non') && parts[i + 1] === 'prod'));
 }
 
 export function stagePreview(ciFiles) {
@@ -213,7 +232,7 @@ function main() {
     process.exit(1);
   }
   if (looksLikeProd(opts.env)) {
-    console.log(`Refused: ${opts.env} does not look like a test environment (no test / qa / dev / staging / uat / localhost in the URL). The kit never runs against production.`);
+    console.log(`Refused: ${opts.env} does not look like a test environment (no test / qa / dev / staging / uat / localhost label in the host name). The kit never runs against production.`);
     process.exit(1);
   }
   const pkgScripts = (readJson(path.join(root, 'package.json')) || {}).scripts || {};

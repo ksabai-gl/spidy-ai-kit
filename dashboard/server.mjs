@@ -98,8 +98,13 @@ import {
   saveQueueItem,
   STATUSES,
   syncFromTests,
+  refreshFromTests,
   trackerDir,
 } from './tracker.mjs';
+import { aiCategoryPlan, aiTriagePlan, clearRunLock, compareRuns, hasRunHistory, importRunSheet, moduleResults, rcaSheet, rerunPlan, runDetail, runLock, runLockFile, runHistoryReport, runHistoryView, saveAiCategories, setCategory, setFolder, setInclude, setLabel } from './run-history.mjs';
+import { allureZip, deleteReport, keepAllure, listReports, pinReport, reportFile, reportIds, reportZip, setReportKeep, syncReportsAsync, withReports } from './run-reports.mjs';
+import { cleanOptions, cleanPlan, forgetList, loadSweepers, spawnText } from './run-clean.mjs';
+import { deletePreset, progressSnapshot, readProgress, runModulePlan, runOptions, runStartedSince, savePreset, stopPlan } from './run-module.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const KIT = path.resolve(HERE, '..');
@@ -319,12 +324,14 @@ function repoIsProject(name, dir) {
 
 const STARTED_AT = Date.now();
 /** Bumped when the page needs new server endpoints; the page asks for a restart on a mismatch. */
-export const API_VERSION = 12;
+export const API_VERSION = 18;
 export function serverIsStale() {
   const files = [
-    ...['server.mjs', 'github.mjs', 'extras.mjs', 'integrations.mjs', 'custom.mjs', 'picker.mjs', 'rules.mjs', 'tracker.mjs'].map((f) => path.join(HERE, f)),
+    ...['server.mjs', 'github.mjs', 'extras.mjs', 'integrations.mjs', 'custom.mjs', 'picker.mjs', 'rules.mjs', 'tracker.mjs', 'run-history.mjs', 'run-module.mjs', 'run-clean.mjs', 'run-reports.mjs', 'html-report.mjs'].map((f) => path.join(HERE, f)),
     path.join(KIT, 'scripts', 'lib', 'project.mjs'),
+    path.join(KIT, 'scripts', 'run-cd-tests.mjs'),
     path.join(KIT, 'hooks', 'guardrails.mjs'),
+    path.join(KIT, 'recorder', 'lib.cjs'), // Run history folder rule, TC pattern, test modules
   ];
   return files.some((f) => {
     try {
@@ -1145,7 +1152,7 @@ function runTurn(job, c, cwd, reportsDir) {
   const proc = spawn(c.cmd, c.args, {
     cwd,
     // Reviews started here write to the reports folder this dashboard shows.
-    env: { ...integrationEnv(integrationPaths()), ...extraEnv, ...guardEnv(job, reportsDir), FORCE_COLOR: '0', NO_COLOR: '1', AI_KIT_DASHBOARD: '1' },
+    env: { ...(job.plainEnv ? process.env : integrationEnv(integrationPaths())), ...extraEnv, ...guardEnv(job, reportsDir), FORCE_COLOR: '0', NO_COLOR: '1', AI_KIT_DASHBOARD: '1' },
     windowsHide: true,
     windowsVerbatimArguments: !!c.verbatim,
     detached: process.platform !== 'win32',
@@ -1426,6 +1433,17 @@ function finish(job, code, reportsDir, turnStart) {
       /* measuring never breaks a run */
     }
   }
+  // A stopped recorder left its lock: remove it now that every process of the run has ended (only while the lock still
+  // names the stopped process).
+  if (job.stopped && job.rh?.lockFile && job.rh.stoppedPid && clearRunLock(job.rh.lockFile, job.rh.stoppedPid)) pushLog(job, 'info', 'Removed the recorder lock this run left.');
+  // A screen that started the job reads its answer (Run history stores AI category suggestions).
+  if (typeof job.onDone === 'function') {
+    try {
+      job.onDone(job);
+    } catch (e) {
+      pushLog(job, 'error', `Could not read the answer: ${e.message}`);
+    }
+  }
   for (const l of job.listeners) l({ type: 'end', job: publicJob(job) });
 }
 
@@ -1465,7 +1483,12 @@ export function activityReport(days = 30, env = process.env) {
 }
 
 function stopJob(job) {
-  if (!job.proc || job.status !== 'running') return false;
+  // A dashboard test run (Run history) between two of its steps: no process to end, but the next step must not start.
+  if (job.rh) job.rh.cancel = true;
+  if (!job.proc || job.status !== 'running') return !!job.rh?.next;
+  // stopNow: processes are being ended, so the live card says so (not that the running tests finish). Between steps,
+  // or while the report is kept, there is none: only later steps are cancelled.
+  if (job.rh) job.rh.stopNow = true;
   job.stopped = true;
   const pid = job.proc.pid;
   try {
@@ -1479,6 +1502,9 @@ function stopJob(job) {
     }
   }
   pushLog(job, 'info', 'Stopped by you.');
+  // A force-ended recorder cannot remove its lock. finish() removes it once the process tree has closed (not here: its
+  // test workers may still be ending, and a new run must not start before they have).
+  if (job.rh?.lockFile) job.rh.stoppedPid = pid;
   return true;
 }
 
@@ -1533,7 +1559,11 @@ const TYPES = {
   '.yml': 'text/plain; charset=utf-8',
   '.pdf': 'application/pdf',
   '.png': 'image/png',
+  '.zip': 'application/zip',
 };
+
+/** Stand-ins for localStorage and sessionStorage in a sandboxed page, where reading the real ones throws. */
+const MEMORY_STORAGE = `(()=>{try{window.localStorage;return}catch{}const mk=()=>{const m=new Map();return{getItem:(k)=>(m.has(String(k))?m.get(String(k)):null),setItem:(k,v)=>void m.set(String(k),String(v)),removeItem:(k)=>void m.delete(String(k)),clear:()=>m.clear(),key:(i)=>[...m.keys()][i]??null,get length(){return m.size}}};for(const n of['localStorage','sessionStorage'])Object.defineProperty(window,n,{value:mk(),configurable:true})})();`;
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -1608,12 +1638,13 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         return send(res, 302, '', 'text/plain', { Location: '/', 'Set-Cookie': `${COOKIE}=${key}; HttpOnly; SameSite=Strict; Path=/` });
       }
       if (!authed) {
-        if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/files/')) return send(res, 401, { error: 'open the link printed in the terminal' });
+        if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/files/') || url.pathname.startsWith('/rh-report/')) return send(res, 401, { error: 'open the link printed in the terminal' });
         return send(res, 200, lockedPage(), TYPES['.html']);
       }
 
       if (url.pathname.startsWith('/api/')) return await api(req, res, url);
       if (url.pathname.startsWith('/files/')) return serveReportFile(res, url);
+      if (url.pathname.startsWith('/rh-report/')) return serveRunReport(res, url);
       return servePublic(res, url.pathname);
     } catch (e) {
       send(res, 500, { error: e.message });
@@ -1642,6 +1673,146 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
     const extra = ext === '.html' ? { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:" } : {};
     if (url.searchParams.get('download') === '1') extra['Content-Disposition'] = `attachment; filename="${path.basename(file).replace(/"/g, '')}"`;
     send(res, 200, fs.readFileSync(file), type, extra);
+  }
+
+  /** A dashboard test run (module run or rerun) that is running or about to start its next step. */
+  function testRunBusy() {
+    return [...jobs.values()].find((j) => (j.action === 'run-history-rerun' || j.action === 'run-history-run' || j.action === 'run-history-clean') && (j.status === 'running' || j.rh?.next));
+  }
+
+  /** The newest clean-up of a repo as the Clean up tab shows it. */
+  function cleanJobView(repoName) {
+    const j = [...jobs.values()].filter((x) => x.action === 'run-history-clean' && x.repo === repoName).pop();
+    return j ? { ...publicJob(j), dryRun: !!j.rh?.dryRun, modules: j.rh?.modules || [], account: j.rh?.account || 1, minAge: j.rh?.minAge ?? null } : null;
+  }
+
+  /** The module run as Run history shows it: the job, its step, the run it recorded. */
+  function runJobView(j) {
+    const rh = j.rh || {};
+    return {
+      ...publicJob(j),
+      module: rh.module,
+      mode: rh.mode,
+      runLabel: rh.label,
+      step: rh.current ? { kind: rh.current.kind, label: rh.current.label } : null,
+      steps: (rh.steps || []).map((x) => x.label),
+      reruns: rh.reruns || 0,
+      rerunNo: rh.rerunNo || 0,
+      runId: rh.runId || '',
+      continuing: !!rh.next,
+      keeping: !!rh.keeping,
+      stopAsked: !!rh.cancel && !rh.stopNow,
+      stopNow: !!rh.stopNow,
+      lastFull: rh.lastFull || null,
+      allure: rh.allureKept || null,
+      // Live TC counts of the recorded run (not of a step before it), from the files the recorder writes.
+      progress: rh.progressDir && rh.current && rh.current.kind !== 'before' ? readProgress(rh.progressDir, rh.stepStartedMs || 0, rh.progressBefore || null) : null,
+    };
+  }
+
+  /**
+   * Start a module run as one dashboard job: the steps before it, the recorded run, then up to N automatic reruns of
+   * what still fails (each as a recorded rerun). Each step is a new turn of the job; a failing step before the run,
+   * Stop, or Stop after current tests ends the chain. When the run (and each rerun) ends its report is kept, and its
+   * Allure results when asked.
+   */
+  function startModuleRun(repo, plan) {
+    const job = newJob('run-history-run', `Run ${plan.title}${plan.mode === 'parallel' ? ' · parallel' : ''}`, { repo }, {
+      target: `${plan.module} · ${plan.mode}`,
+      plainEnv: true,
+      envOverride: plan.env,
+      rh: { module: plan.module, mode: plan.mode, label: plan.label, lockFile: runLockFile(repo, env), steps: plan.steps, reruns: plan.reruns, rerunsLeft: plan.reruns, rerunNo: 0, allure: plan.allure, allureDir: plan.allureDir, startedMs: Date.now(), lastFull: plan.lastFull, progressDir: plan.progressDir || '', stepStartedMs: 0, runId: '', current: null, next: false, cancel: false },
+    });
+    pushLog(job, 'info', `Running in ${repo.name}: ${plan.steps.map((x) => x.label).join(', then ')}${plan.reruns ? `, then up to ${plan.reruns} automatic rerun(s) of what still fails` : ''}.${plan.shownEnv ? `\nFor this run only (.env is not changed): ${plan.shownEnv}` : ''}\nThe recorder checks the base URL host first and refuses one that does not look like a test environment. No AI, no tokens.`);
+    const go = (step) => {
+      job.rh.current = step;
+      job.rh.stepStartedMs = Date.now();
+      // The progress files of earlier steps, as they are now: the live counts leave exactly these out.
+      job.rh.progressBefore = progressSnapshot(job.rh.progressDir);
+      pushLog(job, 'info', `▶ ${step.label}\n${step.shown}`);
+      runTurn(job, { cmd: step.cmd, args: step.args }, repo.path, settings.reportsDir);
+    };
+    const next = (step) => {
+      job.rh.next = true;
+      setTimeout(() => {
+        job.rh.next = false;
+        if (job.rh.cancel || job.stopped) return pushLog(job, 'info', 'Stopped: the next step did not start.');
+        go(step);
+      }, 500);
+    };
+    job.onDone = (j) => {
+      const rh = j.rh;
+      const step = rh.current;
+      if (step.kind === 'before') {
+        if (j.stopped || rh.cancel) return;
+        if (j.exitCode !== 0) return pushLog(j, 'error', `"${step.label}" failed, so the run did not start. Its output is above.`);
+        const i = rh.steps.indexOf(step);
+        return next(rh.steps[i + 1]);
+      }
+      // The run this step recorded: one that started after the step did (not an earlier run of the module).
+      if (step.kind === 'run') rh.runId = runStartedSince(repo, rh.module, new Date(rh.stepStartedMs).toISOString(), env)?.id || '';
+      // The report is kept off the request thread; until then the job still counts as a test run going on.
+      rh.next = true;
+      rh.keeping = true;
+      syncReportsAsync(repo, env)
+        .then((kept) => {
+          if (kept.added?.length) pushLog(j, 'info', `Kept the HTML report of ${kept.added.length} run(s) under Run history → Reports.`);
+        })
+        .catch((e) => pushLog(j, 'error', `Could not keep the report: ${e.message}`))
+        // The Allure results go into the kept report's folder: also one change of the store at a time.
+        .then(() => (step.kind === 'run' && rh.allure && rh.runId ? withReports(repo, env, () => keepAllure(repo, rh.runId, rh.allureDir, rh.startedMs, env)) : null))
+        .then((a) => {
+          if (a) {
+            rh.allureKept = a.error ? null : a;
+            pushLog(j, a.error ? 'error' : 'info', a.error ? `Allure results not kept: ${a.error}.` : `Kept ${a.files} Allure result file(s) with the report${a.dropped ? ` (${a.dropped} screenshot / video / trace file(s) left out)` : ''}.`);
+          }
+          rh.next = false;
+          rh.keeping = false;
+          afterReport(j, step);
+        })
+        .catch((e) => {
+          rh.next = false;
+          rh.keeping = false;
+          pushLog(j, 'error', e.message);
+        });
+    };
+    const afterReport = (j, step) => {
+      const rh = j.rh;
+      if (step.kind === 'run' && !rh.runId) return pushLog(j, 'error', 'No recorded run of this module started after the job: nothing was recorded (see the output above).');
+      if (j.stopped || rh.cancel || !rh.rerunsLeft) return;
+      const rp = rerunPlan(repo, { module: rh.module, runId: rh.runId }, env);
+      if (rp.error) return pushLog(j, 'info', `No automatic rerun: ${rp.error}.`);
+      rh.rerunsLeft--;
+      rh.rerunNo = rh.reruns - rh.rerunsLeft;
+      next({ kind: 'rerun', label: `Automatic rerun ${rh.rerunNo} of ${rh.reruns} (${rp.count} TC(s))`, cmd: rp.cmd, args: rp.args, shown: rp.shown });
+    };
+    go(plan.steps[0]);
+    return job;
+  }
+
+  /**
+   * A kept run report (Run history → Reports): /rh-report/<repo>/<runId>/<file>. The Playwright report page needs its
+   * own scripts, so it runs sandboxed: an opaque origin with no access to the dashboard, its cookie or its API, and
+   * no network (its data is in the page).
+   */
+  function serveRunReport(res, url) {
+    const [repoName, id, ...rest] = url.pathname.replace(/^\/rh-report\//, '').split('/').map(decodeURIComponent);
+    if (!listRepos(settings.root).some((r) => r.name === repoName)) return send(res, 404, { error: 'not found' });
+    // Without the trailing slash the page's relative links would point one folder up.
+    if (!rest.length) return send(res, 302, '', 'text/plain', { Location: `/rh-report/${encodeURIComponent(repoName)}/${encodeURIComponent(id)}/` });
+    const file = reportFile(repoName, id, rest.join('/'), env);
+    if (!file) return send(res, 404, { error: 'not found' });
+    let body = fs.readFileSync(file);
+    // A sandboxed page has no localStorage (the report keeps its settings there): give it one that lives in memory.
+    // It goes first in <head> (before the report's own scripts; after the doctype, which must stay first).
+    if (path.basename(file) === 'index.html') {
+      const html = body.toString('utf8');
+      const shim = `<script>${MEMORY_STORAGE}</script>`;
+      body = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (h) => h + shim) : html.replace(/^(\s*<!doctype[^>]*>)?/i, (d) => d + shim);
+    }
+    send(res, 200, body, TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', {
+      'Content-Security-Policy': "sandbox allow-scripts allow-popups allow-downloads; default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src data: blob:; frame-ancestors 'self'",
+    });
   }
 
   async function api(req, res, url) {
@@ -1710,6 +1881,69 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         const src = checklistCatalog({ kit: KIT, env, project: loadProject(env) }).sources.find((x) => x.id === q('id'));
         if (!src) return send(res, 404, { error: 'not found' });
         return send(res, 200, { file: src.file, text: fs.readFileSync(src.file, 'utf8').slice(0, 400_000) });
+      }
+      if (p === 'run-history/run-options') {
+        const repo = listRepos(settings.root).find((r) => r.name === q('repo'));
+        if (!repo) return send(res, 400, { error: 'pick one of the listed repos' });
+        return send(res, 200, runOptions(repo, env));
+      }
+      if (p === 'run-history/clean') {
+        // The Clean up tab: modules with a sweeper, accounts, the last clean-up and the removals, the clean-up running.
+        const repo = listRepos(settings.root).find((r) => r.name === q('repo'));
+        if (!repo) return send(res, 400, { error: 'pick one of the listed repos' });
+        const busy = testRunBusy();
+        const held = runLock(repo, env);
+        // The list command runs in the background (the server keeps answering); cleanOptions then reads its cached answer.
+        await loadSweepers(repo, env, { force: q('force') === '1' });
+        return send(res, 200, { ...cleanOptions(repo, env), job: cleanJobView(repo.name), busy: busy && busy.action !== 'run-history-clean' ? { target: busy.target, id: busy.id } : held && !(busy && busy.action === 'run-history-clean') ? { target: `a recorded run started ${held.startedAt || 'earlier'} (process ${held.pid})` } : null });
+      }
+      if (p === 'run-history/run/progress') {
+        // Polled while a module run goes on: the job and its live counts, without reading the run history again.
+        const repo = listRepos(settings.root).find((r) => r.name === q('repo'));
+        if (!repo) return send(res, 400, { error: 'pick one of the listed repos' });
+        const mj = [...jobs.values()].filter((j) => j.action === 'run-history-run' && j.repo === repo.name).pop();
+        return send(res, 200, { runJob: mj ? runJobView(mj) : null });
+      }
+      if (p === 'run-history/reports/allure') {
+        const repo = listRepos(settings.root).find((r) => r.name === q('repo'));
+        if (!repo) return send(res, 400, { error: 'pick one of the listed repos' });
+        const z = allureZip(repo, String(q('id') || ''), env);
+        if (z.error) return send(res, 404, z);
+        return send(res, 200, z.data, TYPES['.zip'], { 'Content-Disposition': `attachment; filename="${z.name.replace(/"/g, '')}"` });
+      }
+      if (p === 'run-history/reports' || p === 'run-history/reports/zip') {
+        const repo = listRepos(settings.root).find((r) => r.name === q('repo'));
+        if (!repo) return send(res, 400, { error: 'pick one of the listed repos' });
+        if (p === 'run-history/reports') return send(res, 200, listReports(repo, env));
+        const z = reportZip(repo, String(q('id') || ''), env);
+        if (z.error) return send(res, 404, z);
+        return send(res, 200, z.data, TYPES['.zip'], { 'Content-Disposition': `attachment; filename="${z.name.replace(/"/g, '')}"` });
+      }
+      if (p === 'run-history' || p === 'run-history/report' || p === 'run-history/run' || p === 'run-history/compare' || p === 'run-history/rca') {
+        const repo = listRepos(settings.root).find((r) => r.name === q('repo'));
+        if (!repo) return send(res, 400, { error: 'pick one of the listed repos' });
+        if (p === 'run-history/run') {
+          const d = runDetail(repo, String(q('module') || ''), String(q('run') || ''), env);
+          return d.error ? send(res, 400, d) : send(res, 200, d);
+        }
+        if (p === 'run-history/compare') {
+          const d = compareRuns(repo, String(q('module') || ''), String(q('a') || ''), String(q('b') || ''), env);
+          return d.error ? send(res, 400, d) : send(res, 200, d);
+        }
+        if (p === 'run-history/rca') {
+          const d = rcaSheet(repo, String(q('module') || ''), String(q('run') || ''), env);
+          return d.error ? send(res, 400, d) : send(res, 200, d);
+        }
+        const v = runHistoryView(repo, String(q('module') || ''), env);
+        if (p === 'run-history') {
+          // The newest dashboard rerun of this module, so the screen can show it running and reload when it ends.
+          const rj = [...jobs.values()].filter((j) => j.action === 'run-history-rerun' && j.repo === repo.name && j.rh?.module === v.module).pop();
+          // The newest AI category job of this module: the screen loads its suggestions when it ends.
+          const aj = [...jobs.values()].filter((j) => j.rh?.aiCategories && j.repo === repo.name && j.rh.module === v.module).pop();
+          const mj = [...jobs.values()].filter((j) => j.action === 'run-history-run' && j.repo === repo.name).pop();
+          return send(res, 200, { ...v, cleanJob: cleanJobView(repo.name), runJob: mj ? runJobView(mj) : null, rerunJob: rj ? { ...publicJob(rj), module: rj.rh.module, runId: rj.rh.runId, count: rj.rh.count } : null, aiJob: aj ? publicJob(aj) : null, withHistory: listRepos(settings.root).filter((r) => hasRunHistory(r, env)).map((r) => r.name), reportIds: v.configFound ? reportIds(repo, env) : [] });
+        }
+        return send(res, 200, runHistoryReport(v), TYPES['.html'], { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" });
       }
       if (p === 'progress') {
         const project = loadProject(env).name;
@@ -1872,7 +2106,7 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
 
     if (req.method === 'POST') {
       // Uploads carry the file (base64): up to 8 MB attachments, 15 MB module files and sheets. Everything else is small.
-      const big = ['uploads', 'progress/attach', 'progress/import'].includes(p);
+      const big = ['uploads', 'progress/attach', 'progress/import', 'run-history/sheet'].includes(p);
       let body = await readBody(req, big ? 22 * 1024 * 1024 : 64 * 1024).catch((e) => ({ __error: e.message }));
       if (body.__error) return send(res, 413, { error: body.__error === 'too large' ? 'the file is too large' : 'the request could not be read' });
       if (p === 'jobs') {
@@ -2076,6 +2310,132 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         const r = exportLocalRules(dest, env);
         return r.error ? send(res, 400, r) : send(res, 200, r);
       }
+      if (p.startsWith('run-history/')) {
+        const repo = listRepos(settings.root).find((r) => r.name === body.repo);
+        if (!repo) return send(res, 400, { error: 'pick one of the listed repos' });
+        if (p === 'run-history/rerun') {
+          // Runs the tests again: asked first on the page, one at a time (a new login ends the other run's sessions).
+          if (body.confirmed !== true) return send(res, 400, { error: 'please confirm first' });
+          const busy = testRunBusy();
+          if (busy) return send(res, 409, { error: `a test run is already running (${busy.target}); test runs go one at a time, so wait for it or stop it`, jobId: busy.id });
+          // A recorded run started from a terminal (or anywhere) holds the recorder's lock in the repo.
+          const held = runLock(repo, env);
+          if (held) return send(res, 409, { error: `a recorded test run is already running in ${repo.name} (started ${held.startedAt || 'earlier'}, process ${held.pid}); test runs go one at a time. If no run is going on, delete ${held.file}` });
+          const plan = rerunPlan(repo, { module: body.module, runId: body.runId, tcs: body.tcs }, env);
+          if (plan.error) return send(res, 400, plan);
+          // plainEnv: the test process gets the dashboard's own environment, without the kit's Jira / GitHub tokens.
+          const job = newJob('run-history-rerun', plan.label, { repo }, { target: plan.target, plainEnv: true, rh: { module: plan.module, runId: plan.runId, count: plan.count, lockFile: runLockFile(repo, env) } });
+          pushLog(job, 'info', `Running in ${repo.name}: ${plan.shown}\nThe tests run against the environment set in the repo (the recorder checks it is a test host); no AI, no tokens. Stop ends the run at once: it is not recorded, and the tests' own clean-up does not run.`);
+          // When the rerun ends, its report is kept with the others (Reports tab).
+          job.onDone = (j) => {
+            // Kept off the request thread; until then it still counts as a test run (the next run would overwrite it).
+            j.rh.next = true;
+            syncReportsAsync(repo, env)
+              .then((r) => {
+                if (r.added?.length) pushLog(j, 'info', `Kept the HTML report of ${r.added.length} run(s) under Run history → Reports.`);
+              })
+              .catch((e) => pushLog(j, 'error', `Could not keep the report: ${e.message}`))
+              .finally(() => {
+                j.rh.next = false;
+              });
+          };
+          runTurn(job, { cmd: plan.cmd, args: plan.args }, plan.cwd, settings.reportsDir);
+          return send(res, 200, publicJob(job));
+        }
+        if (p === 'run-history/ai-triage' || p === 'run-history/ai-categories') {
+          // Opt-in AI help: asked first on the page, one AI task at a time, read-only in the repo.
+          if (body.confirmed !== true) return send(res, 400, { error: 'please confirm first' });
+          const running = [...jobs.values()].filter((j) => j.status === 'running');
+          if (running.some((j) => j.ai)) return send(res, 409, { error: 'an AI task is already running; wait for it, stop it, or reply in it (one at a time)' });
+          if (running.length >= 4) return send(res, 409, { error: 'four jobs are running; wait for one to finish' });
+          const ask = { module: String(body.module || ''), runId: String(body.runId || ''), key: String(body.key || '') };
+          const plan = p === 'run-history/ai-triage' ? aiTriagePlan(repo, ask, env) : aiCategoryPlan(repo, ask, env);
+          if (plan.error) return send(res, 400, plan);
+          const c = ctx();
+          const checked = checkParams('ai-ask', { repo: repo.name, task: 'run history', model: c.settings.models?.tests || '' }, c);
+          if (checked.error) return send(res, 400, { error: checked.error });
+          checked.params.task = plan.prompt;
+          const started = startJob('ai-ask', checked.params, c.settings);
+          if (started.error) return send(res, 400, started);
+          const job = jobs.get(started.job.id);
+          job.label = plan.label;
+          if (plan.request) {
+            job.rh = { aiCategories: true, module: plan.request.module };
+            job.onDone = (j) => {
+              if (j.status !== 'done') return;
+              const s = saveAiCategories(repo, plan.request, j.lastResult, env);
+              pushLog(j, 'info', s.saved ? `Saved ${s.saved} AI category suggestion(s) for ${s.of} error group(s). Run history shows them marked AI until a person sets the category.` : 'No usable category suggestion in the answer; nothing saved.');
+            };
+          }
+          return send(res, 200, publicJob(job));
+        }
+        if (p === 'run-history/run') {
+          // Run a module, recorded. preview: the checked plan only. Otherwise asked first on the page, one test run at
+          // a time (a new login ends the other run's sessions).
+          const plan = runModulePlan(repo, body, env);
+          if (plan.error) return send(res, 400, plan);
+          if (body.preview === true) return send(res, 200, { steps: plan.steps.map((x) => ({ kind: x.kind, label: x.label, shown: x.shown })), shownEnv: plan.shownEnv, filtered: plan.filtered, reruns: plan.reruns, allure: plan.allure, lastFull: plan.lastFull });
+          if (body.confirmed !== true) return send(res, 400, { error: 'please confirm first' });
+          const busy = testRunBusy();
+          if (busy) return send(res, 409, { error: `a test run is already running (${busy.target}); test runs go one at a time, so wait for it or stop it`, jobId: busy.id });
+          const held = runLock(repo, env);
+          if (held) return send(res, 409, { error: `a recorded test run is already running in ${repo.name} (started ${held.startedAt || 'earlier'}, process ${held.pid}); test runs go one at a time. If no run is going on, delete ${held.file}` });
+          return send(res, 200, runJobView(startModuleRun(repo, plan)));
+        }
+        if (p === 'run-history/clean') {
+          // Clean up leftover test data with the repo's sweepers: a dry run first; removing needs that preview (recent,
+          // same choices) and a confirm. It signs in like a test run, so it is one of the test runs: one at a time.
+          await loadSweepers(repo, env);
+          const plan = cleanPlan(repo, { modules: body.modules, minAge: body.minAge, account: body.account, dryRun: body.dryRun !== false, skipPreview: body.skipPreview === true }, env);
+          if (plan.error) return send(res, 400, plan);
+          if (!plan.dryRun && body.confirmed !== true) return send(res, 400, { error: 'please confirm first' });
+          const busy = testRunBusy();
+          if (busy) return send(res, 409, { error: `a test run is already running (${busy.target}); clean up after it ends`, jobId: busy.id });
+          const held = runLock(repo, env);
+          if (held) return send(res, 409, { error: `a recorded test run is already running in ${repo.name} (started ${held.startedAt || 'earlier'}, process ${held.pid}); clean up after it ends. If no run is going on, delete ${held.file}` });
+          const what = plan.dryRun ? 'Preview clean-up' : 'Clean up';
+          const job = newJob('run-history-clean', `${what}: ${plan.modules.join(', ')}`, { repo }, { target: `clean-up · ${plan.modules.join(', ')}`, plainEnv: true, rh: { clean: true, dryRun: plan.dryRun, modules: plan.modules, account: plan.account, minAge: plan.minAge, lockFile: runLockFile(repo, env) } });
+          pushLog(job, 'info', `Running in ${repo.name}: ${plan.shown}\n${plan.dryRun ? 'Dry run: lists what would be removed, touches nothing.' : plan.skipPreview ? 'Removes without a preview: every record of these modules with the runtime tag and older than the age limit.' : 'Runs the sweepers again with the same rules (runtime tag, older than the age limit): they remove what matches now, which can be more than the preview listed (records that crossed the age limit since).'} It signs in with account ${plan.account}, which ends that account's other sessions. The repo's script checks the base URL host first. No AI, no tokens.`);
+          job.onDone = () => forgetList(repo);
+          runTurn(job, { cmd: plan.cmd, args: plan.args }, repo.path, settings.reportsDir);
+          return send(res, 200, cleanJobView(repo.name));
+        }
+        if (p === 'run-history/run/stop-after') {
+          // Stop after current tests: the recorder lets the running TCs finish, interrupts any that start meanwhile and records a partial
+          // run; the dashboard starts no further step (reruns) of its own run either.
+          const job = [...jobs.values()].filter((j) => (j.action === 'run-history-run' || j.action === 'run-history-rerun') && j.repo === repo.name && (j.status === 'running' || j.rh?.next)).pop();
+          // Between steps, or in a step before the run: nothing is recording, so no later step starting is enough.
+          if (job?.rh && (job.rh.current?.kind === 'before' || (job.rh.next && job.status !== 'running'))) {
+            job.rh.cancel = true;
+            return send(res, 200, { message: job.rh.current?.kind === 'before' ? `The run will not start after "${job.rh.current.label}".` : 'No further step starts.' });
+          }
+          // The recorded run itself: only the repo's stop command can end it gently. Later steps are cancelled only
+          // when that worked, so a failed stop leaves the run as it was.
+          const sp = stopPlan(repo, env);
+          if (sp.error) return send(res, 400, sp);
+          // Awaited without blocking: the server keeps answering (and the run's progress keeps showing) while it asks.
+          const out = await spawnText(sp.cmd, sp.args, { cwd: sp.cwd, env: { ...process.env, AI_KIT_DASHBOARD: '1', NO_COLOR: '1' } });
+          const line = String(out.stdout || out.stderr || '').trim().split(/\r?\n/).filter(Boolean).pop() || '';
+          if (out.status === 0 && job?.rh) job.rh.cancel = true;
+          if (job) pushLog(job, 'info', `Stop after current tests asked${out.status === 0 ? '' : ' (it did not work)'}. ${line}`);
+          return send(res, out.status === 0 ? 200 : 409, out.status === 0 ? { message: line || 'Stop asked.' } : { error: line || 'no recorded run is going on in this repo' });
+        }
+        let r;
+        if (p === 'run-history/presets/save') r = savePreset(repo, body.name, body.options, env);
+        else if (p === 'run-history/presets/delete') r = deletePreset(repo, String(body.name || ''), env);
+        else if (p === 'run-history/reports/sync') r = await syncReportsAsync(repo, env).catch((e) => ({ error: `could not read the report folders: ${e.message}` }));
+        // Changes of the kept reports wait for a sync going on in its worker (one change of the store at a time).
+        else if (p === 'run-history/reports/keep') r = await withReports(repo, env, () => setReportKeep(repo, body.keep, env));
+        else if (p === 'run-history/reports/pin') r = await withReports(repo, env, () => pinReport(repo, String(body.id || ''), body.pinned === true, env));
+        else if (p === 'run-history/reports/delete') r = body.confirmed === true ? await withReports(repo, env, () => deleteReport(repo, String(body.id || ''), env)) : { error: 'please confirm first' };
+        else if (p === 'run-history/include') r = setInclude(repo.name, String(body.runId || ''), body.include === true, env);
+        else if (p === 'run-history/label') r = setLabel(repo.name, String(body.runId || ''), body.label, env);
+        else if (p === 'run-history/folder') r = setFolder(repo.name, repo.path, body.folder, env);
+        else if (p === 'run-history/sheet') r = importRunSheet(repo.name, body, env);
+        else if (p === 'run-history/category') r = setCategory(repo, body, env);
+        else r = { error: 'unknown run-history action' };
+        return r.error ? send(res, 400, r) : send(res, 200, r);
+      }
       if (p.startsWith('progress/')) {
         const project = loadProject(env).name;
         let r;
@@ -2092,7 +2452,16 @@ export function createServer({ flags = {}, env = process.env, key = crypto.rando
         else if (p === 'progress/sheet') r = sheetForImport(project, String(body.id || ''), env);
         else if (p === 'progress/sync-tests') {
           const repo = listRepos(settings.root).find((x) => x.name === body.repo);
-          r = repo ? syncFromTests(project, repo, env) : { error: 'pick one of the listed repos' };
+          let recorded = null;
+          try {
+            recorded = repo ? moduleResults(repo, env) : null;
+          } catch {
+            recorded = null; // a broken run-history folder must not stop the sync
+          }
+          r = repo ? syncFromTests(project, repo, env, recorded) : { error: 'pick one of the listed repos' };
+        } else if (p === 'progress/refresh') {
+          // Module progress opened: refresh the results of modules already read from test folders (no new modules).
+          r = refreshFromTests(project, listRepos(settings.root), env, (repo) => moduleResults(repo, env));
         } else if (p === 'progress/pdf') {
           const d = loadProgress(project, env);
           if (!d.modules.length) return send(res, 400, { error: 'add or import modules first' });
