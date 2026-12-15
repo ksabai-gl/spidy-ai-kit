@@ -1112,3 +1112,185 @@ test('flow counts tokens live, one reply once', () => {
   assert.equal(t.total, 20 + 70 + 200);
   assert.equal(t.replies, 2);
 });
+
+// ----- Round 15: everything in Claude (inventory, edit with backup, on / off, new) -------------------------------
+import { capabilities, frontmatter, inventory } from '../scripts/claude-inventory.mjs';
+import { newClaudeItem, readClaudeItem, saveClaudeItem, toggleClaudeItem } from '../dashboard/claude-items.mjs';
+test('inventory: sources, who can change it, tools, checks', () => {
+  const ch = path.join(tmp, 'r15-claude');
+  const repo = path.join(tmp, 'r15-repos', 'web');
+  fs.mkdirSync(path.join(ch, 'commands'), { recursive: true });
+  fs.mkdirSync(path.join(ch, 'skills', 'notes'), { recursive: true });
+  fs.mkdirSync(path.join(ch, 'plugins', 'm', 'p', 'commands'), { recursive: true });
+  fs.mkdirSync(path.join(repo, '.claude', 'commands'), { recursive: true });
+  fs.writeFileSync(path.join(ch, 'commands', 'standup.md'), '---\ndescription: Standup summary from the board\nallowed-tools: Read, Grep\n---\nx');
+  fs.writeFileSync(path.join(ch, 'commands', 'help.md'), '---\nallowed-tools: Read\n---\nx');
+  fs.writeFileSync(path.join(ch, 'commands', 'lint.md'), '---\ndescription: Review only, never edits\nallowed-tools: Read, Write\n---\nx');
+  fs.writeFileSync(path.join(ch, 'skills', 'notes', 'SKILL.md'), '---\nname: notes\ndescription: Release notes\n---\nx');
+  fs.writeFileSync(path.join(ch, 'plugins', 'm', 'p', 'commands', 'deploy.md'), '---\ndescription: Deploy\n---\nx');
+  fs.writeFileSync(path.join(repo, '.claude', 'commands', 'seed.md'), '---\ndescription: Seed the test data\n---\nx');
+  const inv = inventory({ claudeHome: ch, kit: path.join(tmp, 'no-kit'), repos: [{ name: 'web', path: repo }] });
+  const by = (n) => inv.items.find((x) => x.name === n && x.source !== 'builtin');
+  assert.equal(by('standup').access, 'editable');
+  assert.deepEqual(['read', 'write', 'shell'].map((k) => by('standup').caps[k]), [true, false, false]);
+  assert.equal(by('seed').access, 'ask-first');
+  assert.equal(by('seed').repo, 'web');
+  assert.equal(by('deploy').access, 'read-only');
+  assert.equal(by('notes').type, 'skill');
+  assert.ok(by('help').issues.some((i) => /no description/.test(i)));
+  assert.ok(by('help').issues.some((i) => /replaces Claude Code's own \/help/.test(i)));
+  assert.ok(by('lint').issues.some((i) => /says read-only but its tools can write/.test(i)));
+  assert.ok(inv.items.some((x) => x.source === 'builtin' && x.name === 'compact'));
+  assert.equal(capabilities('').inherits, true);
+  assert.equal(frontmatter('---\ndescription: "a b"\n---').description, 'a b');
+});
+test('claude items: only your files change, with a backup; repo files need a yes; on / off; new', () => {
+  const ch = path.join(tmp, 'r15b-claude');
+  const repo = path.join(tmp, 'r15b-repos', 'web');
+  fs.mkdirSync(path.join(ch, 'commands'), { recursive: true });
+  fs.mkdirSync(path.join(repo, '.claude', 'commands'), { recursive: true });
+  const env = { ...process.env, CLAUDE_HOME: ch, AI_KIT_HOME: path.join(tmp, 'r15b-home') };
+  const opts = { repos: [{ name: 'web', path: repo }], kit: path.join(tmp, 'no-kit') };
+  const mine = path.join(ch, 'commands', 'standup.md');
+  fs.writeFileSync(mine, '---\ndescription: Standup summary\n---\nold');
+  const theirs = path.join(repo, '.claude', 'commands', 'seed.md');
+  fs.writeFileSync(theirs, '---\ndescription: Seed data\n---\nold');
+  assert.match(readClaudeItem(path.join(tmp, 'elsewhere.md'), opts, env).error, /not one of the listed/);
+  assert.match(saveClaudeItem({ path: mine, text: 'no header' }, opts, env).error, /--- header/);
+  const s = saveClaudeItem({ path: mine, text: '---\ndescription: Standup summary\n---\nnew' }, opts, env);
+  assert.ok(s.ok && fs.existsSync(s.backup));
+  assert.equal(fs.readFileSync(s.backup, 'utf8').endsWith('old'), true);
+  assert.ok(saveClaudeItem({ path: theirs, text: '---\nd: x\n---\nnew' }, opts, env).needsConfirm);
+  assert.ok(saveClaudeItem({ path: theirs, text: '---\nd: x\n---\nnew' , confirmedRepo: true }, opts, env).ok);
+  const off = toggleClaudeItem({ path: mine, on: false }, opts, env);
+  assert.ok(off.path.endsWith('.md.disabled'));
+  assert.ok(toggleClaudeItem({ path: off.path, on: true }, opts, env).path.endsWith('standup.md'));
+  assert.match(newClaudeItem({ type: 'command', name: 'Bad Name', description: 'long enough text' }, env).error, /lower-case/);
+  const n = newClaudeItem({ type: 'skill', name: 'release-notes', description: 'Release notes from merged PRs' }, env);
+  assert.ok(fs.existsSync(n.path) && n.path.endsWith(path.join('release-notes', 'SKILL.md')));
+  assert.match(newClaudeItem({ type: 'skill', name: 'release-notes', description: 'Release notes from merged PRs' }, env).error, /already exists/);
+});
+
+test('gh accounts: test one account, test a token, add another account (token checked first)', async () => {
+  const { ghTestAccount, tokenWhoAmI, ghAddAccount } = await import('../dashboard/github.mjs');
+  assert.equal((await ghTestAccount('bad name!')).ok, false);
+  const okFetch = async () => ({ ok: true, status: 200, json: async () => ({ login: 'other-user', name: 'Other' }), headers: { get: (h) => (h === 'x-oauth-scopes' ? 'repo, read:org' : null) } });
+  const who = await tokenWhoAmI('ghp_x', okFetch);
+  assert.deepEqual([who.ok, who.login, who.tokenKind, who.scopes], [true, 'other-user', 'classic', ['repo', 'read:org']]);
+  const bad = await tokenWhoAmI('ghp_x', async () => ({ ok: false, status: 401, json: async () => ({}), headers: { get: () => null } }));
+  assert.match(bad.message, /not accepted/);
+  assert.match((await ghAddAccount('not-a-token')).error, /paste a GitHub token/);
+  assert.match((await ghAddAccount(`ghp_${'a'.repeat(36)}`, async () => ({ ok: false, status: 401, json: async () => ({}), headers: { get: () => null } }))).error, /not accepted/, 'a broken token never reaches gh');
+});
+
+test('folders: load more local folders, list their repos with GitHub info, hide (−) a local-only repo', async () => {
+  const { allRepos, folderList } = await import('../dashboard/server.mjs');
+  const { spawnSync } = await import('node:child_process');
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'aikit-folders-'));
+  const main = path.join(base, 'main');
+  const extra = path.join(base, 'extra');
+  const mk = (dir, remote) => {
+    fs.mkdirSync(dir, { recursive: true });
+    spawnSync('git', ['init', '-q', dir]);
+    if (remote) spawnSync('git', ['-C', dir, 'remote', 'add', 'origin', remote]);
+  };
+  mk(path.join(main, 'app-one'), 'https://github.com/acme/app-one.git');
+  mk(path.join(extra, 'web-two'), 'git@github.com:acme/web-two.git');
+  mk(path.join(extra, 'local-three'));
+  mk(path.join(base, 'single-repo'));
+  fs.mkdirSync(path.join(extra, 'not-a-repo'));
+  const settings = { root: main, folders: [extra, path.join(base, 'single-repo')], hiddenRepos: [] };
+  assert.deepEqual(allRepos(settings).map((r) => r.name), ['app-one', 'local-three', 'single-repo', 'web-two']);
+  const list = folderList(settings);
+  assert.equal(list.length, 3);
+  assert.equal(list[0].root, true);
+  const two = list[1].repos.find((r) => r.name === 'web-two');
+  assert.equal(two.github, 'acme/web-two');
+  assert.equal(list[1].repos.find((r) => r.name === 'local-three').github, null);
+  settings.hiddenRepos = [path.join(extra, 'local-three')];
+  assert.ok(!allRepos(settings).some((r) => r.name === 'local-three'), 'a hidden repo leaves every list');
+  assert.equal(folderList(settings)[1].repos.find((r) => r.name === 'local-three').hidden, true, 'and can be restored from the folder list');
+  assert.ok(fs.existsSync(path.join(extra, 'local-three')), 'the files stay on disk');
+});
+
+test('folders: picking one folder narrows every repo list to it; a folder no longer loaded is ignored', async () => {
+  const { allRepos, folderList } = await import('../dashboard/server.mjs');
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'aikit-active-'));
+  for (const d of ['main/a-repo', 'extra/b-repo']) fs.mkdirSync(path.join(base, d, '.git'), { recursive: true });
+  const settings = { root: path.join(base, 'main'), folders: [path.join(base, 'extra')], hiddenRepos: [], activeFolder: path.join(base, 'extra') };
+  assert.deepEqual(allRepos(settings).map((r) => r.name), ['b-repo']);
+  assert.deepEqual(folderList(settings).map((f) => f.active), [false, true]);
+  settings.activeFolder = path.join(base, 'gone');
+  assert.deepEqual(allRepos(settings).map((r) => r.name), ['a-repo', 'b-repo']);
+});
+
+test('github access check: one read per repo and access; a pasted token is tested without saving; no token in the answer', async () => {
+  const { accessMatrix } = await import('../dashboard/github.mjs');
+  const { spawnSync } = await import('node:child_process');
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'aikit-access-'));
+  const mk = (name, remote) => {
+    const dir = path.join(base, name);
+    spawnSync('git', ['init', '-q', dir]);
+    if (remote) spawnSync('git', ['-C', dir, 'remote', 'add', 'origin', remote]);
+    return { name, path: dir };
+  };
+  const repos = [mk('open-repo', 'https://github.com/acme/open-repo.git'), mk('locked-repo', 'https://github.com/acme/locked-repo.git'), mk('local-repo')];
+  const res = (status, body) => ({ ok: status < 400, status, json: async () => body, text: async () => JSON.stringify(body), headers: { get: () => null } });
+  const fetchImpl = async (url) => (/\/user$/.test(url) ? res(200, { login: 'tester' }) : /open-repo$/.test(url) ? res(200, { private: true, permissions: { push: false } }) : res(404, { message: 'Not Found' }));
+  const token = `ghp_${'b'.repeat(36)}`;
+  const r = await accessMatrix({ repos, envFile: path.join(base, 'none.env'), token, fetchImpl });
+  assert.equal(r.accesses.length, 1);
+  const a = r.accesses[0];
+  assert.deepEqual([a.source, a.login, a.id], ['pasted', 'tester', null]);
+  assert.equal(a.repos['open-repo'].ok, true);
+  assert.equal(a.repos['locked-repo'].ok, false);
+  assert.equal(a.repos['local-repo'].skipped, true);
+  assert.ok(!JSON.stringify(r).includes(token), 'the token never leaves the server');
+  const bad = await accessMatrix({ repos, envFile: path.join(base, 'none.env'), token, fetchImpl: async () => res(401, {}) });
+  assert.match(bad.accesses[0].repos['open-repo'].reason, /not accepted/);
+});
+
+test('github diagnose: remote first, then the access in use, GitHub answer, membership; cause and fix steps', async () => {
+  const { diagnoseRepo } = await import('../dashboard/github.mjs');
+  const { spawnSync } = await import('node:child_process');
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'aikit-diag-'));
+  const repo = path.join(base, 'locked-repo');
+  spawnSync('git', ['init', '-q', repo]);
+  const envFile = path.join(base, 'integrations.env');
+  fs.writeFileSync(envFile, `GITHUB_TOKEN=github_pat_${'c'.repeat(40)}\n`);
+  const noRemote = await diagnoseRepo({ name: 'locked-repo', repoPath: repo, envFile, env: {} });
+  assert.match(noRemote.cause, /no GitHub origin remote/);
+  spawnSync('git', ['-C', repo, 'remote', 'add', 'origin', 'https://github.com/acme/locked-repo.git']);
+  const res = (status, body = {}, hdr = {}) => ({ ok: status < 400, status, json: async () => body, text: async () => JSON.stringify(body), headers: { get: (k) => hdr[k.toLowerCase()] ?? null } });
+  const fetchImpl = async (url) => (/\/user$/.test(url) ? res(200, { login: 'tester' }) : res(404, { message: 'Not Found' }));
+  const r = await diagnoseRepo({ name: 'locked-repo', repoPath: repo, envFile, env: {}, fetchImpl });
+  assert.equal(r.steps[0].ok, true, 'the remote is fine');
+  assert.match(r.cause, /fine-grained token was not made for acme/);
+  assert.ok(r.fix.some((f) => /Resource owner: acme/.test(f)));
+  assert.ok(!JSON.stringify(r).includes('github_pat_'), 'no token in the answer');
+  const sso = await diagnoseRepo({ name: 'locked-repo', repoPath: repo, envFile, env: {}, fetchImpl: async (url) => (/\/user$/.test(url) ? res(200, { login: 'tester2' }) : res(403, {}, { 'x-github-sso': 'required; url=https://github.com/orgs/acme/sso?authorization_request=1' })) });
+  assert.match(sso.cause, /single sign-on/);
+});
+
+test('github mcp: handshake test reads JSON or SSE; add writes Cursor / asks Claude Code; an existing server needs Replace', async () => {
+  const { testGithubMcp } = await import('../dashboard/github.mjs');
+  const { addGithubMcp } = await import('../dashboard/integrations.mjs');
+  const sse = { ok: true, status: 200, text: async () => 'event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{"serverInfo":{"name":"github-mcp-server","version":"1.2"}}}\n\n' };
+  assert.match((await testGithubMcp('t', async () => sse)).message, /github-mcp-server 1\.2/);
+  assert.equal((await testGithubMcp('t', async () => ({ ok: false, status: 403, text: async () => '' }))).ok, false);
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'aikit-mcp-'));
+  const paths = { claudeJson: path.join(base, '.claude.json'), cursorMcp: path.join(base, '.cursor', 'mcp.json') };
+  const calls = [];
+  const run = (args) => {
+    calls.push(args);
+    if (args[1] === 'add-json') fs.writeFileSync(paths.claudeJson, JSON.stringify({ mcpServers: { github: JSON.parse(args[3]) } }));
+    return { ok: true };
+  };
+  const r = addGithubMcp(paths, { url: 'https://api.githubcopilot.com/mcp/', token: 'tok123', tools: ['claude', 'cursor'] }, run);
+  assert.deepEqual(r.done, ['Claude Code', 'Cursor']);
+  assert.equal(JSON.parse(fs.readFileSync(paths.cursorMcp, 'utf8')).mcpServers.github.headers.Authorization, 'Bearer tok123');
+  assert.match(addGithubMcp(paths, { url: 'u', tools: ['claude'] }, run).error, /already has a server named github/);
+  const again = addGithubMcp(paths, { url: 'u', tools: ['claude'], replace: true }, run);
+  assert.ok(again.ok && calls.some((c) => c[1] === 'remove'), 'replace removes the old one first');
+  assert.equal(JSON.parse(fs.readFileSync(paths.claudeJson, 'utf8')).mcpServers.github.headers, undefined, 'sign-in: no token stored');
+});

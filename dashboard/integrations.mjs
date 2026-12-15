@@ -434,6 +434,40 @@ export function mcpOn(paths, id, runClaude) {
   return { ok: true, restart: s.tool === 'claude' ? 'Start a new Claude Code session to use it.' : 'Reload Cursor (or its MCP settings) to apply.' };
 }
 
+/**
+ * Add GitHub's hosted MCP server as "github" (user level) to Claude Code and/or Cursor. With a token the server gets an
+ * Authorization header (kept in that tool's own settings file on this computer, never in the kit or a repo); without
+ * one (sign-in) the tool asks you to sign in to GitHub the first time.
+ */
+export function addGithubMcp(paths, { url, token = '', tools = ['claude'], replace = false }, runClaude) {
+  const cfg = token ? { type: 'http', url, headers: { Authorization: `Bearer ${token}` } } : { type: 'http', url };
+  const done = [];
+  for (const tool of tools) {
+    if (tool === 'claude') {
+      const has = !!(readJson(paths.claudeJson) || {}).mcpServers?.github;
+      if (has && !replace) return { error: 'Claude Code already has a server named github. Tick "Replace" or turn it off first.', done };
+      if (has) {
+        const r = runClaude(['mcp', 'remove', 'github', '-s', 'user']);
+        if (r.error) return { error: `Claude Code could not remove the old server: ${r.error}`, done };
+      }
+      const r = runClaude(['mcp', 'add-json', 'github', JSON.stringify(cfg), '-s', 'user']);
+      if (r.error) return { error: `Claude Code could not add it: ${r.error}`, done };
+      if (!(readJson(paths.claudeJson) || {}).mcpServers?.github) return { error: 'Claude Code did not add the server', done };
+      done.push('Claude Code');
+    } else if (tool === 'cursor') {
+      const data = readJson(paths.cursorMcp) || { mcpServers: {} };
+      if (data.mcpServers?.github && !replace) return { error: 'Cursor already has a server named github. Tick "Replace" or turn it off first.', done };
+      if (fs.existsSync(paths.cursorMcp)) fs.copyFileSync(paths.cursorMcp, `${paths.cursorMcp}.bak.${Date.now()}`);
+      const { type, ...rest } = cfg;
+      data.mcpServers = { ...(data.mcpServers || {}), github: rest };
+      fs.mkdirSync(path.dirname(paths.cursorMcp), { recursive: true });
+      writePrivate(paths.cursorMcp, `${JSON.stringify(data, null, 2)}\n`);
+      done.push('Cursor');
+    }
+  }
+  return { ok: true, done };
+}
+
 /** Environment for kit scripts started from the dashboard: saved tokens fill in what the shell does not have. */
 export function integrationEnv(paths, base = process.env) {
   const e = readEnv(paths);

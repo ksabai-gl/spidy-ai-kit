@@ -29,6 +29,28 @@ When the dashboard opens (once per browser session) Spidy says hello; **Enter** 
 **OK** to Home. Switch it off in Settings → Safety. **Setup guide** (left menu) walks through install, start, folders,
 GitHub, the first review, My kit and safety, with copyable commands; it can show the welcome again or start the tour.
 
+## Round 15
+
+- **Everything in Claude** (Agents & commands → *Everything in Claude*): every slash command, agent and skill Claude
+  Code can run, grouped by where it comes from: built into Claude Code, Spidy AI Kit, yours (`~/.claude`), in your
+  repos (`<repo>/.claude`, marked *<repo> only*) and plugins. Each shows **who can change it** (read only, kit,
+  editable, edit asks first) and **what it is allowed to do** (Read, Write, Shell, GitHub, Web, or all tools), plus
+  checks with no AI: no description, too large, says read-only but can write, a name that replaces a Claude Code
+  command. *Count use* adds how often each was used in the last 30 days (from Claude Code's local history).
+  Your own files can be edited (with a line-by-line preview of the change and a backup in
+  `~/.ai-kit/backups/claude`), switched off and on (renamed to `.disabled`), and **New** creates a command, agent or
+  skill from a short read-only template. Repo files change only after a yes; nothing is committed. The same list in a
+  terminal: `node scripts/claude-inventory.mjs [--repos <folder>] [--usage] [--json]`.
+- **Files** everywhere in one table: name (with full location), type, size, modified (time ago and date), copy
+  location, Open, Download, and a **Sort** choice (newest, oldest, name A–Z / Z–A, largest, smallest, type).
+- **Review result card** in the run panel (Result tab and the end of the conversation): score as a percentage against
+  the 85% target, verdict, Critical / High / Medium / Low, the summary, the report folder and its files, and next
+  steps (open the PDF, make or update the PDF, complete the report, open the review, feedback points, copy summary).
+  It is read from the run's files by script, so it shows even when Claude's last message does not.
+- Dashboard runs: sub-agents run in the foreground (a background agent was cut off when the run ended), files are
+  found with Glob / Grep, and the pr-reviewer agent may save its findings with `cat > … <<EOF` when the guardrail hook
+  is installed (it keeps that write inside the reports and temp folders). Blocked steps need no setting change.
+
 ## Round 14
 
 - **A PR is reviewed in its own repo.** Picking another repo no longer matters: the dashboard reads the repo from the
