@@ -167,6 +167,9 @@
     "show": ["Q", "R", "T", "V", "X", "Y", "Z", "AA", "AB", "AC"]
   },
   "modules": {
+    "auto-discovery": {
+      "title": "Auto Discovery"
+    },
     "company-tenancy": {
       "title": "Company & Tenancy"
     },
