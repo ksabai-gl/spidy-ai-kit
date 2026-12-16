@@ -1,6 +1,6 @@
 /**
  * Netlify Function: dashboard API (cloud / static deploy)
- * Full features require the local dashboard server (`npm run dashboard`).
+ * CommonJS so Netlify does not ESM-bundle against root package.json ("type": "module").
  */
 
 const JSON_HEADERS = {
@@ -16,7 +16,6 @@ function json(statusCode, body) {
   };
 }
 
-/** Resolve /api/foo/bar from Netlify path variants */
 function parseApiPath(event) {
   const raw = event.path || event.rawUrl || '';
   const fromFunction = raw.match(/\/\.netlify\/functions\/api(?:\/(.*))?$/);
@@ -30,7 +29,7 @@ function parseApiPath(event) {
     return rest ? `/${rest}` : '/';
   }
   const params = event.pathParameters;
-  if (params?.splat) return `/${params.splat}`;
+  if (params && params.splat) return `/${params.splat}`;
   return '/';
 }
 
@@ -108,7 +107,7 @@ function matchGet(path) {
   return null;
 }
 
-export const handler = async (event) => {
+exports.handler = async (event) => {
   const apiPath = parseApiPath(event);
   const pathOnly = apiPath.split('?')[0];
 
@@ -117,7 +116,7 @@ export const handler = async (event) => {
       const stub = matchGet(apiPath) || matchGet(pathOnly);
       if (stub) {
         const result = stub();
-        if (result?.statusCode) return result;
+        if (result && result.statusCode) return result;
         return json(200, result);
       }
       return json(404, { error: `Endpoint ${pathOnly} is not available in cloud mode`, cloudMode: true });
