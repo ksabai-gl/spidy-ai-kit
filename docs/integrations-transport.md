@@ -1,4 +1,4 @@
-# Integration transport (REST vs MCP)
+﻿# Integration transport (REST vs MCP)
 
 ## Run from any repo (after `node install.mjs`)
 
@@ -34,7 +34,7 @@ Load env in each terminal (or restart Cursor after MCP changes):
 | `mcp`  | Use **Cursor MCP** tools only                                          |
 | `both` | **REST first**; if the script fails or returns nothing useful, use MCP |
 
-GitHub is the pull request host. `/ship` calls `run-create-pr.mjs` with `GITHUB_TOKEN`. Jira (Klearcom, coming soon) and Confluence use REST scripts; Cloud can use MCP when enabled.
+GitHub is the pull request host. `/ship` calls `run-create-pr.mjs` with `GITHUB_TOKEN`. Jira (generic, coming soon) and Confluence use REST scripts; Cloud can use MCP when enabled.
 
 ## REST scripts
 
@@ -54,6 +54,7 @@ Read `JIRA_TRANSPORT` / `CONFLUENCE_TRANSPORT` from the loaded env before choosi
 | Command     | Jira / Confluence                                  | GitHub         |
 | ----------- | -------------------------------------------------- | -------------- |
 | `/qa <KEY>` | REST or MCP per transport; paste still skips fetch | Not used       |
-| `/ship`     | —                                                  | `GITHUB_TOKEN` |
+| `/ship`     | â€”                                                  | `GITHUB_TOKEN` |
 
 Do not commit tokens or `mcp.json` into the product repo.
+

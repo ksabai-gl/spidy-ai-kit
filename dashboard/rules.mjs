@@ -1,9 +1,9 @@
-/**
+﻿/**
  * The review checklist as the dashboard shows it: every rule the kit checks (lens files, overlays, project
  * rulebooks), the review steps, and this machine's own approved rules ("local rules").
  *
  * Local rules live in ~/.ai-kit/local-rules/local-<lens>.md, one overlay per lens. The scan picks them up like any
- * overlay (code-review/scripts/stack-detect.mjs → localRulesDir), so a review uses them at once. They are outside the
+ * overlay (code-review/scripts/stack-detect.mjs â†’ localRulesDir), so a review uses them at once. They are outside the
  * folders install.mjs copies, so a kit update keeps them, and they are never written into a repo. Export copies them
  * to a folder of your choice so you can bring them into the ai-kit repo with a PR.
  */
@@ -95,7 +95,7 @@ export function parseRules(text) {
       if (fi < 0 || fi === ci)
         fi = header.cols.findIndex((x, j) => j !== ci && j !== gi && (!header.hasId || j > 0) && cells[j]);
       rows.push({
-        id: rid || `${section.split(/\s+/)[0].replace(/\W/g, '').slice(0, 6) || 'row'}·${++header.n}`,
+        id: rid || `${section.split(/\s+/)[0].replace(/\W/g, '').slice(0, 6) || 'row'}Â·${++header.n}`,
         gate: gi >= 0 ? cells[gi] || '' : '',
         check,
         flag: fi >= 0 ? cells[fi] || '' : '',
@@ -191,7 +191,7 @@ appliesTo: [${l.appliesTo.join(', ')}]
 # My local rules: ${l.label}
 
 Rules approved on this machine (AI kit dashboard). The review reads this file like any overlay. A row that says
-**Replaces <id>** is applied instead of that kit rule. Share them through the ai-kit repo: Rules → Export.
+**Replaces <id>** is applied instead of that kit rule. Share them through the ai-kit repo: Rules â†’ Export.
 
 | Id | Gate | Check | Flag when |
 |----|------|-------|-----------|
@@ -305,10 +305,10 @@ Exported ${new Date().toISOString().slice(0, 16).replace('T', ' ')} from the AI 
 
 ${listed.join('\n')}
 
-Two ways to bring them in (on a new branch of ai-kit-Klearcom, then raise a PR):
+Two ways to bring them in (on a new branch of ai-kit-generic, then raise a PR):
 
 1. **As an overlay (quickest):** copy the files to \`code-review/cursor/skills/code-review/overlays/\` and rename
-   \`name: local-…\` in the front matter (for example \`name: team-frontend\`).
+   \`name: local-â€¦\` in the front matter (for example \`name: team-frontend\`).
 2. **Into the lens files:** move each row into the matching table of
    \`code-review/cursor/skills/code-review/references/<lens>.md\` with the next free id of that file
    (for example \`FE-21\`), then run \`node code-review/scripts/build-lens-index.mjs\`.
@@ -319,3 +319,4 @@ Then run \`npm test\`, commit, push the branch and open the PR. After it is merg
   );
   return { ok: true, folder: out, files: files.length };
 }
+

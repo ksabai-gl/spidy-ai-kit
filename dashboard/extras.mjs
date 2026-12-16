@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Smaller dashboard features: attachments, the folder browser, guardrails / evals views, project profiles,
  * rule ideas, hiding saved secrets in output, and a cheap "did anything change" pulse.
  */
@@ -47,17 +47,17 @@ export function secretValues(envFile, env = process.env) {
   return [...vals].sort((a, b) => b.length - a.length);
 }
 
-/** text → text with every known secret value, and anything that looks like a GitHub / Atlassian token, hidden. */
+/** text â†’ text with every known secret value, and anything that looks like a GitHub / Atlassian token, hidden. */
 export function makeRedactor(secrets) {
   return (text) => {
     let t = String(text ?? '');
-    for (const s of secrets) if (t.includes(s)) t = t.split(s).join('••••(hidden)');
+    for (const s of secrets) if (t.includes(s)) t = t.split(s).join('â€¢â€¢â€¢â€¢(hidden)');
     return t
       .replace(
         /\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|ATATT[A-Za-z0-9_\-=]{20,})\b/g,
-        '••••(hidden)'
+        'â€¢â€¢â€¢â€¢(hidden)'
       )
-      .replace(/(Authorization:\s*(?:Bearer|Basic|token)\s+)[^\s"']+/gi, '$1••••(hidden)');
+      .replace(/(Authorization:\s*(?:Bearer|Basic|token)\s+)[^\s"']+/gi, '$1â€¢â€¢â€¢â€¢(hidden)');
   };
 }
 
@@ -102,7 +102,7 @@ export function saveUpload({ name, data }, env = process.env) {
   return { id, name: n, size: buf.length };
 }
 
-/** Attachments → absolute file paths, each checked. [{ upload, name } | { path }] */
+/** Attachments â†’ absolute file paths, each checked. [{ upload, name } | { path }] */
 /** Folders that hold tokens or tool settings: nothing in them can be attached (uploads excepted). */
 function privateDirs(env = process.env) {
   const userHome = env.AI_KIT_USER_HOME || os.homedir();
@@ -559,10 +559,10 @@ export function listProjects(env = process.env) {
   } catch {
     /* no profiles yet */
   }
-  if (!out.some((p) => p.slug === 'klearcom'))
+  if (!out.some((p) => p.slug === 'generic'))
     out.unshift({
       ...JSON.parse(JSON.stringify(DEFAULT_PROJECT)),
-      slug: 'klearcom',
+      slug: 'generic',
       builtIn: true,
       folders: { root: '', reportsDir: '' }
     });
@@ -745,3 +745,4 @@ export function commandSync({ kit, claudeHome }) {
     fix: `cd "${kit}" && node install.mjs --update`
   };
 }
+

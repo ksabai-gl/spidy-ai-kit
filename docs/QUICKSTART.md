@@ -1,4 +1,4 @@
-# Klearcom AI kit: quick start
+﻿# generic AI kit: quick start
 
 A few commands cover daily QA work. Every write waits for **yes**. Nothing merges itself.
 
@@ -8,23 +8,23 @@ A few commands cover daily QA work. Every write waits for **yes**. Nothing merge
 | ---- | ------------------------------------------------------------------------------------------------------------------- |
 | 1    | Node.js 18+ on PATH, Git push access to GitHub                                                                      |
 | 2    | In the ai-kit repo: `node install.mjs`, then restart Claude Code / reload Cursor. Nothing is copied into test repos |
-| 3    | `/doctor` to check readiness. `/setup` to connect GitHub (and Jira when Klearcom moves to it)                       |
+| 3    | `/doctor` to check readiness. `/setup` to connect GitHub (and Jira when generic moves to it)                       |
 
 ## Once per repo
 
-Nothing required. The kit reads the repo's `AGENTS.md`, or the global Klearcom rules when there is none. Optional: copy `~/.ai-kit/templates/qa-context.md` to `docs/testing/qa-context.md` and fill it.
+Nothing required. The kit reads the repo's `AGENTS.md`, or the global generic rules when there is none. Optional: copy `~/.ai-kit/templates/qa-context.md` to `docs/testing/qa-context.md` and fill it.
 
 ## Every change
 
 | Type                                                           | What happens                                                                                     |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `/qa triage` → `/qa rerun group <n> yes` → `/qa fix group <n>` | failed run → grouped causes → confirm with no retries → test-side fix preview → **yes** → re-run |
-| `/qa <KEY> ui` (or `api`, `regression`, `all`)                 | scope + cases → **yes** → tests → run → `/qa report yes`                                         |
-| `/qa <KEY> ui from-recording` + pasted recording               | recording → page objects + spec, weak locators flagged                                           |
-| `/qa impact` · `/qa preflight`                                 | scripts: what a change affects · can this machine run the suite                                  |
-| `/check` → `/check yes`                                        | gate → review scan → report. Script, no model                                                    |
+| `/qa triage` â†’ `/qa rerun group <n> yes` â†’ `/qa fix group <n>` | failed run â†’ grouped causes â†’ confirm with no retries â†’ test-side fix preview â†’ **yes** â†’ re-run |
+| `/qa <KEY> ui` (or `api`, `regression`, `all`)                 | scope + cases â†’ **yes** â†’ tests â†’ run â†’ `/qa report yes`                                         |
+| `/qa <KEY> ui from-recording` + pasted recording               | recording â†’ page objects + spec, weak locators flagged                                           |
+| `/qa impact` Â· `/qa preflight`                                 | scripts: what a change affects Â· can this machine run the suite                                  |
+| `/check` â†’ `/check yes`                                        | gate â†’ review scan â†’ report. Script, no model                                                    |
 | `/verify-code`                                                 | self-review before push (Mandatory / Recommended / Optional)                                     |
-| `/ship` → `/ship yes`                                          | commit → push → GitHub PR. Never merges                                                          |
+| `/ship` â†’ `/ship yes`                                          | commit â†’ push â†’ GitHub PR. Never merges                                                          |
 | `/pr-code-review <url>`                                        | reviewer: findings, score, merge recommendation, PDF                                             |
 
 Lost? `/help` (Claude Code: `/kit-help`). Step commands: `/help advanced`.
@@ -40,3 +40,4 @@ UI repo: `npm run lint:changed` and, for migrated modules, `npm run check:locato
 - **Name the exact test or file**, run `/qa triage` instead of pasting long logs, and fix a group rather than test by test.
 - Generated folders stay out of AI context: `node_modules`, `playwright-report`, `stlc-evidence`. `test-results/` stays readable for `/qa fix`.
 - See where tokens go: `node ~/.ai-kit/hooks/token-usage-summarize.mjs`.
+

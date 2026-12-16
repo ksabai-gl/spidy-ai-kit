@@ -1,4 +1,4 @@
-# Personalized Dashboard Feature
+﻿# Personalized Dashboard Feature
 
 ## Feature: "My Assigned PRs" Card
 
@@ -9,18 +9,18 @@ Add a profile-specific section to the Home page showing PRs assigned to the logg
 **New Card on Home Page:**
 
 ```
-┌─────────────────────────────────────┐
-│ 👤 My Assigned PRs                  │
-├─────────────────────────────────────┤
-│ ksabai-gl                           │
-│                                     │
-│ Assigned to me:        5            │
-│ • 2 waiting for review              │
-│ • 1 needs attention                 │
-│ • 2 in progress                     │
-│                                     │
-│ [View All] [Quick Review]           │
-└─────────────────────────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ ðŸ‘¤ My Assigned PRs                  â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚ your-username                           â”‚
+â”‚                                     â”‚
+â”‚ Assigned to me:        5            â”‚
+â”‚ â€¢ 2 waiting for review              â”‚
+â”‚ â€¢ 1 needs attention                 â”‚
+â”‚ â€¢ 2 in progress                     â”‚
+â”‚                                     â”‚
+â”‚ [View All] [Quick Review]           â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ## Implementation Details
@@ -49,9 +49,9 @@ Add a profile-specific section to the Home page showing PRs assigned to the logg
 ### 4. Quick Actions
 
 ```
-[View All] → Open full Pull Requests page filtered by assignee
-[Quick Review] → Open first unreviewed PR in review editor
-[Refresh] → Fetch latest data
+[View All] â†’ Open full Pull Requests page filtered by assignee
+[Quick Review] â†’ Open first unreviewed PR in review editor
+[Refresh] â†’ Fetch latest data
 ```
 
 ## UI Placement
@@ -68,9 +68,9 @@ Bottom: Needs attention, Recently reviewed
 
 ```
 Top: Project/Repo Selector
-     ↓
+     â†“
 NEW: "My Assigned PRs" Card (prominent, full width)
-     ↓
+     â†“
 Middle: Stats Cards
 Bottom: Needs attention, Recently reviewed
 ```
@@ -96,14 +96,14 @@ Bottom: Needs attention, Recently reviewed
 
 ```javascript
 // User logs in with gh
-// Dashboard detects: ksabai-gl
+// Dashboard detects: your-username
 
 // Home page loads
-// Fetches: /api/my-prs?repo=kc-api-testing&user=ksabai-gl
+// Fetches: /api/my-prs?repo=kc-api-testing&user=your-username
 
 // Response:
 {
-  user: "ksabai-gl",
+  user: "your-username",
   total: 5,
   status: {
     waitingForReview: 2,
@@ -125,22 +125,22 @@ Bottom: Needs attention, Recently reviewed
 
 **Phase 1 (MVP):**
 
-- ✅ Show "My Assigned PRs" count
-- ✅ List PRs assigned to user
-- ✅ Group by status
-- ✅ Link to full PR view
+- âœ… Show "My Assigned PRs" count
+- âœ… List PRs assigned to user
+- âœ… Group by status
+- âœ… Link to full PR view
 
 **Phase 2 (Enhancement):**
 
-- 🔄 Quick actions (Review, Approve, Comment)
-- 🔄 Notifications for new assignments
-- 🔄 Keyboard shortcuts
+- ðŸ”„ Quick actions (Review, Approve, Comment)
+- ðŸ”„ Notifications for new assignments
+- ðŸ”„ Keyboard shortcuts
 
 **Phase 3 (Advanced):**
 
-- 🔄 Personalized filtering (by label, priority)
-- 🔄 Smart sorting (deadline, complexity)
-- 🔄 Suggested reviews
+- ðŸ”„ Personalized filtering (by label, priority)
+- ðŸ”„ Smart sorting (deadline, complexity)
+- ðŸ”„ Suggested reviews
 
 ## Related Features
 
@@ -169,21 +169,21 @@ User can customize in settings:
 
 **Test Cases:**
 
-1. ✅ Single assigned PR → Shows in card
-2. ✅ Multiple assigned PRs → Groups by status
-3. ✅ No assigned PRs → Shows "All caught up! 🎉"
-4. ✅ Repo switch → Updates filtered list
-5. ✅ Account switch → Shows different user's PRs
-6. ✅ Refresh → Fetches latest data
-7. ✅ Click actions → Opens correct view
+1. âœ… Single assigned PR â†’ Shows in card
+2. âœ… Multiple assigned PRs â†’ Groups by status
+3. âœ… No assigned PRs â†’ Shows "All caught up! ðŸŽ‰"
+4. âœ… Repo switch â†’ Updates filtered list
+5. âœ… Account switch â†’ Shows different user's PRs
+6. âœ… Refresh â†’ Fetches latest data
+7. âœ… Click actions â†’ Opens correct view
 
 ## Success Criteria
 
-- ✅ User sees their assigned PRs immediately on home page
-- ✅ Easy to distinguish from other PR stats
-- ✅ Quick navigation to review PRs
-- ✅ Works with multi-account setup
-- ✅ Responsive on mobile/small screens
+- âœ… User sees their assigned PRs immediately on home page
+- âœ… Easy to distinguish from other PR stats
+- âœ… Quick navigation to review PRs
+- âœ… Works with multi-account setup
+- âœ… Responsive on mobile/small screens
 
 ---
 
@@ -193,3 +193,4 @@ User can customize in settings:
 **Next:** Implement in dashboard/public/app.js and dashboard/server.mjs
 **Testing:** Create test cases
 **Launch:** Merge to production
+

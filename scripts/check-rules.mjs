@@ -1,6 +1,6 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 /**
- * Mechanical Klearcom rule checks on changed files. Run BEFORE and AFTER a model writes code; the step fails when a
+ * Mechanical generic rule checks on changed files. Run BEFORE and AFTER a model writes code; the step fails when a
  * banned pattern is introduced. Read-only, no network, snippets are redacted. Rule ids: C-* core, U-* UI, A-* API
  * (see rules/*.md). Heuristic scanner: `blocker` = banned pattern, `review` = a person confirms.
  *
@@ -8,7 +8,7 @@
  *        [--baseline <file> [--before | --after]] [--strict] [--json] [--max-findings 150]
  *
  * Baseline: `--before --baseline f.json` records the current findings; `--after --baseline f.json` reports only NEW
- * findings (line moves are tolerated). Exit: 0 clean (or only review findings) · 1 blocker found (--strict: any) ·
+ * findings (line moves are tolerated). Exit: 0 clean (or only review findings) Â· 1 blocker found (--strict: any) Â·
  * 2 usage/path error.
  */
 import fs from 'node:fs';
@@ -519,14 +519,14 @@ function main() {
   if (flags.json) console.log(JSON.stringify(result, null, 2));
   else {
     console.log(
-      `check-rules · kind ${kind} · ${res.filesChecked} file(s)${res.filesCut ? ` (+${res.filesCut} not checked)` : ''} · ${totals.blocker} blocker, ${totals.review} review`
+      `check-rules Â· kind ${kind} Â· ${res.filesChecked} file(s)${res.filesCut ? ` (+${res.filesCut} not checked)` : ''} Â· ${totals.blocker} blocker, ${totals.review} review`
     );
     if (baselineNote) console.log(baselineNote);
     for (const f of result.findings)
       console.log(
         `${f.severity === 'blocker' ? 'BLOCKER' : 'review '} ${f.rule.padEnd(6)} ${f.file}${f.line ? `:${f.line}` : ''}  ${f.message}${f.snippet ? `\n         > ${f.snippet}` : ''}`
       );
-    if (result.truncated) console.log(`… ${result.truncated} more not shown (use --json or --max-findings)`);
+    if (result.truncated) console.log(`â€¦ ${result.truncated} more not shown (use --json or --max-findings)`);
     if (!shown.length && mode !== 'record') console.log('no findings');
     if (res.skipped.length) console.log(`skipped (binary/oversized): ${res.skipped.slice(0, 5).join(', ')}`);
   }
@@ -534,3 +534,4 @@ function main() {
 }
 
 if (isMain(import.meta.url)) main();
+

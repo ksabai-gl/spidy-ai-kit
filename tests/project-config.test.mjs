@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,7 +6,7 @@ import test from 'node:test';
 import { evaluate, loadConfig, stageHintFor } from '../hooks/guardrails.mjs';
 import { DEFAULT_PROJECT, isProjectRepo, loadProject } from '../scripts/lib/project.mjs';
 import { ruleFilesFor } from '../scripts/lib/repo.mjs';
-import { isKlearcomRepo, reviewProject } from '../code-review/scripts/code-review-scan.mjs';
+import { isgenericRepo, reviewProject } from '../code-review/scripts/code-review-scan.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aikit-project-'));
 const write = (name, data) => {
@@ -33,22 +33,22 @@ const guardEnv = (project) => ({
   KC_NONPROD_HOSTS: ''
 });
 
-test('no project file: Klearcom defaults, same as before', () => {
+test('no project file: generic defaults, same as before', () => {
   const p = loadProject({ AI_KIT_PROJECT_CONFIG: MISSING });
-  assert.equal(p.name, 'Klearcom');
+  assert.equal(p.name, 'generic');
   assert.equal(p.source, 'default');
   assert.deepEqual(p.rules, { ...DEFAULT_PROJECT.rules });
-  assert.equal(p.reviewOverlay, 'klearcom');
+  assert.equal(p.reviewOverlay, 'generic');
   assert.ok(isProjectRepo('kc-app-testing', {}, '', p));
   assert.ok(isProjectRepo('verify-pro-ivrflow', {}, '', p));
-  assert.ok(isProjectRepo('x', { description: 'Klearcom API tests' }, '', p));
+  assert.ok(isProjectRepo('x', { description: 'generic API tests' }, '', p));
   assert.ok(!isProjectRepo('other-repo', {}, '', p));
 });
 
 test('broken project file falls back to the defaults', () => {
   const p = loadProject({ AI_KIT_PROJECT_CONFIG: write('broken.json', '{ not json') });
-  assert.equal(p.name, 'Klearcom');
-  assert.equal(loadProject({ AI_KIT_PROJECT_CONFIG: write('array.json', '[1,2]') }).name, 'Klearcom');
+  assert.equal(p.name, 'generic');
+  assert.equal(loadProject({ AI_KIT_PROJECT_CONFIG: write('array.json', '[1,2]') }).name, 'generic');
 });
 
 test('project file overrides only the keys it sets; rule names stay plain file names', () => {
@@ -56,7 +56,7 @@ test('project file overrides only the keys it sets; rule names stay plain file n
   assert.equal(p.name, 'Acme');
   assert.equal(p.rules.core, 'acme-core.md');
   assert.equal(p.rules.ui, 'acme-ui.md');
-  assert.equal(p.rules.api, 'klearcom-api.md', 'a path is refused, the default is kept');
+  assert.equal(p.rules.api, 'generic-api.md', 'a path is refused, the default is kept');
   assert.equal(p.rules.generic, 'generic.md');
   assert.equal(p.reviewOverlay, null);
   assert.equal(p.ticketSystem, 'jira');
@@ -74,35 +74,36 @@ test('rule files follow the project names', () => {
   );
 });
 
-test('guardrails: project hosts are added, Klearcom production stays blocked', () => {
+test('guardrails: project hosts are added, generic production stays blocked', () => {
   const env = guardEnv(ACME);
   const cfg = loadConfig(env);
-  for (const h of ['klearcom.net', 'klearcom.com', 'acme.com']) assert.ok(cfg.productionHosts.includes(h), h);
-  for (const h of ['stage.klearcom.net', 'staging.acme.com']) assert.ok(cfg.nonProductionHosts.includes(h), h);
+  for (const h of ['generic.net', 'generic.com', 'acme.com']) assert.ok(cfg.productionHosts.includes(h), h);
+  for (const h of ['stage.generic.net', 'staging.acme.com']) assert.ok(cfg.nonProductionHosts.includes(h), h);
   const run = (command) => evaluate({ tool_name: 'Bash', tool_input: { command }, cwd: dir }, env).decision;
-  assert.equal(run('curl https://api.klearcom.net/v1/users'), 'deny');
+  assert.equal(run('curl https://api.generic.net/v1/users'), 'deny');
   assert.equal(run('curl https://app.acme.com/api'), 'deny');
   assert.equal(run('curl https://staging.acme.com/health'), 'none');
 });
 
-test('guardrails: no project file keeps the Klearcom hosts and stage hint', () => {
+test('guardrails: no project file keeps the generic hosts and stage hint', () => {
   const env = guardEnv(MISSING);
   const cfg = loadConfig(env);
-  assert.deepEqual(cfg.productionHosts, ['klearcom.net', 'klearcom.com']);
+  assert.deepEqual(cfg.productionHosts, ['generic.net', 'generic.com']);
   assert.equal(
     stageHintFor(cfg),
-    'Use stage (stage.klearcom.net / stageapi.klearcom.net) or another test environment.'
+    'Use stage (stage.generic.net / stageapi.generic.net) or another test environment.'
   );
-  const r = evaluate({ tool_name: 'Bash', tool_input: { command: 'curl https://app.klearcom.net/x' }, cwd: dir }, env);
+  const r = evaluate({ tool_name: 'Bash', tool_input: { command: 'curl https://app.generic.net/x' }, cwd: dir }, env);
   assert.equal(r.decision, 'deny');
 });
 
-test('review scan: Klearcom overlay by default, project file can change or turn it off', () => {
+test('review scan: generic overlay by default, project file can change or turn it off', () => {
   const d = reviewProject({ AI_KIT_PROJECT_CONFIG: MISSING });
-  assert.equal(d.overlay, 'klearcom');
-  assert.ok(isKlearcomRepo('kc-web', {}, '', d));
+  assert.equal(d.overlay, 'generic');
+  assert.ok(isgenericRepo('kc-web', {}, '', d));
   const a = reviewProject({ AI_KIT_PROJECT_CONFIG: ACME });
   assert.equal(a.overlay, null);
-  assert.ok(isKlearcomRepo('acme-api', {}, '', a));
-  assert.ok(!isKlearcomRepo('kc-web', {}, '', a));
+  assert.ok(isgenericRepo('acme-api', {}, '', a));
+  assert.ok(!isgenericRepo('kc-web', {}, '', a));
 });
+

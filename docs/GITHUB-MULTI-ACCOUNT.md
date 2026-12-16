@@ -1,12 +1,12 @@
-# GitHub Multi-Account Support
+﻿# GitHub Multi-Account Support
 
 The dashboard now supports using GitHub when you have multiple accounts configured with `gh` CLI.
 
 ## Current Status
 
-✅ **Connected Accounts**: Shows which accounts are active and working
-❌ **Broken Accounts**: Shows invalid/expired tokens (can be cleaned up)
-🔄 **Account Switching**: Switch between accounts directly in the dashboard
+âœ… **Connected Accounts**: Shows which accounts are active and working
+âŒ **Broken Accounts**: Shows invalid/expired tokens (can be cleaned up)
+ðŸ”„ **Account Switching**: Switch between accounts directly in the dashboard
 
 ## Viewing Your GitHub Accounts
 
@@ -20,10 +20,10 @@ gh auth status
 Example output:
 
 ```
-✓ Logged in to github.com as ksabai-gl (keyring)
+âœ“ Logged in to github.com as your-username (keyring)
   - Active account: true
 
-✗ Logged in to github.com as test-user-broken (keyring)
+âœ— Logged in to github.com as test-user-broken (keyring)
   - Active account: false
   - The token in keyring is invalid.
 ```
@@ -34,8 +34,8 @@ When you have multiple accounts, the **Connections** page shows:
 
 | Account             | Status                 | Action           |
 | ------------------- | ---------------------- | ---------------- |
-| ✅ ksabai-gl        | Connected (Active)     | Currently in use |
-| ❌ test-user-broken | Broken (Invalid token) | Switch or remove |
+| âœ… your-username        | Connected (Active)     | Currently in use |
+| âŒ test-user-broken | Broken (Invalid token) | Switch or remove |
 
 ## Switching Accounts
 
@@ -45,10 +45,10 @@ When multiple accounts are detected, a dropdown will appear on the Connections p
 
 ```
 GitHub Accounts:
-  ✅ ksabai-gl (active) ← using this one
-  ❌ test-user-broken       ← broken
+  âœ… your-username (active) â† using this one
+  âŒ test-user-broken       â† broken
 
-[Switch Account ▼]
+[Switch Account â–¼]
 ```
 
 ### Option 2: Terminal (Works Now)
@@ -56,7 +56,7 @@ GitHub Accounts:
 Switch accounts in the terminal:
 
 ```bash
-gh auth switch --user ksabai-gl
+gh auth switch --user your-username
 # or
 gh auth switch --user test-user-broken
 ```
@@ -79,17 +79,17 @@ gh auth status
 
 **Currently Available:**
 
-- ✅ Dashboard detects multiple accounts
-- ✅ Shows which account is active
-- ✅ Shows which accounts are broken
-- ✅ Works with account switching (via terminal)
+- âœ… Dashboard detects multiple accounts
+- âœ… Shows which account is active
+- âœ… Shows which accounts are broken
+- âœ… Works with account switching (via terminal)
 
 **Coming Soon:**
 
-- 🔄 Account selector dropdown in UI
-- 🔄 "Switch Account" button
-- 🔄 Re-authenticate broken accounts in UI
-- 🔄 Account preferences/defaults
+- ðŸ”„ Account selector dropdown in UI
+- ðŸ”„ "Switch Account" button
+- ðŸ”„ Re-authenticate broken accounts in UI
+- ðŸ”„ Account preferences/defaults
 
 ## Technical Details
 
@@ -141,20 +141,20 @@ gh auth login --web
 The multi-account selector will eventually show:
 
 ```
-┌─────────────────────────────┐
-│ GitHub Accounts             │
-├─────────────────────────────┤
-│ ✅ ksabai-gl (Active)       │  ← Currently selected
-│ ❌ test-user-broken (Broken)    │  ← Fix or remove
-│                             │
-│ [Switch Account] [Refresh]  │
-└─────────────────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ GitHub Accounts             â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚ âœ… your-username (Active)       â”‚  â† Currently selected
+â”‚ âŒ test-user-broken (Broken)    â”‚  â† Fix or remove
+â”‚                             â”‚
+â”‚ [Switch Account] [Refresh]  â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 Features:
 
 - One-click account switching
-- Status indicator (✅ valid, ❌ broken, 🔄 syncing)
+- Status indicator (âœ… valid, âŒ broken, ðŸ”„ syncing)
 - Quick re-auth for broken accounts
 - Remove accounts directly
 - Save preferred account per repo
@@ -164,3 +164,4 @@ Features:
 - [GitHub Integration](./github-setup.md)
 - [OAuth Setup](./OAUTH-QUICKSTART.md)
 - [Connections/Integrations](./integrations.md)
+

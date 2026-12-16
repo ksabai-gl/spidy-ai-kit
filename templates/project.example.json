@@ -1,5 +1,5 @@
-{
-  "_comment": "Copy to ~/.ai-kit/project.json to use the kit for another project. Leave a key out to keep the Klearcom default.",
+﻿{
+  "_comment": "Copy to ~/.ai-kit/project.json to use the kit for another project. Leave a key out to keep the generic default.",
   "name": "Acme",
   "rules": {
     "core": "acme-core.md",
@@ -18,3 +18,4 @@
   "stageHint": "staging.acme.com",
   "ticketSystem": "jira"
 }
+

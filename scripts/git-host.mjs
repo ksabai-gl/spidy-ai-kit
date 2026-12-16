@@ -1,6 +1,6 @@
-/**
+﻿/**
  * Git host helpers shared by /ship and the PR review-comment script.
- * GitHub only (Klearcom hosts its repos on GitHub). Tokens come from env only.
+ * GitHub only (generic hosts its repos on GitHub). Tokens come from env only.
  */
 import { spawnSync } from 'node:child_process';
 import { githubApiBase as normalizeGitHubApiBase } from './integration-lib.mjs';
@@ -44,3 +44,4 @@ export function githubToken() {
 export function githubApiBase(host) {
   return normalizeGitHubApiBase(process.env.GITHUB_API_URL || host);
 }
+

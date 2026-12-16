@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Fixture builders for the hybrid-script tests: throw-away repos in os.tmpdir() (ui-like, api-like, generic) and a
  * throw-away AI_KIT_HOME with the rules copied from this kit. Nothing here touches the real home folder or repos.
  */
@@ -78,7 +78,7 @@ export function makeUiRepo({ baseUrl = 'https://stage.example.test', git: useGit
     'tests/settings/a.spec.ts':
       "import { test, expect } from './fixtures';\ntest('TC-SET-001: ok', async ({ page }) => {\n  await expect(page.locator('h1')).toBeVisible();\n});\n",
     '.env.example': 'QA_BASE_URL=\nQA_ADMIN_USER=\nQA_ADMIN_PASSWORD=\nQA_TOKEN=\n',
-    'AGENTS.md': '# Klearcom test automation rules\n\nKeep specs small.\n',
+    'AGENTS.md': '# generic test automation rules\n\nKeep specs small.\n',
     ...extra
   });
   if (useGit) initGit(root);
@@ -127,7 +127,7 @@ export function makeGenericRepo({ git: useGit = true, extra = {} } = {}) {
 export function makeKitHome({ manifest = null } = {}) {
   const home = tmp('kc-home-');
   fs.mkdirSync(path.join(home, 'rules'), { recursive: true });
-  for (const f of ['klearcom-core.md', 'klearcom-ui.md', 'klearcom-api.md'])
+  for (const f of ['generic-core.md', 'generic-ui.md', 'generic-api.md'])
     fs.copyFileSync(path.join(KIT, 'rules', f), path.join(home, 'rules', f));
   if (manifest) fs.writeFileSync(path.join(home, '.install-manifest.json'), JSON.stringify(manifest));
   return home;
@@ -142,3 +142,4 @@ export function run(script, args = [], env = {}) {
   });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
+

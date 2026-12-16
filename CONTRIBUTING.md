@@ -1,4 +1,4 @@
-# Contributing
+﻿# Contributing
 
 Edit the sources in this repo, never the installed copies in `~/.ai-kit`, `~/.claude` or `~/.cursor`.
 
@@ -6,9 +6,9 @@ Edit the sources in this repo, never the installed copies in `~/.ai-kit`, `~/.cl
 
 | Change             | Edit                                                                                                                                       |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Slash command      | `commands/<name>.md` (front matter `description`, ≤ 8 KB)                                                                                  |
-| Agent              | `agents/<name>.md` (≤ 6 KB)                                                                                                                |
-| Klearcom rule      | `rules/klearcom-*.md`, then the review overlay `code-review/cursor/skills/code-review/overlays/klearcom.md` if a check is added or removed |
+| Slash command      | `commands/<name>.md` (front matter `description`, â‰¤ 8 KB)                                                                                  |
+| Agent              | `agents/<name>.md` (â‰¤ 6 KB)                                                                                                                |
+| generic rule      | `rules/generic-*.md`, then the review overlay `code-review/cursor/skills/code-review/overlays/generic.md` if a check is added or removed |
 | Deterministic step | `scripts/run-*.mjs`, with a test in `tests/`                                                                                               |
 | Code-review kit    | `code-review/`                                                                                                                             |
 
@@ -17,7 +17,7 @@ Refer to kit files as `<ai-kit>/<path>`; the installer renders it to the install
 ## Rules for changes
 
 - Hybrid model: a deterministic step is a script, not prose for the model. See `docs/hybrid-model.md`.
-- Keep the Klearcom rules consistent with the source `AGENTS.md` of `kc-app-testing` and `kc-api-testing`.
+- Keep the generic rules consistent with the source `AGENTS.md` of `kc-app-testing` and `kc-api-testing`.
 - No org-specific values, no secrets, no personal answers.
 - Register a new command in `docs/command-rules.md` (next-step chain), `docs/commands.md` and the `/help` list in `scripts/run-help.mjs`.
 
@@ -39,3 +39,4 @@ npm test
 ```
 
 Tests must use temp homes (`AI_KIT_HOME`, `CLAUDE_HOME`, `CURSOR_HOME`, `AI_KIT_USER_HOME`); never install into a real home from a test or a script.
+

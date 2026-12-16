@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -51,16 +51,16 @@ test('rules: core + ui, core + api, core (+ fallback) for generic; the repo AGEN
   try {
     const names = (c) => c.rules.files.map((f) => path.basename(f));
     const u = buildContext(ui, { noCache: true, env: envFor(home) });
-    assert.deepEqual(names(u), ['klearcom-core.md', 'klearcom-ui.md']);
+    assert.deepEqual(names(u), ['generic-core.md', 'generic-ui.md']);
     assert.equal(u.rules.source, 'AI_KIT_HOME');
     assert.ok(u.rules.files.every((f) => path.isAbsolute(f)));
     assert.ok(u.agentsMd.endsWith('AGENTS.md'));
     assert.deepEqual(names(buildContext(api, { noCache: true, env: envFor(home) })), [
-      'klearcom-core.md',
-      'klearcom-api.md'
+      'generic-core.md',
+      'generic-api.md'
     ]);
     const g = buildContext(gen, { noCache: true, env: envFor(home) });
-    assert.deepEqual(names(g), ['klearcom-core.md']);
+    assert.deepEqual(names(g), ['generic-core.md']);
     assert.equal(g.agentsMd, null);
   } finally {
     cleanup(home, ui, api, gen);
@@ -183,3 +183,4 @@ test('not a git repo: still works, no changed list; CLI exit codes and --json', 
     cleanup(home, gen);
   }
 });
+

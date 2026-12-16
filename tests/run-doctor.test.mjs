@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
 import { manifestCheck, runDoctor, tokenMeterCheck } from '../scripts/run-doctor.mjs';
@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { kitVersion } from '../scripts/lib/repo.mjs';
 import { cleanup, makeApiRepo, makeGenericRepo, makeKitHome, makeUiRepo, run } from './fixtures/make-repos.mjs';
 
-const POINTER = '\nGlobal rules: ~/.ai-kit/rules/klearcom-core.md and klearcom-ui.md apply.\n';
+const POINTER = '\nGlobal rules: ~/.ai-kit/rules/generic-core.md and generic-ui.md apply.\n';
 const status = (res, check) => res.rows.find((r) => r.check === check)?.status;
 // Claude settings come from the temp home too, so a guardrail hook installed on this machine does not leak in.
 const envFor = (home) => ({ ...process.env, AI_KIT_HOME: home, CLAUDE_HOME: path.join(home, '.claude') });
@@ -113,13 +113,13 @@ test('rule drift: a contradicting AGENTS.md FAILs the doctor, a missing pointer 
   }
 });
 
-test('repo kind and rules: api resolves klearcom-api, a generic repo warns that only core applies', () => {
+test('repo kind and rules: api resolves generic-api, a generic repo warns that only core applies', () => {
   const home = makeKitHome({ manifest: { version: kitVersion() } });
   const api = makeApiRepo();
   const gen = makeGenericRepo();
   try {
     const a = runDoctor({ repo: api, env: envFor(home) });
-    assert.match(a.rows.find((r) => r.check === 'Rules').detail, /klearcom-core\.md \+ klearcom-api\.md/);
+    assert.match(a.rows.find((r) => r.check === 'Rules').detail, /core.md \+ api.md/);
     assert.equal(status(a, 'Repo kind'), 'PASS');
     const g = runDoctor({ repo: gen, env: envFor(home) });
     assert.equal(status(g, 'Repo kind'), 'WARN');
@@ -176,3 +176,6 @@ test('token meter: WARN when the hook is missing, PASS with the number of logged
     cleanup(home);
   }
 });
+
+
+

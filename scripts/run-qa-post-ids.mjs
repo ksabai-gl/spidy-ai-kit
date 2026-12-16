@@ -1,12 +1,12 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 /**
- * /qa post-ids — heal post-modernization test id registries from the FE repo + key map, then optionally verify.
+ * /qa post-ids â€” heal post-modernization test id registries from the FE repo + key map, then optionally verify.
  *
  *   node <ai-kit>/scripts/run-qa-post-ids.mjs                    preview (scan + validate)
  *   node <ai-kit>/scripts/run-qa-post-ids.mjs --apply            write registry from key map
  *   node <ai-kit>/scripts/run-qa-post-ids.mjs --apply --verify --grep "TC-NUM-004" --project chromium-website
  *
- * Config: ~/.ai-kit/project.json → postIdHeal (see templates/project.example.json). Klearcom defaults are built in.
+ * Config: ~/.ai-kit/project.json â†’ postIdHeal (see templates/project.example.json). generic defaults are built in.
  * Writes .cursor/last-run/qa-post-ids.json in the test repo. No model.
  */
 import { spawnSync } from 'node:child_process';
@@ -25,7 +25,7 @@ import {
 } from './lib/post-id-heal.mjs';
 import { findSuiteDir, playwrightCli } from './run-qa-rerun.mjs';
 
-const KLEARCOM_POST_ID_HEAL = Object.freeze({
+const generic_POST_ID_HEAL = Object.freeze({
   frontendRoot: process.env.AIKIT_FE_ROOT || 'C:/webFD',
   profiles: Object.freeze([
     Object.freeze({
@@ -43,10 +43,10 @@ const KLEARCOM_POST_ID_HEAL = Object.freeze({
 
 export function postIdHealConfig(project = loadProject()) {
   const user = project.postIdHeal;
-  if (!user || typeof user !== 'object') return { ...KLEARCOM_POST_ID_HEAL, source: 'klearcom-default' };
+  if (!user || typeof user !== 'object') return { ...generic_POST_ID_HEAL, source: 'generic-default' };
   return {
-    frontendRoot: user.frontendRoot || KLEARCOM_POST_ID_HEAL.frontendRoot,
-    profiles: Array.isArray(user.profiles) && user.profiles.length ? user.profiles : KLEARCOM_POST_ID_HEAL.profiles,
+    frontendRoot: user.frontendRoot || generic_POST_ID_HEAL.frontendRoot,
+    profiles: Array.isArray(user.profiles) && user.profiles.length ? user.profiles : generic_POST_ID_HEAL.profiles,
     source: project.source || 'project.json',
   };
 }
@@ -133,7 +133,7 @@ export function runProfile(testRoot, profile, cfg, opts) {
     report.keyMap = {
       path: resolved.keyMapPath,
       keys: map ? Object.keys(map).length : 0,
-      parseError: map ? null : 'Could not parse const map = { … }',
+      parseError: map ? null : 'Could not parse const map = { â€¦ }',
     };
     if (map && opts.apply) {
       const applied = applyKeyMapToRegistry(registrySrc, resolved.exportName, map);
@@ -141,7 +141,7 @@ export function runProfile(testRoot, profile, cfg, opts) {
       if (applied.ok) fs.writeFileSync(resolved.registryPath, applied.text);
     }
   } else if (opts.apply) {
-    report.apply = { ok: false, error: 'No keyMapFile or file missing — nothing to apply.' };
+    report.apply = { ok: false, error: 'No keyMapFile or file missing â€” nothing to apply.' };
   }
 
   if (opts.verify) {
@@ -196,13 +196,13 @@ export function formatReport(results, opts) {
     );
     const v = r.validate;
     lines.push(
-      `Validate: ${v.ok.length} id(s) found on FE · ${v.empty.length} empty · ${v.missingOnFe.length} missing on FE`,
+      `Validate: ${v.ok.length} id(s) found on FE Â· ${v.empty.length} empty Â· ${v.missingOnFe.length} missing on FE`,
     );
     if (v.empty.length) lines.push(`  Empty keys (first 15): ${v.empty.slice(0, 15).join(', ')}`);
     if (v.missingOnFe.length) {
       lines.push('  Registry values not in FE scan (stale?):');
       for (const row of v.missingOnFe.slice(0, 10))
-        lines.push(`    ${row.key} → ${row.id}`);
+        lines.push(`    ${row.key} â†’ ${row.id}`);
     }
     if (r.keyMap) {
       lines.push(`Key map: ${r.keyMap.path} (${r.keyMap.keys} entries)`);
@@ -211,7 +211,7 @@ export function formatReport(results, opts) {
     if (r.apply) {
       if (r.apply.ok) {
         lines.push(
-          `Apply: wrote registry · filled=${r.apply.filled} cleared=${r.apply.cleared}`,
+          `Apply: wrote registry Â· filled=${r.apply.filled} cleared=${r.apply.cleared}`,
           `  Map keys not in registry: ${(r.apply.mapKeysNotInRegistry || []).join(', ') || '(none)'}`,
         );
       } else lines.push(`Apply failed: ${r.apply.error || 'unknown'}`);
@@ -226,7 +226,7 @@ export function formatReport(results, opts) {
   lines.push('Full JSON: .cursor/last-run/qa-post-ids.json');
   if (!opts.apply) {
     lines.push('', 'To write registry values from the key map: add `--apply`.');
-    lines.push('To re-run tests: `--apply --verify --grep "TC-…" --project <name> --spec <file>`');
+    lines.push('To re-run tests: `--apply --verify --grep "TC-â€¦" --project <name> --spec <file>`');
   }
   return lines.join('\n');
 }

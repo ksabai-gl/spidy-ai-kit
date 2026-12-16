@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -225,32 +225,32 @@ test('M1 bare git push on a protected branch is denied', () => {
 
 test('M5 production hosts are denied; stage is fine', () => {
   const cfg = loadConfig(ENV);
-  assert.equal(hostKind('stage.klearcom.net', cfg, ENV), 'nonprod');
-  assert.equal(hostKind('stageapi.klearcom.net', cfg, ENV), 'nonprod');
-  assert.equal(hostKind('api.klearcom.net', cfg, ENV), 'prod');
-  assert.equal(hostKind('app.klearcom.com', cfg, ENV), 'prod');
+  assert.equal(hostKind('stage.generic.net', cfg, ENV), 'nonprod');
+  assert.equal(hostKind('stageapi.generic.net', cfg, ENV), 'nonprod');
+  assert.equal(hostKind('api.generic.net', cfg, ENV), 'prod');
+  assert.equal(hostKind('app.generic.com', cfg, ENV), 'prod');
   assert.equal(hostKind('github.com', cfg, ENV), 'unknown');
   expectAll('deny', [
-    'curl https://api.klearcom.net/v1/users',
-    'Invoke-RestMethod https://app.klearcom.net/api',
-    'BASE_URL=https://app.klearcom.net npx playwright test',
+    'curl https://api.generic.net/v1/users',
+    'Invoke-RestMethod https://app.generic.net/api',
+    'BASE_URL=https://app.generic.net npx playwright test',
     'ENVIRONMENT=production npm test',
-    'npx playwright test https://beta.klearcom.net'
+    'npx playwright test https://beta.generic.net'
   ]);
   expectAll('none', [
-    'curl https://stage.klearcom.net/health',
+    'curl https://stage.generic.net/health',
     'npx playwright test tests/location',
     'curl https://playwright.dev',
-    'git commit -m "see https://api.klearcom.net"'
+    'git commit -m "see https://api.generic.net"'
   ]);
   assert.equal(
     evaluate(
       { tool_name: 'Bash', tool_input: { command: 'npx playwright test' }, cwd: CWD },
-      { ...ENV, BASE_URL: 'https://app.klearcom.net' }
+      { ...ENV, BASE_URL: 'https://app.generic.net' }
     ).decision,
     'deny'
   );
-  assert.equal(tool('WebFetch', { url: 'https://app.klearcom.net/x' }), 'deny');
+  assert.equal(tool('WebFetch', { url: 'https://app.generic.net/x' }), 'deny');
   assert.equal(tool('WebFetch', { url: 'https://playwright.dev/docs' }), 'none');
 });
 
@@ -487,7 +487,7 @@ test.after(() => {
   fs.rmSync(CWD, { recursive: true, force: true });
 });
 
-test('T1–T3 token rules: whole reads of huge, generated or raw review files and the whole PR diff are denied; parts are fine', () => {
+test('T1â€“T3 token rules: whole reads of huge, generated or raw review files and the whole PR diff are denied; parts are fine', () => {
   const dir = tmp();
   fs.writeFileSync(path.join(dir, 'big.spec.ts'), 'const x = 1; // filler line for size\n'.repeat(2000));
   fs.writeFileSync(path.join(dir, 'small.ts'), 'export const a = 1;\n');
@@ -561,3 +561,4 @@ test('T1–T3 token rules: whole reads of huge, generated or raw review files an
   );
   fs.rmSync(dir, { recursive: true, force: true });
 });
+

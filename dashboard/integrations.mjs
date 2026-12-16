@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Integrations for the dashboard: REST tokens for GitHub / Jira / Confluence, the GitHub CLI login,
  * and on / off switches for MCP servers in Claude Code and Cursor.
  *
@@ -63,7 +63,7 @@ function writePrivate(file, text) {
   }
 }
 
-export const hint = (v) => (v ? (String(v).length > 8 ? `…${String(v).slice(-4)}` : '…set') : null);
+export const hint = (v) => (v ? (String(v).length > 8 ? `â€¦${String(v).slice(-4)}` : 'â€¦set') : null);
 
 // ---------------------------------------------------------------------------------------------------------------
 // Services
@@ -76,7 +76,7 @@ export const SERVICES = {
     keys: ['GITHUB_TOKEN', 'GITHUB_PERSONAL_ACCESS_TOKEN', 'GH_TOKEN', 'GITHUB_API_URL', 'GITHUB_TRANSPORT'],
     used: 'PR reviews (diff, comments, CI), /ship, posting review comments',
     tokenHelp:
-      'Fine-grained token for the klearcom-in repos: Contents, Pull requests and Metadata read-only. Add Pull requests write only if you post review comments.',
+      'Fine-grained token for the generic-in repos: Contents, Pull requests and Metadata read-only. Add Pull requests write only if you post review comments.',
     tokenUrl: 'https://github.com/settings/personal-access-tokens/new'
   },
   jira: {
@@ -590,3 +590,4 @@ export function integrationEnv(paths, base = process.env) {
   for (const [k, v] of Object.entries(e)) if (!out[k] && v) out[k] = v;
   return out;
 }
+

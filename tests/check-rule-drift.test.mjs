@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
 import { checkDrift, compareRules, normalizeLine } from '../scripts/check-rule-drift.mjs';
@@ -20,12 +20,12 @@ const RULES = [
 ].join('\n');
 
 const POINTER_LINE =
-  'Global rules: ~/.ai-kit/rules/klearcom-core.md and klearcom-ui.md apply; this file only adds repo details.';
+  'Global rules: ~/.ai-kit/rules/generic-core.md and generic-ui.md apply; this file only adds repo details.';
 
 function setup(agents, kitRepo = makeUiRepo) {
   const repo = kitRepo({ extra: agents === null ? {} : { 'AGENTS.md': agents } });
   const rulesDir = tmp('kc-rules-dir-');
-  write(rulesDir, { 'klearcom-core.md': RULES, 'klearcom-ui.md': '# UI\n\n- **U-1.1** pages only return locators.\n' });
+  write(rulesDir, { 'generic-core.md': RULES, 'generic-ui.md': '# UI\n\n- **U-1.1** pages only return locators.\n' });
   return { repo, rulesDir, done: () => cleanup(repo, rulesDir) };
 }
 
@@ -88,7 +88,7 @@ test('overlap: 8+ consecutive copied lines are reported, 5 are not; paragraph ne
     assert.match(overlap.detail, /8 consecutive lines/);
     assert.equal(overlap.severity, 'warn');
     assert.deepEqual(checkDrift({ repo: copy5.repo, rulesDir: copy5.rulesDir }).findings, []);
-    write(nearDup.rulesDir, { 'klearcom-core.md': rulesWithPara });
+    write(nearDup.rulesDir, { 'generic-core.md': rulesWithPara });
     const n = checkDrift({ repo: nearDup.repo, rulesDir: nearDup.rulesDir });
     assert.ok(
       n.findings.some((f) => f.type === 'overlap' && /near-duplicate/.test(f.detail)),
@@ -207,3 +207,4 @@ test('CLI: usage errors and a missing repo exit 2; --json is parseable', () => {
     s.done();
   }
 });
+

@@ -1,6 +1,6 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 /**
- * Klearcom AI kit — global installer. Run once per machine; every repo can then use the commands.
+ * generic AI kit â€” global installer. Run once per machine; every repo can then use the commands.
  *
  *   node install.mjs                       install / refresh (same as --update)
  *   node install.mjs --tool claude|cursor|both   which editors get commands + agents (default both)
@@ -188,10 +188,10 @@ export function plan(opts, homes) {
 }
 
 const ASCII = [
-  [/[—–]/g, '-'],
-  [/→/g, '->'],
-  [/[“”]/g, '"'],
-  [/[‘’]/g, "'"]
+  [/[â€”â€“]/g, '-'],
+  [/â†’/g, '->'],
+  [/[â€œâ€]/g, '"'],
+  [/[â€˜â€™]/g, "'"]
 ];
 
 function contentFor(job, homes) {
@@ -277,7 +277,7 @@ export function applyGuardrails(homes, opts, say = console.log) {
       data.hooks.PreToolUse = list;
       if (!dry) writeSettings(file, data, exists);
       changed.push(file);
-      say(`  ✓ guardrails ${dry ? 'would be ' : ''}on for Claude Code (${file})`);
+      say(`  âœ“ guardrails ${dry ? 'would be ' : ''}on for Claude Code (${file})`);
     }
   }
   if (opts['guardrails-cursor'] && ['cursor', 'both'].includes(opts.tool)) {
@@ -295,7 +295,7 @@ export function applyGuardrails(homes, opts, say = console.log) {
       if (!dry) writeSettings(file, data, exists);
       changed.push(file);
       say(
-        `  ✓ guardrails ${dry ? 'would be ' : ''}on for Cursor (${file}) — Cursor's hook format is not verified yet; check the first block`
+        `  âœ“ guardrails ${dry ? 'would be ' : ''}on for Cursor (${file}) â€” Cursor's hook format is not verified yet; check the first block`
       );
     }
   }
@@ -330,7 +330,7 @@ export function removeGuardrails(homes, say = console.log, dry = false) {
     const onlyVersion = Object.keys(data).every((k) => k === 'version');
     if (file.endsWith('hooks.json') && onlyVersion) fs.rmSync(file, { force: true });
     else fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
-    say(`  ✓ guardrail hook removed from ${file}`);
+    say(`  âœ“ guardrail hook removed from ${file}`);
   }
   return removed;
 }
@@ -366,7 +366,7 @@ export function applyTokenMeter(homes, opts, say = console.log) {
   }
   if (!dry) writeSettings(file, data, exists);
   say(
-    `  ✓ token meter ${dry ? 'would be ' : ''}on for Claude Code — see usage: node "${fwd(path.join(homes.aiHome, 'hooks', 'token-meter.mjs'))}" --report`
+    `  âœ“ token meter ${dry ? 'would be ' : ''}on for Claude Code â€” see usage: node "${fwd(path.join(homes.aiHome, 'hooks', 'token-meter.mjs'))}" --report`
   );
   return [file];
 }
@@ -390,7 +390,7 @@ export function removeTokenMeter(homes, say = console.log, dry = false) {
   if (dry) say(`  would remove the token meter from ${file}`);
   else {
     fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
-    say(`  ✓ token meter removed from ${file}`);
+    say(`  âœ“ token meter removed from ${file}`);
   }
   return [file];
 }
@@ -418,13 +418,13 @@ function addGlobalIgnore(homes, say) {
   }
   const have = new Set(current.split(/\r?\n/));
   const missing = GIT_IGNORE_ENTRIES.filter((e) => !have.has(e));
-  if (!missing.length) return say(`  ✓ global git ignore already lists ${GIT_IGNORE_ENTRIES.join(', ')}`);
+  if (!missing.length) return say(`  âœ“ global git ignore already lists ${GIT_IGNORE_ENTRIES.join(', ')}`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.appendFileSync(
     file,
-    `${current && !current.endsWith('\n') ? '\n' : ''}# Klearcom AI kit output\n${missing.join('\n')}\n`
+    `${current && !current.endsWith('\n') ? '\n' : ''}# generic AI kit output\n${missing.join('\n')}\n`
   );
-  say(`  ✓ added ${missing.join(', ')} to your global git ignore (${file})`);
+  say(`  âœ“ added ${missing.join(', ')} to your global git ignore (${file})`);
 }
 
 function removeEmptyDirs(files, stopAt) {
@@ -448,7 +448,7 @@ export function uninstall(homes, opts, say = console.log) {
   removeTokenMeter(homes, say, Boolean(opts['dry-run']));
   const manifest = readManifest(homes.aiHome);
   if (!manifest) {
-    say(`No manifest at ${path.join(homes.aiHome, MANIFEST_NAME)} — nothing to uninstall.`);
+    say(`No manifest at ${path.join(homes.aiHome, MANIFEST_NAME)} â€” nothing to uninstall.`);
     return { removed: [] };
   }
   const removed = [];
@@ -502,14 +502,14 @@ export function install(opts, homes, say = console.log) {
   const skipped = [];
   const dry = Boolean(opts['dry-run']);
 
-  say(`${dry ? 'Dry run — ' : ''}Installing Klearcom AI kit ${kitVersion()} (${opts.tool}) → ${homes.aiHome}`);
+  say(`${dry ? 'Dry run â€” ' : ''}Installing generic AI kit ${kitVersion()} (${opts.tool}) â†’ ${homes.aiHome}`);
   for (const job of jobs) {
     const to = path.resolve(job.to);
     const exists = fs.existsSync(to);
     const guarded = job.kind !== 'kit';
     if (guarded && exists && !ours.has(to) && !opts.force) {
       skipped.push(to);
-      say(`  ! skipped ${to} — exists and was not installed by this kit (use --force to replace)`);
+      say(`  ! skipped ${to} â€” exists and was not installed by this kit (use --force to replace)`);
       continue;
     }
     const content = contentFor(job, homes);
@@ -520,7 +520,7 @@ export function install(opts, homes, say = console.log) {
     written.push(to);
   }
   say(
-    `  ✓ ${written.length} file(s) ${dry ? 'would be ' : ''}written${skipped.length ? `, ${skipped.length} skipped` : ''}`
+    `  âœ“ ${written.length} file(s) ${dry ? 'would be ' : ''}written${skipped.length ? `, ${skipped.length} skipped` : ''}`
   );
 
   // Remove files an older install wrote that the kit no longer ships.
@@ -531,7 +531,7 @@ export function install(opts, homes, say = console.log) {
   }
   if (stale.length) {
     if (!dry) removeEmptyDirs(stale, homes.userHome);
-    say(`  ✓ ${stale.length} stale file(s) from an older install ${dry ? 'would be ' : ''}removed`);
+    say(`  âœ“ ${stale.length} stale file(s) from an older install ${dry ? 'would be ' : ''}removed`);
   }
 
   // Record what we wrote now, so a failure below never leaves untracked files behind.
@@ -542,7 +542,7 @@ export function install(opts, homes, say = console.log) {
   const reviewConflicts = reviewFiles.filter((f) => fs.existsSync(f) && !ours.has(path.resolve(f)));
   if (reviewConflicts.length && !opts.force) {
     say(
-      `  ! code-review kit skipped — ${reviewConflicts.length} same-named file(s) already exist and were not installed by this kit (for example ${reviewConflicts[0]}). Re-run with --force to take them over.`
+      `  ! code-review kit skipped â€” ${reviewConflicts.length} same-named file(s) already exist and were not installed by this kit (for example ${reviewConflicts[0]}). Re-run with --force to take them over.`
     );
   } else if (dry) {
     say('  would run the code-review kit installer (--global)');
@@ -565,7 +565,7 @@ export function install(opts, homes, say = console.log) {
       return { ok: false, written, skipped };
     }
     say(
-      '  ✓ code-review kit installed (/verify-code, /pr-code-review, /re-review, /review-report, /address-review, /verify-functional, /review-help)'
+      '  âœ“ code-review kit installed (/verify-code, /pr-code-review, /re-review, /review-report, /address-review, /verify-functional, /review-help)'
     );
     for (const f of reviewFiles) if (fs.existsSync(f)) written.push(path.resolve(f));
   }
@@ -629,7 +629,7 @@ export function copyCi(homes, repo, opts, say = console.log) {
     return false;
   }
   if (fs.existsSync(to) && !opts.force) {
-    say(`  ! skipped ${to} — already exists (use --force to replace)`);
+    say(`  ! skipped ${to} â€” already exists (use --force to replace)`);
     return false;
   }
   if (opts['dry-run']) {
@@ -638,7 +638,7 @@ export function copyCi(homes, repo, opts, say = console.log) {
   }
   fs.mkdirSync(path.dirname(to), { recursive: true });
   fs.copyFileSync(from, to);
-  say(`  ✓ AI PR review workflow copied to ${to}. Add the secret it names in your repo settings, then commit it.`);
+  say(`  âœ“ AI PR review workflow copied to ${to}. Add the secret it names in your repo settings, then commit it.`);
   return true;
 }
 
@@ -674,7 +674,7 @@ function main() {
   if (!opts['dry-run'] && !opts['no-git-ignore']) addGlobalIgnore(homes, console.log);
   if (opts['with-hooks']) {
     const h = hooksSnippet(homes);
-    console.log('\nOptional token-usage hooks (not applied — merge by hand):');
+    console.log('\nOptional token-usage hooks (not applied â€” merge by hand):');
     console.log(
       `\nClaude Code (${path.join(homes.claudeHome, 'settings.json')}):\n${JSON.stringify(h.claude, null, 2)}`
     );
@@ -691,3 +691,4 @@ Update: git pull in the ai-kit repo, then node install.mjs --update.   Remove: n
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+

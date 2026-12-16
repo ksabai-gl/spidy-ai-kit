@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -83,7 +83,7 @@ test('runProfile preview without apply', () => {
   assert.ok(r.validate.empty.includes('gap'));
 });
 
-test('postIdHealConfig uses klearcom default when project has no postIdHeal', () => {
+test('postIdHealConfig uses generic default when project has no postIdHeal', () => {
   const cfg = postIdHealConfig({ postIdHeal: null, source: 'default' });
   assert.ok(cfg.profiles.length >= 1);
   assert.equal(cfg.profiles[0].name, 'numbers');
