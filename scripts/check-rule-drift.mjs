@@ -1,12 +1,12 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 /**
- * Rule drift: keeps the repo's AGENTS.md and the global Klearcom rules from becoming two sources of truth.
+ * Rule drift: keeps the repo's AGENTS.md and the global test automation rules from becoming two sources of truth.
  *
  *   node scripts/check-rule-drift.mjs [--repo <path>] [--rules-dir <dir>] [--kind ui|api|generic|auto] [--min-run 8] [--json]
  *   node scripts/check-rule-drift.mjs --rules-a <dir> --rules-b <dir> [--json]      (kit maintainers: compare two rule sets)
  *
  * Repo mode reports (a) missing pointer to the global rules, (b) verbatim / near-duplicate overlap that should be a
- * pointer instead, (c) repo rules that contradict the global ones. Exit: 0 no findings · 1 findings · 2 usage/path.
+ * pointer instead, (c) repo rules that contradict the global ones. Exit: 0 no findings Â· 1 findings Â· 2 usage/path.
  * Severity: contradiction = fail; missing pointer / overlap = warn.
  */
 import fs from 'node:fs';
@@ -29,7 +29,7 @@ const USAGE =
   'usage: check-rule-drift.mjs [--repo <path>] [--rules-dir <dir>] [--kind ui|api|generic|auto] [--min-run 8] [--json] ' +
   '| --rules-a <dir> --rules-b <dir>';
 const POINTER =
-  /(~\/\.ai-kit\/rules|\.ai-kit\/rules|klearcom-(?:core|ui|api)\.md|ai-kit[^\n]{0,60}rules|global (?:klearcom )?rules)/i;
+  /(~\/\.ai-kit\/rules|\.ai-kit\/rules|test automation-(?:core|ui|api)\.md|ai-kit[^\n]{0,60}rules|global (?:test automation )?rules)/i;
 const NEGATIVE =
   /\b(no|never|not|don'?t|do not|ban(?:ned)?|forbidden|avoid|must not|must throw|throws?|cannot|can'?t|without|instead of|reject)\b/i;
 const NEG_HEADING = /(must not|forbidden|banned|avoid|never|anti-?pattern|not allowed|do not)/i;
@@ -321,8 +321,8 @@ function main() {
   }
   if (flags.json) console.log(JSON.stringify(res, null, 2));
   else {
-    if (res.mode === 'compare') console.log(`rule sets: A ${res.rulesA} rule(s) · B ${res.rulesB} rule(s)`);
-    else console.log(`rule drift · ${res.repo} · kind ${res.kind} · AGENTS.md ${res.agentsMd || 'none'}`);
+    if (res.mode === 'compare') console.log(`rule sets: A ${res.rulesA} rule(s) Â· B ${res.rulesB} rule(s)`);
+    else console.log(`rule drift Â· ${res.repo} Â· kind ${res.kind} Â· AGENTS.md ${res.agentsMd || 'none'}`);
     for (const n of res.notes || []) console.log(`note: ${n}`);
     for (const f of res.findings)
       console.log(
@@ -334,3 +334,4 @@ function main() {
 }
 
 if (isMain(import.meta.url)) main();
+

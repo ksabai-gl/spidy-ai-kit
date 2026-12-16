@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Read-only repo inspection helpers for the hybrid scripts (run-context, check-rules, run-doctor, ...).
  * Zero dependencies. Never reads env VALUES for display, never writes to the target repo, never uses the network.
  */
@@ -12,7 +12,7 @@ import { hostOf } from './redact.mjs';
 import { loadProject } from './project.mjs';
 
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
-/** The kit checkout this script lives in (scripts/lib → kit root). */
+/** The kit checkout this script lives in (scripts/lib â†’ kit root). */
 export const KIT_ROOT = path.resolve(LIB_DIR, '..', '..');
 
 export const norm = (p) => String(p).replace(/\\/g, '/');
@@ -158,7 +158,7 @@ export function detectKind(root) {
     return { kind: 'ui', evidence };
   }
   if (ui.pwConfig) evidence.push(`partial: ${ui.pwConfig} only (no pages/ + locators/ or utils/fixtures)`);
-  else if (has('package.json')) evidence.push('no Klearcom UI or API layout found');
+  else if (has('package.json')) evidence.push('no test automation UI or API layout found');
   else evidence.push('no package.json');
   return { kind: 'generic', evidence };
 }
@@ -361,3 +361,4 @@ export function kitVersion() {
 export function cap(list, n) {
   return { items: list.slice(0, n), more: Math.max(0, list.length - n) };
 }
+

@@ -71,7 +71,7 @@ Prefer a **fresh chat** after `docs/reports/<TICKET>-test-scope.md` is saved â�
 Which rules apply is decided at run time, in this order:
 
 1. The nearest `AGENTS.md` in the repo (and any package `AGENTS.md` closer to the files) â€” it wins.
-2. Otherwise the global Klearcom rules: `<ai-kit>/rules/core.md` always, plus `ui.md` when the repo is UI automation (`pages/`, `playwright.config.*`, `locators/`) or `api.md` when it is API testing (`src/modules`, `src/schemas`, `framework-tests`). Both fit â†’ read both. Neither fits â†’ core only.
+2. Otherwise the global your project rules: `<ai-kit>/rules/core.md` always, plus `ui.md` when the repo is UI automation (`pages/`, `playwright.config.*`, `locators/`) or `api.md` when it is API testing (`src/modules`, `src/schemas`, `framework-tests`). Both fit â†’ read both. Neither fits â†’ core only.
 
 Cite the rule file you used in the preview. A rule that conflicts with the repo's `AGENTS.md` loses to it. `<base>` below means the PR base branch: `prBase` in the repo's `.ai-kit.json`, else the remote's default branch.
 
@@ -109,7 +109,7 @@ Chat-only turns (`/verify-code`, `/qa report`) still **stop** after output. The 
 8. **Git** â€” no commit / push / PR until the user asked. `/ship` never merges `origin/<base>` or the PR.
 9. **Push vs PR** â€” `/ship`: analyze paths, refuse unasked `.md`/kit/reports/secrets, then fetch + `pull --ff-only` + `git push` (no `--force`), then open the PR (feature â†’ `<base>`). Stop on conflicts.
 10. **Installs** â€” no `--force` on the kit installer and no `npx skills -y` unless asked. The kit never overwrites a repo's `AGENTS.md`.
-11. **Answer yourself first; ask only when you must.** A pasted headline and description is the ticket: do not call Jira. A key or URL alone: fetch that issue (Jira â€” Klearcom, coming soon); if the description is empty, read Steps to Reproduce and the comments once. Search this repo and open only the matching source lines. Must-ask (behaviour / API / data / permissions / security) â†’ one plain question, then stop. Assumptions alone can still be **Status: Ready**.
+11. **Answer yourself first; ask only when you must.** A pasted headline and description is the ticket: do not call Jira. A key or URL alone: fetch that issue (Jira â€” your project, coming soon); if the description is empty, read Steps to Reproduce and the comments once. Search this repo and open only the matching source lines. Must-ask (behaviour / API / data / permissions / security) â†’ one plain question, then stop. Assumptions alone can still be **Status: Ready**.
 12. **Smallest acceptable change** â€” IN SCOPE in this repo only. No drive-by refactors or duplicate helpers.
 13. **Context** â€” follow root + folder `AGENTS.md`. Do not edit context unless `/update-context` or the user said yes to a lasting rule.
 14. **Linked pages** â€” open a linked page only when the ticket needs it; contradict â†’ stop and ask.
@@ -183,4 +183,5 @@ Then re-run: /<name> <original args>
 **Rule 4 â€” Target repo is explicit or current.** `/command <repo-path>` â†’ that path; else the current working folder. Never guess a sibling.
 
 **Rule 5 â€” The kit lives in `~/.ai-kit`.** Scripts, hooks, docs and rules are called by their installed path (`<ai-kit>/â€¦`, rendered at install time). Never copy kit files into a repo and never hardcode another location.
+
 

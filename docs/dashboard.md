@@ -54,9 +54,8 @@ GitHub, the first review, My kit and safety, with copyable commands; it can show
 ## Round 14
 
 - **A PR is reviewed in its own repo.** Picking another repo no longer matters: the dashboard reads the repo from the
-  PR link (folder name, else the git remote) and runs there, with a note. Before, a kc-app-testing PR started in
-  kc-api-testing searched the other folders (the blocked `git -C …`, `dir C:\Klearcom` steps) and wrote its report
-  into `review-reports/kc-api-testing/`.
+  PR link (folder name, else the git remote) and runs there, with a note. Before, a test PR started in another repo
+  searched the other folders and wrote its report into the wrong folder.
 - **Reviews use the pr-reviewer agent, as in the terminal.** An earlier dashboard note told Claude to do the review
   itself; that run then wrote a findings file without title, PR link, summary, verdict or score, so the PDF had no
   summary and the list said _Scan only_. The note is gone. A findings file that still lacks them is reported at the

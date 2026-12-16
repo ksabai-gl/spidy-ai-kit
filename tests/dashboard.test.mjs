@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -23,7 +23,7 @@ write('kc-app-testing/pr-7/latest.txt', 'run-2');
 write('kc-app-testing/pr-7/run-1/pr-7-run-1-scan.json', {});
 write('kc-app-testing/pr-7/run-1/pr-7-run-1-findings.json', {
   title: 'PR #7 code review',
-  prUrl: 'https://github.com/klearcom-in/kc-app-testing/pull/7',
+  prUrl: 'https://github.com/example-org-in/kc-app-testing/pull/7',
   mergeRecommendation: 'DO NOT MERGE',
   score: { total: 40, target: 85 },
   findings: [finding('Critical', 'a'), finding('High', 'b')],
@@ -52,7 +52,7 @@ test('reviews: one entry per PR, latest reviewed run wins, scan-only runs kept',
   assert.equal(pr7.latest.merge, 'OK TO MERGE');
   assert.equal(pr7.latest.rereview, true);
   assert.deepEqual(pr7.latest.counts, { Critical: 0, High: 0, Medium: 0, Low: 1 });
-  assert.equal(pr7.prUrl, 'https://github.com/klearcom-in/kc-app-testing/pull/7', 'link taken from an earlier run');
+  assert.equal(pr7.prUrl, 'https://github.com/example-org-in/kc-app-testing/pull/7', 'link taken from an earlier run');
   const pr8 = list.find((r) => r.tag === 'pr-8');
   assert.equal(pr8.latest.hasFindings, false);
   assert.deepEqual(listReviews(path.join(tmp, 'missing')), []);
@@ -87,7 +87,7 @@ test('action inputs are checked', () => {
   assert.equal(checkParams('doctor', { repo: 'kc-app-testing' }, ctx).params.repo.name, 'kc-app-testing');
   for (const bad of ['https://evil.com/x/y/pull/1', 'https://github.com/a/b/pull/1; rm -rf /', 'https://github.com/a/b/pull/1 --dangerously-skip-permissions', '/pr-code-review x'])
     assert.ok(checkParams('ai-review', { repo: 'kc-app-testing', prUrl: bad }, ctx).error, bad);
-  assert.equal(checkParams('ai-review', { repo: 'kc-app-testing', prUrl: 'https://github.com/klearcom-in/kc-app-testing/pull/22/' }, ctx).params.prUrl, 'https://github.com/klearcom-in/kc-app-testing/pull/22');
+  assert.equal(checkParams('ai-review', { repo: 'kc-app-testing', prUrl: 'https://github.com/example-org-in/kc-app-testing/pull/22/' }, ctx).params.prUrl, 'https://github.com/example-org-in/kc-app-testing/pull/22');
   const base = { repo: 'kc-app-testing', rule: 'xpath-locator', file: 'pages/a.ts:10', reason: 'stable test id in this page' };
   const ok = checkParams('dismiss', base, ctx).params;
   assert.equal(ok.file, 'pages/a.ts', 'line number dropped');
@@ -136,7 +136,7 @@ test('server: key, cookie, host, origin and header checks', async () => {
     assert.equal((await request(port, { path: '/api/overview', headers: { ...auth, Host: 'evil.example' } })).status, 403, 'DNS rebinding host');
     assert.equal((await request(port, { path: '/api/overview', headers: { ...auth, Origin: 'http://evil.example' } })).status, 403);
     const ov = JSON.parse((await request(port, { path: '/api/overview', headers: auth })).body);
-    assert.equal(ov.project.name, 'Klearcom');
+    assert.equal(ov.project.name, 'example-org');
     assert.equal(ov.reviews.length, 2);
     assert.equal(ov.history.length, 1, 'bad lines skipped');
     const pdf = await request(port, { path: '/files/kc-app-testing/pr-7/run-2/pr-7-run-2-rereview.pdf', headers: auth });
@@ -178,8 +178,8 @@ test('connections: env file keeps other lines, removes with null, hides tokens',
   assert.match(text, /^GITHUB_TOKEN=github_pat_abc_1234$/m);
   updateEnvFile(IP.envFile, { JIRA_EMAIL: 'me@kc.com' });
   const st = serviceStatus(IP);
-  assert.equal(st.github.token, '…1234');
-  assert.equal(st.jira.token, '…9876');
+  assert.equal(st.github.token, 'â€¦1234');
+  assert.equal(st.jira.token, 'â€¦9876');
   assert.equal(st.confluence.sharedToken, true, 'Cloud Confluence reuses the Jira token');
   assert.ok(!JSON.stringify(st).includes('ATATT-secret'), 'no token in the status');
   if (process.platform !== 'win32') assert.equal(fs.statSync(IP.envFile).mode & 0o777, 0o600);
@@ -318,7 +318,7 @@ test('agent, command and ask inputs are checked', () => {
   assert.match(checkParams('ai-command', { repo, command: 'qa', args: 'KC-1 `rm -rf`' }, ctx).error, /unexpected/);
   assert.match(checkParams('ai-command', { repo, command: 'ship', args: '' }, ctx).error, /terminal/, '/ship is never started from the page');
   assert.equal(checkParams('ai-command', { repo, command: 'address-review', args: '' }, ctx).params.changes, true);
-  assert.equal(checkParams('ai-command', { repo, command: 'pr-code-review', args: 'https://github.com/klearcom-in/kc-app-testing/pull/22' }, ctx).params.changes, false);
+  assert.equal(checkParams('ai-command', { repo, command: 'pr-code-review', args: 'https://github.com/example-org-in/kc-app-testing/pull/22' }, ctx).params.changes, false);
 });
 
 test('server: changing commands and edits need a confirmation; catalog and replies are guarded', async () => {
@@ -408,20 +408,20 @@ test('secrets: private files cannot be attached or uploaded; saved tokens are hi
   assert.ok(!b.entries.some((e) => e.name === '.ai-kit'), 'token folder hidden in the browser');
 });
 
-test('projects: add, list, activate; the built-in Klearcom is always there', () => {
+test('projects: add, list, activate; the built-in example-org is always there', () => {
   assert.match(cleanProfile({}).error, /name/);
   assert.match(cleanProfile({ name: 'Acme', productionHosts: 'bad host!' }).error, /hosts/);
   const s = saveProfile({ name: 'Acme Corp', repoMatch: { prefixes: 'acme-', keywords: 'acme' }, rules: { core: 'acme-core.md' }, productionHosts: 'https://acme.com/x', root: R3 }, R3ENV);
   assert.equal(s.slug, 'acme-corp');
   assert.deepEqual(s.profile.productionHosts, ['acme.com']);
   const l = listProjects(R3ENV);
-  assert.deepEqual(l.profiles.map((p) => p.slug).sort(), ['acme-corp', 'klearcom']);
+  assert.deepEqual(l.profiles.map((p) => p.slug).sort(), ['acme-corp', 'example-org']);
   const a = activateProfile('acme-corp', R3ENV);
   assert.equal(a.folders.root, path.resolve(R3));
   assert.equal(JSON.parse(fs.readFileSync(R3ENV.AI_KIT_PROJECT_CONFIG, 'utf8')).name, 'Acme Corp');
   assert.ok(!('folders' in JSON.parse(fs.readFileSync(R3ENV.AI_KIT_PROJECT_CONFIG, 'utf8'))));
-  activateProfile('klearcom', R3ENV);
-  assert.equal(listProjects(R3ENV).active.name, 'Klearcom');
+  activateProfile('example-org', R3ENV);
+  assert.equal(listProjects(R3ENV).active.name, 'example-org');
   assert.ok(activateProfile('nope', R3ENV).error);
 });
 
@@ -452,10 +452,10 @@ test('GitHub: PR list with the kit review linked, details with reviewers, people
   const repo = path.join(R3, 'repos', 'kc-web');
   fs.mkdirSync(repo, { recursive: true });
   execFileSync('git', ['init', '-q'], { cwd: repo });
-  execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/klearcom-in/kc-web.git'], { cwd: repo });
+  execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/example-org-in/kc-web.git'], { cwd: repo });
   const envFile = path.join(R3, 'gh.env');
   fs.writeFileSync(envFile, 'GITHUB_TOKEN=github_pat_test_0000000000\n');
-  const pr = (n, user, state = 'open', merged = null) => ({ number: n, title: `PR ${n}`, user: { login: user }, state, merged_at: merged, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), html_url: `https://github.com/klearcom-in/kc-web/pull/${n}`, head: { ref: 'f' }, base: { ref: 'main' }, requested_reviewers: [], labels: [] });
+  const pr = (n, user, state = 'open', merged = null) => ({ number: n, title: `PR ${n}`, user: { login: user }, state, merged_at: merged, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), html_url: `https://github.com/example-org-in/kc-web/pull/${n}`, head: { ref: 'f' }, base: { ref: 'main' }, requested_reviewers: [], labels: [] });
   const calls = [];
   const fake = async (url, init) => {
     calls.push(url);
@@ -478,7 +478,7 @@ test('GitHub: PR list with the kit review linked, details with reviewers, people
   const ppl = await people({ repos: [{ name: 'kc-web', path: repo }], days: 90, envFile, fetchImpl: fake });
   assert.deepEqual(ppl.authors.map((a) => a.who).sort(), ['ayush', 'priya'], 'bots left out');
   assert.equal(ppl.reviewers.find((r) => r.who === 'priya').approvals, 1, 'her review of her own PR does not count');
-  assert.ok(calls.filter((u) => !u.endsWith('/user')).every((u) => u.startsWith('https://api.github.com/repos/klearcom-in/kc-web/')));
+  assert.ok(calls.filter((u) => !u.endsWith('/user')).every((u) => u.startsWith('https://api.github.com/repos/example-org-in/kc-web/')));
   const none = await listPRs({ repos: [], envFile: path.join(R3, 'missing.env'), fetchImpl: fake });
   assert.ok(none.error || none.items.length === 0);
 });
@@ -502,7 +502,7 @@ test('server: settings validate models; token saver turns /doctor into a script 
     assert.equal(job.ai, false);
     assert.equal((await post('/api/jobs', { action: 'ai-ask', params: { repo: 'kc-app-testing', task: 'hello there', model: 'x; y' } })).status, 400);
     assert.equal(JSON.parse((await request(port, { path: '/api/pulse', headers: auth })).body).pulse.length, 16);
-    assert.equal((await post('/api/projects/activate', { slug: 'klearcom' })).status, 400, 'needs a confirmation');
+    assert.equal((await post('/api/projects/activate', { slug: 'example-org' })).status, 400, 'needs a confirmation');
     assert.equal((await post('/api/ideas/reject', { ids: ['RC-1234abcd'] })).status, 400, 'needs a confirmation');
   } finally {
     server.close();
@@ -613,15 +613,15 @@ import { accessReason, parseGhStatus, setGithubPreference } from '../dashboard/g
 
 test('round 6: gh accounts are read from gh auth status; GitHub refusals say what to do', () => {
   const text = `github.com
-  ✓ Logged in to github.com account vetrivel-gl (keyring)
+  âœ“ Logged in to github.com account vetrivel-gl (keyring)
   - Active account: true
   - Git operations protocol: https
-  ✓ Logged in to github.com account vetririshi (keyring)
+  âœ“ Logged in to github.com account vetririshi (keyring)
   - Active account: false
-  ✓ Logged in to github.com account vs_icims (keyring)
+  âœ“ Logged in to github.com account vs_icims (keyring)
   - Active account: false`;
   assert.deepEqual(parseGhStatus(text).map((a) => `${a.user}:${a.active}`), ['vetrivel-gl:true', 'vetririshi:false', 'vs_icims:false']);
-  assert.equal(parseGhStatus('  ✓ Logged in to github.com as old-user (oauth_token)')[0].active, true, 'older gh: the only account is active');
+  assert.equal(parseGhStatus('  âœ“ Logged in to github.com as old-user (oauth_token)')[0].active, true, 'older gh: the only account is active');
   assert.match(accessReason(404), /Resource owner = the organisation/);
   assert.match(accessReason(403, 'Resource protected by organization SAML enforcement.'), /SSO/);
   assert.match(accessReason(403, 'The fine-grained personal access token has not been approved'), /not approved/);
@@ -722,7 +722,7 @@ test('a tool list saved without spaces is repaired', () => {
 
 test('review focus and quick depth reach the prompt; reviews use the pr-reviewer agent as in the terminal', () => {
   const ctx = { repos: listRepos(ROOT) };
-  const p = checkParams('ai-command', { repo: 'kc-app-testing', command: 'pr-code-review', args: 'https://github.com/klearcom-in/kc-app-testing/pull/22', focus: 'backend', depth: 'quick' }, ctx).params;
+  const p = checkParams('ai-command', { repo: 'kc-app-testing', command: 'pr-code-review', args: 'https://github.com/example-org-in/kc-app-testing/pull/22', focus: 'backend', depth: 'quick' }, ctx).params;
   assert.equal(p.focus, 'backend');
   assert.equal(checkParams('ai-ask', { repo: 'kc-app-testing', task: 'x y z', focus: 'evil' }, ctx).params.focus, 'auto');
   const sys = extraSystemPrompt('review', p, { instructions: {} });
@@ -736,7 +736,7 @@ test('review focus and quick depth reach the prompt; reviews use the pr-reviewer
 });
 
 test('reply options come only from what Claude offered', () => {
-  assert.deepEqual(replyOptions('Reply with one of:\n- yes all          → apply every proposal\n- reject 2         → never again\n- no               → change nothing'), ['yes all', 'reject 2', 'no']);
+  assert.deepEqual(replyOptions('Reply with one of:\n- yes all          â†’ apply every proposal\n- reject 2         â†’ never again\n- no               â†’ change nothing'), ['yes all', 'reject 2', 'no']);
   assert.deepEqual(replyOptions('Here is the review. Score 91.'), []);
 });
 
@@ -772,7 +772,7 @@ import zlib from 'node:zlib';
 test('rules: tables with or without an id column, bullets; local rules add / edit / remove / export', () => {
   const md = '# T\n\n## Checklist\n\n| Id | Gate | Check | Flag when |\n|----|------|-------|-----------|\n| FE-1 | Mandatory | No secrets | Token in the bundle |\n\n## Laws\n\n| Law | Rule | Severity |\n|---|---|---|\n| Genuine | Can fail | High |\n\n- **U-1.1** Pages model screens.\n';
   const rows = parseRules(md);
-  assert.deepEqual(rows.map((r) => r.id), ['FE-1', 'Laws·1', 'U-1.1']);
+  assert.deepEqual(rows.map((r) => r.id), ['FE-1', 'LawsÂ·1', 'U-1.1']);
   assert.equal(rows[1].check, 'Genuine');
   assert.equal(rows[1].flag, 'Can fail');
   const env = { ...process.env, AI_KIT_HOME: path.join(tmp, 'r9-home'), CODE_REVIEW_LOCAL_RULES: '' };
@@ -934,7 +934,7 @@ test('progress: Excel and CSV import with a guessed mapping, merge keeps comment
 });
 
 test('queue: repeat moves the due date, workflows only kit scripts, due ones are found', () => {
-  assert.equal(nextDue('2026-12-11T09:00:00Z', 'weekdays', Date.parse('2026-12-11T10:00:00Z')).slice(0, 10), '2026-12-14', 'Friday → Monday');
+  assert.equal(nextDue('2026-12-11T09:00:00Z', 'weekdays', Date.parse('2026-12-11T10:00:00Z')).slice(0, 10), '2026-12-14', 'Friday â†’ Monday');
   assert.equal(nextDue('2026-12-10T09:00:00Z', 'none'), null);
   const env = { ...process.env, AI_KIT_HOME: path.join(tmp, 'r9-queue') };
   assert.match(saveQueueItem({ title: 'x', kind: 'workflow', due: '2026-12-01T09:00:00Z', workflow: { action: 'ai-review' } }, { allowedActions: ['doctor'] }, env).error, /listed workflows/);
@@ -1021,7 +1021,7 @@ test('an imported sheet can be opened again and removed; queue items carry a pro
   assert.equal(sheetForImport('P', imp.sheet.id, env).sheet.sheets[0].guess.map.name, 0);
   assert.ok(removeSheet('P', imp.sheet.id, {}, env).ok);
   assert.equal(loadProgress('P', env).sheets.length, 0);
-  assert.equal(saveQueueItem({ title: 'Release checklist', kind: 'checklist', project: 'klearcom' }, {}, env).item.project, 'klearcom');
+  assert.equal(saveQueueItem({ title: 'Release checklist', kind: 'checklist', project: 'example-org' }, {}, env).item.project, 'example-org');
 });
 
 // ----- Round 11: modules are tied to the file they came from; remove and start again ----------------------------
@@ -1130,12 +1130,12 @@ test('dashboard runs may take plain read-only shell steps; commands in sync are 
 import { repeatedReview } from '../dashboard/server.mjs';
 test('a PR is reviewed in its own repo, whatever repo was picked', () => {
   const ctx = { repos: listRepos(ROOT) };
-  const p = checkParams('ai-review', { repo: 'kc-api-testing', prUrl: 'https://github.com/klearcom-in/kc-app-testing/pull/22' }, ctx).params;
+  const p = checkParams('ai-review', { repo: 'kc-api-testing', prUrl: 'https://github.com/example-org-in/kc-app-testing/pull/22' }, ctx).params;
   assert.equal(p.repo.name, 'kc-app-testing');
   assert.match(p.repoNote, /instead of kc-api-testing/);
-  const c = checkParams('ai-command', { repo: 'kc-api-testing', command: 'pr-code-review', args: 'https://github.com/klearcom-in/kc-app-testing/pull/22' }, ctx).params;
+  const c = checkParams('ai-command', { repo: 'kc-api-testing', command: 'pr-code-review', args: 'https://github.com/example-org-in/kc-app-testing/pull/22' }, ctx).params;
   assert.equal(c.repo.name, 'kc-app-testing');
-  assert.equal(checkParams('ai-ask', { repo: 'kc-api-testing', task: 'look at https://github.com/klearcom-in/kc-app-testing/pull/22' }, ctx).params.repo.name, 'kc-api-testing', 'only review commands move');
+  assert.equal(checkParams('ai-ask', { repo: 'kc-api-testing', task: 'look at https://github.com/example-org-in/kc-app-testing/pull/22' }, ctx).params.repo.name, 'kc-api-testing', 'only review commands move');
 });
 test('the same PR on the same commit asks before reviewing again', () => {
   const repo = { name: 'rr-repo' };
@@ -1242,7 +1242,7 @@ test('gh accounts: test one account, test a token, add another account (token ch
   assert.match((await ghAddAccount(`ghp_${'a'.repeat(36)}`, async () => ({ ok: false, status: 401, json: async () => ({}), headers: { get: () => null } }))).error, /not accepted/, 'a broken token never reaches gh');
 });
 
-test('folders: load more local folders, list their repos with GitHub info, hide (−) a local-only repo', async () => {
+test('folders: load more local folders, list their repos with GitHub info, hide (âˆ’) a local-only repo', async () => {
   const { allRepos, folderList } = await import('../dashboard/server.mjs');
   const { spawnSync } = await import('node:child_process');
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'aikit-folders-'));
@@ -1353,3 +1353,4 @@ test('github mcp: handshake test reads JSON or SSE; add writes Cursor / asks Cla
   assert.ok(again.ok && calls.some((c) => c[1] === 'remove'), 'replace removes the old one first');
   assert.equal(JSON.parse(fs.readFileSync(paths.claudeJson, 'utf8')).mcpServers.github.headers, undefined, 'sign-in: no token stored');
 });
+

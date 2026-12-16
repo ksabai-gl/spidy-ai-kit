@@ -113,13 +113,13 @@ test('rule drift: a contradicting AGENTS.md FAILs the doctor, a missing pointer 
   }
 });
 
-test('repo kind and rules: api resolves klearcom-api, a generic repo warns that only core applies', () => {
+test('repo kind and rules: api resolves example-org-api, a generic repo warns that only core applies', () => {
   const home = makeKitHome({ manifest: { version: kitVersion() } });
   const api = makeApiRepo();
   const gen = makeGenericRepo();
   try {
     const a = runDoctor({ repo: api, env: envFor(home) });
-    assert.match(a.rows.find((r) => r.check === 'Rules').detail, /klearcom-core\.md \+ klearcom-api\.md/);
+    assert.match(a.rows.find((r) => r.check === 'Rules').detail, /example-org-core\.md \+ example-org-api\.md/);
     assert.equal(status(a, 'Repo kind'), 'PASS');
     const g = runDoctor({ repo: gen, env: envFor(home) });
     assert.equal(status(g, 'Repo kind'), 'WARN');
@@ -176,4 +176,5 @@ test('token meter: WARN when the hook is missing, PASS with the number of logged
     cleanup(home);
   }
 });
+
 

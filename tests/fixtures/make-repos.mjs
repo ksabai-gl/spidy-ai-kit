@@ -78,7 +78,7 @@ export function makeUiRepo({ baseUrl = 'https://stage.example.test', git: useGit
     'tests/settings/a.spec.ts':
       "import { test, expect } from './fixtures';\ntest('TC-SET-001: ok', async ({ page }) => {\n  await expect(page.locator('h1')).toBeVisible();\n});\n",
     '.env.example': 'QA_BASE_URL=\nQA_ADMIN_USER=\nQA_ADMIN_PASSWORD=\nQA_TOKEN=\n',
-    'AGENTS.md': '# Klearcom test automation rules\n\nKeep specs small.\n',
+    'AGENTS.md': '# example-org test automation rules\n\nKeep specs small.\n',
     ...extra
   });
   if (useGit) initGit(root);
@@ -142,4 +142,5 @@ export function run(script, args = [], env = {}) {
   });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
+
 

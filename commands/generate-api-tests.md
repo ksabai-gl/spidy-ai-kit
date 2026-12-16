@@ -1,5 +1,5 @@
 ﻿---
-description: API test for one endpoint using the runner already in the repo, including the new-endpoint scaffold for Klearcom API repos. Context script first.
+description: API test for one endpoint using the runner already in the repo, including the new-endpoint scaffold for example-org API repos. Context script first.
 ---
 
 # Generate API tests
@@ -20,7 +20,7 @@ Designing the cases (positive, negatives per rule, smoke) Â· writing the helpe
 
 **HARD GATE:** Preview (**Will apply** / **Will ignore**) â†’ **stop** â†’ write only after **yes / apply / go**. Frontend repo or the shared regression repo â†’ **stop**.
 
-## New endpoint scaffold (Klearcom API repo: `src/modules/<module>/`)
+## New endpoint scaffold (example-org API repo: `src/modules/<module>/`)
 
 When the endpoint is new, the preview lists one row per file (copy the nearest module's shape; never invent a path):
 
@@ -54,4 +54,5 @@ Exactly **one smoke TC per endpoint**. Writes go in `*.writes.spec.ts` with `cle
 **Stop.** Turn 2: write only the Will apply files, run `check-rules.mjs --after`, print the run command. Do not add a client, collection, load script or case tracker.
 
 Next: none. Run the printed command.
+
 
