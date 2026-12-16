@@ -12,7 +12,7 @@ Add a profile-specific section to the Home page showing PRs assigned to the logg
 ┌─────────────────────────────────────┐
 │ 👤 My Assigned PRs                  │
 ├─────────────────────────────────────┤
-│ ksabai-gl                           │
+│ your-username                       │
 │                                     │
 │ Assigned to me:        5            │
 │ • 2 waiting for review              │
@@ -96,14 +96,14 @@ Bottom: Needs attention, Recently reviewed
 
 ```javascript
 // User logs in with gh
-// Dashboard detects: ksabai-gl
+// Dashboard detects: your-username
 
 // Home page loads
-// Fetches: /api/my-prs?repo=kc-api-testing&user=ksabai-gl
+// Fetches: /api/my-prs?repo=kc-api-testing&user=your-username
 
 // Response:
 {
-  user: "ksabai-gl",
+  user: "your-username",
   total: 5,
   status: {
     waitingForReview: 2,

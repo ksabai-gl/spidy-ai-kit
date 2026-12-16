@@ -20,7 +20,7 @@ gh auth status
 Example output:
 
 ```
-✓ Logged in to github.com as ksabai-gl (keyring)
+✓ Logged in to github.com as your-username (keyring)
   - Active account: true
 
 ✗ Logged in to github.com as test-user-broken (keyring)
@@ -34,7 +34,7 @@ When you have multiple accounts, the **Connections** page shows:
 
 | Account             | Status                 | Action           |
 | ------------------- | ---------------------- | ---------------- |
-| ✅ ksabai-gl        | Connected (Active)     | Currently in use |
+| ✅ your-username    | Connected (Active)     | Currently in use |
 | ❌ test-user-broken | Broken (Invalid token) | Switch or remove |
 
 ## Switching Accounts
@@ -45,7 +45,7 @@ When multiple accounts are detected, a dropdown will appear on the Connections p
 
 ```
 GitHub Accounts:
-  ✅ ksabai-gl (active) ← using this one
+  ✅ your-username (active) ← using this one
   ❌ test-user-broken       ← broken
 
 [Switch Account ▼]
@@ -56,7 +56,7 @@ GitHub Accounts:
 Switch accounts in the terminal:
 
 ```bash
-gh auth switch --user ksabai-gl
+gh auth switch --user your-username
 # or
 gh auth switch --user test-user-broken
 ```
@@ -144,7 +144,7 @@ The multi-account selector will eventually show:
 ┌─────────────────────────────┐
 │ GitHub Accounts             │
 ├─────────────────────────────┤
-│ ✅ ksabai-gl (Active)       │  ← Currently selected
+│ ✅ your-username (Active)   │  ← Currently selected
 │ ❌ test-user-broken (Broken)    │  ← Fix or remove
 │                             │
 │ [Switch Account] [Refresh]  │
