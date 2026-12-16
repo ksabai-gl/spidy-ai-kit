@@ -618,9 +618,9 @@ test('round 6: gh accounts are read from gh auth status; GitHub refusals say wha
   - Git operations protocol: https
   âœ“ Logged in to github.com account vetririshi (keyring)
   - Active account: false
-  âœ“ Logged in to github.com account vs_icims (keyring)
+  âœ” Logged in to github.com account test-account-3 (keyring)
   - Active account: false`;
-  assert.deepEqual(parseGhStatus(text).map((a) => `${a.user}:${a.active}`), ['vetrivel-gl:true', 'vetririshi:false', 'vs_icims:false']);
+  assert.deepEqual(parseGhStatus(text).map((a) => `${a.user}:${a.active}`), ['vetrivel-gl:true', 'vetririshi:false', 'test-account-3:false']);
   assert.equal(parseGhStatus('  âœ“ Logged in to github.com as old-user (oauth_token)')[0].active, true, 'older gh: the only account is active');
   assert.match(accessReason(404), /Resource owner = the organisation/);
   assert.match(accessReason(403, 'Resource protected by organization SAML enforcement.'), /SSO/);
