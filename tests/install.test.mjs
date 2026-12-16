@@ -15,7 +15,7 @@ function sandbox() {
     AI_KIT_USER_HOME: path.join(root, 'user'),
     AI_KIT_HOME: path.join(root, 'ai'),
     CLAUDE_HOME: path.join(root, 'claude'),
-    CURSOR_HOME: path.join(root, 'cursor'),
+    CURSOR_HOME: path.join(root, 'cursor')
   };
   return { root, env, ai: env.AI_KIT_HOME, claude: env.CLAUDE_HOME, cursor: env.CURSOR_HOME };
 }
@@ -42,7 +42,9 @@ test('install writes manifest, commands and agents; paths are rendered', () => {
     assert.ok(!qa.includes('<ai-kit>'), 'token not rendered');
     assert.ok(qa.includes(sb.ai.split(path.sep).join('/')), 'installed path missing');
     assert.ok(!/\.cursor\/(scripts|hooks)\//.test(qa), 'repo-relative path left');
-  } finally { cleanup(sb); }
+  } finally {
+    cleanup(sb);
+  }
 });
 
 test('--dry-run writes nothing', () => {
@@ -52,7 +54,9 @@ test('--dry-run writes nothing', () => {
     assert.equal(r.status, 0, r.stderr);
     assert.ok(!fs.existsSync(sb.ai));
     assert.ok(!fs.existsSync(path.join(sb.claude, 'commands')));
-  } finally { cleanup(sb); }
+  } finally {
+    cleanup(sb);
+  }
 });
 
 test('an existing user file with the same name is skipped without --force', () => {
@@ -65,7 +69,9 @@ test('an existing user file with the same name is skipped without --force', () =
     assert.equal(fs.readFileSync(mine, 'utf8'), 'MY OWN');
     assert.equal(run(sb, '--force').status, 0);
     assert.notEqual(fs.readFileSync(mine, 'utf8'), 'MY OWN');
-  } finally { cleanup(sb); }
+  } finally {
+    cleanup(sb);
+  }
 });
 
 test('--update refreshes kit-owned files', () => {
@@ -76,7 +82,9 @@ test('--update refreshes kit-owned files', () => {
     fs.writeFileSync(f, 'stale');
     assert.equal(run(sb, '--update').status, 0);
     assert.notEqual(fs.readFileSync(f, 'utf8'), 'stale');
-  } finally { cleanup(sb); }
+  } finally {
+    cleanup(sb);
+  }
 });
 
 test('--uninstall removes manifest files only', () => {
@@ -90,7 +98,9 @@ test('--uninstall removes manifest files only', () => {
     assert.ok(fs.existsSync(mine));
     assert.ok(!fs.existsSync(path.join(sb.claude, 'commands', 'qa.md')));
     assert.ok(!fs.existsSync(path.join(sb.claude, 'agents', 'ui-tester.md')));
-  } finally { cleanup(sb); }
+  } finally {
+    cleanup(sb);
+  }
 });
 
 test('--tool claude leaves Cursor untouched', () => {
@@ -99,7 +109,9 @@ test('--tool claude leaves Cursor untouched', () => {
     assert.equal(run(sb, '--tool', 'claude').status, 0);
     assert.ok(fs.existsSync(path.join(sb.claude, 'commands', 'qa.md')));
     assert.ok(!fs.existsSync(path.join(sb.cursor, 'commands', 'qa.md')));
-  } finally { cleanup(sb); }
+  } finally {
+    cleanup(sb);
+  }
 });
 
 test('--with-ci copies the workflow into a repo; --with-hooks only prints', () => {
@@ -119,8 +131,14 @@ test('--with-ci copies the workflow into a repo; --with-hooks only prints', () =
     assert.match(s.hooks.Stop[0].hooks[0].command, /hooks\/token-meter\.mjs" --event stop$/);
     assert.ok(!JSON.stringify(s).includes('token-usage-host'), 'the printed hooks are not applied');
     assert.match(r.stdout, /not applied/);
-    assert.match(r.stdout, /"UserPromptSubmit": \[\s*\{\s*"hooks": \[/, 'printed snippet uses the Claude Code entry shape');
-  } finally { cleanup(sb); }
+    assert.match(
+      r.stdout,
+      /"UserPromptSubmit": \[\s*\{\s*"hooks": \[/,
+      'printed snippet uses the Claude Code entry shape'
+    );
+  } finally {
+    cleanup(sb);
+  }
 });
 
 test('--no-guardrails --no-token-meter leaves editor settings alone; --uninstall removes our entries only', () => {
@@ -143,5 +161,7 @@ test('--no-guardrails --no-token-meter leaves editor settings alone; --uninstall
     const after = fs.readFileSync(file, 'utf8');
     assert.ok(!after.includes('guardrails.mjs') && !after.includes('token-meter.mjs'));
     assert.deepEqual(JSON.parse(after).hooks, { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }] });
-  } finally { cleanup(sb); }
+  } finally {
+    cleanup(sb);
+  }
 });

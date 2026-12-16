@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Read-only repo inspection helpers for the hybrid scripts (run-context, check-rules, run-doctor, ...).
  * Zero dependencies. Never reads env VALUES for display, never writes to the target repo, never uses the network.
  */
@@ -12,15 +12,30 @@ import { hostOf } from './redact.mjs';
 import { loadProject } from './project.mjs';
 
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
-/** The kit checkout this script lives in (scripts/lib → kit root). */
+/** The kit checkout this script lives in (scripts/lib â†’ kit root). */
 export const KIT_ROOT = path.resolve(LIB_DIR, '..', '..');
 
 export const norm = (p) => String(p).replace(/\\/g, '/');
 export const sha1 = (s) => crypto.createHash('sha1').update(String(s)).digest('hex');
 
 export const IGNORE_DIRS = new Set([
-  'node_modules', '.git', 'dist', 'build', 'coverage', 'playwright-report', 'test-results', 'stlc-evidence',
-  'allure-results', 'allure-report', '.next', '.cache', '.cursor', '.claude', 'reports', 'auth', '.run',
+  'node_modules',
+  '.git',
+  'dist',
+  'build',
+  'coverage',
+  'playwright-report',
+  'test-results',
+  'stlc-evidence',
+  'allure-results',
+  'allure-report',
+  '.next',
+  '.cache',
+  '.cursor',
+  '.claude',
+  'reports',
+  'auth',
+  '.run'
 ]);
 
 export function exists(p) {
@@ -58,7 +73,7 @@ export function git(cwd, args, timeout = 15_000) {
     encoding: 'utf8',
     timeout,
     maxBuffer: 20 * 1024 * 1024,
-    windowsHide: true,
+    windowsHide: true
   });
   if (r.error || r.status !== 0) return { ok: false, out: '', err: String(r.stderr || r.error?.message || '') };
   return { ok: true, out: String(r.stdout).replace(/\r\n/g, '\n') };
@@ -69,7 +84,11 @@ export function gitRoot(cwd) {
   return r.ok ? path.resolve(r.out.trim()) : null;
 }
 
-const lines = (s) => s.split('\n').map((l) => l.trim()).filter(Boolean);
+const lines = (s) =>
+  s
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
 
 /** Recursively list files under `rel` (posix paths relative to root), skipping tool/output folders. */
 export function walk(root, rel = '', { exts = null, max = 2000, ignore = IGNORE_DIRS } = {}) {
@@ -118,11 +137,16 @@ export function detectKind(root) {
   const has = (p) => exists(path.join(root, p));
   const pwConfig = hasMatch(root, /^playwright\.config\.(ts|js|mjs|cjs)$/);
   const fixtures = hasMatch(path.join(root, 'utils'), /^fixtures\.(ts|js)$/);
-  const ui = { pages: isDir(path.join(root, 'pages')), pwConfig, locators: isDir(path.join(root, 'locators')), fixtures };
+  const ui = {
+    pages: isDir(path.join(root, 'pages')),
+    pwConfig,
+    locators: isDir(path.join(root, 'locators')),
+    fixtures
+  };
   const api = {
     modules: isDir(path.join(root, 'src', 'modules')),
     schemas: isDir(path.join(root, 'src', 'schemas')),
-    frameworkTests: isDir(path.join(root, 'framework-tests')),
+    frameworkTests: isDir(path.join(root, 'framework-tests'))
   };
   const evidence = [];
   if (api.modules && api.schemas && api.frameworkTests) {
@@ -134,7 +158,7 @@ export function detectKind(root) {
     return { kind: 'ui', evidence };
   }
   if (ui.pwConfig) evidence.push(`partial: ${ui.pwConfig} only (no pages/ + locators/ or utils/fixtures)`);
-  else if (has('package.json')) evidence.push('no Klearcom UI or API layout found');
+  else if (has('package.json')) evidence.push('no test automation UI or API layout found');
   else evidence.push('no package.json');
   return { kind: 'generic', evidence };
 }
@@ -180,7 +204,16 @@ export function defaultBase(root) {
   }
   const head = git(root, ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD']);
   if (head.ok && head.out.trim()) return head.out.trim().replace(/^refs\/remotes\//, '');
-  for (const b of ['origin/kc-main', 'kc-main', 'origin/main', 'main', 'origin/master', 'master', 'origin/develop', 'develop']) {
+  for (const b of [
+    'origin/kc-main',
+    'kc-main',
+    'origin/main',
+    'main',
+    'origin/master',
+    'master',
+    'origin/develop',
+    'develop'
+  ]) {
     if (git(root, ['rev-parse', '--verify', '--quiet', b]).ok) return b;
   }
   return null;
@@ -203,7 +236,13 @@ export function changedFiles(root, base) {
     committed = lines(git(root, ['diff', '--name-only', '--diff-filter=ACMR', `${from}..HEAD`]).out);
   }
   const all = [...new Set([...staged, ...unstaged, ...untracked, ...committed])].map(norm).sort();
-  return { staged: staged.map(norm), unstaged: unstaged.map(norm), untracked: untracked.map(norm), committed: committed.map(norm), all };
+  return {
+    staged: staged.map(norm),
+    unstaged: unstaged.map(norm),
+    untracked: untracked.map(norm),
+    committed: committed.map(norm),
+    all
+  };
 }
 
 /** Cache key part: HEAD + a hash of the working-tree state (porcelain status plus size/mtime of dirty files). */
@@ -246,7 +285,10 @@ export function envNames(file) {
   for (const l of text.split(/\r?\n/)) {
     const m = l.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$/);
     if (!m) continue;
-    const v = m[2].replace(/\s+#.*$/, '').trim().replace(/^['"]|['"]$/g, '');
+    const v = m[2]
+      .replace(/\s+#.*$/, '')
+      .trim()
+      .replace(/^['"]|['"]$/g, '');
     out[m[1]] = v !== '';
   }
   return out;
@@ -279,14 +321,19 @@ export function baseUrlHost(root) {
   return null;
 }
 
-const NONPROD = /(^|[.-])(stage|staging|stg|test|testing|qa|dev|uat|sandbox|preprod|pre-prod|demo|localhost|local|int)([.-]|$)|^127\.|^10\.|^192\.168\.|\.local$|^localhost$/i;
+const NONPROD =
+  /(^|[.-])(stage|staging|stg|test|testing|qa|dev|uat|sandbox|preprod|pre-prod|demo|localhost|local|int)([.-]|$)|^127\.|^10\.|^192\.168\.|\.local$|^localhost$/i;
 const PROD = /(^|[.-])(prod|production|live)([.-]|$)/i;
 
 /** 'nonprod' | 'prod' | 'unknown'. KC_NONPROD_HOSTS / KC_PROD_HOSTS (comma lists of host substrings) override the heuristic. */
 export function classifyHost(host, env = process.env) {
   const h = String(host || '').toLowerCase();
   if (!h) return 'unknown';
-  const list = (v) => String(v || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const list = (v) =>
+    String(v || '')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
   if (list(env.KC_PROD_HOSTS).some((s) => h.includes(s))) return 'prod';
   if (list(env.KC_NONPROD_HOSTS).some((s) => h.includes(s))) return 'nonprod';
   if (PROD.test(h)) return 'prod';
@@ -314,3 +361,4 @@ export function kitVersion() {
 export function cap(list, n) {
   return { items: list.slice(0, n), more: Math.max(0, list.length - n) };
 }
+

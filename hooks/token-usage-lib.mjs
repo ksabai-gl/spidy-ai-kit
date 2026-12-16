@@ -29,7 +29,7 @@ export const KNOWN_COMMANDS = [
   'review-report',
   'address-review',
   'verify-functional',
-  'review-help',
+  'review-help'
 ];
 
 export function ensureUsageDir(cwd = process.cwd()) {
@@ -86,11 +86,7 @@ export function appendLog(entry, cwd = process.cwd()) {
 
 export function writeLastTurn(entry, cwd = process.cwd()) {
   ensureUsageDir(cwd);
-  fs.writeFileSync(
-    path.join(cwd, LAST_TURN_FILE),
-    `${JSON.stringify(entry, null, 2)}\n`,
-    'utf8',
-  );
+  fs.writeFileSync(path.join(cwd, LAST_TURN_FILE), `${JSON.stringify(entry, null, 2)}\n`, 'utf8');
 }
 
 export function readLastTurn(cwd = process.cwd()) {
@@ -112,9 +108,7 @@ export function detectHookHost(payload = {}) {
   if (name.includes('userprompt') || name === 'stop' || name === 'subagentstop') {
     // Claude Code + VS Code Copilot share Claude-style event names
     if (payload.transcript_path || payload.cwd || payload.session_id) {
-      return payload.claude_code_version || payload.permission_mode != null
-        ? 'claude'
-        : 'copilot-or-claude';
+      return payload.claude_code_version || payload.permission_mode != null ? 'claude' : 'copilot-or-claude';
     }
   }
   if (payload.prompt != null && !payload.hook_event_name) return 'cursor';
@@ -144,7 +138,13 @@ function sumUsageRows(raw, sinceMs, seen, bucket, forceSide = false) {
       const ms = typeof ts === 'number' ? ts : Date.parse(ts);
       if (!Number.isNaN(ms) && ms < sinceMs - 2000) continue;
     }
-    const usage = row.usage || row.message?.usage || row.message?.message?.usage || row.tool_response?.usage || row.data?.usage || null;
+    const usage =
+      row.usage ||
+      row.message?.usage ||
+      row.message?.message?.usage ||
+      row.tool_response?.usage ||
+      row.data?.usage ||
+      null;
     if (!usage || typeof usage !== 'object') continue;
     const i = usage.input_tokens ?? usage.inputTokens;
     const o = usage.output_tokens ?? usage.outputTokens;
@@ -154,7 +154,12 @@ function sumUsageRows(raw, sinceMs, seen, bucket, forceSide = false) {
     const side = forceSide || row.isSidechain === true;
     const target = side ? bucket.side : bucket.main;
     target.found = true;
-    const now = { input: typeof i === 'number' ? i : 0, output: typeof o === 'number' ? o : 0, cacheRead: typeof cr === 'number' ? cr : 0, cacheWrite: typeof cw === 'number' ? cw : 0 };
+    const now = {
+      input: typeof i === 'number' ? i : 0,
+      output: typeof o === 'number' ? o : 0,
+      cacheRead: typeof cr === 'number' ? cr : 0,
+      cacheWrite: typeof cw === 'number' ? cw : 0
+    };
     // Claude Code writes one row per content block of a reply, all with the same message id, and the output count
     // grows while the reply streams: count each reply once, with its largest (final) numbers.
     const id = row.message?.id || row.requestId || row.uuid || null;
@@ -175,7 +180,10 @@ function sumUsageRows(raw, sinceMs, seen, bucket, forceSide = false) {
 export function subagentTranscripts(transcriptPath) {
   const dir = path.join(transcriptPath.replace(/\.jsonl$/i, ''), 'subagents');
   try {
-    return fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl')).map((f) => path.join(dir, f));
+    return fs
+      .readdirSync(dir)
+      .filter((f) => f.endsWith('.jsonl'))
+      .map((f) => path.join(dir, f));
   } catch {
     return [];
   }
@@ -212,7 +220,7 @@ export function extractTokensFromTranscript(transcriptPath, { sinceIso } = {}) {
     cache_read_tokens: main.cacheRead + side.cacheRead,
     cache_write_tokens: main.cacheWrite + side.cacheWrite,
     total_tokens: input + output,
-    model: bucket.model,
+    model: bucket.model
   };
   if (side.found) {
     out.subagent_input_tokens = side.input;
@@ -248,9 +256,7 @@ export function resolveCopilotDebugLogPath(transcriptPath) {
 export function resolveCopilotChatSessionPath(transcriptPath) {
   if (!transcriptPath) return null;
   const norm = String(transcriptPath).replace(/\\/g, '/');
-  const m = norm.match(
-    /^(.*)\/workspaceStorage\/([^/]+)\/GitHub\.copilot-chat\/transcripts\/([^/]+)\.jsonl$/i,
-  );
+  const m = norm.match(/^(.*)\/workspaceStorage\/([^/]+)\/GitHub\.copilot-chat\/transcripts\/([^/]+)\.jsonl$/i);
   if (!m) return null;
   const root = m[1];
   const ws = m[2];
@@ -334,9 +340,7 @@ export function extractTokensFromCopilotChatSession(sessionPath, { sinceIso } = 
   }
 
   const withTokens = [...reqs.entries()]
-    .filter(
-      ([, r]) => typeof r.promptTokens === 'number' || typeof r.completionTokens === 'number',
-    )
+    .filter(([, r]) => typeof r.promptTokens === 'number' || typeof r.completionTokens === 'number')
     .sort((a, b) => a[0] - b[0]);
   if (!withTokens.length) return null;
 
@@ -365,7 +369,7 @@ export function extractTokensFromCopilotChatSession(sessionPath, { sinceIso } = 
     cache_write_tokens: 0,
     total_tokens: input + output,
     model,
-    request_count: withTokens.length,
+    request_count: withTokens.length
   };
 }
 
@@ -425,7 +429,7 @@ export function extractTokensFromCopilotDebugLog(debugLogPath, { sinceIso } = {}
     cache_write_tokens: 0,
     total_tokens: input + output,
     model,
-    llm_requests: llmRequests,
+    llm_requests: llmRequests
   };
 }
 
@@ -448,18 +452,14 @@ export function readCopilotDebugFileLoggingSetting() {
   }
   if (process.env.HOME) {
     candidates.push(path.join(process.env.HOME, 'Library', 'Application Support', 'Code', 'User', 'settings.json'));
-    candidates.push(
-      path.join(process.env.HOME, '.config', 'Code', 'User', 'settings.json'),
-    );
+    candidates.push(path.join(process.env.HOME, '.config', 'Code', 'User', 'settings.json'));
   }
   for (const settingsPath of candidates) {
     if (!fs.existsSync(settingsPath)) continue;
     try {
       const raw = fs.readFileSync(settingsPath, 'utf8');
       // VS Code settings may be JSONC (comments) — strip // and /* */ lightly
-      const json = raw
-        .replace(/\/\*[\s\S]*?\*\//g, '')
-        .replace(/^\s*\/\/.*$/gm, '');
+      const json = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
       const data = JSON.parse(json);
       if (Object.prototype.hasOwnProperty.call(data, settingKey)) {
         return { enabled: Boolean(data[settingKey]), settingsPath, settingKey };
@@ -479,26 +479,16 @@ export function formatCopilotDebugEnableHint({ includeJson = true } = {}) {
     '## Token metering — Copilot debug logging is OFF',
     '',
     'Copilot chat transcripts do **not** include token counts. Enable Agent Debug **file** logging, then start a **new** chat and re-run the command:',
-    '',
+    ''
   ];
   if (includeJson) {
-    lines.push(
-      '```json',
-      '{',
-      '  "github.copilot.chat.agentDebugLog.fileLogging.enabled": true',
-      '}',
-      '```',
-      '',
-    );
+    lines.push('```json', '{', '  "github.copilot.chat.agentDebugLog.fileLogging.enabled": true', '}', '```', '');
   } else {
-    lines.push(
-      '`github.copilot.chat.agentDebugLog.fileLogging.enabled`: **true**',
-      '',
-    );
+    lines.push('`github.copilot.chat.agentDebugLog.fileLogging.enabled`: **true**', '');
   }
   lines.push(
     'VS Code: **Settings** → search `agentDebugLog fileLogging` → enable.',
-    'Then: **Developer: Reload Window** → **new chat** → `/command` → summarize `--latest`.',
+    'Then: **Developer: Reload Window** → **new chat** → `/command` → summarize `--latest`.'
   );
   return lines.join('\n');
 }
@@ -520,13 +510,7 @@ export function extractTokens(payload) {
   const cacheWrite = pick('cache_write_tokens', 'cacheWriteTokens');
   const reasoning = pick('reasoning_tokens', 'reasoningTokens');
   const totalReported = pick('total_tokens', 'totalTokens');
-  if (
-    input == null &&
-    output == null &&
-    cacheRead == null &&
-    cacheWrite == null &&
-    totalReported == null
-  ) {
+  if (input == null && output == null && cacheRead == null && cacheWrite == null && totalReported == null) {
     return null;
   }
   // Benchmark "this command" = input + output only (never add cache_read — that
@@ -536,9 +520,7 @@ export function extractTokens(payload) {
   // payload) — unlike Anthropic's raw API, which reports only the post-cache-breakpoint
   // tail. Ignore host total_tokens if it looks like input+output+cache (larger than
   // input+output).
-  const io = [input, output]
-    .filter((n) => typeof n === 'number')
-    .reduce((a, b) => a + b, 0);
+  const io = [input, output].filter((n) => typeof n === 'number').reduce((a, b) => a + b, 0);
   let commandTokens = io;
   if (typeof totalReported === 'number' && totalReported > 0) {
     // Use host total only when it is not clearly input+cache inflated
@@ -556,7 +538,7 @@ export function extractTokens(payload) {
     cache_read_tokens: cacheRead ?? 0,
     cache_write_tokens: cacheWrite ?? 0,
     reasoning_tokens: reasoning,
-    total_tokens: commandTokens,
+    total_tokens: commandTokens
   };
 }
 
@@ -599,7 +581,7 @@ export function summarizeLog(entries, { command, since } = {}) {
       cache_read_tokens: 0,
       cache_write_tokens: 0,
       total_tokens: 0,
-      models: new Set(),
+      models: new Set()
     };
     agg.turns += 1;
     agg.input_tokens += e.input_tokens || 0;
@@ -612,6 +594,6 @@ export function summarizeLog(entries, { command, since } = {}) {
   }
   return [...byCommand.values()].map((a) => ({
     ...a,
-    models: [...a.models].join(', ') || '—',
+    models: [...a.models].join(', ') || '—'
   }));
 }

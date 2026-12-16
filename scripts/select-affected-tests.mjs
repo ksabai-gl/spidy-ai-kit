@@ -19,10 +19,25 @@ import { fileURLToPath } from 'node:url';
 import { lastRunDir } from './lib/last-run.mjs';
 import { defaultBase, gitRef, runMeta } from './run-meta.mjs';
 
-const TEST_FILE = /(\.|_)(test|spec)\.[cm]?[jt]sx?$|(^|\/)test_[^/]+\.py$|_test\.(py|go)$|(Test|Tests|IT)\.(java|kt|cs)$|\.(cy|e2e)\.[jt]sx?$/;
+const TEST_FILE =
+  /(\.|_)(test|spec)\.[cm]?[jt]sx?$|(^|\/)test_[^/]+\.py$|_test\.(py|go)$|(Test|Tests|IT)\.(java|kt|cs)$|\.(cy|e2e)\.[jt]sx?$/;
 const API_HINT = /(^|\/)(api|apis|subsystem|contract|contracts|integration-tests?|rest)(\/|[._-])/i;
 const UI_HINT = /(^|\/)(e2e|ui|playwright|cypress|selenium|pages?|page-objects|specs?)(\/|[._-])|\.(cy|e2e)\.[jt]sx?$/i;
-const GENERIC = new Set(['index', 'utils', 'util', 'types', 'main', 'app', 'constants', 'config', 'helpers', 'common', 'mod', 'init', '__init__']);
+const GENERIC = new Set([
+  'index',
+  'utils',
+  'util',
+  'types',
+  'main',
+  'app',
+  'constants',
+  'config',
+  'helpers',
+  'common',
+  'mod',
+  'init',
+  '__init__'
+]);
 const SKIP_DIR = /(^|\/)(node_modules|dist|build|coverage|\.git|\.cursor|\.claude|\.github|target|vendor)\//;
 /** Kit files are not product code. */
 const KIT_FILE = /^(tools\/ai-kit\/|docs\/|AGENTS\.md$|CLAUDE\.md$|sdlc\.config\.json)/;
@@ -47,9 +62,14 @@ function git(args) {
     cwd: process.cwd(),
     encoding: 'utf8',
     timeout: 20_000,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'Never' },
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'Never' }
   });
-  return r.status === 0 ? (r.stdout || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean) : [];
+  return r.status === 0
+    ? (r.stdout || '')
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
 }
 
 export function changedFiles(base) {
@@ -57,7 +77,7 @@ export function changedFiles(base) {
     ...git(['diff', '--name-only', '--cached']),
     ...git(['diff', '--name-only']),
     ...git(['ls-files', '--others', '--exclude-standard']),
-    ...git(['diff', '--name-only', `${gitRef(base)}...HEAD`]),
+    ...git(['diff', '--name-only', `${gitRef(base)}...HEAD`])
   ]);
   return [...all].filter((f) => !SKIP_DIR.test(`${f}`) && !KIT_FILE.test(f));
 }
@@ -68,7 +88,12 @@ function trackedTests() {
 }
 
 function stem(file) {
-  return path.basename(file).replace(/\.[^.]+$/, '').replace(/(\.|_)(test|spec|cy|e2e)$/i, '').replace(/^test_/, '').replace(/(Test|Tests|IT)$/, '');
+  return path
+    .basename(file)
+    .replace(/\.[^.]+$/, '')
+    .replace(/(\.|_)(test|spec|cy|e2e)$/i, '')
+    .replace(/^test_/, '')
+    .replace(/(Test|Tests|IT)$/, '');
 }
 
 export function areaOf(testFile) {
@@ -97,7 +122,9 @@ export function selectTests(changed, tests, readText = (f) => fs.readFileSync(f,
       if (!s || s.length < 3) continue;
       const sameDir = path.dirname(src) === path.dirname(t);
       const nameMatch = stem(t).toLowerCase() === s.toLowerCase();
-      const importRe = new RegExp(`['"\`/]${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\.[a-z]+)?['"\`]|\\b${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+      const importRe = new RegExp(
+        `['"\`/]${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\.[a-z]+)?['"\`]|\\b${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`
+      );
       const generic = GENERIC.has(s.toLowerCase());
       if (nameMatch || (importRe.test(text) && (!generic || sameDir))) {
         picked.set(t, nameMatch ? `name matches ${src}` : `uses ${src}`);
@@ -112,9 +139,15 @@ export function selectTests(changed, tests, readText = (f) => fs.readFileSync(f,
 function detectRunner(root) {
   if (fs.existsSync(path.join(root, 'package.json'))) return 'node';
   if (fs.existsSync(path.join(root, 'pom.xml'))) return 'maven';
-  if (fs.existsSync(path.join(root, 'build.gradle')) || fs.existsSync(path.join(root, 'build.gradle.kts'))) return 'gradle';
+  if (fs.existsSync(path.join(root, 'build.gradle')) || fs.existsSync(path.join(root, 'build.gradle.kts')))
+    return 'gradle';
   if (fs.existsSync(path.join(root, 'go.mod'))) return 'go';
-  if (fs.existsSync(path.join(root, 'pyproject.toml')) || fs.existsSync(path.join(root, 'pytest.ini')) || fs.existsSync(path.join(root, 'requirements.txt'))) return 'python';
+  if (
+    fs.existsSync(path.join(root, 'pyproject.toml')) ||
+    fs.existsSync(path.join(root, 'pytest.ini')) ||
+    fs.existsSync(path.join(root, 'requirements.txt'))
+  )
+    return 'python';
   if (fs.readdirSync(root).some((f) => /\.(csproj|sln)$/.test(f))) return 'dotnet';
   return null;
 }
@@ -125,13 +158,22 @@ const RUN_TESTS = path.join(SCRIPTS_DIR, 'run-tests.mjs');
 export function commandFor(runner, tests, full) {
   const classes = tests.map((t) => path.basename(t).replace(/\.[^.]+$/, ''));
   switch (runner) {
-    case 'node': return full ? ['node', RUN_TESTS] : ['node', RUN_TESTS, '--files', ...tests];
-    case 'maven': return full ? ['mvn', 'test'] : ['mvn', `-Dtest=${classes.join(',')}`, 'test'];
-    case 'gradle': return full ? ['./gradlew', 'test'] : ['./gradlew', 'test', ...classes.flatMap((c) => ['--tests', `*${c}`])];
-    case 'python': return full ? ['pytest'] : ['pytest', ...tests];
-    case 'go': return full ? ['go', 'test', './...'] : ['go', 'test', ...[...new Set(tests.map((t) => `./${path.dirname(t)}`))]];
-    case 'dotnet': return full ? ['dotnet', 'test'] : ['dotnet', 'test', '--filter', classes.map((c) => `FullyQualifiedName~${c}`).join('|')];
-    default: return null;
+    case 'node':
+      return full ? ['node', RUN_TESTS] : ['node', RUN_TESTS, '--files', ...tests];
+    case 'maven':
+      return full ? ['mvn', 'test'] : ['mvn', `-Dtest=${classes.join(',')}`, 'test'];
+    case 'gradle':
+      return full ? ['./gradlew', 'test'] : ['./gradlew', 'test', ...classes.flatMap((c) => ['--tests', `*${c}`])];
+    case 'python':
+      return full ? ['pytest'] : ['pytest', ...tests];
+    case 'go':
+      return full ? ['go', 'test', './...'] : ['go', 'test', ...[...new Set(tests.map((t) => `./${path.dirname(t)}`))]];
+    case 'dotnet':
+      return full
+        ? ['dotnet', 'test']
+        : ['dotnet', 'test', '--filter', classes.map((c) => `FullyQualifiedName~${c}`).join('|')];
+    default:
+      return null;
   }
 }
 
@@ -156,7 +198,13 @@ export async function addImportedBy(picked, uncovered, changedSource, root) {
   const files = listCode(root);
   const cache = new Map();
   const read = (f) => {
-    if (!cache.has(f)) { try { cache.set(f, fs.readFileSync(path.join(root, f), 'utf8')); } catch { cache.set(f, ''); } }
+    if (!cache.has(f)) {
+      try {
+        cache.set(f, fs.readFileSync(path.join(root, f), 'utf8'));
+      } catch {
+        cache.set(f, '');
+      }
+    }
     return cache.get(f);
   };
   const rows = impactOf(js, files, buildReverseGraph(files, read, readAliases(root)));
@@ -205,7 +253,9 @@ async function main() {
   console.log('|---|---|');
   console.log(`| Changed source files | ${changedSource.length} |`);
   console.log(`| Tests in repo | ${tests.length} |`);
-  console.log(`| Selected | ${opts.full ? 'full suite' : selected.length}${opts.area ? ` (area: ${opts.area})` : ''} |`);
+  console.log(
+    `| Selected | ${opts.full ? 'full suite' : selected.length}${opts.area ? ` (area: ${opts.area})` : ''} |`
+  );
   console.log(`| Skipped (unrelated) | ${opts.full ? 0 : Math.max(tests.length - selected.length, 0)} |`);
   console.log(`| Runner | ${runner || 'not found'} |`);
   console.log('');
@@ -236,7 +286,7 @@ async function main() {
   const compact = runner === 'node' || runner === 'python' ? shortList(selected) : selected;
   const cmd = commandFor(runner, compact, opts.full);
   if (!cmd) {
-    console.log('No known test runner at the repo root. Run the selected tests with the repo\'s own command.');
+    console.log("No known test runner at the repo root. Run the selected tests with the repo's own command.");
     process.exit(1);
   }
   if (!opts.apply) {
@@ -253,11 +303,20 @@ async function main() {
     encoding: 'utf8',
     shell: process.platform === 'win32',
     timeout: 1_800_000,
-    maxBuffer: 16 * 1024 * 1024,
+    maxBuffer: 16 * 1024 * 1024
   });
   const code = r.status === null ? 1 : r.status;
   const out = `${r.stdout || ''}${r.stderr || ''}`.trim();
-  persist({ ts: new Date().toISOString(), selected, uncovered, command: cmd.join(' '), code, ms: Date.now() - started, ran: true, output: out.slice(-20000) });
+  persist({
+    ts: new Date().toISOString(),
+    selected,
+    uncovered,
+    command: cmd.join(' '),
+    code,
+    ms: Date.now() - started,
+    ran: true,
+    output: out.slice(-20000)
+  });
   console.log(`| Result | **${code === 0 ? 'pass' : 'fail'}** (exit ${code}, ${Date.now() - started}ms) |`);
   console.log('|---|---|');
   console.log('');

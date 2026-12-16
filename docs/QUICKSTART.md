@@ -1,31 +1,31 @@
-# Klearcom AI kit: quick start
+# AI kit: quick start
 
 A few commands cover daily QA work. Every write waits for **yes**. Nothing merges itself.
 
 ## Once per machine
 
-| Step | Do |
-|---|---|
-| 1 | Node.js 18+ on PATH, Git push access to GitHub |
-| 2 | In the ai-kit repo: `node install.mjs`, then restart Claude Code / reload Cursor. Nothing is copied into test repos |
-| 3 | `/doctor` to check readiness. `/setup` to connect GitHub (and Jira when Klearcom moves to it) |
+| Step | Do                                                                                                                  |
+| ---- | ------------------------------------------------------------------------------------------------------------------- |
+| 1    | Node.js 18+ on PATH, Git push access to GitHub                                                                      |
+| 2    | In the ai-kit repo: `node install.mjs`, then restart Claude Code / reload Cursor. Nothing is copied into test repos |
+| 3    | `/doctor` to check readiness. `/setup` to connect GitHub and other integrations                                     |
 
 ## Once per repo
 
-Nothing required. The kit reads the repo's `AGENTS.md`, or the global Klearcom rules when there is none. Optional: copy `~/.ai-kit/templates/qa-context.md` to `docs/testing/qa-context.md` and fill it.
+Nothing required. The kit reads the repo's `AGENTS.md`, or the global default rules when there is none. Optional: copy `~/.ai-kit/templates/qa-context.md` to `docs/testing/qa-context.md` and fill it.
 
 ## Every change
 
-| Type | What happens |
-|---|---|
+| Type                                                           | What happens                                                                                     |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `/qa triage` → `/qa rerun group <n> yes` → `/qa fix group <n>` | failed run → grouped causes → confirm with no retries → test-side fix preview → **yes** → re-run |
-| `/qa <KEY> ui` (or `api`, `regression`, `all`) | scope + cases → **yes** → tests → run → `/qa report yes` |
-| `/qa <KEY> ui from-recording` + pasted recording | recording → page objects + spec, weak locators flagged |
-| `/qa impact` · `/qa preflight` | scripts: what a change affects · can this machine run the suite |
-| `/check` → `/check yes` | gate → review scan → report. Script, no model |
-| `/verify-code` | self-review before push (Mandatory / Recommended / Optional) |
-| `/ship` → `/ship yes` | commit → push → GitHub PR. Never merges |
-| `/pr-code-review <url>` | reviewer: findings, score, merge recommendation, PDF |
+| `/qa <KEY> ui` (or `api`, `regression`, `all`)                 | scope + cases → **yes** → tests → run → `/qa report yes`                                         |
+| `/qa <KEY> ui from-recording` + pasted recording               | recording → page objects + spec, weak locators flagged                                           |
+| `/qa impact` · `/qa preflight`                                 | scripts: what a change affects · can this machine run the suite                                  |
+| `/check` → `/check yes`                                        | gate → review scan → report. Script, no model                                                    |
+| `/verify-code`                                                 | self-review before push (Mandatory / Recommended / Optional)                                     |
+| `/ship` → `/ship yes`                                          | commit → push → GitHub PR. Never merges                                                          |
+| `/pr-code-review <url>`                                        | reviewer: findings, score, merge recommendation, PDF                                             |
 
 Lost? `/help` (Claude Code: `/kit-help`). Step commands: `/help advanced`.
 

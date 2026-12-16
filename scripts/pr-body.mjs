@@ -9,10 +9,15 @@ import { gitOut } from './git-host.mjs';
 import { maskSecrets } from './run-qa-triage.mjs';
 import { gitRef, isTestCaseKey, ticketKey } from './run-meta.mjs';
 
-const TEST = /(^|\/)(tests?|__tests__|e2e|specs?|ui-tests|playwright|cypress)\/|\.(spec|test)\.[cm]?[jt]sx?$|_test\.(go|py)$|(^|\/)test_[^/]*\.py$|Tests?\.(java|cs)$/i;
+const TEST =
+  /(^|\/)(tests?|__tests__|e2e|specs?|ui-tests|playwright|cypress)\/|\.(spec|test)\.[cm]?[jt]sx?$|_test\.(go|py)$|(^|\/)test_[^/]*\.py$|Tests?\.(java|cs)$/i;
 
 function readJson(root, rel) {
-  try { return JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8')); } catch { return null; }
+  try {
+    return JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
+  } catch {
+    return null;
+  }
 }
 
 export function ticketFrom(branch) {
@@ -22,8 +27,21 @@ export function ticketFrom(branch) {
 /** Numbered steps and OUT-of-scope rows from a plan file. */
 export function planSummary(text) {
   const lines = String(text || '').split(/\r?\n/);
-  const steps = lines.filter((l) => /^\s*\d+\.\s+\S/.test(l)).map((l) => l.trim()).slice(0, 8);
-  const out = lines.filter((l) => /^\|/.test(l) && /\|\s*OUT\s*\|/i.test(l)).map((l) => l.split('|').map((c) => c.trim()).filter(Boolean).filter((c) => !/^OUT$/i.test(c)).join(' — ')).slice(0, 5);
+  const steps = lines
+    .filter((l) => /^\s*\d+\.\s+\S/.test(l))
+    .map((l) => l.trim())
+    .slice(0, 8);
+  const out = lines
+    .filter((l) => /^\|/.test(l) && /\|\s*OUT\s*\|/i.test(l))
+    .map((l) =>
+      l
+        .split('|')
+        .map((c) => c.trim())
+        .filter(Boolean)
+        .filter((c) => !/^OUT$/i.test(c))
+        .join(' — ')
+    )
+    .slice(0, 5);
   return { steps, out };
 }
 
@@ -39,8 +57,18 @@ export function provenance(root, rel, branch, changed) {
   if (!data.branch) return { data, state: 'not verified — re-run /check' };
   if (branch && data.branch !== branch) return { data, state: `stale — ran on ${data.branch}` };
   let ranAt = 0;
-  try { ranAt = fs.statSync(file).mtimeMs; } catch { /* missing */ }
-  const newer = changed.find((f) => { try { return fs.statSync(path.join(root, f)).mtimeMs > ranAt + 1000; } catch { return false; } });
+  try {
+    ranAt = fs.statSync(file).mtimeMs;
+  } catch {
+    /* missing */
+  }
+  const newer = changed.find((f) => {
+    try {
+      return fs.statSync(path.join(root, f)).mtimeMs > ranAt + 1000;
+    } catch {
+      return false;
+    }
+  });
   if (newer) return { data, state: `stale — ${newer} changed after it ran` };
   return { data, state: 'current' };
 }
@@ -53,13 +81,30 @@ export function checksSummary(root, { branch = null, changed = [] } = {}) {
     return rows.push([label, p.state === 'current' ? fmt(p.data) : p.state]);
   };
   view('.cursor/last-run/quality-gate.json', 'Quality gate', (gate) => {
-    const failed = (gate.rows || []).filter((r) => r.result === 'fail').map((r) => r.check || r.name).filter(Boolean);
+    const failed = (gate.rows || [])
+      .filter((r) => r.result === 'fail')
+      .map((r) => r.check || r.name)
+      .filter(Boolean);
     return gate.code === 1 || failed.length ? `fail${failed.length ? ` (${failed.join(', ')})` : ''}` : 'pass';
   });
-  view('.cursor/last-run/code-review-scan.json', 'Code review scan', (scan) => (scan.meta?.score ? `${scan.meta.score.total} / 100 (target ${scan.meta.score.target ?? 85}, unconfirmed hits) · ${scan.meta.mergeHint?.mergeRecommendation || '—'}` : 'not run'));
-  if (readJson(root, '.cursor/last-run/tests.json')) view('.cursor/last-run/tests.json', 'Tests', (t) => `${t.code === 0 ? 'pass' : 'fail'} · ${t.files?.length || 0} file(s)`);
+  view('.cursor/last-run/code-review-scan.json', 'Code review scan', (scan) =>
+    scan.meta?.score
+      ? `${scan.meta.score.total} / 100 (target ${scan.meta.score.target ?? 85}, unconfirmed hits) · ${scan.meta.mergeHint?.mergeRecommendation || '—'}`
+      : 'not run'
+  );
+  if (readJson(root, '.cursor/last-run/tests.json'))
+    view(
+      '.cursor/last-run/tests.json',
+      'Tests',
+      (t) => `${t.code === 0 ? 'pass' : 'fail'} · ${t.files?.length || 0} file(s)`
+    );
   const affected = readJson(root, '.cursor/last-run/affected.json');
-  if (affected?.ran) view('.cursor/last-run/affected.json', 'Affected existing tests', (a) => `${a.code === 0 ? 'pass' : 'fail'} · ${a.selected?.length || 0} selected`);
+  if (affected?.ran)
+    view(
+      '.cursor/last-run/affected.json',
+      'Affected existing tests',
+      (a) => `${a.code === 0 ? 'pass' : 'fail'} · ${a.selected?.length || 0} selected`
+    );
   const impact = readJson(root, '.cursor/last-run/qa-impact.json');
   const shared = (impact?.rows || []).filter((r) => r.specs?.length && !/\.(spec|test)\./.test(r.file));
   if (shared.length) {
@@ -75,14 +120,26 @@ export function checksSummary(root, { branch = null, changed = [] } = {}) {
 /** Everything the PR will contain: branch commits since the base, plus pending (staged, unstaged, new) files. */
 export function prFiles(base) {
   const mb = gitOut(['merge-base', 'HEAD', gitRef(base)]);
-  const lines = (args) => gitOut(args).split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
-  return [...new Set([
-    ...(mb ? lines(['diff', '--name-only', mb]) : lines(['diff', '--name-only', 'HEAD'])),
-    ...lines(['ls-files', '--others', '--exclude-standard']),
-  ])].filter((f) => !/^(\.cursor|\.claude|\.github|docs\/reports)\//.test(f));
+  const lines = (args) =>
+    gitOut(args)
+      .split(/\r?\n/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+  return [
+    ...new Set([
+      ...(mb ? lines(['diff', '--name-only', mb]) : lines(['diff', '--name-only', 'HEAD'])),
+      ...lines(['ls-files', '--others', '--exclude-standard'])
+    ])
+  ].filter((f) => !/^(\.cursor|\.claude|\.github|docs\/reports)\//.test(f));
 }
 
-const TEMPLATES = ['.github/pull_request_template.md', '.github/PULL_REQUEST_TEMPLATE.md', 'pull_request_template.md', 'PULL_REQUEST_TEMPLATE.md', 'docs/pull_request_template.md'];
+const TEMPLATES = [
+  '.github/pull_request_template.md',
+  '.github/PULL_REQUEST_TEMPLATE.md',
+  'pull_request_template.md',
+  'PULL_REQUEST_TEMPLATE.md',
+  'docs/pull_request_template.md'
+];
 
 /**
  * The repo's own PR template, when it has one, filled where the kit knows the answer: the kit summary goes
@@ -103,10 +160,19 @@ export function withTemplate(root, body, ticket) {
   return lines.join('\n');
 }
 
-export function buildPrBody({ root = process.cwd(), base = 'master', branch = gitOut(['branch', '--show-current']), jiraHost = process.env.JIRA_HOST || '' } = {}) {
+export function buildPrBody({
+  root = process.cwd(),
+  base = 'master',
+  branch = gitOut(['branch', '--show-current']),
+  jiraHost = process.env.JIRA_HOST || ''
+} = {}) {
   const ticket = ticketFrom(branch);
   const lines = [];
-  if (ticket) lines.push(`**Ticket:** ${jiraHost && !isTestCaseKey(ticket) ? `[${ticket}](${jiraHost.replace(/\/$/, '')}/browse/${ticket})` : ticket}`, '');
+  if (ticket)
+    lines.push(
+      `**Ticket:** ${jiraHost && !isTestCaseKey(ticket) ? `[${ticket}](${jiraHost.replace(/\/$/, '')}/browse/${ticket})` : ticket}`,
+      ''
+    );
   const planFile = ticket ? path.join(root, 'docs', 'reports', `${ticket}-plan.md`) : null;
   const plan = planFile && fs.existsSync(planFile) ? planSummary(fs.readFileSync(planFile, 'utf8')) : null;
   if (plan && plan.steps.length) lines.push('## What changed', '', ...plan.steps, '');
@@ -116,11 +182,30 @@ export function buildPrBody({ root = process.cwd(), base = 'master', branch = gi
     const tests = files.filter((f) => TEST.test(f));
     const code = files.filter((f) => !TEST.test(f));
     lines.push(`## Files (${files.length})`, '');
-    if (code.length) lines.push(`Code: ${code.slice(0, 15).map((f) => `\`${f}\``).join(', ')}${code.length > 15 ? ` and ${code.length - 15} more` : ''}`);
-    if (tests.length) lines.push(`Tests: ${tests.slice(0, 10).map((f) => `\`${f}\``).join(', ')}${tests.length > 10 ? ` and ${tests.length - 10} more` : ''}`);
+    if (code.length)
+      lines.push(
+        `Code: ${code
+          .slice(0, 15)
+          .map((f) => `\`${f}\``)
+          .join(', ')}${code.length > 15 ? ` and ${code.length - 15} more` : ''}`
+      );
+    if (tests.length)
+      lines.push(
+        `Tests: ${tests
+          .slice(0, 10)
+          .map((f) => `\`${f}\``)
+          .join(', ')}${tests.length > 10 ? ` and ${tests.length - 10} more` : ''}`
+      );
     lines.push('');
   }
-  lines.push('## Checks (local script runs)', '', '| Check | Result |', '|---|---|', ...checksSummary(root, { branch, changed: files }).map(([k, v]) => `| ${k} | ${v} |`), '');
+  lines.push(
+    '## Checks (local script runs)',
+    '',
+    '| Check | Result |',
+    '|---|---|',
+    ...checksSummary(root, { branch, changed: files }).map(([k, v]) => `| ${k} | ${v} |`),
+    ''
+  );
   lines.push('_Opened by the AI kit. Results come from local scripts, not CI. A person reviews and merges._');
   return maskSecrets(withTemplate(root, lines.join('\n'), ticket));
 }

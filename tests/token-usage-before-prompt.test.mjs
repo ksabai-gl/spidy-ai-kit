@@ -24,7 +24,14 @@ test('/generate-ui-tests run prints the runner; run yes runs it with no model', 
 });
 
 test('removed commands are not routed by the hook', () => {
-  for (const cmd of ['/quality-gate', '/quality-gate yes', '/commit', '/commit push yes', '/generate-e2e-tests run yes', '/sync-context yes']) {
+  for (const cmd of [
+    '/quality-gate',
+    '/quality-gate yes',
+    '/commit',
+    '/commit push yes',
+    '/generate-e2e-tests run yes',
+    '/sync-context yes'
+  ]) {
     const result = classifyPrompt(cmd);
     assert.equal(result.continue, true, cmd);
     assert.notEqual(result.action, 'run', cmd);
@@ -52,7 +59,7 @@ test('hook process runs the check script on yes and skips the model', () => {
   const result = spawnSync(process.execPath, [script], {
     cwd,
     input: JSON.stringify({ prompt: '/check yes' }),
-    encoding: 'utf8',
+    encoding: 'utf8'
   });
   const out = JSON.parse(result.stdout);
   assert.equal(out.continue, false);
@@ -67,7 +74,7 @@ test('hook process on a failed script tells the user to say address', () => {
   const result = spawnSync(process.execPath, [script], {
     cwd,
     input: JSON.stringify({ prompt: '/check yes' }),
-    encoding: 'utf8',
+    encoding: 'utf8'
   });
   const out = JSON.parse(result.stdout);
   assert.equal(out.continue, false);
@@ -80,7 +87,7 @@ test('hook process blocks a run-only test prompt', () => {
   const result = spawnSync(process.execPath, [script], {
     cwd,
     input: JSON.stringify({ prompt: '/generate-ui-tests run tests' }),
-    encoding: 'utf8',
+    encoding: 'utf8'
   });
   const out = JSON.parse(result.stdout);
   assert.equal(out.continue, false);
@@ -92,7 +99,11 @@ test('/check prints the script and yes runs gate, review scan and impact', () =>
   assert.equal(shown.continue, false);
   assert.equal(shown.action, 'show');
   assert.deepEqual(classifyPrompt('/check yes').scriptArgs, ['scripts/run-check.mjs', '--apply']);
-  assert.deepEqual(classifyPrompt('/check continue anyway').scriptArgs, ['scripts/run-check.mjs', '--apply', '--waive-gate']);
+  assert.deepEqual(classifyPrompt('/check continue anyway').scriptArgs, [
+    'scripts/run-check.mjs',
+    '--apply',
+    '--waive-gate'
+  ]);
   assert.equal(classifyPrompt('/check address').continue, true);
 });
 
@@ -113,18 +124,43 @@ test('/setup shows a menu and maps words to the setup commands', () => {
   const menu = classifyPrompt('/setup');
   assert.equal(menu.continue, false);
   assert.match(menu.user_message, /\/setup integrations/);
-  assert.deepEqual(classifyPrompt('/setup integrations yes').scriptArgs, ['scripts/setup-integrations.mjs', '--all', '--interactive', '--verify']);
+  assert.deepEqual(classifyPrompt('/setup integrations yes').scriptArgs, [
+    'scripts/setup-integrations.mjs',
+    '--all',
+    '--interactive',
+    '--verify'
+  ]);
   assert.deepEqual(classifyPrompt('/setup sync yes').continue, false);
 });
 
 test('/qa affected, cd and report are scripts; other /qa reaches the model', () => {
   assert.deepEqual(classifyPrompt('/qa affected').scriptArgs, ['scripts/select-affected-tests.mjs']);
-  assert.deepEqual(classifyPrompt('/qa affected full yes').scriptArgs, ['scripts/select-affected-tests.mjs', '--full', '--apply']);
-  assert.deepEqual(classifyPrompt('/qa affected api').scriptArgs, ['scripts/select-affected-tests.mjs', '--area', 'api']);
+  assert.deepEqual(classifyPrompt('/qa affected full yes').scriptArgs, [
+    'scripts/select-affected-tests.mjs',
+    '--full',
+    '--apply'
+  ]);
+  assert.deepEqual(classifyPrompt('/qa affected api').scriptArgs, [
+    'scripts/select-affected-tests.mjs',
+    '--area',
+    'api'
+  ]);
   assert.deepEqual(classifyPrompt('/qa cd').scriptArgs, ['scripts/run-cd-tests.mjs']);
   assert.deepEqual(classifyPrompt('/qa cd stage').scriptArgs, ['scripts/run-cd-tests.mjs', '--stage']);
-  assert.deepEqual(classifyPrompt('/qa cd https://qa1.example.test yes').scriptArgs, ['scripts/run-cd-tests.mjs', '--apply', '--env', 'https://qa1.example.test']);
-  assert.deepEqual(classifyPrompt('/qa cd https://qa1.example.test e2e/suite:test yes').scriptArgs, ['scripts/run-cd-tests.mjs', '--apply', '--env', 'https://qa1.example.test', '--suite', 'e2e/suite:test']);
+  assert.deepEqual(classifyPrompt('/qa cd https://qa1.example.test yes').scriptArgs, [
+    'scripts/run-cd-tests.mjs',
+    '--apply',
+    '--env',
+    'https://qa1.example.test'
+  ]);
+  assert.deepEqual(classifyPrompt('/qa cd https://qa1.example.test e2e/suite:test yes').scriptArgs, [
+    'scripts/run-cd-tests.mjs',
+    '--apply',
+    '--env',
+    'https://qa1.example.test',
+    '--suite',
+    'e2e/suite:test'
+  ]);
   assert.deepEqual(classifyPrompt('/qa report yes').scriptArgs, ['scripts/run-qa-report.mjs', '--pdf']);
   assert.equal(classifyPrompt('/qa ATS-1 api').continue, true);
   assert.equal(classifyPrompt('/qa regression').continue, true);
@@ -139,7 +175,7 @@ test('Claude / Copilot hook runs a script command and blocks the model', () => {
   const result = spawnSync(process.execPath, [script], {
     cwd,
     input: JSON.stringify({ prompt: '/check yes', session_id: 's1' }),
-    encoding: 'utf8',
+    encoding: 'utf8'
   });
   const out = JSON.parse(result.stdout);
   assert.equal(out.decision, 'block');
@@ -152,7 +188,7 @@ test('Claude / Copilot hook lets a model command through', () => {
   const result = spawnSync(process.execPath, [script], {
     cwd,
     input: JSON.stringify({ prompt: '/qa KEY-1 api', session_id: 's1' }),
-    encoding: 'utf8',
+    encoding: 'utf8'
   });
   const out = JSON.parse(result.stdout || '{}');
   assert.notEqual(out.decision, 'block');
@@ -164,8 +200,14 @@ test('/kit-help is a script, like /help (Claude Code reserves /help)', () => {
 });
 
 test('retry reruns the last script command without the model', () => {
-  assert.deepEqual(classifyPrompt('retry', { command: '/check', retry_prompt: '/check yes' }).scriptArgs, ['scripts/run-check.mjs', '--apply']);
-  assert.deepEqual(classifyPrompt('retry', { command: '/generate-ui-tests', retry_prompt: '/generate-ui-tests run yes' }).scriptArgs, ['scripts/run-tests.mjs']);
+  assert.deepEqual(classifyPrompt('retry', { command: '/check', retry_prompt: '/check yes' }).scriptArgs, [
+    'scripts/run-check.mjs',
+    '--apply'
+  ]);
+  assert.deepEqual(
+    classifyPrompt('retry', { command: '/generate-ui-tests', retry_prompt: '/generate-ui-tests run yes' }).scriptArgs,
+    ['scripts/run-tests.mjs']
+  );
   // A preview stays a preview: retry after bare /ship must not commit or push.
   const afterPreview = classifyPrompt('retry', { command: '/ship', retry_prompt: '/ship' });
   assert.ok(!(afterPreview.scriptArgsList || []).some((a) => a.includes('--apply')));
@@ -189,7 +231,13 @@ test('exact plain phrases act like the bare script command (no model, nothing ru
     assert.ok(!(d.scriptArgs || []).includes('--apply'), `${p} must only preview`);
     assert.ok(!(d.scriptArgsList || []).some((args) => args.includes('--apply')), `${p} must not apply anything`);
   }
-  for (const p of ['check the login page', 'fix the check button', 'ship the feature flag for FLAI-1', 'yes', 'work on FLAI-123']) {
+  for (const p of [
+    'check the login page',
+    'fix the check button',
+    'ship the feature flag for FLAI-1',
+    'yes',
+    'work on FLAI-123'
+  ]) {
     assert.equal(plainPhraseCommand(p), null, p);
     assert.equal(classifyPrompt(p).continue, true, p);
   }
@@ -217,7 +265,10 @@ test('interactive setup is printed for the terminal, never run in the hook', asy
   const { resolveBlocked, nextCurrent } = await import('../hooks/token-usage-before-prompt.mjs');
   const decision = classifyPrompt('/setup integrations yes');
   let ran = false;
-  const message = resolveBlocked(decision, () => { ran = true; return { code: 0, out: '' }; });
+  const message = resolveBlocked(decision, () => {
+    ran = true;
+    return { code: 0, out: '' };
+  });
   assert.equal(ran, false);
   assert.match(message, /setup-integrations\.mjs --all --interactive --verify/);
   assert.match(message, /terminal/);
@@ -226,7 +277,10 @@ test('interactive setup is printed for the terminal, never run in the hook', asy
 
 test('/qa triage and /qa impact are scripts; /qa fix goes to the agent', () => {
   assert.deepEqual(classifyPrompt('/qa triage').scriptArgs, ['scripts/run-qa-triage.mjs']);
-  assert.deepEqual(classifyPrompt('/qa triage reports/run.csv').scriptArgs, ['scripts/run-qa-triage.mjs', 'reports/run.csv']);
+  assert.deepEqual(classifyPrompt('/qa triage reports/run.csv').scriptArgs, [
+    'scripts/run-qa-triage.mjs',
+    'reports/run.csv'
+  ]);
   assert.deepEqual(classifyPrompt('/qa impact pages/A.ts').scriptArgs, ['scripts/run-qa-impact.mjs', 'pages/A.ts']);
   assert.deepEqual(classifyPrompt('triage the failures').scriptArgs, ['scripts/run-qa-triage.mjs']);
   assert.equal(classifyPrompt('/qa fix group 1').continue, true);
@@ -235,10 +289,34 @@ test('/qa triage and /qa impact are scripts; /qa fix goes to the agent', () => {
 
 test('/qa rerun previews then runs; /qa preflight runs at once', () => {
   assert.deepEqual(classifyPrompt('/qa rerun group 2').scriptArgs, ['scripts/run-qa-rerun.mjs', '--group', '2']);
-  assert.deepEqual(classifyPrompt('/qa rerun group 2 yes').scriptArgs, ['scripts/run-qa-rerun.mjs', '--group', '2', '--apply']);
-  assert.deepEqual(classifyPrompt('/qa rerun Saves order yes').scriptArgs, ['scripts/run-qa-rerun.mjs', '--test', 'Saves order', '--apply']);
-  assert.deepEqual(classifyPrompt('/qa rerun group 2 https://qa.example.com yes').scriptArgs, ['scripts/run-qa-rerun.mjs', '--group', '2', '--target', 'https://qa.example.com', '--apply']);
-  assert.deepEqual(classifyPrompt('/qa rerun group 2 env=sandbox yes').scriptArgs, ['scripts/run-qa-rerun.mjs', '--group', '2', '--env', 'sandbox', '--apply']);
+  assert.deepEqual(classifyPrompt('/qa rerun group 2 yes').scriptArgs, [
+    'scripts/run-qa-rerun.mjs',
+    '--group',
+    '2',
+    '--apply'
+  ]);
+  assert.deepEqual(classifyPrompt('/qa rerun Saves order yes').scriptArgs, [
+    'scripts/run-qa-rerun.mjs',
+    '--test',
+    'Saves order',
+    '--apply'
+  ]);
+  assert.deepEqual(classifyPrompt('/qa rerun group 2 https://qa.example.com yes').scriptArgs, [
+    'scripts/run-qa-rerun.mjs',
+    '--group',
+    '2',
+    '--target',
+    'https://qa.example.com',
+    '--apply'
+  ]);
+  assert.deepEqual(classifyPrompt('/qa rerun group 2 env=sandbox yes').scriptArgs, [
+    'scripts/run-qa-rerun.mjs',
+    '--group',
+    '2',
+    '--env',
+    'sandbox',
+    '--apply'
+  ]);
   assert.deepEqual(classifyPrompt('/qa preflight').scriptArgs, ['scripts/run-qa-preflight.mjs']);
   assert.deepEqual(classifyPrompt('check prerequisites').scriptArgs, ['scripts/run-qa-preflight.mjs']);
 });
@@ -247,10 +325,18 @@ test('sub-agent tokens are counted once and reported separately (Claude Code)', 
   const { extractTokensFromTranscript } = await import('../hooks/token-usage-lib.mjs');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tx-'));
   const main = path.join(dir, 'session1.jsonl');
-  const row = (id, i, o, extra = {}) => JSON.stringify({ timestamp: '2026-11-28T10:00:05Z', message: { id, model: 'claude-x', usage: { input_tokens: i, output_tokens: o } }, ...extra });
+  const row = (id, i, o, extra = {}) =>
+    JSON.stringify({
+      timestamp: '2026-11-28T10:00:05Z',
+      message: { id, model: 'claude-x', usage: { input_tokens: i, output_tokens: o } },
+      ...extra
+    });
   fs.writeFileSync(main, [row('m1', 100, 10), row('s1', 50, 5, { isSidechain: true })].join('\n'));
   fs.mkdirSync(path.join(dir, 'session1', 'subagents'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'session1', 'subagents', 'agent-a.jsonl'), [row('s1', 50, 5), row('s2', 200, 20)].join('\n'));
+  fs.writeFileSync(
+    path.join(dir, 'session1', 'subagents', 'agent-a.jsonl'),
+    [row('s1', 50, 5), row('s2', 200, 20)].join('\n')
+  );
   const t = extractTokensFromTranscript(main, { sinceIso: '2026-11-28T10:00:00Z' });
   assert.equal(t.input_tokens, 350, 'm1 + s1 once + s2');
   assert.equal(t.output_tokens, 35);

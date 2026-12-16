@@ -30,17 +30,33 @@ export function testsIn(text, file) {
     let end = i + 1;
     while (end < lines.length && end < i + 7 && !/\btest(?:\.\w+)?\s*\(\s*['"`]/.test(lines[end])) end += 1;
     const near = lines.slice(i, end).join('\n');
-    const ann = [...near.matchAll(/type\s*:\s*['"`](?:issue|testcase|test case|tms|test)['"`]\s*,\s*description\s*:\s*['"`]([^'"`]+)['"`]/gi)].map((a) => a[1]);
+    const ann = [
+      ...near.matchAll(
+        /type\s*:\s*['"`](?:issue|testcase|test case|tms|test)['"`]\s*,\s*description\s*:\s*['"`]([^'"`]+)['"`]/gi
+      )
+    ].map((a) => a[1]);
     // Playwright tag option, scoped to this test: { tag: '@PROJ-1' } or { tag: ['@PROJ-1', '@smoke'] }.
     const tagBlock = near.match(/\btag\s*:\s*(\[[\s\S]*?\]|(['"`])[^'"`]+\2)/);
     const tags = tagBlock ? [...tagBlock[1].matchAll(/(['"`])([^'"`]+)\1/g)].map((t) => t[2].replace(/^@/, '')) : [];
-    const ids = [...new Set([...(m[2].match(ID) || []), ...ann.flatMap((a) => a.match(ID) || [a]), ...tags.flatMap((t) => t.match(ID) || [])])];
+    const ids = [
+      ...new Set([
+        ...(m[2].match(ID) || []),
+        ...ann.flatMap((a) => a.match(ID) || [a]),
+        ...tags.flatMap((t) => t.match(ID) || [])
+      ])
+    ];
     out.push({ file, line: i + 1, title: m[2], ids });
   });
   return out;
 }
 
-const words = (s) => String(s || '').toLowerCase().replace(/@\S+/g, ' ').replace(ID, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+const words = (s) =>
+  String(s || '')
+    .toLowerCase()
+    .replace(/@\S+/g, ' ')
+    .replace(ID, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 
 export function readCases(text) {
   const rows = parseCsv(text);
@@ -77,11 +93,18 @@ export function compare(cases, tests) {
     // Name matching is only a fallback for cases without an ID — an explicit ID must match exactly.
     if (!c.id && c.name) {
       const w = words(c.name);
-      hits = tests.filter((t) => { const tw = words(t.title); return w && tw && (tw === w || tw.includes(w) || w.includes(tw)); });
+      hits = tests.filter((t) => {
+        const tw = words(t.title);
+        return w && tw && (tw === w || tw.includes(w) || w.includes(tw));
+      });
     }
     hits.forEach((h) => used.add(h));
     const manual = /manual/i.test(c.type);
-    return { ...c, status: hits.length ? 'automated' : manual ? 'manual (by design)' : 'not automated', tests: hits.map((h) => `${h.file}:${h.line}`) };
+    return {
+      ...c,
+      status: hits.length ? 'automated' : manual ? 'manual (by design)' : 'not automated',
+      tests: hits.map((h) => `${h.file}:${h.line}`)
+    };
   });
   return { rows, extra: tests.filter((t) => !used.has(t)) };
 }
@@ -91,18 +114,36 @@ export function formatCoverage(tests, cmp, source) {
   const ids = new Map();
   for (const t of withId) for (const id of t.ids) ids.set(id, (ids.get(id) || 0) + 1);
   const dup = [...ids.entries()].filter(([, n]) => n > 1);
-  const lines = ['# QA coverage', '', `${tests.length} automated test(s) · ${withId.length} carry a test-case ID (${ids.size} unique) · ${tests.length - withId.length} without one${dup.length ? ` · ${dup.length} ID(s) used by more than one test` : ''}.`, ''];
+  const lines = [
+    '# QA coverage',
+    '',
+    `${tests.length} automated test(s) · ${withId.length} carry a test-case ID (${ids.size} unique) · ${tests.length - withId.length} without one${dup.length ? ` · ${dup.length} ID(s) used by more than one test` : ''}.`,
+    ''
+  ];
   if (!cmp) {
     if (tests.length - withId.length) {
-      lines.push('Tests without a test-case ID (first 10):', '', ...tests.filter((t) => !t.ids.length).slice(0, 10).map((t) => `- ${t.file}:${t.line} — ${t.title}`), '');
+      lines.push(
+        'Tests without a test-case ID (first 10):',
+        '',
+        ...tests
+          .filter((t) => !t.ids.length)
+          .slice(0, 10)
+          .map((t) => `- ${t.file}:${t.line} — ${t.title}`),
+        ''
+      );
     }
-    lines.push('Compare with your test cases: `/qa coverage <cases.csv>` (export from your test-management tool) or `/qa coverage <KEY>` after `/qa <KEY> csv`.');
+    lines.push(
+      'Compare with your test cases: `/qa coverage <cases.csv>` (export from your test-management tool) or `/qa coverage <KEY>` after `/qa <KEY> csv`.'
+    );
     return lines.join('\n');
   }
   const count = (s) => cmp.rows.filter((r) => r.status === s).length;
   const auto = count('automated');
   const pct = cmp.rows.length ? Math.round((auto / cmp.rows.length) * 100) : 0;
-  lines.push(`Against ${source}: ${cmp.rows.length} case(s) · automated ${auto} (${pct}%) · not automated ${count('not automated')} · manual by design ${count('manual (by design)')}.`, '');
+  lines.push(
+    `Against ${source}: ${cmp.rows.length} case(s) · automated ${auto} (${pct}%) · not automated ${count('not automated')} · manual by design ${count('manual (by design)')}.`,
+    ''
+  );
   lines.push('| Case | Status | Automated by |', '|---|---|---|');
   for (const r of cmp.rows.slice(0, 40)) {
     const label = `${r.id ? `${r.id} ` : ''}${r.name}`.replace(/\|/g, '/').slice(0, 90);
@@ -111,8 +152,11 @@ export function formatCoverage(tests, cmp, source) {
   if (cmp.rows.length > 40) lines.push('', `${cmp.rows.length - 40} more in .cursor/last-run/qa-coverage.json.`);
   lines.push('', 'What next?');
   const missing = cmp.rows.filter((r) => r.status === 'not automated');
-  if (missing.length) lines.push(`1. \`/qa <KEY> ui\` or \`api\` — automate "${missing[0].name || missing[0].id}" (preview first)`);
-  lines.push(`${missing.length ? 2 : 1}. Add the case ID to each test title or a \`{ type: 'issue', description: '<ID>' }\` annotation so matching is exact`);
+  if (missing.length)
+    lines.push(`1. \`/qa <KEY> ui\` or \`api\` — automate "${missing[0].name || missing[0].id}" (preview first)`);
+  lines.push(
+    `${missing.length ? 2 : 1}. Add the case ID to each test title or a \`{ type: 'issue', description: '<ID>' }\` annotation so matching is exact`
+  );
   lines.push(`${missing.length ? 3 : 2}. \`stop\``);
   return lines.join('\n');
 }
@@ -134,7 +178,10 @@ function main() {
     source = file;
   }
   lastRunDir(root);
-  fs.writeFileSync(path.join(root, '.cursor', 'last-run', 'qa-coverage.json'), `${JSON.stringify({ at: new Date().toISOString(), source, tests: tests.length, rows: cmp?.rows || null }, null, 2)}\n`);
+  fs.writeFileSync(
+    path.join(root, '.cursor', 'last-run', 'qa-coverage.json'),
+    `${JSON.stringify({ at: new Date().toISOString(), source, tests: tests.length, rows: cmp?.rows || null }, null, 2)}\n`
+  );
   console.log(formatCoverage(tests, cmp, source));
   return 0;
 }

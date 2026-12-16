@@ -14,10 +14,14 @@ import path from 'node:path';
 /** The lenses a local rule can belong to, and when the scan applies each one. */
 export const LOCAL_LENSES = {
   general: { label: 'Every PR (general)', appliesTo: ['any'], prefix: 'LOC-GEN' },
-  'ui-testing': { label: 'UI / end-to-end tests', appliesTo: ['ui-automation', 'e2e-regression', 'playwright'], prefix: 'LOC-UI' },
+  'ui-testing': {
+    label: 'UI / end-to-end tests',
+    appliesTo: ['ui-automation', 'e2e-regression', 'playwright'],
+    prefix: 'LOC-UI'
+  },
   'api-testing': { label: 'API tests', appliesTo: ['api-testing'], prefix: 'LOC-API' },
   frontend: { label: 'Frontend app code', appliesTo: ['frontend', 'frontend-react'], prefix: 'LOC-FE' },
-  backend: { label: 'Backend / service code', appliesTo: ['backend', 'backend-laravel'], prefix: 'LOC-BE' },
+  backend: { label: 'Backend / service code', appliesTo: ['backend', 'backend-laravel'], prefix: 'LOC-BE' }
 };
 export const GATES = ['Mandatory', 'Recommended', 'Optional'];
 
@@ -33,9 +37,22 @@ const read = (f) => {
     return '';
   }
 };
-const cell = (s) => String(s || '').replace(/\\\|/g, '|').replace(/\*\*/g, '').trim();
-const splitRow = (line) => line.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split(/(?<!\\)\|/).map(cell);
-const esc = (s) => String(s || '').replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').trim();
+const cell = (s) =>
+  String(s || '')
+    .replace(/\\\|/g, '|')
+    .replace(/\*\*/g, '')
+    .trim();
+const splitRow = (line) =>
+  line
+    .replace(/^\s*\|/, '')
+    .replace(/\|\s*$/, '')
+    .split(/(?<!\\)\|/)
+    .map(cell);
+const esc = (s) =>
+  String(s || '')
+    .replace(/\r?\n/g, ' ')
+    .replace(/\|/g, '\\|')
+    .trim();
 
 /**
  * Rules in one markdown file: rows of tables whose first column is an id (| Id | Gate | Check | Flag when |, or
@@ -61,25 +78,28 @@ export function parseRules(text) {
         // A rule table: an id column, or a column that holds the rule itself (Check / Rule / Law / Area).
         const h = cells.map((c) => c.replace(/[*`]/g, '').toLowerCase());
         const ruleCol = h.findIndex((x) => /^(check|rule|law|area|what)/.test(x));
-        if (/^\s*\|?\s*:?-{2,}/.test(lines[i + 1] || '') && (/^(id|#|rule id)$/.test(h[0]) || ruleCol >= 0)) header = { cols: h, hasId: /^(id|#|rule id)$/.test(h[0]), n: 0 };
+        if (/^\s*\|?\s*:?-{2,}/.test(lines[i + 1] || '') && (/^(id|#|rule id)$/.test(h[0]) || ruleCol >= 0))
+          header = { cols: h, hasId: /^(id|#|rule id)$/.test(h[0]), n: 0 };
         continue;
       }
       let rid = header.hasId ? cells[0].replace(/[*`]/g, '') : '';
       if (header.hasId && !/^[A-Za-z][\w.-]*\d/.test(rid)) continue;
-      const at = (...names) => header.cols.findIndex((x, j) => (!header.hasId || j > 0) && names.some((n) => x.startsWith(n)));
+      const at = (...names) =>
+        header.cols.findIndex((x, j) => (!header.hasId || j > 0) && names.some((n) => x.startsWith(n)));
       const gi = at('gate', 'severity', 'level', 'priority');
       let ci = at('check', 'rule', 'law', 'area', 'what');
       if (ci < 0) ci = header.hasId ? -1 : 0;
       const check = ci >= 0 ? cells[ci] || '' : '';
       if (!check) continue;
       let fi = at('flag', 'how', 'when', 'fail', 'meaning', 'why', 'evidence');
-      if (fi < 0 || fi === ci) fi = header.cols.findIndex((x, j) => j !== ci && j !== gi && (!header.hasId || j > 0) && cells[j]);
+      if (fi < 0 || fi === ci)
+        fi = header.cols.findIndex((x, j) => j !== ci && j !== gi && (!header.hasId || j > 0) && cells[j]);
       rows.push({
         id: rid || `${section.split(/\s+/)[0].replace(/\W/g, '').slice(0, 6) || 'row'}·${++header.n}`,
         gate: gi >= 0 ? cells[gi] || '' : '',
         check,
         flag: fi >= 0 ? cells[fi] || '' : '',
-        section,
+        section
       });
       continue;
     }
@@ -94,7 +114,10 @@ const titleOf = (text, fallback) => (/^#\s+(.+)$/m.exec(text)?.[1] || fallback).
 
 /** The steps of /pr-code-review, as short lines (from the command file). */
 export function reviewSteps(kit) {
-  const f = [path.join(kit, 'code-review', 'cursor', 'commands', 'pr-code-review.md'), path.join(kit, 'cursor', 'commands', 'pr-code-review.md')].find((x) => fs.existsSync(x));
+  const f = [
+    path.join(kit, 'src', 'code-review', 'cursor', 'commands', 'pr-code-review.md'),
+    path.join(kit, 'cursor', 'commands', 'pr-code-review.md')
+  ].find((x) => fs.existsSync(x));
   const text = f ? read(f) : '';
   const block = /## Mandatory workflow\s*\n([\s\S]*?)(\n## |\n\$ARGUMENTS|$)/.exec(text)?.[1] || '';
   return block
@@ -104,24 +127,41 @@ export function reviewSteps(kit) {
     .map((s) => {
       const body = s.replace(/^\d+\.\s*/, '');
       const head = (/^\*\*(.+?)\*\*/.exec(body)?.[1] || body.split(/(?<=[.:])\s/)[0]).replace(/[*`]/g, '');
-      return { title: head.slice(0, 140), detail: body.replace(/```[\s\S]*?```/g, ' ').replace(/\s+/g, ' ').slice(0, 700) };
+      return {
+        title: head.slice(0, 140),
+        detail: body
+          .replace(/```[\s\S]*?```/g, ' ')
+          .replace(/\s+/g, ' ')
+          .slice(0, 700)
+      };
     });
 }
 
 /** Every rule source the review uses, with its rules. */
 export function checklistCatalog({ kit, env = process.env, project = null }) {
-  const skill = path.join(kit, 'code-review', 'cursor', 'skills', 'code-review');
+  const skill = path.join(kit, 'src', 'code-review', 'cursor', 'skills', 'code-review');
   const sources = [];
   const add = (group, file, extra = {}) => {
     const text = read(file);
     if (!text) return;
     const rules = parseRules(text);
     if (!rules.length && !extra.keepEmpty) return;
-    sources.push({ group, id: `${group}:${path.basename(file, '.md')}`, name: path.basename(file, '.md'), title: titleOf(text, path.basename(file, '.md')), file, rules, ...extra });
+    sources.push({
+      group,
+      id: `${group}:${path.basename(file, '.md')}`,
+      name: path.basename(file, '.md'),
+      title: titleOf(text, path.basename(file, '.md')),
+      file,
+      rules,
+      ...extra
+    });
   };
   const ls = (d) => {
     try {
-      return fs.readdirSync(d).filter((n) => n.endsWith('.md') && !n.startsWith('_') && !/^readme\.md$/i.test(n)).sort();
+      return fs
+        .readdirSync(d)
+        .filter((n) => n.endsWith('.md') && !n.startsWith('_') && !/^readme\.md$/i.test(n))
+        .sort();
     } catch {
       return [];
     }
@@ -129,14 +169,15 @@ export function checklistCatalog({ kit, env = process.env, project = null }) {
   for (const n of ls(path.join(skill, 'references'))) add('lens', path.join(skill, 'references', n));
   for (const n of ls(path.join(skill, 'overlays'))) add('overlay', path.join(skill, 'overlays', n));
   for (const n of ls(path.join(kit, 'rules'))) add('project', path.join(kit, 'rules', n));
-  for (const lens of Object.keys(LOCAL_LENSES)) add('local', localFile(lens, env), { lens, keepEmpty: fs.existsSync(localFile(lens, env)) });
+  for (const lens of Object.keys(LOCAL_LENSES))
+    add('local', localFile(lens, env), { lens, keepEmpty: fs.existsSync(localFile(lens, env)) });
   return {
     sources,
     steps: reviewSteps(kit),
     lenses: Object.fromEntries(Object.entries(LOCAL_LENSES).map(([k, v]) => [k, v.label])),
     gates: GATES,
     localDir: localRulesDir(env),
-    project: project?.name || null,
+    project: project?.name || null
   };
 }
 
@@ -170,7 +211,12 @@ function writeLocal(lens, rows, env) {
     fs.rmSync(f, { force: true });
     return;
   }
-  fs.writeFileSync(f, header(lens) + rows.map((r) => `| ${esc(r.id)} | ${esc(r.gate)} | ${esc(r.check)} | ${esc(r.flag)} |`).join('\n') + '\n');
+  fs.writeFileSync(
+    f,
+    header(lens) +
+      rows.map((r) => `| ${esc(r.id)} | ${esc(r.gate)} | ${esc(r.check)} | ${esc(r.flag)} |`).join('\n') +
+      '\n'
+  );
 }
 
 const localRows = (lens, env) => parseRules(read(localFile(lens, env)));
@@ -179,10 +225,17 @@ function clean(input) {
   const lens = Object.hasOwn(LOCAL_LENSES, input.lens) ? input.lens : null;
   if (!lens) return { error: 'pick where the rule applies' };
   const gate = GATES.includes(input.gate) ? input.gate : 'Recommended';
-  const check = String(input.check || '').replace(/\s+/g, ' ').trim().slice(0, 300);
-  const flag = String(input.flag || '').replace(/\s+/g, ' ').trim().slice(0, 900);
+  const check = String(input.check || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 300);
+  const flag = String(input.flag || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 900);
   const replaces = String(input.replaces || '').trim();
-  if (replaces && !/^[A-Za-z][\w.-]{0,40}$/.test(replaces)) return { error: 'the rule to replace has an unexpected id' };
+  if (replaces && !/^[A-Za-z][\w.-]{0,40}$/.test(replaces))
+    return { error: 'the rule to replace has an unexpected id' };
   if (check.length < 5) return { error: 'say what to check (a few words)' };
   if (flag.length < 5) return { error: 'say when it is a problem (a few words)' };
   return { lens, gate, check, flag: replaces ? `Replaces ${replaces}. ${flag}` : flag };
@@ -194,14 +247,16 @@ export function addLocalRule(input, env = process.env) {
   if (c.error) return c;
   const rows = localRows(c.lens, env);
   const prefix = LOCAL_LENSES[c.lens].prefix;
-  if (rows.some((r) => r.check.toLowerCase() === c.check.toLowerCase())) return { error: 'you already have a rule with that check' };
+  if (rows.some((r) => r.check.toLowerCase() === c.check.toLowerCase()))
+    return { error: 'you already have a rule with that check' };
   const n = Math.max(0, ...rows.map((r) => Number(new RegExp(`^${prefix}-(\\d+)$`).exec(r.id)?.[1] || 0))) + 1;
   const row = { id: `${prefix}-${n}`, gate: c.gate, check: c.check, flag: c.flag };
   writeLocal(c.lens, [...rows, row], env);
   return { ok: true, rule: row, lens: c.lens, file: localFile(c.lens, env) };
 }
 
-const lensOfId = (id) => Object.entries(LOCAL_LENSES).find(([, v]) => String(id).startsWith(`${v.prefix}-`))?.[0] || null;
+const lensOfId = (id) =>
+  Object.entries(LOCAL_LENSES).find(([, v]) => String(id).startsWith(`${v.prefix}-`))?.[0] || null;
 
 export function updateLocalRule(id, input, env = process.env) {
   const lens = lensOfId(id);
@@ -221,13 +276,19 @@ export function removeLocalRule(id, env = process.env) {
   if (!lens) return { error: 'only your local rules can be removed here' };
   const rows = localRows(lens, env);
   if (!rows.some((r) => r.id === id)) return { error: 'rule not found' };
-  writeLocal(lens, rows.filter((r) => r.id !== id), env);
+  writeLocal(
+    lens,
+    rows.filter((r) => r.id !== id),
+    env
+  );
   return { ok: true };
 }
 
 /** Copy the local rules to a folder, with a note on where they go in the ai-kit repo. */
 export function exportLocalRules(dest, env = process.env) {
-  const files = Object.keys(LOCAL_LENSES).map((l) => localFile(l, env)).filter((f) => fs.existsSync(f));
+  const files = Object.keys(LOCAL_LENSES)
+    .map((l) => localFile(l, env))
+    .filter((f) => fs.existsSync(f));
   if (!files.length) return { error: 'you have no local rules yet' };
   const out = path.join(dest, `ai-kit-local-rules-${new Date().toISOString().slice(0, 10)}`);
   fs.mkdirSync(out, { recursive: true });
@@ -244,7 +305,7 @@ Exported ${new Date().toISOString().slice(0, 16).replace('T', ' ')} from the AI 
 
 ${listed.join('\n')}
 
-Two ways to bring them in (on a new branch of ai-kit-Klearcom, then raise a PR):
+Two ways to bring them in (on a new branch of the ai-kit repo, then raise a PR):
 
 1. **As an overlay (quickest):** copy the files to \`code-review/cursor/skills/code-review/overlays/\` and rename
    \`name: local-…\` in the front matter (for example \`name: team-frontend\`).
@@ -254,7 +315,7 @@ Two ways to bring them in (on a new branch of ai-kit-Klearcom, then raise a PR):
 
 Then run \`npm test\`, commit, push the branch and open the PR. After it is merged and installed
 (\`node install.mjs --update\`), remove the same rules from your local rules so they are not checked twice.
-`,
+`
   );
   return { ok: true, folder: out, files: files.length };
 }

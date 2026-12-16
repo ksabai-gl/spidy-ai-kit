@@ -24,18 +24,14 @@ if (!fs.existsSync(abs) || !abs.toLowerCase().endsWith('.md')) {
 }
 
 const outPdf = abs.replace(/\.md$/i, '.pdf');
-const r = spawnSync(
-  'npx',
-  ['--yes', 'md-to-pdf', abs, '--dest', path.dirname(abs)],
-  {
-    cwd: process.cwd(),
-    encoding: 'utf8',
-    shell: process.platform === 'win32',
-    timeout: 180_000,
-    maxBuffer: 4 * 1024 * 1024,
-    env: process.env,
-  },
-);
+const r = spawnSync('npx', ['--yes', 'md-to-pdf', abs, '--dest', path.dirname(abs)], {
+  cwd: process.cwd(),
+  encoding: 'utf8',
+  shell: process.platform === 'win32',
+  timeout: 180_000,
+  maxBuffer: 4 * 1024 * 1024,
+  env: process.env
+});
 
 const out = `${r.stdout || ''}${r.stderr || ''}`.trim();
 if (out) console.log(out);

@@ -40,7 +40,7 @@ function run(cmd, args, { timeoutMs, cwd } = {}) {
     shell: process.platform === 'win32',
     timeout: timeoutMs,
     maxBuffer: 8 * 1024 * 1024,
-    env: process.env,
+    env: process.env
   });
   const out = `${r.stdout || ''}${r.stderr || ''}`.trim();
   return {
@@ -48,13 +48,13 @@ function run(cmd, args, { timeoutMs, cwd } = {}) {
     code: r.status === null ? (r.signal ? 124 : 1) : r.status,
     ms: Date.now() - started,
     out,
-    timedOut: r.signal === 'SIGTERM' && Date.now() - started >= (timeoutMs || 0) - 50,
+    timedOut: r.signal === 'SIGTERM' && Date.now() - started >= (timeoutMs || 0) - 50
   };
 }
 
 function git(args) {
   const r = run('git', args, { timeoutMs: 30_000 });
-  return r.code === 0 ? (r.out || '') : '';
+  return r.code === 0 ? r.out || '' : '';
 }
 
 function savedBase() {
@@ -64,7 +64,9 @@ function savedBase() {
       const json = JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
       const value = String(json.prBase || json.baseBranch || '').trim();
       if (value && !value.includes('CONFIRM')) return value;
-    } catch { /* try the next file */ }
+    } catch {
+      /* try the next file */
+    }
   }
   return null;
 }
@@ -83,11 +85,14 @@ function changedFiles(base) {
     // Working tree: staged + unstaged (ticket work often uncommitted)
     git(['diff', '--name-only', '--cached']),
     git(['diff', '--name-only']),
-    git(['ls-files', '--others', '--exclude-standard']),
+    git(['ls-files', '--others', '--exclude-standard'])
   ];
   const set = new Set();
   for (const block of parts) {
-    for (const line of block.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)) {
+    for (const line of block
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean)) {
       set.add(line);
     }
   }
@@ -105,7 +110,9 @@ function modulesFromOutput(text) {
   for (const match of String(text || '').matchAll(/Cannot find (?:module|package) ['"]([^'"]+)['"]/g)) {
     if (/^[@a-z0-9/_.-]+$/i.test(match[1])) names.add(match[1]);
   }
-  for (const match of String(text || '').matchAll(/(?:eslint|prettier|tsc|vitest|jest)(?=: not found|\s+is not recognized)/g)) {
+  for (const match of String(text || '').matchAll(
+    /(?:eslint|prettier|tsc|vitest|jest)(?=: not found|\s+is not recognized)/g
+  )) {
     names.add(match[0].startsWith('tsc') ? 'typescript' : match[0].split(/[:\s]/)[0]);
   }
   return [...names];
@@ -139,7 +146,9 @@ function upgradeCommand(pm, names, root) {
     fs.readSync(fd, buf, 0, 64, 0);
     fs.closeSync(fd);
     classic = buf.toString('utf8').includes('lockfile v1');
-  } catch { /* yarn up is the current default */ }
+  } catch {
+    /* yarn up is the current default */
+  }
   return classic ? `yarn upgrade ${list}` : `yarn up ${list}`;
 }
 
@@ -149,11 +158,12 @@ function typecheckInstallCommand(pm) {
   return 'npm install -D typescript';
 }
 
-
 function typecheckName(scripts) {
-  return ['typecheck', 'type-check', 'check-types'].find((name) => scripts[name])
-    || Object.keys(scripts).find((name) => /\btsc\b[^&|;]*--noEmit/.test(String(scripts[name])))
-    || null;
+  return (
+    ['typecheck', 'type-check', 'check-types'].find((name) => scripts[name]) ||
+    Object.keys(scripts).find((name) => /\btsc\b[^&|;]*--noEmit/.test(String(scripts[name]))) ||
+    null
+  );
 }
 
 /** The repo's lint for changed code when it has one (what CI runs), else `lint`. */
@@ -215,15 +225,12 @@ function isLintable(f) {
 }
 function isTestRelevant(f) {
   return (
-    /\.(js|jsx|ts|tsx|mjs|cjs)$/i.test(f) ||
-    /(?:^|\/)(__tests__|tests?|spec)\//i.test(f) ||
-    /\.(test|spec)\./i.test(f)
+    /\.(js|jsx|ts|tsx|mjs|cjs)$/i.test(f) || /(?:^|\/)(__tests__|tests?|spec)\//i.test(f) || /\.(test|spec)\./i.test(f)
   );
 }
 function isBuildInput(f) {
   return (
-    isTestRelevant(f) ||
-    /(?:^|\/)(package\.json|tsconfig.*|vite\.config|webpack|babel\.config|Dockerfile)/i.test(f)
+    isTestRelevant(f) || /(?:^|\/)(package\.json|tsconfig.*|vite\.config|webpack|babel\.config|Dockerfile)/i.test(f)
   );
 }
 function isLockfile(f) {
@@ -325,113 +332,125 @@ function main() {
   if (!pm || !pkg) {
     if (extra.length === 0) {
       console.log(
-        `# Quality gate\n\nNo build manifest in ${root}.\nLooked for package.json, pom.xml, build.gradle, go.mod, Cargo.toml, pyproject.toml, a .csproj, composer.json, Gemfile, and Makefile.\n`,
+        `# Quality gate\n\nNo build manifest in ${root}.\nLooked for package.json, pom.xml, build.gradle, go.mod, Cargo.toml, pyproject.toml, a .csproj, composer.json, Gemfile, and Makefile.\n`
       );
       process.exit(0);
     }
     runExtra();
     pm = [...new Set(extra.map((item) => item.ecosystem))].join(', ');
   } else {
+    const needLint = files.some(isLintable);
+    const needTest = files.some(isTestRelevant);
+    const needBuild = files.some(isBuildInput);
+    const needAudit = !opts.skipAudit && files.some(isLockfile);
 
-  const needLint = files.some(isLintable);
-  const needTest = files.some(isTestRelevant);
-  const needBuild = files.some(isBuildInput);
-  const needAudit = !opts.skipAudit && files.some(isLockfile);
+    // lint — only the repo's own script. A missing script is a skip, not a failure.
+    const lintScript = lintName(scripts);
+    if (!needLint) push('lint', '—', 'skipped', 'no lintable files in diff');
+    else if (!lintScript) push('lint', '—', 'skipped', 'no lint script in package.json', installCommand(pm));
+    else {
+      const { cmd, args } = pmRun(pm, lintScript);
+      const r = run(cmd, args, { timeoutMs: opts.timeoutMs });
+      push('lint', r.cmd, r.code === 0 ? 'pass' : 'fail', `exit ${r.code} · ${r.ms}ms`);
+      rows[rows.length - 1].output = r.out;
+    }
 
-  // lint — only the repo's own script. A missing script is a skip, not a failure.
-  const lintScript = lintName(scripts);
-  if (!needLint) push('lint', '—', 'skipped', 'no lintable files in diff');
-  else if (!lintScript) push('lint', '—', 'skipped', 'no lint script in package.json', installCommand(pm));
-  else {
-    const { cmd, args } = pmRun(pm, lintScript);
-    const r = run(cmd, args, { timeoutMs: opts.timeoutMs });
-    push('lint', r.cmd, r.code === 0 ? 'pass' : 'fail', `exit ${r.code} · ${r.ms}ms`);
-    rows[rows.length - 1].output = r.out;
-  }
+    // format — only a check script the repo defined. Do not invent eslint or prettier --check.
+    const formatScript = formatCheckScript(scripts);
+    if (!needLint) push('format', '—', 'skipped', 'no lintable files in diff');
+    else if (!formatScript)
+      push('format', '—', 'skipped', 'no format check script in package.json', installCommand(pm));
+    else {
+      const { cmd, args } = pmRun(pm, formatScript);
+      const r = run(cmd, args, { timeoutMs: opts.timeoutMs });
+      push('format', r.cmd, r.code === 0 ? 'pass' : 'fail', `exit ${r.code} · ${r.ms}ms`);
+      rows[rows.length - 1].output = r.out;
+    }
 
-  // format — only a check script the repo defined. Do not invent eslint or prettier --check.
-  const formatScript = formatCheckScript(scripts);
-  if (!needLint) push('format', '—', 'skipped', 'no lintable files in diff');
-  else if (!formatScript) push('format', '—', 'skipped', 'no format check script in package.json', installCommand(pm));
-  else {
-    const { cmd, args } = pmRun(pm, formatScript);
-    const r = run(cmd, args, { timeoutMs: opts.timeoutMs });
-    push('format', r.cmd, r.code === 0 ? 'pass' : 'fail', `exit ${r.code} · ${r.ms}ms`);
-    rows[rows.length - 1].output = r.out;
-  }
-
-  // typecheck — any language that already has this script, not only TypeScript files
-  const typeName = typecheckName(scripts);
-  const typeScriptRepo = usesTypeScript(root) || files.some(isTypeScript);
-  if (!needLint) push('typecheck', '—', 'skipped', 'no lintable files in diff');
-  else if (!typeName) {
-    push(
-      'typecheck',
-      '—',
-      'skipped',
-      'no typecheck script in package.json',
-      typeScriptRepo ? typecheckInstallCommand(pm) : '',
-    );
-  } else {
-    const { cmd, args } = pmRun(pm, typeName);
-    const r = run(cmd, args, { timeoutMs: opts.timeoutMs });
-    push('typecheck', r.cmd, r.code === 0 ? 'pass' : 'fail', `exit ${r.code} · ${r.ms}ms (${typeName})`);
-    rows[rows.length - 1].output = r.out;
-  }
-
-  // the repo's own `*:check` scripts (e.g. generated files or a page registry up to date)
-  for (const name of repoCheckScripts(scripts, [formatScript])) {
-    const { cmd, args } = pmRun(pm, name);
-    const r = run(cmd, args, { timeoutMs: Math.min(opts.timeoutMs, 180_000) });
-    // Whole-repo checks can already fail on the base branch, so they warn instead of failing the gate.
-    push(name, r.cmd, r.code === 0 ? 'pass' : 'warn', r.code === 0 ? `exit 0 · ${r.ms}ms` : `exit ${r.code} · ${r.ms}ms — repo check; fix before the PR if your change caused it`);
-    rows[rows.length - 1].output = r.out;
-  }
-
-  runExtra();
-
-  // test
-  if (!needTest) push('test', '—', 'skipped', 'no test-relevant files in diff');
-  else if (!scripts.test) push('test', '—', 'skipped', 'no test script in package.json');
-  else if (testRunsUiSuite(scripts)) push('test', '—', 'skipped', 'the test script runs the UI suite — use /qa impact, then /qa rerun or your suite command');
-  else {
-    const { cmd, args } = pmRun(pm, 'test');
-    const r = run(cmd, args, { timeoutMs: opts.timeoutMs });
-    push('test', r.cmd, r.code === 0 ? 'pass' : 'fail', `exit ${r.code} · ${r.ms}ms`);
-    rows[rows.length - 1].output = r.out;
-  }
-
-  // build
-  if (!needBuild) push('build', '—', 'skipped', 'no build inputs in diff');
-  else if (!scripts.build) push('build', '—', 'skipped', 'no build script in package.json');
-  else {
-    const { cmd, args } = pmRun(pm, 'build');
-    const r = run(cmd, args, { timeoutMs: opts.timeoutMs });
-    push('build', r.cmd, r.code === 0 ? 'pass' : 'fail', `exit ${r.code} · ${r.ms}ms`);
-    rows[rows.length - 1].output = r.out;
-  }
-
-  // audit (60s max)
-  if (!needAudit) push('dependency advisories', '—', 'skipped', 'lockfile unchanged');
-  else {
-    const custom = ['audit', 'security', 'veracode'].find((s) => scripts[s]);
-    const spec = custom ? pmRun(pm, custom) : auditCmd(pm);
-    const r = run(spec.cmd, spec.args, { timeoutMs: 60_000 });
-    if (r.timedOut || r.code === 124) {
-      push('dependency advisories', r.cmd, 'skipped', 'timeout / registry (60s) — not fail');
-    } else {
-      const names = auditPackages(r.out);
+    // typecheck — any language that already has this script, not only TypeScript files
+    const typeName = typecheckName(scripts);
+    const typeScriptRepo = usesTypeScript(root) || files.some(isTypeScript);
+    if (!needLint) push('typecheck', '—', 'skipped', 'no lintable files in diff');
+    else if (!typeName) {
       push(
-        'dependency advisories',
+        'typecheck',
+        '—',
+        'skipped',
+        'no typecheck script in package.json',
+        typeScriptRepo ? typecheckInstallCommand(pm) : ''
+      );
+    } else {
+      const { cmd, args } = pmRun(pm, typeName);
+      const r = run(cmd, args, { timeoutMs: opts.timeoutMs });
+      push('typecheck', r.cmd, r.code === 0 ? 'pass' : 'fail', `exit ${r.code} · ${r.ms}ms (${typeName})`);
+      rows[rows.length - 1].output = r.out;
+    }
+
+    // the repo's own `*:check` scripts (e.g. generated files or a page registry up to date)
+    for (const name of repoCheckScripts(scripts, [formatScript])) {
+      const { cmd, args } = pmRun(pm, name);
+      const r = run(cmd, args, { timeoutMs: Math.min(opts.timeoutMs, 180_000) });
+      // Whole-repo checks can already fail on the base branch, so they warn instead of failing the gate.
+      push(
+        name,
         r.cmd,
-        r.code === 0 ? 'pass' : 'fail',
-        names.length ? `high/critical: ${names.join(', ')}` : `exit ${r.code} · high/critical`,
-        r.code === 0 ? '' : upgradeCommand(pm, names, root),
+        r.code === 0 ? 'pass' : 'warn',
+        r.code === 0
+          ? `exit 0 · ${r.ms}ms`
+          : `exit ${r.code} · ${r.ms}ms — repo check; fix before the PR if your change caused it`
       );
       rows[rows.length - 1].output = r.out;
     }
-  }
 
+    runExtra();
+
+    // test
+    if (!needTest) push('test', '—', 'skipped', 'no test-relevant files in diff');
+    else if (!scripts.test) push('test', '—', 'skipped', 'no test script in package.json');
+    else if (testRunsUiSuite(scripts))
+      push(
+        'test',
+        '—',
+        'skipped',
+        'the test script runs the UI suite — use /qa impact, then /qa rerun or your suite command'
+      );
+    else {
+      const { cmd, args } = pmRun(pm, 'test');
+      const r = run(cmd, args, { timeoutMs: opts.timeoutMs });
+      push('test', r.cmd, r.code === 0 ? 'pass' : 'fail', `exit ${r.code} · ${r.ms}ms`);
+      rows[rows.length - 1].output = r.out;
+    }
+
+    // build
+    if (!needBuild) push('build', '—', 'skipped', 'no build inputs in diff');
+    else if (!scripts.build) push('build', '—', 'skipped', 'no build script in package.json');
+    else {
+      const { cmd, args } = pmRun(pm, 'build');
+      const r = run(cmd, args, { timeoutMs: opts.timeoutMs });
+      push('build', r.cmd, r.code === 0 ? 'pass' : 'fail', `exit ${r.code} · ${r.ms}ms`);
+      rows[rows.length - 1].output = r.out;
+    }
+
+    // audit (60s max)
+    if (!needAudit) push('dependency advisories', '—', 'skipped', 'lockfile unchanged');
+    else {
+      const custom = ['audit', 'security', 'veracode'].find((s) => scripts[s]);
+      const spec = custom ? pmRun(pm, custom) : auditCmd(pm);
+      const r = run(spec.cmd, spec.args, { timeoutMs: 60_000 });
+      if (r.timedOut || r.code === 124) {
+        push('dependency advisories', r.cmd, 'skipped', 'timeout / registry (60s) — not fail');
+      } else {
+        const names = auditPackages(r.out);
+        push(
+          'dependency advisories',
+          r.cmd,
+          r.code === 0 ? 'pass' : 'fail',
+          names.length ? `high/critical: ${names.join(', ')}` : `exit ${r.code} · high/critical`,
+          r.code === 0 ? '' : upgradeCommand(pm, names, root)
+        );
+        rows[rows.length - 1].output = r.out;
+      }
+    }
   }
 
   push('Sonar', 'CI', 'skipped', 'not pushed yet');
@@ -458,8 +477,8 @@ function main() {
       command: r.command,
       result: r.result,
       evidence: r.evidence,
-      output: (r.result === 'fail' || r.result === 'warn') && r.output ? clip(r.output, 8000) : undefined,
-    })),
+      output: (r.result === 'fail' || r.result === 'warn') && r.output ? clip(r.output, 8000) : undefined
+    }))
   });
 
   if (opts.json) {
@@ -473,12 +492,12 @@ function main() {
             check,
             command,
             result,
-            evidence,
-          })),
+            evidence
+          }))
         },
         null,
-        2,
-      ),
+        2
+      )
     );
   } else {
     console.log('# Quality gate');

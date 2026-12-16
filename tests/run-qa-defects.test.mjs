@@ -51,21 +51,25 @@ export const LocationKnownDefects: readonly KnownDefect[] = [
 ];
 `;
 
-const SPEC = (ids) => ids.map((id) => `test('${id} Verify x', tcMeta({ id: '${id}' }), async () => { assert.ok(1); });`).join('\n');
+const SPEC = (ids) =>
+  ids.map((id) => `test('${id} Verify x', tcMeta({ id: '${id}' }), async () => { assert.ok(1); });`).join('\n');
 
 function apiRepo(extra = {}) {
   return makeApiRepo({
     extra: {
       'src/modules/location/known-defects.ts': KNOWN,
       'tests/location/a.spec.ts': SPEC(['LOC-API-001', 'LOC-API-002', 'LOC-API-003']),
-      ...extra,
-    },
+      ...extra
+    }
   });
 }
 
 test('parseKnownDefects reads id, kind, multi-line title, tests, signature, ticket and source', () => {
   const e = parseKnownDefects(KNOWN, 'src/modules/location/known-defects.ts');
-  assert.deepEqual(e.map((x) => x.id), ['B4', 'B5', 'B6', 'B7', 'B8']);
+  assert.deepEqual(
+    e.map((x) => x.id),
+    ['B4', 'B5', 'B6', 'B7', 'B8']
+  );
   assert.equal(e[0].kind, 'defect');
   assert.deepEqual(e[0].tests, ['LOC-API-001']);
   assert.match(e[0].signature, /^\/Language rows/);
@@ -108,11 +112,16 @@ test('analyse: stale TCs, unpinned defects, risks without a signature are fine; 
 });
 
 test('a healthy register exits 0', () => {
-  const healthy = KNOWN.replace(/\{\n    id: 'B5'[\s\S]*?ticket: 'KC-12',\n  \},\n/, '').replace(/\{\n    id: 'B6'[\s\S]*?ticket: 'KC-13',\n  \},\n/, '').replace(/\{\n    id: 'B8'[\s\S]*?source: 'x',\n  \},\n/, '');
+  const healthy = KNOWN.replace(/\{\n    id: 'B5'[\s\S]*?ticket: 'KC-12',\n  \},\n/, '')
+    .replace(/\{\n    id: 'B6'[\s\S]*?ticket: 'KC-13',\n  \},\n/, '')
+    .replace(/\{\n    id: 'B8'[\s\S]*?source: 'x',\n  \},\n/, '');
   const repo = apiRepo({ 'src/modules/location/known-defects.ts': healthy });
   try {
     const r = analyse({ repo });
-    assert.deepEqual(r.rows.map((x) => x.id), ['B4', 'B7']);
+    assert.deepEqual(
+      r.rows.map((x) => x.id),
+      ['B4', 'B7']
+    );
     assert.equal(r.ok, true);
     const cli = run('run-qa-defects.mjs', ['--repo', repo]);
     assert.equal(cli.status, 0);
@@ -124,14 +133,22 @@ test('a healthy register exits 0', () => {
 
 test('now passing: from a Playwright JSON report and from reports/known-defects.md', () => {
   const report = {
-    suites: [{ suites: [{ specs: [
-      { title: 'LOC-API-001 Verify x', ok: true, tests: [{ status: 'expected' }] },
-      { title: 'LOC-API-002 Verify y', ok: false, tests: [{ status: 'unexpected' }] },
-    ] }] }],
+    suites: [
+      {
+        suites: [
+          {
+            specs: [
+              { title: 'LOC-API-001 Verify x', ok: true, tests: [{ status: 'expected' }] },
+              { title: 'LOC-API-002 Verify y', ok: false, tests: [{ status: 'unexpected' }] }
+            ]
+          }
+        ]
+      }
+    ]
   };
   const repo = apiRepo({
     'reports/results.json': JSON.stringify(report),
-    'reports/known-defects.md': '# Known defects\n\n## Still failing\n- B5\n\n## Now passing\n- B8 passed this run\n',
+    'reports/known-defects.md': '# Known defects\n\n## Still failing\n- B5\n\n## Now passing\n- B8 passed this run\n'
   });
   try {
     const r = analyse({ repo });
@@ -144,7 +161,13 @@ test('now passing: from a Playwright JSON report and from reports/known-defects.
     const m = readReport(path.join(repo, 'reports', 'results.json'));
     assert.equal(m.get('LOC-API-001'), true);
     assert.equal(m.get('LOC-API-002'), false);
-    const given = run('run-qa-defects.mjs', ['--repo', repo, '--report', path.join(repo, 'reports', 'results.json'), '--json']);
+    const given = run('run-qa-defects.mjs', [
+      '--repo',
+      repo,
+      '--report',
+      path.join(repo, 'reports', 'results.json'),
+      '--json'
+    ]);
     assert.equal(JSON.parse(given.stdout).totals.nowPassing, 2);
   } finally {
     cleanup(repo);

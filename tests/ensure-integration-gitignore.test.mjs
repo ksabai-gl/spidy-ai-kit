@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  IGNORE_BLOCK,
-  MARKER_START,
-  mergeIgnoreBlock,
-} from '../scripts/ensure-integration-gitignore.mjs';
+import { IGNORE_BLOCK, MARKER_START, mergeIgnoreBlock } from '../scripts/ensure-integration-gitignore.mjs';
 
 test('mergeIgnoreBlock appends once', () => {
   const a = mergeIgnoreBlock('');

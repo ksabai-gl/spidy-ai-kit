@@ -17,7 +17,13 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { basicAuth, githubApiBase, isAtlassianCloud, loadEnvFile, parseTransport } from '../scripts/integration-lib.mjs';
+import {
+  basicAuth,
+  githubApiBase,
+  isAtlassianCloud,
+  loadEnvFile,
+  parseTransport
+} from '../scripts/integration-lib.mjs';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Paths (overridable for tests)
@@ -30,8 +36,10 @@ export function integrationPaths(env = process.env) {
     envFile: path.join(home, 'integrations.env'),
     configFile: path.join(home, 'integrations.config.json'),
     parkedFile: path.join(home, 'mcp-parked.json'),
-    claudeJson: env.CLAUDE_CONFIG_DIR ? path.join(env.CLAUDE_CONFIG_DIR, '.claude.json') : path.join(userHome, '.claude.json'),
-    cursorMcp: path.join(userHome, '.cursor', 'mcp.json'),
+    claudeJson: env.CLAUDE_CONFIG_DIR
+      ? path.join(env.CLAUDE_CONFIG_DIR, '.claude.json')
+      : path.join(userHome, '.claude.json'),
+    cursorMcp: path.join(userHome, '.cursor', 'mcp.json')
   };
 }
 
@@ -67,30 +75,35 @@ export const SERVICES = {
     label: 'GitHub',
     keys: ['GITHUB_TOKEN', 'GITHUB_PERSONAL_ACCESS_TOKEN', 'GH_TOKEN', 'GITHUB_API_URL', 'GITHUB_TRANSPORT'],
     used: 'PR reviews (diff, comments, CI), /ship, posting review comments',
-    tokenHelp: 'Fine-grained token for the klearcom-in repos: Contents, Pull requests and Metadata read-only. Add Pull requests write only if you post review comments.',
-    tokenUrl: 'https://github.com/settings/personal-access-tokens/new',
+    tokenHelp:
+      'Fine-grained token for your repos: Contents, Pull requests and Metadata read-only. Add Pull requests write only if you post review comments.',
+    tokenUrl: 'https://github.com/settings/personal-access-tokens/new'
   },
   jira: {
     label: 'Jira',
     keys: ['JIRA_HOST', 'JIRA_EMAIL', 'JIRA_TOKEN', 'ATLASSIAN_EMAIL', 'ATLASSIAN_API_TOKEN', 'JIRA_TRANSPORT'],
     used: '/qa <KEY>: read the ticket and its test cases',
-    tokenHelp: 'Jira Cloud: an Atlassian API token plus your login email. Jira Server / Data Center: a personal access token (no email).',
-    tokenUrl: 'https://id.atlassian.com/manage-profile/security/api-tokens',
+    tokenHelp:
+      'Jira Cloud: an Atlassian API token plus your login email. Jira Server / Data Center: a personal access token (no email).',
+    tokenUrl: 'https://id.atlassian.com/manage-profile/security/api-tokens'
   },
   confluence: {
     label: 'Confluence',
     keys: ['CONFLUENCE_HOST', 'CONFLUENCE_TOKEN', 'CONFLUENCE_TRANSPORT'],
     used: 'Reading linked Confluence pages for a ticket',
-    tokenHelp: 'On Atlassian Cloud the Jira token and email also work for Confluence: leave the token empty to reuse it.',
-    tokenUrl: 'https://id.atlassian.com/manage-profile/security/api-tokens',
-  },
+    tokenHelp:
+      'On Atlassian Cloud the Jira token and email also work for Confluence: leave the token empty to reuse it.',
+    tokenUrl: 'https://id.atlassian.com/manage-profile/security/api-tokens'
+  }
 };
 
 const TOKEN_RE = /^[A-Za-z0-9_\-.:=+/]{8,2048}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function cleanHost(v, { optional = false } = {}) {
-  const s = String(v ?? '').trim().replace(/\/+$/, '');
+  const s = String(v ?? '')
+    .trim()
+    .replace(/\/+$/, '');
   if (!s) return optional ? { value: '' } : { error: 'enter the address, like https://yourcompany.atlassian.net' };
   let u;
   try {
@@ -99,7 +112,8 @@ function cleanHost(v, { optional = false } = {}) {
     return { error: 'that address is not a valid URL' };
   }
   const local = ['127.0.0.1', 'localhost'].includes(u.hostname);
-  if (u.protocol !== 'https:' && !local) return { error: 'use an https:// address, so the token is not sent in clear text' };
+  if (u.protocol !== 'https:' && !local)
+    return { error: 'use an https:// address, so the token is not sent in clear text' };
   if (u.username || u.password) return { error: 'put the token in the token field, not in the address' };
   return { value: `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}` };
 }
@@ -126,7 +140,7 @@ function readTransport(paths) {
   return {
     github: parseTransport(env.GITHUB_TRANSPORT || t.github || 'both'),
     jira: parseTransport(env.JIRA_TRANSPORT || t.jira || 'both'),
-    confluence: parseTransport(env.CONFLUENCE_TRANSPORT || t.confluence || 'both'),
+    confluence: parseTransport(env.CONFLUENCE_TRANSPORT || t.confluence || 'both')
   };
 }
 
@@ -139,15 +153,27 @@ export function serviceStatus(paths) {
   const confHost = e.CONFLUENCE_HOST || (isAtlassianCloud(e.JIRA_HOST) ? e.JIRA_HOST : '');
   const confToken = e.CONFLUENCE_TOKEN || (isAtlassianCloud(confHost) ? jiraToken : '');
   return {
-    github: { connected: !!ghToken, host: e.GITHUB_API_URL || 'https://api.github.com', token: hint(ghToken), transport: transport.github },
-    jira: { connected: !!(e.JIRA_HOST && jiraToken), host: e.JIRA_HOST || '', email: e.JIRA_EMAIL || e.ATLASSIAN_EMAIL || '', token: hint(jiraToken), cloud: isAtlassianCloud(e.JIRA_HOST), transport: transport.jira },
+    github: {
+      connected: !!ghToken,
+      host: e.GITHUB_API_URL || 'https://api.github.com',
+      token: hint(ghToken),
+      transport: transport.github
+    },
+    jira: {
+      connected: !!(e.JIRA_HOST && jiraToken),
+      host: e.JIRA_HOST || '',
+      email: e.JIRA_EMAIL || e.ATLASSIAN_EMAIL || '',
+      token: hint(jiraToken),
+      cloud: isAtlassianCloud(e.JIRA_HOST),
+      transport: transport.jira
+    },
     confluence: {
       connected: !!(confHost && confToken),
       host: confHost || '',
       token: hint(confToken),
       sharedToken: !e.CONFLUENCE_TOKEN && !!confToken,
-      transport: transport.confluence,
-    },
+      transport: transport.confluence
+    }
   };
 }
 
@@ -216,17 +242,26 @@ export async function testConnection(service, cfg, fetchImpl = fetch) {
       body = null;
     }
     if (!res.ok) {
-      const why = res.status === 401 ? 'the token was not accepted' : res.status === 403 ? 'the token has no access' : res.status === 404 ? 'that address has no API here' : `the server answered ${res.status}`;
+      const why =
+        res.status === 401
+          ? 'the token was not accepted'
+          : res.status === 403
+            ? 'the token has no access'
+            : res.status === 404
+              ? 'that address has no API here'
+              : `the server answered ${res.status}`;
       return { ok: false, status: res.status, message: `Not connected: ${why}.` };
     }
-    const account = body?.login || body?.displayName || body?.emailAddress || body?.username || body?.name || 'connected';
+    const account =
+      body?.login || body?.displayName || body?.emailAddress || body?.username || body?.name || 'connected';
     const scopes = res.headers?.get?.('x-oauth-scopes');
     const out = { ok: true, status: res.status, account, message: `Connected as ${account}.` };
     if (service === 'github') {
       out.tokenKind = scopes !== null && scopes !== undefined ? 'classic' : 'fine-grained';
       if (scopes) {
         out.scopes = scopes;
-        if (/\b(delete_repo|admin:org|admin:repo_hook|write:packages)\b/.test(scopes)) out.warning = 'This token can do much more than the kit needs. A fine-grained, read-only token is safer.';
+        if (/\b(delete_repo|admin:org|admin:repo_hook|write:packages)\b/.test(scopes))
+          out.warning = 'This token can do much more than the kit needs. A fine-grained, read-only token is safer.';
       }
     }
     return out;
@@ -257,7 +292,8 @@ export function updateEnvFile(file, changes) {
     out.push(line);
   }
   while (out.length && out[out.length - 1] === '') out.pop();
-  for (const [k, v] of Object.entries(changes)) if (!done.has(k) && v !== null && v !== undefined && v !== '') out.push(`${k}=${v}`);
+  for (const [k, v] of Object.entries(changes))
+    if (!done.has(k) && v !== null && v !== undefined && v !== '') out.push(`${k}=${v}`);
   writePrivate(file, `${out.join('\n')}\n`);
 }
 
@@ -270,9 +306,20 @@ function writeTransport(paths, service, transport) {
 
 export function saveService(service, cfg, paths) {
   if (service === 'github') {
-    updateEnvFile(paths.envFile, { GITHUB_TOKEN: cfg.token, GITHUB_PERSONAL_ACCESS_TOKEN: cfg.token, GH_TOKEN: cfg.token, GITHUB_API_URL: cfg.api });
+    updateEnvFile(paths.envFile, {
+      GITHUB_TOKEN: cfg.token,
+      GITHUB_PERSONAL_ACCESS_TOKEN: cfg.token,
+      GH_TOKEN: cfg.token,
+      GITHUB_API_URL: cfg.api
+    });
   } else if (service === 'jira') {
-    updateEnvFile(paths.envFile, { JIRA_HOST: cfg.host, JIRA_EMAIL: cfg.email || null, ATLASSIAN_EMAIL: cfg.email || null, JIRA_TOKEN: cfg.token, ATLASSIAN_API_TOKEN: cfg.token });
+    updateEnvFile(paths.envFile, {
+      JIRA_HOST: cfg.host,
+      JIRA_EMAIL: cfg.email || null,
+      ATLASSIAN_EMAIL: cfg.email || null,
+      JIRA_TOKEN: cfg.token,
+      ATLASSIAN_API_TOKEN: cfg.token
+    });
   } else if (service === 'confluence') {
     updateEnvFile(paths.envFile, { CONFLUENCE_HOST: cfg.host, CONFLUENCE_TOKEN: cfg.ownToken ? cfg.token : null });
   }
@@ -281,7 +328,10 @@ export function saveService(service, cfg, paths) {
 export function disconnectService(service, paths) {
   const def = SERVICES[service];
   if (!def) return false;
-  updateEnvFile(paths.envFile, Object.fromEntries(def.keys.filter((k) => !k.endsWith('_TRANSPORT')).map((k) => [k, null])));
+  updateEnvFile(
+    paths.envFile,
+    Object.fromEntries(def.keys.filter((k) => !k.endsWith('_TRANSPORT')).map((k) => [k, null]))
+  );
   return true;
 }
 
@@ -299,12 +349,25 @@ export function setTransport(service, transport, paths) {
 // ---------------------------------------------------------------------------------------------------------------
 
 export function ghStatus() {
-  const which = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['gh'], { encoding: 'utf8', windowsHide: true });
+  const which = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['gh'], {
+    encoding: 'utf8',
+    windowsHide: true
+  });
   if (which.status !== 0) return { installed: false };
-  const r = spawnSync('gh', ['auth', 'status'], { encoding: 'utf8', timeout: 15_000, windowsHide: true, env: { ...process.env, GH_TOKEN: '', GITHUB_TOKEN: '' } });
+  const r = spawnSync('gh', ['auth', 'status'], {
+    encoding: 'utf8',
+    timeout: 15_000,
+    windowsHide: true,
+    env: { ...process.env, GH_TOKEN: '', GITHUB_TOKEN: '' }
+  });
   const text = `${r.stdout || ''}\n${r.stderr || ''}`;
   const acc = /Logged in to (\S+) (?:account|as) (\S+)/.exec(text);
-  return { installed: true, loggedIn: r.status === 0 && !!acc, host: acc?.[1] || null, account: acc?.[2]?.replace(/[()]/g, '') || null };
+  return {
+    installed: true,
+    loggedIn: r.status === 0 && !!acc,
+    host: acc?.[1] || null,
+    account: acc?.[2]?.replace(/[()]/g, '') || null
+  };
 }
 
 /** gh auth login --with-token, the token on stdin (never on the command line). */
@@ -314,8 +377,19 @@ export function ghLoginWithSavedToken(paths) {
   if (!token) return { error: 'connect GitHub with a token first' };
   const st = ghStatus();
   if (!st.installed) return { error: 'GitHub CLI (gh) is not installed' };
-  const r = spawnSync('gh', ['auth', 'login', '--with-token'], { input: `${token}\n`, encoding: 'utf8', timeout: 30_000, windowsHide: true, env: { ...process.env, GH_TOKEN: '', GITHUB_TOKEN: '' } });
-  if (r.status !== 0) return { error: `gh did not accept the token: ${String(r.stderr || r.stdout || '').trim().slice(0, 300)}` };
+  const r = spawnSync('gh', ['auth', 'login', '--with-token'], {
+    input: `${token}\n`,
+    encoding: 'utf8',
+    timeout: 30_000,
+    windowsHide: true,
+    env: { ...process.env, GH_TOKEN: '', GITHUB_TOKEN: '' }
+  });
+  if (r.status !== 0)
+    return {
+      error: `gh did not accept the token: ${String(r.stderr || r.stdout || '')
+        .trim()
+        .slice(0, 300)}`
+    };
   return { ok: true, status: ghStatus() };
 }
 
@@ -337,11 +411,15 @@ export function describeServer(cfg = {}) {
       target = 'url';
     }
   } else if (cfg.command) {
-    const pkg = (cfg.args || []).find((a) => /^@?[a-z0-9][\w.-]*(\/[\w.-]+)?(@[\w.-]+)?$/i.test(String(a)) && !String(a).startsWith('-'));
+    const pkg = (cfg.args || []).find(
+      (a) => /^@?[a-z0-9][\w.-]*(\/[\w.-]+)?(@[\w.-]+)?$/i.test(String(a)) && !String(a).startsWith('-')
+    );
     target = [path.basename(String(cfg.command)), pkg].filter(Boolean).join(' ');
   }
   const blob = JSON.stringify({ headers: cfg.headers || {}, env: cfg.env || {} });
-  const hasSecret = Object.keys({ ...(cfg.headers || {}), ...(cfg.env || {}) }).some((k) => SECRETISH.test(k)) || /Bearer |Basic |gh[pousr]_|github_pat_/.test(blob);
+  const hasSecret =
+    Object.keys({ ...(cfg.headers || {}), ...(cfg.env || {}) }).some((k) => SECRETISH.test(k)) ||
+    /Bearer |Basic |gh[pousr]_|github_pat_/.test(blob);
   return { kind, target, hasSecret };
 }
 
@@ -356,26 +434,48 @@ function parked(paths) {
 export function listMcp(paths, repos = []) {
   const out = [];
   const claude = readJson(paths.claudeJson) || {};
-  for (const [name, cfg] of Object.entries(claude.mcpServers || {})) out.push({ tool: 'claude', scope: 'user', name, on: true, ...describeServer(cfg) });
+  for (const [name, cfg] of Object.entries(claude.mcpServers || {}))
+    out.push({ tool: 'claude', scope: 'user', name, on: true, ...describeServer(cfg) });
   for (const [proj, data] of Object.entries(claude.projects || {})) {
-    for (const [name, cfg] of Object.entries(data?.mcpServers || {})) out.push({ tool: 'claude', scope: 'local', project: proj, name, on: true, ...describeServer(cfg) });
+    for (const [name, cfg] of Object.entries(data?.mcpServers || {}))
+      out.push({ tool: 'claude', scope: 'local', project: proj, name, on: true, ...describeServer(cfg) });
   }
   const cursor = readJson(paths.cursorMcp) || {};
-  for (const [name, cfg] of Object.entries(cursor.mcpServers || {})) out.push({ tool: 'cursor', scope: 'user', name, on: true, ...describeServer(cfg) });
+  for (const [name, cfg] of Object.entries(cursor.mcpServers || {}))
+    out.push({ tool: 'cursor', scope: 'user', name, on: true, ...describeServer(cfg) });
   for (const r of repos) {
     const shared = readJson(path.join(r.path, '.mcp.json'));
-    for (const [name, cfg] of Object.entries(shared?.mcpServers || {})) out.push({ tool: 'claude', scope: 'project', project: r.path, repo: r.name, name, on: true, readOnly: true, ...describeServer(cfg) });
+    for (const [name, cfg] of Object.entries(shared?.mcpServers || {}))
+      out.push({
+        tool: 'claude',
+        scope: 'project',
+        project: r.path,
+        repo: r.name,
+        name,
+        on: true,
+        readOnly: true,
+        ...describeServer(cfg)
+      });
   }
   for (const p of Object.values(parked(paths))) {
     if (out.some((s) => idOf(s) === idOf(p))) continue;
-    out.push({ tool: p.tool, scope: p.scope, project: p.project, name: p.name, on: false, parkedAt: p.parkedAt, ...describeServer(p.config) });
+    out.push({
+      tool: p.tool,
+      scope: p.scope,
+      project: p.project,
+      name: p.name,
+      on: false,
+      parkedAt: p.parkedAt,
+      ...describeServer(p.config)
+    });
   }
   return out.map((s) => ({ ...s, id: idOf(s), github: /github/i.test(`${s.name} ${s.target}`) }));
 }
 
 function findServer(paths, id) {
   const [tool, scope, project, name] = String(id || '').split('|');
-  if (!['claude', 'cursor'].includes(tool) || !['user', 'local'].includes(scope) || !MCP_NAME_RE.test(name || '')) return null;
+  if (!['claude', 'cursor'].includes(tool) || !['user', 'local'].includes(scope) || !MCP_NAME_RE.test(name || ''))
+    return null;
   if (scope === 'local' && !project) return null;
   return { tool, scope, project: project || '', name };
 }
@@ -407,7 +507,13 @@ export function mcpOff(paths, id, runClaude) {
     delete data.mcpServers[s.name];
     writePrivate(paths.cursorMcp, `${JSON.stringify(data, null, 2)}\n`);
   }
-  return { ok: true, restart: s.tool === 'claude' ? 'Start a new Claude Code session to use it.' : 'Reload Cursor (or its MCP settings) to apply.' };
+  return {
+    ok: true,
+    restart:
+      s.tool === 'claude'
+        ? 'Start a new Claude Code session to use it.'
+        : 'Reload Cursor (or its MCP settings) to apply.'
+  };
 }
 
 /** Turn a parked server back on, with the settings it had. */
@@ -418,7 +524,10 @@ export function mcpOn(paths, id, runClaude) {
   const item = p[idOf(s)];
   if (!item) return { error: 'that server was not turned off here' };
   if (s.tool === 'claude') {
-    const r = runClaude(['mcp', 'add-json', s.name, JSON.stringify(item.config), '-s', s.scope], s.scope === 'local' ? s.project : undefined);
+    const r = runClaude(
+      ['mcp', 'add-json', s.name, JSON.stringify(item.config), '-s', s.scope],
+      s.scope === 'local' ? s.project : undefined
+    );
     if (r.error) return { error: `Claude Code could not add it: ${r.error}` };
     const now = readJson(paths.claudeJson) || {};
     const back = s.scope === 'user' ? now.mcpServers?.[s.name] : now.projects?.[s.project]?.mcpServers?.[s.name];
@@ -431,7 +540,13 @@ export function mcpOn(paths, id, runClaude) {
   }
   delete p[idOf(s)];
   writePrivate(paths.parkedFile, `${JSON.stringify(p, null, 2)}\n`);
-  return { ok: true, restart: s.tool === 'claude' ? 'Start a new Claude Code session to use it.' : 'Reload Cursor (or its MCP settings) to apply.' };
+  return {
+    ok: true,
+    restart:
+      s.tool === 'claude'
+        ? 'Start a new Claude Code session to use it.'
+        : 'Reload Cursor (or its MCP settings) to apply.'
+  };
 }
 
 /**

@@ -10,13 +10,7 @@
  * GitHub needs GITHUB_TOKEN (or GITHUB_PERSONAL_ACCESS_TOKEN).
  * Owner / repo come from `git remote get-url origin`.
  */
-import {
-  git,
-  githubApiBase,
-  githubToken,
-  gitOut,
-  parseGitHubRemote,
-} from './git-host.mjs';
+import { git, githubApiBase, githubToken, gitOut, parseGitHubRemote } from './git-host.mjs';
 import { buildPrBody } from './pr-body.mjs';
 import { defaultBase } from './run-meta.mjs';
 
@@ -93,7 +87,10 @@ async function runGitHub(opts, remote) {
 
 /** An open PR for this branch already exists → report it (new commits are already on it); never create a second. */
 export async function findOpenGitHubPr({ api, owner, branch, headers }) {
-  const res = await fetch(`${api}/pulls?head=${encodeURIComponent(`${owner}:${branch}`)}&state=open`, { headers, signal: AbortSignal.timeout(20000) });
+  const res = await fetch(`${api}/pulls?head=${encodeURIComponent(`${owner}:${branch}`)}&state=open`, {
+    headers,
+    signal: AbortSignal.timeout(20000)
+  });
   if (!res.ok) return null;
   const list = await res.json();
   return Array.isArray(list) && list[0] ? list[0].html_url || `#${list[0].number}` : null;
@@ -107,7 +104,16 @@ function reportExisting(url) {
 
 async function createGitHubPullRequest({ host, owner, repo, branch, base, title, body: description }) {
   const url = `${githubApiBase(host)}/repos/${owner}/${repo}/pulls`;
-  const existing = await findOpenGitHubPr({ api: `${githubApiBase(host)}/repos/${owner}/${repo}`, owner, branch, headers: { Authorization: `Bearer ${githubToken()}`, Accept: 'application/vnd.github+json', 'User-Agent': 'ai-kit-run-create-pr' } });
+  const existing = await findOpenGitHubPr({
+    api: `${githubApiBase(host)}/repos/${owner}/${repo}`,
+    owner,
+    branch,
+    headers: {
+      Authorization: `Bearer ${githubToken()}`,
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'ai-kit-run-create-pr'
+    }
+  });
   if (existing) reportExisting(existing);
   const response = await fetch(url, {
     method: 'POST',
@@ -116,14 +122,14 @@ async function createGitHubPullRequest({ host, owner, repo, branch, base, title,
       Authorization: `Bearer ${githubToken()}`,
       Accept: 'application/vnd.github+json',
       'Content-Type': 'application/json',
-      'User-Agent': 'ai-kit-run-create-pr',
+      'User-Agent': 'ai-kit-run-create-pr'
     },
     body: JSON.stringify({
       title,
       head: branch,
       base,
-      body: description || 'Opened by run-create-pr.mjs. Does not merge.',
-    }),
+      body: description || 'Opened by run-create-pr.mjs. Does not merge.'
+    })
   });
   const text = await response.text();
   if (!response.ok) {

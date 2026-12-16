@@ -86,7 +86,10 @@ export function nativePickerAvailable() {
   return !!(process.env.DISPLAY || process.env.WAYLAND_DISPLAY) && hasCmd('zenity');
 }
 
-const asText = (v) => String(v || '').replace(/[\u0000-\u001f"\\]/g, ' ').slice(0, 200);
+const asText = (v) =>
+  String(v || '')
+    .replace(/[\u0000-\u001f"\\]/g, ' ')
+    .slice(0, 200);
 
 function command(kind, { title, start, md }) {
   const s = start && fs.existsSync(start) ? start : '';
@@ -94,7 +97,12 @@ function command(kind, { title, start, md }) {
     return {
       cmd: 'powershell.exe',
       args: ['-NoProfile', '-NonInteractive', '-STA', '-ExecutionPolicy', 'Bypass', '-Command', WIN_SCRIPT],
-      env: { AIKIT_PICK_KIND: kind, AIKIT_PICK_TITLE: asText(title), AIKIT_PICK_START: s, AIKIT_PICK_FILTER: md ? 'Markdown (*.md)|*.md|All files (*.*)|*.*' : 'All files (*.*)|*.*' },
+      env: {
+        AIKIT_PICK_KIND: kind,
+        AIKIT_PICK_TITLE: asText(title),
+        AIKIT_PICK_START: s,
+        AIKIT_PICK_FILTER: md ? 'Markdown (*.md)|*.md|All files (*.*)|*.*' : 'All files (*.*)|*.*'
+      }
     };
   }
   if (process.platform === 'darwin') {
@@ -110,14 +118,19 @@ function command(kind, { title, start, md }) {
 }
 
 export function pickNative({ kind = 'folder', title = 'Pick', start = '', md = false } = {}) {
-  if (!nativePickerAvailable()) return Promise.resolve({ error: 'this computer has no file dialog the dashboard can open', unsupported: true });
+  if (!nativePickerAvailable())
+    return Promise.resolve({ error: 'this computer has no file dialog the dashboard can open', unsupported: true });
   if (open) return Promise.resolve({ error: 'a file dialog is already open: look for it behind the browser window' });
   open = true;
   const c = command(kind === 'file' ? 'file' : 'folder', { title, start, md });
   return new Promise((resolve) => {
     let out = '';
     let err = '';
-    const p = spawn(c.cmd, c.args, { env: { ...process.env, ...c.env }, windowsHide: false, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(c.cmd, c.args, {
+      env: { ...process.env, ...c.env },
+      windowsHide: false,
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
     const timer = setTimeout(() => p.kill(), 10 * 60_000);
     p.stdout.setEncoding('utf8');
     p.stdout.on('data', (d) => (out += d));
@@ -132,7 +145,11 @@ export function pickNative({ kind = 'folder', title = 'Pick', start = '', md = f
       const picked = out.trim().replace(/\/$/, (m) => (out.trim() === '/' ? m : ''));
       if (picked) return done({ path: picked });
       // osascript says "User canceled" on stderr; zenity exits 1; PowerShell prints nothing.
-      return done(err && !/cancel/i.test(err) && process.platform === 'win32' ? { error: err.trim().split(/\r?\n/)[0].slice(0, 200) } : { cancelled: true });
+      return done(
+        err && !/cancel/i.test(err) && process.platform === 'win32'
+          ? { error: err.trim().split(/\r?\n/)[0].slice(0, 200) }
+          : { cancelled: true }
+      );
     });
   });
 }

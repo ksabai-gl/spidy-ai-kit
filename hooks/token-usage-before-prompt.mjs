@@ -16,65 +16,57 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  detectSlashCommand,
-  readCurrent,
-  readStdinJson,
-  writeCurrent,
-  writeStdoutJson,
-} from './token-usage-lib.mjs';
+import { detectSlashCommand, readCurrent, readStdinJson, writeCurrent, writeStdoutJson } from './token-usage-lib.mjs';
 
 /** Kit root (~/.ai-kit): hooks/ and scripts/ sit side by side. Scripts run with the repo as cwd. */
 export const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Writing tests needs the model. Running them does not. */
-const TEST_RUN = new Set([
-  '/generate-ui-tests',
-]);
+const TEST_RUN = new Set(['/generate-ui-tests']);
 
 const TEST_RUN_ARGS = ['scripts/run-tests.mjs'];
 const RUN_CONFIRM = /^(yes|y|run it|yes run|go ahead and run|retry)$/i;
 const COMMIT_CHOICES = {
   commit: {
     show: ['scripts/run-commit.mjs'],
-    run: ['scripts/run-commit.mjs', '--apply'],
+    run: ['scripts/run-commit.mjs', '--apply']
   },
   push: {
     show: ['scripts/run-push.mjs'],
-    run: ['scripts/run-push.mjs', '--apply'],
+    run: ['scripts/run-push.mjs', '--apply']
   },
   pr: {
     show: ['scripts/run-create-pr.mjs'],
-    run: ['scripts/run-create-pr.mjs', '--apply'],
-  },
+    run: ['scripts/run-create-pr.mjs', '--apply']
+  }
 };
 /** Preview on the bare command. `yes` runs the apply args. Help and reports have no apply flag. */
 const SCRIPT_COMMANDS = {
   '/doctor': {
     show: ['scripts/run-doctor.mjs'],
-    run: ['scripts/run-doctor.mjs'],
+    run: ['scripts/run-doctor.mjs']
   },
   '/setup-integrations': {
     show: ['scripts/setup-integrations.mjs', '--help'],
-    run: ['scripts/setup-integrations.mjs', '--all', '--interactive', '--verify'],
+    run: ['scripts/setup-integrations.mjs', '--all', '--interactive', '--verify']
   },
   '/help': {
     show: ['scripts/run-help.mjs'],
-    run: ['scripts/run-help.mjs'],
+    run: ['scripts/run-help.mjs']
   },
   '/kit-help': {
     show: ['scripts/run-help.mjs'],
-    run: ['scripts/run-help.mjs'],
+    run: ['scripts/run-help.mjs']
   },
   '/check': {
     show: ['scripts/run-check.mjs'],
-    run: ['scripts/run-check.mjs', '--apply'],
-  },
+    run: ['scripts/run-check.mjs', '--apply']
+  }
 };
 
 /** `/setup <word>` is a short name for the setup and sync commands. */
 const SETUP_MAP = {
-  integrations: '/setup-integrations',
+  integrations: '/setup-integrations'
 };
 const SETUP_MENU = [
   'No model turn.',
@@ -82,7 +74,7 @@ const SETUP_MENU = [
   'What should /setup do?',
   '  /setup integrations   Jira, Confluence, GitHub tokens in ~/.ai-kit/',
   '',
-  'Add `yes` to run it: `/setup integrations yes`.',
+  'Add `yes` to run it: `/setup integrations yes`.'
 ].join('\n');
 
 function remainder(prompt, command) {
@@ -166,16 +158,10 @@ function showMessage(command, prompt) {
       '',
       `Or reply \`${command} run yes\` and this hook runs that same script.`,
       `Writing tests is unchanged — \`${command}\` with no \`run\` still starts the Agent.`,
-      `If the run fails, reply \`${command} address\` to have the agent look. It will preview fixes and wait before editing.`,
+      `If the run fails, reply \`${command} address\` to have the agent look. It will preview fixes and wait before editing.`
     ].join('\n');
   }
-  const lines = [
-    'No model turn.',
-    '',
-    'Copy and run this in the IDE terminal (repo root):',
-    '',
-    ...fence(showLine),
-  ];
+  const lines = ['No model turn.', '', 'Copy and run this in the IDE terminal (repo root):', '', ...fence(showLine)];
   if (runLine === showLine) {
     lines.push('', `Or reply \`${command} yes\` and this hook runs that same script.`);
   } else {
@@ -183,7 +169,7 @@ function showMessage(command, prompt) {
   }
   lines.push(
     '',
-    `If it fails, reply \`${command} address\` to have the agent look. It will preview fixes and wait before editing.`,
+    `If it fails, reply \`${command} address\` to have the agent look. It will preview fixes and wait before editing.`
   );
   return lines.join('\n');
 }
@@ -193,12 +179,15 @@ function pasteMessage(command) {
     'No model turn.',
     '',
     'Pasted output stays in the terminal record.',
-    `If the script failed, reply \`${command} address\` to have the agent look. It will preview fixes and wait before editing.`,
+    `If the script failed, reply \`${command} address\` to have the agent look. It will preview fixes and wait before editing.`
   ].join('\n');
 }
 
 function words(rest) {
-  return String(rest || '').trim().split(/\s+/).filter(Boolean);
+  return String(rest || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
 }
 
 /** `/qa affected`, `/qa cd`, `/qa report` are scripts. Every other `/qa` (including `/qa <KEY> regression`) reaches the model. */
@@ -213,7 +202,13 @@ function classifyQa(prompt, command) {
     const area = parts.find((p) => /^(api|ui|unit)$/i.test(p));
     if (area) args.push('--area', area.toLowerCase());
     if (apply) args.push('--apply');
-    return { continue: false, command, action: 'run', scriptArgs: args, next: apply ? null : 'Preview only. Reply `/qa affected yes` to run the selected tests.' };
+    return {
+      continue: false,
+      command,
+      action: 'run',
+      scriptArgs: args,
+      next: apply ? null : 'Preview only. Reply `/qa affected yes` to run the selected tests.'
+    };
   }
   if (head === 'cd') {
     const args = ['scripts/run-cd-tests.mjs'];
@@ -226,7 +221,10 @@ function classifyQa(prompt, command) {
         args.push('--suite', p);
       }
     }
-    const next = args.length === 1 ? 'Preview only. Reply `/qa cd <test-env-url> yes` to run the default suites against a test environment.' : null;
+    const next =
+      args.length === 1
+        ? 'Preview only. Reply `/qa cd <test-env-url> yes` to run the default suites against a test environment.'
+        : null;
     return { continue: false, command, action: 'run', scriptArgs: args, next };
   }
   if (head === 'triage') {
@@ -255,7 +253,13 @@ function classifyQa(prompt, command) {
     if (dir >= 0) args.push('--dir', ...rest.splice(dir, 2).slice(1));
     if (!args.includes('--group') && rest.length) args.push('--test', rest.join(' ').replace(/^["']|["']$/g, ''));
     if (apply) args.push('--apply');
-    return { continue: false, command, action: 'run', scriptArgs: args, next: apply ? null : 'Preview only. Reply `/qa rerun … yes` to re-run with no retries.' };
+    return {
+      continue: false,
+      command,
+      action: 'run',
+      scriptArgs: args,
+      next: apply ? null : 'Preview only. Reply `/qa rerun … yes` to re-run with no retries.'
+    };
   }
   const READ_ONLY = {
     history: 'run-qa-history.mjs',
@@ -263,7 +267,7 @@ function classifyQa(prompt, command) {
     coverage: 'run-qa-coverage.mjs',
     defects: 'run-qa-defects.mjs',
     context: 'run-context.mjs',
-    rules: 'check-rules.mjs',
+    rules: 'check-rules.mjs'
   };
   if (READ_ONLY[head]) {
     const args = [`scripts/${READ_ONLY[head]}`, ...parts.slice(1).filter((p) => !RUN_CONFIRM.test(p))];
@@ -280,7 +284,13 @@ function classifyQa(prompt, command) {
   if (head === 'report') {
     const args = ['scripts/run-qa-report.mjs'];
     if (apply) args.push('--pdf');
-    return { continue: false, command, action: 'run', scriptArgs: args, next: apply ? null : 'Reply `/qa report yes` to write the PDF.' };
+    return {
+      continue: false,
+      command,
+      action: 'run',
+      scriptArgs: args,
+      next: apply ? null : 'Reply `/qa report yes` to write the PDF.'
+    };
   }
   return { continue: true, command, action: 'allow' };
 }
@@ -292,21 +302,66 @@ function classifyQa(prompt, command) {
  * Anything not on this list goes to the model as before.
  */
 const PLAIN_PHRASES = new Map([
-  ...['check', 'check it', 'check my changes', 'check my code', 'run the checks', 'run checks', 'lint and test', 'review my changes', 'review it']
-    .map((p) => [p, '/check']),
-  ...['ship', 'ship it', 'raise the pr', 'raise a pr', 'create the pr', 'create a pr', 'open the pr', 'open a pr', 'commit and push']
-    .map((p) => [p, '/ship']),
+  ...[
+    'check',
+    'check it',
+    'check my changes',
+    'check my code',
+    'run the checks',
+    'run checks',
+    'lint and test',
+    'review my changes',
+    'review it'
+  ].map((p) => [p, '/check']),
+  ...[
+    'ship',
+    'ship it',
+    'raise the pr',
+    'raise a pr',
+    'create the pr',
+    'create a pr',
+    'open the pr',
+    'open a pr',
+    'commit and push'
+  ].map((p) => [p, '/ship']),
   ...['run affected tests', 'run the affected tests', 'affected tests'].map((p) => [p, '/qa affected']),
   ...['qa report', 'make the qa report', 'create the qa report'].map((p) => [p, '/qa report']),
-  ...['triage', 'triage the failures', 'triage failures', 'triage the run', 'group the failures', 'rank the failures', 'analyse the failures', 'analyze the failures', 'which failures first']
-    .map((p) => [p, '/qa triage']),
-  ...['pr comments', 'review comments', 'show pr comments', 'show review comments', 'fetch review comments', 'get review comments'].map((p) => [p, '/ship comments']),
-  ...['qa history', 'show the trend', 'show flaky tests', 'which tests are flaky', 'flaky tests'].map((p) => [p, '/qa history']),
-  ...['check locators', 'locator health', 'find fragile locators', 'which locators are fragile'].map((p) => [p, '/qa locators']),
+  ...[
+    'triage',
+    'triage the failures',
+    'triage failures',
+    'triage the run',
+    'group the failures',
+    'rank the failures',
+    'analyse the failures',
+    'analyze the failures',
+    'which failures first'
+  ].map((p) => [p, '/qa triage']),
+  ...[
+    'pr comments',
+    'review comments',
+    'show pr comments',
+    'show review comments',
+    'fetch review comments',
+    'get review comments'
+  ].map((p) => [p, '/ship comments']),
+  ...['qa history', 'show the trend', 'show flaky tests', 'which tests are flaky', 'flaky tests'].map((p) => [
+    p,
+    '/qa history'
+  ]),
+  ...['check locators', 'locator health', 'find fragile locators', 'which locators are fragile'].map((p) => [
+    p,
+    '/qa locators'
+  ]),
   ...['automation coverage', 'which test cases are automated', 'what is automated'].map((p) => [p, '/qa coverage']),
-  ...['preflight', 'check prerequisites', 'check the prerequisites', 'check test setup', 'is the test setup ready'].map((p) => [p, '/qa preflight']),
-  ...['impact', 'check impact', 'impact check', 'what does this change affect', 'which specs use this'].map((p) => [p, '/qa impact']),
-  ...['kit help', 'show commands', 'list commands'].map((p) => [p, '/help']),
+  ...['preflight', 'check prerequisites', 'check the prerequisites', 'check test setup', 'is the test setup ready'].map(
+    (p) => [p, '/qa preflight']
+  ),
+  ...['impact', 'check impact', 'impact check', 'what does this change affect', 'which specs use this'].map((p) => [
+    p,
+    '/qa impact'
+  ]),
+  ...['kit help', 'show commands', 'list commands'].map((p) => [p, '/help'])
 ]);
 
 export function plainPhraseCommand(prompt) {
@@ -341,7 +396,13 @@ export function classifyPrompt(prompt, last = null) {
     const rest = remainder(prompt, command);
     if (/^comments\b/i.test(rest)) {
       const pr = rest.match(/\b(\d+)\b/);
-      return { continue: false, command, action: 'run', scriptArgs: ['scripts/run-pr-comments.mjs', ...(pr ? ['--pr', pr[1]] : [])], next: null };
+      return {
+        continue: false,
+        command,
+        action: 'run',
+        scriptArgs: ['scripts/run-pr-comments.mjs', ...(pr ? ['--pr', pr[1]] : [])],
+        next: null
+      };
     }
     if (/^address\b/i.test(rest)) return { continue: true, command, action: 'address' };
     if (words(rest).some((p) => RUN_CONFIRM.test(p))) {
@@ -349,7 +410,7 @@ export function classifyPrompt(prompt, last = null) {
         continue: false,
         command,
         action: 'sequence',
-        scriptArgsList: ['commit', 'push', 'pr'].map((step) => [...COMMIT_CHOICES[step].run]),
+        scriptArgsList: ['commit', 'push', 'pr'].map((step) => [...COMMIT_CHOICES[step].run])
       };
     }
     // Preview both the commit and the PR (title + description) before anything is approved.
@@ -359,7 +420,7 @@ export function classifyPrompt(prompt, last = null) {
       action: 'sequence',
       preview: true,
       scriptArgsList: [[...COMMIT_CHOICES.commit.show], ['scripts/run-create-pr.mjs']],
-      done: 'Preview only. Reply `/ship yes` to commit, push, and open the PR. It never merges.',
+      done: 'Preview only. Reply `/ship yes` to commit, push, and open the PR. It never merges.'
     };
   }
   const action = scriptCommandAction(prompt, command) || testRunAction(prompt, command) || 'allow';
@@ -372,7 +433,7 @@ export function classifyPrompt(prompt, last = null) {
       command,
       action: 'run',
       scriptArgs: scriptArgsFor(command, action === 'run' ? 'run' : 'show', prompt),
-      user_message: showMessage(command, prompt),
+      user_message: showMessage(command, prompt)
     };
   }
   if (action === 'paste') {
@@ -391,12 +452,12 @@ function clip(text, max = 6000) {
 export function formatScriptResult(command, scriptArgs, result, nextOverride) {
   const line = `node ${scriptArgs.join(' ')}`;
   const passed = result.code === 0;
-  const scriptHasNext = ((command === '/check' || command === '/qa') && /(Next:|Reply `)/.test(result.out));
+  const scriptHasNext = (command === '/check' || command === '/qa') && /(Next:|Reply `)/.test(result.out);
   const next = scriptHasNext
     ? ''
-    : ((!passed
-        ? `Failed. Reply \`${command} address\` if you want the agent to look. It will preview fixes and wait before editing.`
-        : (nextOverride || 'Passed. No model turn.')));
+    : !passed
+      ? `Failed. Reply \`${command} address\` if you want the agent to look. It will preview fixes and wait before editing.`
+      : nextOverride || 'Passed. No model turn.';
   const parts = [`${passed ? 'Passed' : 'Failed'} — \`${line}\``, '', clip(result.out)];
   if (next) parts.push('', next);
   return parts.join('\n');
@@ -408,11 +469,11 @@ export function runScript(scriptArgs) {
     cwd: process.cwd(),
     encoding: 'utf8',
     timeout: 600_000,
-    maxBuffer: 8 * 1024 * 1024,
+    maxBuffer: 8 * 1024 * 1024
   });
   return {
     code: result.status === null ? 1 : result.status,
-    out: `${result.stdout || ''}${result.stderr || ''}${result.error ? `\n${result.error.message}` : ''}`,
+    out: `${result.stdout || ''}${result.stderr || ''}${result.error ? `\n${result.error.message}` : ''}`
   };
 }
 
@@ -429,7 +490,7 @@ export function nextCurrent(prev, decision, prompt, meta = {}) {
     retry_prompt: scripted && !isInteractive(decision) ? decision.resolvedPrompt || String(prompt).trim() : null,
     stamped_at: new Date().toISOString(),
     prompt_preview: String(prompt).slice(0, 120),
-    ...meta,
+    ...meta
   };
 }
 
@@ -446,7 +507,7 @@ export function resolveBlocked(decision, run = runScript) {
       '',
       ...fence(`node ${decision.scriptArgs.join(' ')}`),
       '',
-      `Afterwards check it with \`${decision.command} verify yes\`.`,
+      `Afterwards check it with \`${decision.command} verify yes\`.`
     ].join('\n');
   }
   if (decision.action === 'sequence') {
@@ -485,7 +546,7 @@ function main() {
     const state = nextCurrent(prev, decision, prompt, {
       conversation_id: payload.conversation_id || payload.session_id || null,
       generation_id: payload.generation_id || null,
-      host: 'cursor',
+      host: 'cursor'
     });
     if (state) writeCurrent(state);
 
@@ -493,7 +554,7 @@ function main() {
       const user_message = resolveBlocked(decision);
       writeStdoutJson({
         continue: false,
-        user_message,
+        user_message
       });
       process.exit(0);
     }

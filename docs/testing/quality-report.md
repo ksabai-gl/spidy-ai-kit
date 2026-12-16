@@ -35,18 +35,18 @@ What ran, what was in scope, what actually happened (from git + test output).
 
 Include **only** rows with a real value from this run. Delete any row you did not measure.
 
-| Metric | Value | Source (command or output line) |
-|--------|-------|---------------------------------|
-| Test runner duration | | playwright elapsed line |
-| Tests run | | playwright summary (passed / failed / skipped) |
-| Tests written or updated | | git diff |
-| First-run pass rate | | first run this command |
-| Accuracy | | (passed + prod-failures kept) ÷ tests run |
-| Coverage gate | | coverage table vs repo >85% stmts |
-| Lint | | eslint command + exit |
-| Quality | | Sonar or static notes from this review |
-| Production patched by this command? | | git diff |
-| Tokens | | `token-usage-summarize` totals — omit if unmeasured |
+| Metric                              | Value | Source (command or output line)                     |
+| ----------------------------------- | ----- | --------------------------------------------------- |
+| Test runner duration                |       | playwright elapsed line                             |
+| Tests run                           |       | playwright summary (passed / failed / skipped)      |
+| Tests written or updated            |       | git diff                                            |
+| First-run pass rate                 |       | first run this command                              |
+| Accuracy                            |       | (passed + prod-failures kept) ÷ tests run           |
+| Coverage gate                       |       | coverage table vs repo >85% stmts                   |
+| Lint                                |       | eslint command + exit                               |
+| Quality                             |       | Sonar or static notes from this review              |
+| Production patched by this command? |       | git diff                                            |
+| Tokens                              |       | `token-usage-summarize` totals — omit if unmeasured |
 
 Do **not** invent token usage. Run `node <ai-kit>/hooks/token-usage-summarize.mjs` and paste its totals. No Usage URL in the table.
 
@@ -62,7 +62,7 @@ Add **only** after Metrics/Coverage are filled from this run. Use those exact nu
 Omit this section if coverage was not run. Otherwise one row per file from the coverage tool:
 
 | File | Stmts | Branch | Funcs | Lines | Gate (>85% stmts) |
-|------|-------|--------|-------|-------|-------------------|
+| ---- | ----- | ------ | ----- | ----- | ----------------- |
 
 ## Failures vs production (do not fix `src/` here)
 
@@ -71,7 +71,7 @@ If none: **None — all new tests passed.**
 Otherwise:
 
 | Test | File:line | Expected | Actual | Owner |
-|------|-----------|----------|--------|-------|
+| ---- | --------- | -------- | ------ | ----- |
 
 ## Lint
 

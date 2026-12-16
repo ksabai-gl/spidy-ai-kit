@@ -11,7 +11,7 @@ import {
   isAtlassianCloud,
   jiraAuthHeaders,
   loadEnvFile,
-  truncate,
+  truncate
 } from './integration-lib.mjs';
 
 function applyEnv(map) {
@@ -49,9 +49,7 @@ async function main() {
     process.exit(1);
   }
   const cloud = isAtlassianCloud(host);
-  const fields = cloud
-    ? 'summary,issuetype,description,comment'
-    : 'summary,issuetype,description,comment';
+  const fields = cloud ? 'summary,issuetype,description,comment' : 'summary,issuetype,description,comment';
   const issuePath = cloud
     ? `/rest/api/3/issue/${encodeURIComponent(issueKey)}?fields=${fields}`
     : `/rest/api/2/issue/${encodeURIComponent(issueKey)}?fields=${fields}`;
@@ -63,33 +61,28 @@ async function main() {
   const data = await res.json();
   const f = data.fields || {};
   const desc =
-    typeof f.description === 'string'
-      ? f.description
-      : f.description?.content
-        ? JSON.stringify(f.description)
-        : '';
+    typeof f.description === 'string' ? f.description : f.description?.content ? JSON.stringify(f.description) : '';
   const comments = f.comment?.comments || [];
   const out = {
     key: data.key || issueKey,
     type: f.issuetype?.name || '',
     summary: f.summary || '',
     description: truncate(desc, 6000),
-    commentCount: comments.length,
+    commentCount: comments.length
   };
   if (opts.comments && comments.length) {
     out.comments = comments.slice(-8).map((c) => ({
       author: c.author?.displayName || c.author?.name || '',
       created: c.created || '',
-      body: truncate(
-        typeof c.body === 'string' ? c.body : JSON.stringify(c.body || ''),
-        800,
-      ),
+      body: truncate(typeof c.body === 'string' ? c.body : JSON.stringify(c.body || ''), 800)
     }));
   }
   console.log(JSON.stringify(out, null, 2));
 }
 
 main().catch((e) => {
-  console.error(e.name === 'TimeoutError' ? 'No answer in 20 s. Check VPN and the host in ~/.ai-kit/integrations.env.' : e.message);
+  console.error(
+    e.name === 'TimeoutError' ? 'No answer in 20 s. Check VPN and the host in ~/.ai-kit/integrations.env.' : e.message
+  );
   process.exit(1);
 });

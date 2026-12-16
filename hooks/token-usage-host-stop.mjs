@@ -19,7 +19,7 @@ import {
   readCurrent,
   readStdinJson,
   writeLastTurn,
-  writeStdoutJson,
+  writeStdoutJson
 } from './token-usage-lib.mjs';
 
 try {
@@ -29,11 +29,7 @@ try {
   const transcriptPath = payload.transcript_path || current?.transcript_path || null;
 
   let tokens = extractTokens(payload);
-  let model =
-    payload.model ||
-    payload.model_id ||
-    payload.resolvedModel ||
-    null;
+  let model = payload.model || payload.model_id || payload.resolvedModel || null;
   let tokenSource = tokens ? 'hook-payload' : null;
   let omitReason = null;
 
@@ -45,7 +41,7 @@ try {
         output_tokens: fromTx.output_tokens,
         cache_read_tokens: fromTx.cache_read_tokens,
         cache_write_tokens: fromTx.cache_write_tokens,
-        total_tokens: fromTx.total_tokens,
+        total_tokens: fromTx.total_tokens
       };
       if (fromTx.subagent_total_tokens != null) {
         tokens.subagent_input_tokens = fromTx.subagent_input_tokens;
@@ -67,7 +63,7 @@ try {
         output_tokens: fromSession.output_tokens,
         cache_read_tokens: fromSession.cache_read_tokens,
         cache_write_tokens: fromSession.cache_write_tokens,
-        total_tokens: fromSession.total_tokens,
+        total_tokens: fromSession.total_tokens
       };
       if (fromSession.model) model = fromSession.model;
       tokenSource = 'copilot-chat-session';
@@ -84,7 +80,7 @@ try {
         output_tokens: fromDbg.output_tokens,
         cache_read_tokens: fromDbg.cache_read_tokens,
         cache_write_tokens: fromDbg.cache_write_tokens,
-        total_tokens: fromDbg.total_tokens,
+        total_tokens: fromDbg.total_tokens
       };
       if (fromDbg.model) model = fromDbg.model;
       tokenSource = 'copilot-debug-log';
@@ -106,11 +102,7 @@ try {
   const entry = {
     ts: new Date().toISOString(),
     command: current?.command || null,
-    conversation_id:
-      payload.session_id ||
-      current?.conversation_id ||
-      payload.conversation_id ||
-      null,
+    conversation_id: payload.session_id || current?.conversation_id || payload.conversation_id || null,
     generation_id: payload.generation_id || null,
     model,
     status: payload.stop_hook_active ? 'continued' : 'completed',
@@ -119,7 +111,7 @@ try {
     token_source: tokenSource,
     tokens_present: Boolean(tokens),
     omit_reason: tokens ? null : omitReason,
-    transcript_path: transcriptPath || null,
+    transcript_path: transcriptPath || null
   };
   if (tokens) Object.assign(entry, tokens);
 

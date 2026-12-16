@@ -10,11 +10,11 @@ Every step is a script (`run-commit.mjs`, `run-push.mjs`, `run-create-pr.mjs`). 
 
 **No model.** Commit → push → open the pull request, in one go. Runs the commit, push and PR scripts in order.
 
-| You type | What happens |
-|---|---|
-| `/ship` | Preview: commit message, Will commit / Will leave out, the checks the repo already has, and the PR title and description. Changes nothing |
-| `/ship yes` | Commit, then push, then open the PR (GitHub, from `origin`). If the branch already has an open PR, it says so and leaves it as it is. Stops at the first failure |
-| `/ship address` | Agent looks at the failure only |
+| You type         | What happens                                                                                                                                                            |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/ship`          | Preview: commit message, Will commit / Will leave out, the checks the repo already has, and the PR title and description. Changes nothing                               |
+| `/ship yes`      | Commit, then push, then open the PR (GitHub, from `origin`). If the branch already has an open PR, it says so and leaves it as it is. Stops at the first failure        |
+| `/ship address`  | Agent looks at the failure only                                                                                                                                         |
 | `/ship comments` | Reads the open review comments on this branch's PR (GitHub) into `docs/reports/<TICKET>-review-comments.md`. Never replies or resolves. Then `/qa fix` to preview fixes |
 
 It never merges, never force-pushes, never pushes from `<base>`, and leaves out kit files, `docs/reports/`, and secrets. A person reviews and merges.

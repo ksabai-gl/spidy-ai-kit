@@ -10,7 +10,7 @@ import {
   shouldWriteAtlassianMcp,
   shouldWriteGithubMcp,
   usesRest,
-  usesMcp,
+  usesMcp
 } from '../scripts/integration-lib.mjs';
 
 test('parseTransport accepts rest mcp both', () => {
@@ -28,7 +28,7 @@ test('normalizeTransports forces Server Jira to rest', () => {
   const t = normalizeTransports(cfg, {
     jira: 'mcp',
     confluence: 'mcp',
-    github: 'both',
+    github: 'both'
   });
   assert.equal(t.jira, 'rest');
   assert.equal(t.confluence, 'rest');
@@ -38,16 +38,10 @@ test('shouldWriteAtlassianMcp when Cloud and jira both', () => {
   const cfg = {
     jiraHost: 'https://foo.atlassian.net',
     jiraEmail: 'u@x.com',
-    jiraToken: 'tok',
+    jiraToken: 'tok'
   };
-  assert.equal(
-    shouldWriteAtlassianMcp(cfg, { jira: 'both', confluence: 'rest', github: 'rest' }),
-    true,
-  );
-  assert.equal(
-    shouldWriteAtlassianMcp(cfg, { jira: 'rest', confluence: 'rest', github: 'rest' }),
-    false,
-  );
+  assert.equal(shouldWriteAtlassianMcp(cfg, { jira: 'both', confluence: 'rest', github: 'rest' }), true);
+  assert.equal(shouldWriteAtlassianMcp(cfg, { jira: 'rest', confluence: 'rest', github: 'rest' }), false);
 });
 
 test('recoverJiraEmailFromMisstored splits base64 email:token', () => {
@@ -67,7 +61,7 @@ test('shouldWriteGithubMcp', () => {
 test('atlassianMcpSkipReason explains Server Jira', () => {
   const reason = atlassianMcpSkipReason(
     { jiraHost: 'https://jira.example.test', jiraToken: 'x', jiraEmail: 'u@co.com' },
-    { jira: 'both', confluence: 'both', github: 'rest' },
+    { jira: 'both', confluence: 'both', github: 'rest' }
   );
   assert.match(reason, /Server\/DC/i);
 });

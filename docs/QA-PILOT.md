@@ -22,15 +22,15 @@ One or two QA engineers, one week, their real automation repo. The goal is evide
 
 ## Measure
 
-| Measure | Where it comes from | Target |
-|---|---|---|
-| Time to fix one failure group | the tester's notes, before vs with the kit | lower |
-| Tests recovered per fix | `/qa report` before → after table | higher |
-| Tokens per fix | `node <ai-kit>/hooks/token-usage-summarize.mjs` (tool's own usage view for sub-agents) | lower |
-| Fixes accepted without rework | count | high |
-| **Wrong fixes** — a real bug hidden, an assertion weakened, a flaky test patched | review every fix | **0** |
-| Questions the agent asked per fix | count | low |
-| New tests written per day (new module) | count, plus review comments on them | higher, same quality |
+| Measure                                                                          | Where it comes from                                                                    | Target               |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------- |
+| Time to fix one failure group                                                    | the tester's notes, before vs with the kit                                             | lower                |
+| Tests recovered per fix                                                          | `/qa report` before → after table                                                      | higher               |
+| Tokens per fix                                                                   | `node <ai-kit>/hooks/token-usage-summarize.mjs` (tool's own usage view for sub-agents) | lower                |
+| Fixes accepted without rework                                                    | count                                                                                  | high                 |
+| **Wrong fixes** — a real bug hidden, an assertion weakened, a flaky test patched | review every fix                                                                       | **0**                |
+| Questions the agent asked per fix                                                | count                                                                                  | low                  |
+| New tests written per day (new module)                                           | count, plus review comments on them                                                    | higher, same quality |
 
 ## Report back (end of week)
 

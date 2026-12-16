@@ -2,11 +2,11 @@
 
 Three parts cut the tokens the kit's commands use. All three run locally, with no network and no AI model.
 
-| Part | What it does | Where |
-|------|--------------|-------|
-| **Token meter** | Logs the tokens of every Claude Code turn: per command, with sub-agents included. Measures only; it never blocks or changes a prompt. | `~/.ai-kit/hooks/token-meter.mjs`, log in `~/.ai-kit/token-usage/log.jsonl` |
-| **Read guard** (guardrails T1–T3) | Blocks reads that put a lot of text into the chat for little value, and says what to do instead. Reading part of a file is never blocked. | `~/.ai-kit/hooks/guardrails.mjs` |
-| **Review brief** | The code-review scan writes a compact brief beside its JSON. The reviewer reads the brief instead of the scan JSON and the whole PR diff. | `code-review/scripts/review-slices.mjs` |
+| Part                              | What it does                                                                                                                              | Where                                                                       |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| **Token meter**                   | Logs the tokens of every Claude Code turn: per command, with sub-agents included. Measures only; it never blocks or changes a prompt.     | `~/.ai-kit/hooks/token-meter.mjs`, log in `~/.ai-kit/token-usage/log.jsonl` |
+| **Read guard** (guardrails T1–T3) | Blocks reads that put a lot of text into the chat for little value, and says what to do instead. Reading part of a file is never blocked. | `~/.ai-kit/hooks/guardrails.mjs`                                            |
+| **Review brief**                  | The code-review scan writes a compact brief beside its JSON. The reviewer reads the brief instead of the scan JSON and the whole PR diff. | `code-review/scripts/review-slices.mjs`                                     |
 
 ## Install, check, remove
 
@@ -26,24 +26,24 @@ node ~/.ai-kit/hooks/token-meter.mjs --report             # last 30 days, per co
 node ~/.ai-kit/hooks/token-meter.mjs --report --days 7 --json
 ```
 
-| Column | Meaning |
-|--------|---------|
-| Runs / Turns | Times the command was typed / replies it took (a follow-up such as `yes pdf` counts to its command) |
-| Processed | Cache read + new input + output for those turns |
-| Cache read | The model re-reading the conversation. Billed at a small fraction of new input |
-| New input | New text the model read: files, tool output, your messages. **This is what the read guard and the brief cut** |
-| Output | Text the model wrote |
-| Sub-agent in+out | Input + output of sub-agents such as `pr-reviewer` |
+| Column           | Meaning                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| Runs / Turns     | Times the command was typed / replies it took (a follow-up such as `yes pdf` counts to its command)           |
+| Processed        | Cache read + new input + output for those turns                                                               |
+| Cache read       | The model re-reading the conversation. Billed at a small fraction of new input                                |
+| New input        | New text the model read: files, tool output, your messages. **This is what the read guard and the brief cut** |
+| Output           | Text the model wrote                                                                                          |
+| Sub-agent in+out | Input + output of sub-agents such as `pr-reviewer`                                                            |
 
 The log stores the command name, repo folder name, model, time and token counts. It never stores prompt text.
 
 ## Read guard rules
 
-| Id | Blocks | Instead |
-|----|--------|---------|
-| T1 | Reading a whole file of more than `largeFileLines` (1500) lines with Read, `cat`, `type` or `Get-Content` | Grep for the symbol, then Read with offset/limit |
-| T2 | Reading a whole lockfile, minified / source-map / vendored / build output (`node_modules`, `dist`, `coverage`, `playwright-report`, `test-results` …), or a raw review file (`*-scan.json`, `*-scan.diff`) | Grep it; for a review, read `<scan>-brief.md` |
-| T3 | `gh pr diff` that prints the whole PR diff into the chat | Read the review brief; `gh pr diff --name-only`; or save the diff to a file and use `--show` |
+| Id  | Blocks                                                                                                                                                                                                     | Instead                                                                                      |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| T1  | Reading a whole file of more than `largeFileLines` (1500) lines with Read, `cat`, `type` or `Get-Content`                                                                                                  | Grep for the symbol, then Read with offset/limit                                             |
+| T2  | Reading a whole lockfile, minified / source-map / vendored / build output (`node_modules`, `dist`, `coverage`, `playwright-report`, `test-results` …), or a raw review file (`*-scan.json`, `*-scan.diff`) | Grep it; for a review, read `<scan>-brief.md`                                                |
+| T3  | `gh pr diff` that prints the whole PR diff into the chat                                                                                                                                                   | Read the review brief; `gh pr diff --name-only`; or save the diff to a file and use `--show` |
 
 `head`, `tail`, `Get-Content -TotalCount`, a pipe into `grep` / `Select-String`, and Read with a line range are all fine. Each rule can be set to `ask` or `off` in `~/.ai-kit/guardrails.json`:
 

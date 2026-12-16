@@ -1,20 +1,8 @@
 {
-  "protectedBranches": [
-    "master",
-    "main",
-    "develop"
-  ],
-  "productionHosts": [
-    "klearcom.net",
-    "klearcom.com"
-  ],
-  "nonProductionHosts": [
-    "stage.klearcom.net",
-    "stageapi.klearcom.net"
-  ],
-  "reviewAgents": [
-    "pr-reviewer"
-  ],
+  "protectedBranches": ["master", "main", "develop"],
+  "productionHosts": [],
+  "nonProductionHosts": [],
+  "reviewAgents": ["pr-reviewer"],
   "fixtureMaxLines": 500,
   "disposableDirs": [
     "node_modules",

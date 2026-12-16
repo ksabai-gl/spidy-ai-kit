@@ -42,7 +42,7 @@ function run(script, args) {
     cwd: process.cwd(),
     encoding: 'utf8',
     timeout: 900_000,
-    maxBuffer: 8 * 1024 * 1024,
+    maxBuffer: 8 * 1024 * 1024
   });
   return { code: r.status === null ? 1 : r.status, out: `${r.stdout || ''}${r.stderr || ''}`.trim() };
 }
@@ -59,7 +59,12 @@ export function readScanCounts(cwd = process.cwd()) {
   try {
     const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
     const m = doc.meta || {};
-    const counts = { Critical: m.criticalCount || 0, High: m.highCount || 0, Medium: m.mediumCount || 0, Low: m.lowCount || 0 };
+    const counts = {
+      Critical: m.criticalCount || 0,
+      High: m.highCount || 0,
+      Medium: m.mediumCount || 0,
+      Low: m.lowCount || 0
+    };
     const score = m.score?.total ?? null;
     const merge = m.mergeHint?.mergeRecommendation || m.mergeHint?.recommendation || '';
     return { counts, score, target: m.score?.target ?? 85, merge };
@@ -75,16 +80,28 @@ function section(title, result) {
   console.log('');
 }
 
-const NOT_PRODUCT = /(^|\/)(tests?|__tests__|e2e|specs?|ui-tests|playwright|cypress|docs|\.cursor|\.claude|\.github|tools\/ai-kit)\/|\.(spec|test)\.[cm]?[jt]sx?$|_test\.(go|py)$|^test_.*\.py$|Tests?\.(java|cs)$|\.md$|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/i;
+const NOT_PRODUCT =
+  /(^|\/)(tests?|__tests__|e2e|specs?|ui-tests|playwright|cypress|docs|\.cursor|\.claude|\.github|tools\/ai-kit)\/|\.(spec|test)\.[cm]?[jt]sx?$|_test\.(go|py)$|^test_.*\.py$|Tests?\.(java|cs)$|\.md$|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/i;
 
 function gitLines(args) {
   const r = spawnSync('git', args, { cwd: process.cwd(), encoding: 'utf8' });
-  return r.status === 0 ? r.stdout.split(/\r?\n/).map((x) => x.trim()).filter(Boolean) : [];
+  return r.status === 0
+    ? r.stdout
+        .split(/\r?\n/)
+        .map((x) => x.trim())
+        .filter(Boolean)
+    : [];
 }
 
 /** Paths named in a plan file (backticked, with a folder or an extension). */
 export function planPaths(text) {
-  return [...new Set([...String(text).matchAll(/`([^`\s]+\/[^`\s]+|[^`\s/]+\.[A-Za-z]{1,5})`/g)].map((m) => m[1].replace(/^\.\//, '').replace(/:\d+$/, '')))];
+  return [
+    ...new Set(
+      [...String(text).matchAll(/`([^`\s]+\/[^`\s]+|[^`\s/]+\.[A-Za-z]{1,5})`/g)].map((m) =>
+        m[1].replace(/^\.\//, '').replace(/:\d+$/, '')
+      )
+    )
+  ];
 }
 
 /**
@@ -93,7 +110,10 @@ export function planPaths(text) {
  */
 export function scopeCheck(changed, plan, testScopeOnly) {
   const product = changed.filter((f) => !NOT_PRODUCT.test(f.replace(/\\/g, '/')));
-  if (testScopeOnly) return product.length ? { ok: false, files: product, why: 'test-only task changed product code' } : { ok: true, files: [] };
+  if (testScopeOnly)
+    return product.length
+      ? { ok: false, files: product, why: 'test-only task changed product code' }
+      : { ok: true, files: [] };
   if (!plan) return null;
   const inPlan = (f) => plan.some((p) => f === p || f.endsWith(`/${p}`) || p.endsWith(`/${f}`));
   const outside = product.filter((f) => !inPlan(f));
@@ -111,12 +131,14 @@ function readScope(base) {
   const testOnly = !plan && fs.existsSync(scopeFile);
   if (!plan && !testOnly) return null;
   const mb = gitLines(['merge-base', 'HEAD', gitRef(base || defaultBase())])[0];
-  const changed = [...new Set([
-    ...(mb ? gitLines(['diff', '--name-only', `${mb}...HEAD`]) : []),
-    ...gitLines(['diff', '--name-only']),
-    ...gitLines(['diff', '--name-only', '--cached']),
-    ...gitLines(['ls-files', '--others', '--exclude-standard']),
-  ])];
+  const changed = [
+    ...new Set([
+      ...(mb ? gitLines(['diff', '--name-only', `${mb}...HEAD`]) : []),
+      ...gitLines(['diff', '--name-only']),
+      ...gitLines(['diff', '--name-only', '--cached']),
+      ...gitLines(['ls-files', '--others', '--exclude-standard'])
+    ])
+  ];
   return scopeCheck(changed, plan, testOnly);
 }
 
@@ -139,7 +161,8 @@ export function readImpact(result, cwd = process.cwd()) {
 
 function main() {
   const notice = updateNotice();
-  if (notice) console.log(`${notice}
+  if (notice)
+    console.log(`${notice}
 `);
   const opts = parseArgs(process.argv);
   if (opts.help) {
@@ -161,7 +184,16 @@ function main() {
 
   const scanBase = opts.base || gitRef(defaultBase());
   lastRunDir(process.cwd());
-  const scan = run(REVIEW_SCAN, ['--repo', process.cwd(), '--local', '--base', scanBase, '--markdown', '--json-out', SCAN_JSON]);
+  const scan = run(REVIEW_SCAN, [
+    '--repo',
+    process.cwd(),
+    '--local',
+    '--base',
+    scanBase,
+    '--markdown',
+    '--json-out',
+    SCAN_JSON
+  ]);
   section('2. Code review scan', scan);
   const review = readScanCounts();
   if (review && review.counts.Critical > 0) {
@@ -176,10 +208,15 @@ function main() {
   console.log('| Step | Result |');
   console.log('|---|---|');
   console.log(`| Gate | ${gate.code === 0 ? 'pass' : 'waived'} |`);
-  console.log(`| Review | ${review ? `scan score ${review.score ?? 'n/a'} / 100 (target ${review.target}) · Critical ${review.counts.Critical} · High ${review.counts.High}${review.merge ? ` · ${review.merge}` : ''} — unconfirmed hits; /pr-code-review confirms` : 'see above'} |`);
+  console.log(
+    `| Review | ${review ? `scan score ${review.score ?? 'n/a'} / 100 (target ${review.target}) · Critical ${review.counts.Critical} · High ${review.counts.High}${review.merge ? ` · ${review.merge}` : ''} — unconfirmed hits; /pr-code-review confirms` : 'see above'} |`
+  );
   if (impact) console.log(`| Test impact | ${impact} |`);
-  if (scope) console.log(`| Scope | ${scope.ok ? 'ok — only planned files changed' : `warning: ${scope.files.length} file(s) ${scope.why}: ${scope.files.slice(0, 5).join(', ')}${scope.files.length > 5 ? ' …' : ''}`} |`);
-    console.log('');
+  if (scope)
+    console.log(
+      `| Scope | ${scope.ok ? 'ok — only planned files changed' : `warning: ${scope.files.length} file(s) ${scope.why}: ${scope.files.slice(0, 5).join(', ')}${scope.files.length > 5 ? ' …' : ''}`} |`
+    );
+  console.log('');
   console.log('_Source: terminal scripts (exit codes, not AI judgment)._');
   console.log('Next: /pr-code-review for the confirmed review (or /ship)');
   process.exit(scan.code === 0 ? 0 : 3);

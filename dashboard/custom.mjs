@@ -25,7 +25,7 @@ export const RULE_SCOPES = {
   ui: 'UI / end-to-end testing code',
   api: 'API testing code',
   frontend: 'frontend app code',
-  backend: 'backend / service code',
+  backend: 'backend / service code'
 };
 const SCOPE_RE = /<!--\s*applies:\s*([a-z]+)\s*-->/;
 export const ruleScopeOf = (text) => {
@@ -34,7 +34,9 @@ export const ruleScopeOf = (text) => {
 };
 /** Put (or change) the scope marker in a rule's text, right under its title. */
 export function withRuleScope(text, scope) {
-  const t = String(text || '').replace(SCOPE_RE, '').replace(/\n{3,}/g, '\n\n');
+  const t = String(text || '')
+    .replace(SCOPE_RE, '')
+    .replace(/\n{3,}/g, '\n\n');
   if (!scope || scope === 'all' || !RULE_SCOPES[scope]) return t;
   const marker = `<!-- applies: ${scope} -->`;
   return /^#\s+.+$/m.test(t) ? t.replace(/^(#\s+.+)$/m, `$1\n${marker}`) : `${marker}\n${t}`;
@@ -48,12 +50,14 @@ export function customPaths(env = process.env) {
     commands: path.join(userHome, '.claude', 'commands'),
     rules: path.join(kitHome, 'my-rules'),
     backup: path.join(kitHome, 'custom-backup'),
-    claudeMd: path.join(userHome, '.claude', 'CLAUDE.md'),
+    claudeMd: path.join(userHome, '.claude', 'CLAUDE.md')
   };
 }
 
 export function frontMatterOf(text) {
-  const m = String(text).replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---\n?/);
+  const m = String(text)
+    .replace(/\r\n/g, '\n')
+    .match(/^---\n([\s\S]*?)\n---\n?/);
   const f = {};
   if (!m) return { fields: f, body: String(text) };
   for (const line of m[1].split('\n')) {
@@ -63,7 +67,13 @@ export function frontMatterOf(text) {
   return { fields: f, body: String(text).slice(m[0].length) };
 }
 
-const slug = (s) => String(s || '').toLowerCase().replace(/\.md$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+const slug = (s) =>
+  String(s || '')
+    .toLowerCase()
+    .replace(/\.md$/, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 60);
 
 /** Check a file's text for its kind. Returns { name, description, problems, text }. */
 export function inspect(kind, text, fallbackName = '') {
@@ -76,12 +86,21 @@ export function inspect(kind, text, fallbackName = '') {
   const name = slug(fields.name || fallbackName);
   if (!NAME_RE.test(name)) problems.push('it needs a name: letters, digits and dashes');
   if (kind === 'agent') {
-    if (!fields.name) problems.push('an agent file starts with front matter: name, description (and optionally model, tools)');
+    if (!fields.name)
+      problems.push('an agent file starts with front matter: name, description (and optionally model, tools)');
     if (!fields.description) problems.push('add a description: Claude reads it to decide when to use the agent');
   }
-  if (kind === 'command' && !fields.description) problems.push('add a description in the front matter, so the command list can show what it does');
+  if (kind === 'command' && !fields.description)
+    problems.push('add a description in the front matter, so the command list can show what it does');
   if (!body.trim()) problems.push('there are no instructions after the front matter');
-  return { name, description: String(fields.description || '').slice(0, 300), model: fields.model || '', tools: fields.tools || '', problems, text: t };
+  return {
+    name,
+    description: String(fields.description || '').slice(0, 300),
+    model: fields.model || '',
+    tools: fields.tools || '',
+    problems,
+    text: t
+  };
 }
 
 function list(dir) {
@@ -104,17 +123,35 @@ export function listCustom(kitNames = { agents: [], commands: [] }, settings = {
   };
   const agents = list(p.agents).map((f) => {
     const i = inspect('agent', read(p.agents, f), f);
-    return { name: f.replace(/\.md$/, ''), description: i.description, model: i.model, file: path.join(p.agents, f), clash: kitNames.agents.includes(f.replace(/\.md$/, '')) };
+    return {
+      name: f.replace(/\.md$/, ''),
+      description: i.description,
+      model: i.model,
+      file: path.join(p.agents, f),
+      clash: kitNames.agents.includes(f.replace(/\.md$/, ''))
+    };
   });
   const commands = list(p.commands).map((f) => {
     const i = inspect('command', read(p.commands, f), f);
-    return { name: f.replace(/\.md$/, ''), description: i.description, file: path.join(p.commands, f), clash: kitNames.commands.includes(f.replace(/\.md$/, '')) };
+    return {
+      name: f.replace(/\.md$/, ''),
+      description: i.description,
+      file: path.join(p.commands, f),
+      clash: kitNames.commands.includes(f.replace(/\.md$/, ''))
+    };
   });
   const on = new Set(settings.myRules || []);
   const rules = list(p.rules).map((f) => {
     const text = read(p.rules, f);
     const title = (/^#\s+(.+)$/m.exec(text) || [])[1] || f.replace(/\.md$/, '');
-    return { name: f.replace(/\.md$/, ''), title: title.slice(0, 120), file: path.join(p.rules, f), enabled: on.has(f.replace(/\.md$/, '')), size: text.length, scope: ruleScopeOf(text) };
+    return {
+      name: f.replace(/\.md$/, ''),
+      title: title.slice(0, 120),
+      file: path.join(p.rules, f),
+      enabled: on.has(f.replace(/\.md$/, '')),
+      size: text.length,
+      scope: ruleScopeOf(text)
+    };
   });
   // Files moved out by Remove, newest first: they can be put back.
   const removed = [];
@@ -157,22 +194,36 @@ function dirFor(kind, p) {
 }
 
 /** Save one file. A file of the user's with the same name is kept in the backup folder first. */
-export function saveCustom(kind, { name, text, overwrite = false }, kitNames = { agents: [], commands: [] }, env = process.env) {
+export function saveCustom(
+  kind,
+  { name, text, overwrite = false },
+  kitNames = { agents: [], commands: [] },
+  env = process.env
+) {
   const p = customPaths(env);
   const dir = dirFor(kind, p);
   if (!dir) return { error: 'unknown kind' };
-  const i = kind === 'rule' ? { name: slug(name), problems: [], text: String(text || '').replace(/\r\n/g, '\n') } : inspect(kind, text, name);
+  const i =
+    kind === 'rule'
+      ? { name: slug(name), problems: [], text: String(text || '').replace(/\r\n/g, '\n') }
+      : inspect(kind, text, name);
   const n = slug(name || i.name);
   if (!NAME_RE.test(n)) return { error: 'give it a name: letters, digits and dashes' };
   if (kind === 'rule') {
     if (!i.text.trim()) return { error: 'the rule file is empty' };
     if (Buffer.byteLength(i.text) > MAX) return { error: 'the file is larger than 64 KB' };
   } else if (i.problems.length) return { error: i.problems.join('; ') };
-  if (kind === 'agent' && kitNames.agents.includes(n)) return { error: `the kit already has an agent called ${n}; pick another name so both keep working` };
-  if (kind === 'command' && kitNames.commands.includes(n)) return { error: `the kit already has /${n}; pick another name so both keep working` };
+  if (kind === 'agent' && kitNames.agents.includes(n))
+    return { error: `the kit already has an agent called ${n}; pick another name so both keep working` };
+  if (kind === 'command' && kitNames.commands.includes(n))
+    return { error: `the kit already has /${n}; pick another name so both keep working` };
   const target = path.join(dir, `${n}.md`);
   if (fs.existsSync(target)) {
-    if (!overwrite) return { error: `you already have ${kind === 'command' ? '/' : ''}${n}; tick "replace" to update it (the old one is kept as a backup)`, exists: true };
+    if (!overwrite)
+      return {
+        error: `you already have ${kind === 'command' ? '/' : ''}${n}; tick "replace" to update it (the old one is kept as a backup)`,
+        exists: true
+      };
     fs.mkdirSync(p.backup, { recursive: true });
     fs.copyFileSync(target, path.join(p.backup, `${kind}-${n}-${new Date().toISOString().replace(/[:.]/g, '-')}.md`));
   }
@@ -193,7 +244,10 @@ export function removeCustom(kind, name, env = process.env) {
   const target = path.join(dir, `${n}.md`);
   if (!fs.existsSync(target)) return { error: 'not found' };
   fs.mkdirSync(p.backup, { recursive: true });
-  fs.renameSync(target, path.join(p.backup, `${kind}-${n}-removed-${new Date().toISOString().replace(/[:.]/g, '-')}.md`));
+  fs.renameSync(
+    target,
+    path.join(p.backup, `${kind}-${n}-removed-${new Date().toISOString().replace(/[:.]/g, '-')}.md`)
+  );
   return { ok: true };
 }
 
@@ -214,8 +268,11 @@ export function restoreCustom(file, env = process.env) {
 /** Template for a new file written in the page. */
 export function template(kind, { name, description, model, tools, body, scope }) {
   const n = slug(name);
-  const d = String(description || '').replace(/\n/g, ' ').trim();
-  if (kind === 'agent') return `---\nname: ${n}\ndescription: ${d}\nmodel: ${model || 'inherit'}\n${tools ? `tools: ${tools}\n` : ''}---\n\n${String(body || '').trim()}\n`;
+  const d = String(description || '')
+    .replace(/\n/g, ' ')
+    .trim();
+  if (kind === 'agent')
+    return `---\nname: ${n}\ndescription: ${d}\nmodel: ${model || 'inherit'}\n${tools ? `tools: ${tools}\n` : ''}---\n\n${String(body || '').trim()}\n`;
   if (kind === 'command') return `---\ndescription: ${d}\n---\n\n${String(body || '').trim()}\n`;
   return withRuleScope(`# ${d || n}\n\n${String(body || '').trim()}\n`, scope);
 }
@@ -233,12 +290,15 @@ export function rulesPrompt(settings = {}, env = process.env, kind = null) {
     }
   };
   // A rule for reviews only is left out of a test run (and the other way round); the code-kind ones Claude matches itself.
-  const fits = (sc) => sc === 'all' || !kind || (sc === 'review' ? kind === 'review' : sc === 'tests' ? kind === 'tests' || kind === 'agents' : true);
+  const fits = (sc) =>
+    sc === 'all' ||
+    !kind ||
+    (sc === 'review' ? kind === 'review' : sc === 'tests' ? kind === 'tests' || kind === 'agents' : true);
   const use = on.map((n) => ({ n, sc: scopeOf(n) })).filter((x) => fits(x.sc));
   if (!use.length) return { text: '', dir: null };
   return {
     text: `The user's own rules apply on top of the kit rules. Read these files with the Read tool before you start and follow them; when one conflicts with a kit rule, say so instead of picking silently. A rule marked "only for" applies only when the code you work on is of that kind:\n${use.map(({ n, sc }) => `- ${path.join(p.rules, `${n}.md`)}${sc !== 'all' ? ` (only for ${RULE_SCOPES[sc]})` : ''}`).join('\n')}`,
-    dir: p.rules,
+    dir: p.rules
   };
 }
 
@@ -255,7 +315,9 @@ export function linkClaudeMd(link, settings = {}, env = process.env) {
     fs.mkdirSync(p.backup, { recursive: true });
     fs.copyFileSync(p.claudeMd, path.join(p.backup, `CLAUDE.md-${new Date().toISOString().replace(/[:.]/g, '-')}`));
   }
-  const re = new RegExp(`\\n?${BLOCK_START.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s\\S]*?${BLOCK_END.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n?`);
+  const re = new RegExp(
+    `\\n?${BLOCK_START.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s\\S]*?${BLOCK_END.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n?`
+  );
   text = text.replace(re, '\n');
   if (link) {
     const on = (settings.myRules || []).filter((n) => fs.existsSync(path.join(p.rules, `${n}.md`)));

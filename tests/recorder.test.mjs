@@ -184,8 +184,8 @@ test('CSV round trip with quotes, commas and the end marker', () => {
 });
 
 test('run ID and module', () => {
-  const id = lib.makeRunId(new Date(2026, 11, 10, 20, 30, 15), 'gl', 'Satish Taji', 'a3f9');
-  assert.equal(id, '20261210-203015_GL_satish-taji_a3f9');
+  const id = lib.makeRunId(new Date(2026, 11, 10, 20, 30, 15), 'gl', 'Test User', 'a3f9');
+  assert.equal(id, '20261210-203015_GL_test-user_a3f9');
   const testDir = path.join('C:', 'repo', 'tests');
   assert.equal(
     lib.moduleOf(path.join(testDir, 'company-tenancy', 'a.spec.ts'), testDir),

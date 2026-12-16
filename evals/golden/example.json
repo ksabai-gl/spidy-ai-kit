@@ -8,7 +8,5 @@
   "minRecall": 0.8,
   "lineSlack": 15,
   "baselineTokens": 0,
-  "expect": [
-    { "id": "short-name", "file": "path/in/repo.ts", "lines": [10, 20], "severity": "High" }
-  ]
+  "expect": [{ "id": "short-name", "file": "path/in/repo.ts", "lines": [10, 20], "severity": "High" }]
 }

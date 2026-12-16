@@ -13,7 +13,7 @@ import {
   readCurrent,
   readStdinJson,
   writeLastTurn,
-  writeStdoutJson,
+  writeStdoutJson
 } from './token-usage-lib.mjs';
 
 try {
@@ -23,14 +23,13 @@ try {
   const entry = {
     ts: new Date().toISOString(),
     command: current?.command || null,
-    conversation_id:
-      payload.conversation_id || current?.conversation_id || payload.session_id || null,
+    conversation_id: payload.conversation_id || current?.conversation_id || payload.session_id || null,
     generation_id: payload.generation_id || null,
     model: payload.model || payload.model_id || null,
     status: payload.status || null,
     loop_count: payload.loop_count ?? null,
     source: 'cursor-hook-stop',
-    tokens_present: Boolean(tokens),
+    tokens_present: Boolean(tokens)
   };
   if (tokens) Object.assign(entry, tokens);
   // Always log a turn row so /qa report can show "logged but no token fields"

@@ -24,7 +24,10 @@ export function meterPaths(env = process.env) {
   return { dir, log: env.AI_KIT_TOKEN_LOG || path.join(dir, 'log.jsonl'), state: path.join(dir, 'sessions') };
 }
 
-const safeId = (s) => String(s || 'unknown').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80) || 'unknown';
+const safeId = (s) =>
+  String(s || 'unknown')
+    .replace(/[^A-Za-z0-9_-]/g, '')
+    .slice(0, 80) || 'unknown';
 
 function readJson(f) {
   try {
@@ -46,7 +49,7 @@ export function onPrompt(payload, env = process.env, now = new Date()) {
     command: cmd || null,
     followUpOf: cmd ? null : prev.command || prev.followUpOf || null,
     transcript: payload.transcript_path || prev.transcript || null,
-    cwd: payload.cwd || null,
+    cwd: payload.cwd || null
   };
   fs.writeFileSync(file, JSON.stringify(state));
   return state;
@@ -59,7 +62,8 @@ export function onStop(payload, env = process.env, now = new Date()) {
   const transcript = payload.transcript_path || state.transcript;
   const t = extractTokensFromTranscript(transcript, { sinceIso: state.started || undefined });
   if (!t) return null;
-  const processed = (t.input_tokens || 0) + (t.cache_read_tokens || 0) + (t.cache_write_tokens || 0) + (t.output_tokens || 0);
+  const processed =
+    (t.input_tokens || 0) + (t.cache_read_tokens || 0) + (t.cache_write_tokens || 0) + (t.output_tokens || 0);
   const entry = {
     time: now.toISOString(),
     session: safeId(payload.session_id),
@@ -73,7 +77,7 @@ export function onStop(payload, env = process.env, now = new Date()) {
     cacheWrite: t.cache_write_tokens || 0,
     output: t.output_tokens || 0,
     processed,
-    subagent: t.subagent_total_tokens ?? 0,
+    subagent: t.subagent_total_tokens ?? 0
   };
   fs.mkdirSync(path.dirname(p.log), { recursive: true });
   fs.appendFileSync(p.log, `${JSON.stringify(entry)}\n`);
@@ -87,7 +91,18 @@ export function summarize(lines, { days = 30, now = new Date() } = {}) {
   for (const e of lines) {
     if (!e || Date.parse(e.time) < since) continue;
     const key = e.command || e.followUpOf || '(no command)';
-    if (!groups.has(key)) groups.set(key, { command: key, turns: 0, runs: 0, processed: 0, cacheRead: 0, fresh: 0, output: 0, subagent: 0, max: 0 });
+    if (!groups.has(key))
+      groups.set(key, {
+        command: key,
+        turns: 0,
+        runs: 0,
+        processed: 0,
+        cacheRead: 0,
+        fresh: 0,
+        output: 0,
+        subagent: 0,
+        max: 0
+      });
     const g = groups.get(key);
     g.turns += 1;
     if (e.command) g.runs += 1;
@@ -103,18 +118,23 @@ export function summarize(lines, { days = 30, now = new Date() } = {}) {
     .sort((a, b) => b.processed - a.processed);
 }
 
-const k = (n) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
+const k = (n) =>
+  n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 
 export function reportMarkdown(rows, days) {
-  if (!rows.length) return `No measured turns in the last ${days} days. The meter logs after each reply once the hook is installed (node install.mjs).`;
+  if (!rows.length)
+    return `No measured turns in the last ${days} days. The meter logs after each reply once the hook is installed (node install.mjs).`;
   const out = [
     `Tokens per command, last ${days} days. Follow-up turns count to their command.`,
     'Processed = cache read + new input + output. Cache reads (re-reading the conversation) cost far less than new input; new input and output are what a shorter review saves.',
     '',
     '| Command | Runs | Turns | Processed | Per run | Largest turn | Cache read | New input | Output | Sub-agent in+out |',
-    '|:--------|-----:|------:|----------:|--------:|-------------:|-----------:|----------:|-------:|-----------------:|',
+    '|:--------|-----:|------:|----------:|--------:|-------------:|-----------:|----------:|-------:|-----------------:|'
   ];
-  for (const r of rows) out.push(`| ${r.command} | ${r.runs} | ${r.turns} | ${k(r.processed)} | ${k(r.perRun)} | ${k(r.max)} | ${k(r.cacheRead)} | ${k(r.fresh)} | ${k(r.output)} | ${k(r.subagent)} |`);
+  for (const r of rows)
+    out.push(
+      `| ${r.command} | ${r.runs} | ${r.turns} | ${k(r.processed)} | ${k(r.perRun)} | ${k(r.max)} | ${k(r.cacheRead)} | ${k(r.fresh)} | ${k(r.output)} | ${k(r.subagent)} |`
+    );
   return out.join('\n');
 }
 
