@@ -4,9 +4,6 @@
   # Build output directory (the public folder with static assets)
   publish = "dashboard/public"
 
-  # Command to run before deploying (if needed for processing)
-  command = "echo 'Dashboard ready for deployment'"
-
 # Configure environment variables
 [build.environment]
   REACT_APP_MODE = "remote"
