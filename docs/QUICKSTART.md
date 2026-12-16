@@ -1,4 +1,4 @@
-# Klearcom AI kit: quick start
+# AI kit: quick start
 
 A few commands cover daily QA work. Every write waits for **yes**. Nothing merges itself.
 
@@ -8,11 +8,11 @@ A few commands cover daily QA work. Every write waits for **yes**. Nothing merge
 | ---- | ------------------------------------------------------------------------------------------------------------------- |
 | 1    | Node.js 18+ on PATH, Git push access to GitHub                                                                      |
 | 2    | In the ai-kit repo: `node install.mjs`, then restart Claude Code / reload Cursor. Nothing is copied into test repos |
-| 3    | `/doctor` to check readiness. `/setup` to connect GitHub (and Jira when Klearcom moves to it)                       |
+| 3    | `/doctor` to check readiness. `/setup` to connect GitHub and other integrations                                     |
 
 ## Once per repo
 
-Nothing required. The kit reads the repo's `AGENTS.md`, or the global Klearcom rules when there is none. Optional: copy `~/.ai-kit/templates/qa-context.md` to `docs/testing/qa-context.md` and fill it.
+Nothing required. The kit reads the repo's `AGENTS.md`, or the global default rules when there is none. Optional: copy `~/.ai-kit/templates/qa-context.md` to `docs/testing/qa-context.md` and fill it.
 
 ## Every change
 

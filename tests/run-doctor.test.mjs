@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
 import { manifestCheck, runDoctor, tokenMeterCheck } from '../scripts/run-doctor.mjs';
@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { kitVersion } from '../scripts/lib/repo.mjs';
 import { cleanup, makeApiRepo, makeGenericRepo, makeKitHome, makeUiRepo, run } from './fixtures/make-repos.mjs';
 
-const POINTER = '\nGlobal rules: ~/.ai-kit/rules/klearcom-core.md and klearcom-ui.md apply.\n';
+const POINTER = '\nGlobal rules: ~/.ai-kit/rules/core.md and ui.md apply.\n';
 const status = (res, check) => res.rows.find((r) => r.check === check)?.status;
 // Claude settings come from the temp home too, so a guardrail hook installed on this machine does not leak in.
 const envFor = (home) => ({ ...process.env, AI_KIT_HOME: home, CLAUDE_HOME: path.join(home, '.claude') });
@@ -176,3 +176,4 @@ test('token meter: WARN when the hook is missing, PASS with the number of logged
     cleanup(home);
   }
 });
+

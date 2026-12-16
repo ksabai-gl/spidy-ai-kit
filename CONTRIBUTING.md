@@ -8,7 +8,7 @@ Edit the sources in this repo, never the installed copies in `~/.ai-kit`, `~/.cl
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Slash command      | `commands/<name>.md` (front matter `description`, ≤ 8 KB)                                                                                  |
 | Agent              | `agents/<name>.md` (≤ 6 KB)                                                                                                                |
-| Klearcom rule      | `rules/klearcom-*.md`, then the review overlay `code-review/cursor/skills/code-review/overlays/klearcom.md` if a check is added or removed |
+| Rule               | `rules/core.md`, `ui.md`, `api.md`, or `generic.md` and update the review overlay `code-review/cursor/skills/code-review/overlays/default.md` if a check is added or removed |
 | Deterministic step | `scripts/run-*.mjs`, with a test in `tests/`                                                                                               |
 | Code-review kit    | `code-review/`                                                                                                                             |
 
@@ -17,7 +17,7 @@ Refer to kit files as `<ai-kit>/<path>`; the installer renders it to the install
 ## Rules for changes
 
 - Hybrid model: a deterministic step is a script, not prose for the model. See `docs/hybrid-model.md`.
-- Keep the Klearcom rules consistent with the source `AGENTS.md` of `kc-app-testing` and `kc-api-testing`.
+- Keep the rules consistent with the source `AGENTS.md` of your project's test repos.
 - No org-specific values, no secrets, no personal answers.
 - Register a new command in `docs/command-rules.md` (next-step chain), `docs/commands.md` and the `/help` list in `scripts/run-help.mjs`.
 

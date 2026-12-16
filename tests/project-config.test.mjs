@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -56,7 +56,7 @@ test('project file overrides only the keys it sets; rule names stay plain file n
   assert.equal(p.name, 'Acme');
   assert.equal(p.rules.core, 'acme-core.md');
   assert.equal(p.rules.ui, 'acme-ui.md');
-  assert.equal(p.rules.api, 'klearcom-api.md', 'a path is refused, the default is kept');
+  assert.equal(p.rules.api, 'api.md', 'a path is refused, the default is kept');
   assert.equal(p.rules.generic, 'generic.md');
   assert.equal(p.reviewOverlay, null);
   assert.equal(p.ticketSystem, 'jira');
@@ -106,3 +106,4 @@ test('review scan: Klearcom overlay by default, project file can change or turn 
   assert.ok(isKlearcomRepo('acme-api', {}, '', a));
   assert.ok(!isKlearcomRepo('kc-web', {}, '', a));
 });
+

@@ -1,7 +1,7 @@
 {
   "protectedBranches": ["master", "main", "develop"],
-  "productionHosts": ["klearcom.net", "klearcom.com"],
-  "nonProductionHosts": ["stage.klearcom.net", "stageapi.klearcom.net"],
+  "productionHosts": [],
+  "nonProductionHosts": [],
   "reviewAgents": ["pr-reviewer"],
   "fixtureMaxLines": 500,
   "disposableDirs": [
