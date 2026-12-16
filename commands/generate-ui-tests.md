@@ -4,7 +4,7 @@ description: UI / e2e test for one screen or flow in this Playwright + TypeScrip
 
 # Generate UI tests
 
-**Rules:** `<ai-kit>/docs/command-rules.md` → *Rules* (nearest repo `AGENTS.md`, else `<ai-kit>/rules/klearcom-core.md` + `klearcom-ui.md`; generic repo → `<ai-kit>/rules/generic.md`).
+**Rules:** `<ai-kit>/docs/command-rules.md` → _Rules_ (nearest repo `AGENTS.md`, else `<ai-kit>/rules/klearcom-core.md` + `klearcom-ui.md`; generic repo → `<ai-kit>/rules/generic.md`).
 
 One screen or one flow in this test repo — Playwright + TypeScript. A login-to-logout journey in the shared regression repo is `/generate-regression`; endpoints are `/generate-api-tests`. This command replaces `/generate-e2e-tests`; `/qa <KEY> ui` and `/qa <KEY> e2e` both start `ui-tester`.
 
@@ -49,11 +49,11 @@ Follow `<ai-kit>/docs/testing/playwright-standards.md` and the loaded rule files
 
 ## Turn 1 — Preview
 
-| Section | Content |
-|---|---|
-| Will apply | spec path · page-object path · screen · ≤ 5 expects · rule ids |
-| Fails when | each expect → the broken behaviour that turns it red |
-| Will ignore | path · why |
+| Section     | Content                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------------ |
+| Will apply  | spec path · page-object path · screen · ≤ 5 expects · rule ids                             |
+| Fails when  | each expect → the broken behaviour that turns it red                                       |
+| Will ignore | path · why                                                                                 |
 | Run command | the suite's script plus `--retries=0 --repeat-each=3` for the new spec; 0 tests run = fail |
 
 **Stop.**

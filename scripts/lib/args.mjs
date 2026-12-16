@@ -40,8 +40,10 @@ export function parseArgs(argv, spec = {}) {
 /** True when this module is the process entry point (`node script.mjs`). */
 export function isMain(metaUrl) {
   try {
-    return new URL(metaUrl).pathname.replace(/^\/([A-Za-z]:)/, '$1').toLowerCase() ===
-      process.argv[1].replace(/\\/g, '/').toLowerCase();
+    return (
+      new URL(metaUrl).pathname.replace(/^\/([A-Za-z]:)/, '$1').toLowerCase() ===
+      process.argv[1].replace(/\\/g, '/').toLowerCase()
+    );
   } catch {
     return false;
   }

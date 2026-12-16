@@ -18,8 +18,14 @@ import { fileURLToPath } from 'node:url';
 import { lastRunDir } from './lib/last-run.mjs';
 
 const CANDIDATES = [
-  'test-results/results.json', 'playwright-report/results.json', 'results.json', 'report.json',
-  'test-results/junit.xml', 'junit.xml', 'test-results/results.xml', 'results.xml',
+  'test-results/results.json',
+  'playwright-report/results.json',
+  'results.json',
+  'report.json',
+  'test-results/junit.xml',
+  'junit.xml',
+  'test-results/results.xml',
+  'results.xml'
 ];
 const REPORT_DIRS = ['test-results', 'playwright-report', 'reports', 'report', 'docs/reports'];
 
@@ -43,18 +49,33 @@ export function looksLikeReport(file) {
     const buf = Buffer.alloc(65536);
     head = buf.subarray(0, fs.readSync(fd, buf, 0, buf.length, 0)).toString('utf8');
     fs.closeSync(fd);
-  } catch { return false; }
+  } catch {
+    return false;
+  }
   return /\.xml$/i.test(file) ? /<testsuites?\b/.test(head) : /"suites"\s*:/.test(head);
 }
 
 const NOT_REPORT = /history|qa-triage|last-run|trace|summary|\.last-run/i;
-const SKIP_SUB = new Set(['data', 'trace', 'traces', 'attachments', 'screenshots', 'videos', 'blob-report', 'node_modules']);
+const SKIP_SUB = new Set([
+  'data',
+  'trace',
+  'traces',
+  'attachments',
+  'screenshots',
+  'videos',
+  'blob-report',
+  'node_modules'
+]);
 
 /** Report files in a folder and its sub-folders (two levels), skipping histories and attachments. */
 function reportFiles(dir, depth = 2) {
   const out = [];
   let entries = [];
-  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
   for (const e of entries) {
     const full = path.join(dir, e.name);
     if (e.isDirectory()) {
@@ -89,18 +110,31 @@ export function maskSecrets(text) {
     .replace(/\b(?:ATATT|BBDC-|xox[abprs]-)[A-Za-z0-9_\-=]{8,}/g, '[MASKED]')
     .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}/g, '[MASKED-JWT]')
     .replace(/(https?:\/\/)[^\s/:@]+:[^\s/@]+@/gi, '$1[MASKED]@')
-    .replace(/([?&](?:token|access_token|api[_-]?key|key|sig|signature|password|pwd|secret|code)=)[^&\s'"]+/gi, '$1[MASKED]')
-    .replace(/\b(password|passwd|pwd|secret|api[_-]?key|token|cookie|set-cookie|authorization)(["']?\s*[:=]\s*["']?)[^\s"',;]{4,}/gi, '$1$2[MASKED]');
+    .replace(
+      /([?&](?:token|access_token|api[_-]?key|key|sig|signature|password|pwd|secret|code)=)[^&\s'"]+/gi,
+      '$1[MASKED]'
+    )
+    .replace(
+      /\b(password|passwd|pwd|secret|api[_-]?key|token|cookie|set-cookie|authorization)(["']?\s*[:=]\s*["']?)[^\s"',;]{4,}/gi,
+      '$1$2[MASKED]'
+    );
 }
 
 export function cleanError(text) {
-  let t = maskSecrets(String(text || '').replace(/\x1b\[[0-9;]*m/g, '').replace(/\r\n/g, '\n'));
+  let t = maskSecrets(
+    String(text || '')
+      .replace(/\x1b\[[0-9;]*m/g, '')
+      .replace(/\r\n/g, '\n')
+  );
   t = t.split(/\n\s*(Call log:|=+ logs =+|Page snapshot:|- (?:waiting|locator resolved))/)[0];
   const lines = t
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => l && !/^\s*at\s/.test(l) && !/^<[a-z!/]/i.test(l) && !/^\d+\s*\|/.test(l) && !/^[|>^\s-]+$/.test(l));
-  return lines.slice(0, 4).map((l) => (l.length > 240 ? `${l.slice(0, 237)}...` : l)).join(' · ');
+  return lines
+    .slice(0, 4)
+    .map((l) => (l.length > 240 ? `${l.slice(0, 237)}...` : l))
+    .join(' · ');
 }
 
 export function locatorOf(text) {
@@ -118,7 +152,9 @@ export function whereOf(stack, root = '') {
     .filter((f) => !/node_modules|playwright-core|@playwright/.test(f.file));
   if (!frames.length) return null;
   const rel = (f) => (root && f.file.startsWith(root.replace(/\\/g, '/')) ? f.file.slice(root.length + 1) : f.file);
-  const pageObject = frames.find((f) => /page|pom|objects?|components?|helpers?/i.test(f.file) && !/\.(spec|test)\./.test(f.file));
+  const pageObject = frames.find(
+    (f) => /page|pom|objects?|components?|helpers?/i.test(f.file) && !/\.(spec|test)\./.test(f.file)
+  );
   const f = pageObject || frames[0];
   return `${rel(f)}:${f.line}`;
 }
@@ -130,13 +166,31 @@ export function whereOf(stack, root = '') {
  * the text was not enough — nothing is forced. Add a type by adding a row to KINDS.
  */
 export const KINDS = [
-  ['environment', /net::ERR_(?:CONNECTION|NAME|INTERNET|ADDRESS)|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|socket hang up|Target (?:page|closed)|browser has been closed|Browser closed/i],
-  ['auth / session', /\b40[13]\b|not authori[sz]ed|unauthori[sz]ed|forbidden|permission denied|access denied|session (?:expired|timed out)|log ?in (?:failed|required)|storageState|redirected to (?:the )?login/i],
-  ['network / API', /\b50[0-4]\b|\b4(?:0[0458]|09|22|29)\b(?=[^\n]*(?:status|response|request|api))|request (?:failed|timed out)|fetch failed|apiRequestContext|ERR_HTTP|net::ERR_/i],
-  ['config / test data', /required|mandatory|already exists|duplicate|not configured|no data|no rows|no records|not found in (?:list|grid|table)|invalid (?:data|value|input)/i],
-  ['locator / UI change', /strict mode violation|element\(s\) not found|resolved to 0 elements|not attached|detached|waiting for (?:locator|getBy|selector)|locator\.[a-z]+: Timeout|No node found|Unable to locate|element is not (?:visible|enabled|editable)|intercepts pointer events/i],
-  ['assertion — possible defect', /Expected[\s\S]*Received|toHave(?:Text|Value|Count|URL|Title|Attribute)|toEqual|toBe\(|toContain|toMatch/i],
-  ['timing', /Timeout \d+ms exceeded|timed out/i],
+  [
+    'environment',
+    /net::ERR_(?:CONNECTION|NAME|INTERNET|ADDRESS)|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|socket hang up|Target (?:page|closed)|browser has been closed|Browser closed/i
+  ],
+  [
+    'auth / session',
+    /\b40[13]\b|not authori[sz]ed|unauthori[sz]ed|forbidden|permission denied|access denied|session (?:expired|timed out)|log ?in (?:failed|required)|storageState|redirected to (?:the )?login/i
+  ],
+  [
+    'network / API',
+    /\b50[0-4]\b|\b4(?:0[0458]|09|22|29)\b(?=[^\n]*(?:status|response|request|api))|request (?:failed|timed out)|fetch failed|apiRequestContext|ERR_HTTP|net::ERR_/i
+  ],
+  [
+    'config / test data',
+    /required|mandatory|already exists|duplicate|not configured|no data|no rows|no records|not found in (?:list|grid|table)|invalid (?:data|value|input)/i
+  ],
+  [
+    'locator / UI change',
+    /strict mode violation|element\(s\) not found|resolved to 0 elements|not attached|detached|waiting for (?:locator|getBy|selector)|locator\.[a-z]+: Timeout|No node found|Unable to locate|element is not (?:visible|enabled|editable)|intercepts pointer events/i
+  ],
+  [
+    'assertion — possible defect',
+    /Expected[\s\S]*Received|toHave(?:Text|Value|Count|URL|Title|Attribute)|toEqual|toBe\(|toContain|toMatch/i
+  ],
+  ['timing', /Timeout \d+ms exceeded|timed out/i]
 ];
 export const TEST_SIDE = new Set(['locator / UI change', 'config / test data', 'auth / session', 'timing']);
 
@@ -159,7 +213,10 @@ export function signatureOf(f) {
 // ---------- parsers ----------
 
 function moduleOf(file, fallback) {
-  const parts = String(file || '').replace(/\\/g, '/').split('/').filter(Boolean);
+  const parts = String(file || '')
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter(Boolean);
   const i = parts.findLastIndex((p) => /^(tests?|e2e|specs?|ui-tests|playwright)$/i.test(p));
   const after = i >= 0 ? parts.slice(i + 1, -1) : parts.slice(0, -1);
   return after[0] || fallback || 'root';
@@ -172,13 +229,15 @@ export function fromPlaywrightJson(data, root = '') {
       for (const test of spec.tests || []) {
         const results = test.results || [];
         const status = test.status; // expected | unexpected | flaky | skipped
-        const failed = results.find((r) => r.status !== 'passed' && r.status !== 'skipped') || results[results.length - 1] || {};
+        const failed =
+          results.find((r) => r.status !== 'passed' && r.status !== 'skipped') || results[results.length - 1] || {};
         const err = failed.error || (failed.errors || [])[0] || {};
         const text = [err.message, err.value].filter(Boolean).join('\n');
         const att = failed.attachments || [];
         const trace = att.find((a) => a.name === 'trace')?.path || null;
         // Playwright saves a page snapshot (ARIA tree) for a failed test — the best evidence for a new locator.
-        const context = att.find((a) => a.name === 'error-context' || /error-context\.md$/.test(a.path || ''))?.path || null;
+        const context =
+          att.find((a) => a.name === 'error-context' || /error-context\.md$/.test(a.path || ''))?.path || null;
         const screenshot = att.find((a) => a.name === 'screenshot' || /\.png$/.test(a.path || ''))?.path || null;
         out.push({
           title: [...trail, spec.title].filter(Boolean).join(' › '),
@@ -186,23 +245,37 @@ export function fromPlaywrightJson(data, root = '') {
           line: spec.line || null,
           module: moduleOf(spec.file || suite.file, trail[0]),
           project: test.projectName || '',
-          status: status === 'expected' ? 'passed' : status === 'flaky' ? 'flaky' : status === 'skipped' ? 'skipped' : 'failed',
+          status:
+            status === 'expected'
+              ? 'passed'
+              : status === 'flaky'
+                ? 'flaky'
+                : status === 'skipped'
+                  ? 'skipped'
+                  : 'failed',
           rawError: `${text}\n${err.stack || ''}`,
           stack: err.stack || '',
           trace,
           context,
-          screenshot,
+          screenshot
         });
       }
     }
-    for (const child of suite.suites || []) walk(child, [...trail, child.title && !/\.[jt]sx?$/.test(child.title) ? child.title : '']);
+    for (const child of suite.suites || [])
+      walk(child, [...trail, child.title && !/\.[jt]sx?$/.test(child.title) ? child.title : '']);
   };
   for (const s of data.suites || []) walk(s, []);
   return out;
 }
 
 function xmlDecode(s) {
-  return String(s || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#10;/g, '\n').replace(/&amp;/g, '&');
+  return String(s || '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#10;/g, '\n')
+    .replace(/&amp;/g, '&');
 }
 
 export function fromJunit(xml) {
@@ -215,7 +288,9 @@ export function fromJunit(xml) {
     const fail = body.match(/<(failure|error)\b([^>]*)>([\s\S]*?)<\/\1>|<(failure|error)\b([^>]*)\/>/);
     const skipped = /<skipped\b/.test(body);
     const msgAttr = fail ? (fail[2] || fail[5] || '').match(/message="([^"]*)"/) : null;
-    const text = fail ? xmlDecode(`${msgAttr ? msgAttr[1] : ''}\n${(fail[3] || '').replace(/<!\[CDATA\[|\]\]>/g, '')}`) : '';
+    const text = fail
+      ? xmlDecode(`${msgAttr ? msgAttr[1] : ''}\n${(fail[3] || '').replace(/<!\[CDATA\[|\]\]>/g, '')}`)
+      : '';
     out.push({
       title: attrs.name || '',
       file: attrs.file || attrs.classname || '',
@@ -225,7 +300,7 @@ export function fromJunit(xml) {
       status: fail ? 'failed' : skipped ? 'skipped' : 'passed',
       rawError: text,
       stack: text,
-      trace: null,
+      trace: null
     });
   }
   return out;
@@ -254,14 +329,19 @@ export function parseCsv(text) {
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
     if (q) {
-      if (c === '"' && s[i + 1] === '"') { cell += '"'; i++; }
-      else if (c === '"') q = false;
+      if (c === '"' && s[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (c === '"') q = false;
       else cell += c;
     } else if (c === '"') q = true;
-    else if (c === sep) { row.push(cell); cell = ''; }
-    else if (c === '\n' || c === '\r') {
+    else if (c === sep) {
+      row.push(cell);
+      cell = '';
+    } else if (c === '\n' || c === '\r') {
       if (c === '\r' && s[i + 1] === '\n') i++;
-      row.push(cell); cell = '';
+      row.push(cell);
+      cell = '';
       if (row.some((x) => x.trim())) rows.push(row);
       row = [];
     } else cell += c;
@@ -284,8 +364,18 @@ export function fromCsv(text) {
   const iTrace = col('trace');
   if (iStatus < 0) throw new Error(`CSV has no status/result column. Columns: ${rows[0].join(', ')}`);
   return rows.slice(1).map((r) => {
-    const st = String(r[iStatus] || '').trim().toLowerCase();
-    const status = /flaky/.test(st) ? 'flaky' : /^(pass|passed|ok|success)/.test(st) ? 'passed' : /skip|pending|not run|blocked/.test(st) ? 'skipped' : /fail|error|broken|timedout|timeout/.test(st) ? 'failed' : 'unknown';
+    const st = String(r[iStatus] || '')
+      .trim()
+      .toLowerCase();
+    const status = /flaky/.test(st)
+      ? 'flaky'
+      : /^(pass|passed|ok|success)/.test(st)
+        ? 'passed'
+        : /skip|pending|not run|blocked/.test(st)
+          ? 'skipped'
+          : /fail|error|broken|timedout|timeout/.test(st)
+            ? 'failed'
+            : 'unknown';
     const err = iError >= 0 ? r[iError] || '' : '';
     return {
       title: iTest >= 0 ? r[iTest] || '' : '',
@@ -296,7 +386,7 @@ export function fromCsv(text) {
       status,
       rawError: err,
       stack: err,
-      trace: iTrace >= 0 ? r[iTrace] || null : null,
+      trace: iTrace >= 0 ? r[iTrace] || null : null
     };
   });
 }
@@ -324,12 +414,37 @@ export function triage(tests, root = '') {
   for (const r of bad) {
     const key = signatureOf(r);
     if (!map.has(key)) map.set(key, { kind: r.kind, error: r.error, locator: r.locator, where: r.where, tests: [] });
-    map.get(key).tests.push({ title: r.title, file: r.file, line: r.line, module: r.module, project: r.project, trace: r.trace, context: r.context || null, screenshot: r.screenshot || null, status: r.status });
+    map
+      .get(key)
+      .tests.push({
+        title: r.title,
+        file: r.file,
+        line: r.line,
+        module: r.module,
+        project: r.project,
+        trace: r.trace,
+        context: r.context || null,
+        screenshot: r.screenshot || null,
+        status: r.status
+      });
   }
-  const groups = [...map.values()].map((g) => scoreGroup({ ...g, modules: [...new Set(g.tests.map((t) => t.module))] }));
-  const band = (g) => (TEST_SIDE.has(g.kind) ? 0 : g.kind === 'assertion — possible defect' ? 1 : g.kind === 'unknown' ? 2 : g.kind === 'flaky' ? 4 : 3);
+  const groups = [...map.values()].map((g) =>
+    scoreGroup({ ...g, modules: [...new Set(g.tests.map((t) => t.module))] })
+  );
+  const band = (g) =>
+    TEST_SIDE.has(g.kind)
+      ? 0
+      : g.kind === 'assertion — possible defect'
+        ? 1
+        : g.kind === 'unknown'
+          ? 2
+          : g.kind === 'flaky'
+            ? 4
+            : 3;
   groups.sort((a, b) => band(a) - band(b) || b.score - a.score || b.tests.length - a.tests.length);
-  groups.forEach((g, i) => { g.id = i + 1; });
+  groups.forEach((g, i) => {
+    g.id = i + 1;
+  });
   const run = counts.passed + counts.failed + counts.flaky;
   // Explicit passes for /qa history, so a test missing from a run is "absent", never an assumed pass.
   const passedKeys = rows.filter((r) => r.status === 'passed').map((r) => testKey(r));
@@ -345,7 +460,9 @@ const CRITICAL = /@smoke|@critical|@sanity|\bsmoke\b|\bsanity\b|\bcritical\b/i;
 export function scoreGroup(g) {
   const n = g.tests.length;
   const modules = g.modules.length;
-  const sharedCode = Boolean(g.where && !/\.(spec|test)\.[cm]?[jt]sx?:/i.test(g.where) && /\.[cm]?[jt]sx?:\d+$/.test(g.where));
+  const sharedCode = Boolean(
+    g.where && !/\.(spec|test)\.[cm]?[jt]sx?:/i.test(g.where) && /\.[cm]?[jt]sx?:\d+$/.test(g.where)
+  );
   const shared = sharedCode && (modules > 1 || n > 1);
   const critical = g.tests.some((t) => CRITICAL.test(`${t.title} ${t.file}`));
   let confidence;
@@ -361,8 +478,24 @@ export function scoreGroup(g) {
   else if (g.kind === 'assertion — possible defect') priority = 'Decide (bug?)';
   else if (g.kind === 'unknown') priority = 'Investigate';
   else priority = score >= 6 || critical ? 'P1' : score >= 3 ? 'P2' : 'P3';
-  const why = [`${n} test${n === 1 ? '' : 's'}`, modules > 1 ? `${modules} modules` : null, shared ? 'shared code' : null, critical ? 'critical tag' : null].filter(Boolean).join(' · ');
-  return { ...g, shared, critical, confidence, score, priority, why, status: g.kind === 'flaky' ? 'intermittent (report)' : 'suspected' };
+  const why = [
+    `${n} test${n === 1 ? '' : 's'}`,
+    modules > 1 ? `${modules} modules` : null,
+    shared ? 'shared code' : null,
+    critical ? 'critical tag' : null
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return {
+    ...g,
+    shared,
+    critical,
+    confidence,
+    score,
+    priority,
+    why,
+    status: g.kind === 'flaky' ? 'intermittent (report)' : 'suspected'
+  };
 }
 
 const ADVICE = {
@@ -374,7 +507,7 @@ const ADVICE = {
   'network / API': 'not a test fix: check the API / service, then re-run',
   environment: 'not a code fix: check the environment, then re-run',
   flaky: 'not a real failure: passed on retry — do not "fix" with retries or waits',
-  unknown: 'not enough evidence: open the trace first',
+  unknown: 'not enough evidence: open the trace first'
 };
 
 export function formatTriage(result, file, top = 8) {
@@ -383,24 +516,44 @@ export function formatTriage(result, file, top = 8) {
     `# QA triage — ${file}`,
     '',
     `Tests ${counts.total} · passed ${counts.passed} · failed ${counts.failed} · flaky ${counts.flaky} · skipped ${counts.skipped}${passRate === null ? '' : ` · pass rate ${passRate}%`}`,
-    '',
+    ''
   ];
   if (!groups.length) {
     lines.push('No failed or flaky tests in this report.');
     return lines.join('\n');
   }
-  lines.push(`${groups.length} groups. Causes are **suspected** from the report until \`/qa rerun\` confirms them.`, '');
-  lines.push('| # | Tests | Modules | Type | Confidence | Priority | Why | Error | Where |', '|---|---|---|---|---|---|---|---|---|');
+  lines.push(
+    `${groups.length} groups. Causes are **suspected** from the report until \`/qa rerun\` confirms them.`,
+    ''
+  );
+  lines.push(
+    '| # | Tests | Modules | Type | Confidence | Priority | Why | Error | Where |',
+    '|---|---|---|---|---|---|---|---|---|'
+  );
   for (const g of groups.slice(0, top)) {
     const err = (g.locator ? `${g.locator} — ` : '') + g.error;
-    lines.push(`| ${g.id} | ${g.tests.length} | ${g.modules.slice(0, 3).join(', ')}${g.modules.length > 3 ? ' …' : ''} | ${g.kind} | ${g.confidence} | ${g.priority} | ${g.why} | ${err.replace(/\|/g, '/').slice(0, 120)} | ${g.where || '—'} |`);
+    lines.push(
+      `| ${g.id} | ${g.tests.length} | ${g.modules.slice(0, 3).join(', ')}${g.modules.length > 3 ? ' …' : ''} | ${g.kind} | ${g.confidence} | ${g.priority} | ${g.why} | ${err.replace(/\|/g, '/').slice(0, 120)} | ${g.where || '—'} |`
+    );
   }
-  if (groups.length > top) lines.push('', `${groups.length - top} more group(s) in docs/reports/qa-triage.md (\`--top ${groups.length}\`).`);
+  if (groups.length > top)
+    lines.push('', `${groups.length - top} more group(s) in docs/reports/qa-triage.md (\`--top ${groups.length}\`).`);
   const first = groups.find((g) => TEST_SIDE.has(g.kind)) || groups.find((g) => g.kind !== 'flaky') || groups[0];
-  lines.push('', `Highest impact: group ${first.id} — ${first.why}${first.shared ? ' (one fix in shared code)' : ''}. ${ADVICE[first.kind]}. Up to ${first.tests.length} test(s) may recover; only a re-run proves it.`, '', 'What next?');
+  lines.push(
+    '',
+    `Highest impact: group ${first.id} — ${first.why}${first.shared ? ' (one fix in shared code)' : ''}. ${ADVICE[first.kind]}. Up to ${first.tests.length} test(s) may recover; only a re-run proves it.`,
+    '',
+    'What next?'
+  );
   const opts = [];
-  if (first.kind !== 'flaky') opts.push(`\`/qa rerun group ${first.id} yes\` — confirm it is a real, repeatable failure first`);
-  if (first.kind !== 'flaky') opts.push(TEST_SIDE.has(first.kind) ? `\`/qa fix group ${first.id}\` — recommended fix: ${first.tests.length} test(s), ${first.kind}` : `\`/qa fix group ${first.id}\` — look closer: ${first.kind} (nothing is changed unless it is a test-side cause)`);
+  if (first.kind !== 'flaky')
+    opts.push(`\`/qa rerun group ${first.id} yes\` — confirm it is a real, repeatable failure first`);
+  if (first.kind !== 'flaky')
+    opts.push(
+      TEST_SIDE.has(first.kind)
+        ? `\`/qa fix group ${first.id}\` — recommended fix: ${first.tests.length} test(s), ${first.kind}`
+        : `\`/qa fix group ${first.id}\` — look closer: ${first.kind} (nothing is changed unless it is a test-side cause)`
+    );
   const second = groups.find((g) => g.id !== first.id && g.kind !== 'flaky');
   if (second) opts.push(`\`/qa fix group ${second.id}\` — ${second.tests.length} test(s), ${second.kind}`);
   if (groups.some((g) => g.kind === 'flaky')) opts.push('`flaky` groups — leave them; re-run to confirm, do not patch');
@@ -429,27 +582,53 @@ export function historyEntry(result, file, stat) {
     failed,
     flaky,
     passed: result.passedKeys || [],
-    groups: result.groups.map((g) => ({ key: `${g.kind} | ${g.locator || ''} | ${g.where || ''}`, kind: g.kind, tests: g.tests.length, error: String(g.error || '').slice(0, 120) })),
+    groups: result.groups.map((g) => ({
+      key: `${g.kind} | ${g.locator || ''} | ${g.where || ''}`,
+      kind: g.kind,
+      tests: g.tests.length,
+      error: String(g.error || '').slice(0, 120)
+    }))
   };
 }
 
 export function appendHistory(entry, root = process.cwd(), keep = 30) {
   const file = path.join(root, '.cursor', 'last-run', 'qa-history.jsonl');
   let rows = [];
-  try { rows = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l)); } catch { rows = []; }
+  try {
+    rows = fs
+      .readFileSync(file, 'utf8')
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((l) => JSON.parse(l));
+  } catch {
+    rows = [];
+  }
   if (entry.reportId && rows.some((r) => r.report === entry.report && r.reportId === entry.reportId)) return false;
   rows.push(entry);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${rows.slice(-keep).map((r) => JSON.stringify(r)).join('\n')}\n`);
+  fs.writeFileSync(
+    file,
+    `${rows
+      .slice(-keep)
+      .map((r) => JSON.stringify(r))
+      .join('\n')}\n`
+  );
   return true;
 }
 
 function writeOut(result, file, text) {
   const root = process.cwd();
-  try { appendHistory(historyEntry(result, file, fs.statSync(path.resolve(root, file)))); } catch { /* history is optional */ }
+  try {
+    appendHistory(historyEntry(result, file, fs.statSync(path.resolve(root, file))));
+  } catch {
+    /* history is optional */
+  }
   lastRunDir(root);
   const { passedKeys, ...saved } = result;
-  fs.writeFileSync(path.join(root, '.cursor', 'last-run', 'qa-triage.json'), `${JSON.stringify({ report: file, at: new Date().toISOString(), ...saved }, null, 2)}\n`);
+  fs.writeFileSync(
+    path.join(root, '.cursor', 'last-run', 'qa-triage.json'),
+    `${JSON.stringify({ report: file, at: new Date().toISOString(), ...saved }, null, 2)}\n`
+  );
   fs.mkdirSync(path.join(root, 'docs', 'reports'), { recursive: true });
   fs.writeFileSync(path.join(root, 'docs', 'reports', 'qa-triage.md'), `${text}\n`);
 }
@@ -462,7 +641,9 @@ function main() {
   }
   const file = opts.file || findReport();
   if (!file) {
-    console.log('No report found. Give the file: `/qa triage <path>` — Playwright JSON (`--reporter=json`), JUnit XML, or CSV (Excel: Save As CSV).');
+    console.log(
+      'No report found. Give the file: `/qa triage <path>` — Playwright JSON (`--reporter=json`), JUnit XML, or CSV (Excel: Save As CSV).'
+    );
     return 1;
   }
   if (!fs.existsSync(path.resolve(file))) {

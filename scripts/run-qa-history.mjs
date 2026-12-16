@@ -15,7 +15,11 @@ import { fileURLToPath } from 'node:url';
 
 export function readHistory(root = process.cwd()) {
   try {
-    return fs.readFileSync(path.join(root, '.cursor', 'last-run', 'qa-history.jsonl'), 'utf8').split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l));
+    return fs
+      .readFileSync(path.join(root, '.cursor', 'last-run', 'qa-history.jsonl'), 'utf8')
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((l) => JSON.parse(l));
   } catch {
     return [];
   }
@@ -38,7 +42,15 @@ export function analyse(runs) {
     });
     const seen = timeline.filter((c) => c !== '-');
     const flips = seen.reduce((n, c, i) => n + (i && (c === 'P') !== (seen[i - 1] === 'P') ? 1 : 0), 0);
-    return { key, runsSeen: timeline, seen: seen.length, fails: seen.filter((c) => c === 'F').length, flaky: seen.filter((c) => c === '~').length, passes: seen.filter((c) => c === 'P').length, flips };
+    return {
+      key,
+      runsSeen: timeline,
+      seen: seen.length,
+      fails: seen.filter((c) => c === 'F').length,
+      flaky: seen.filter((c) => c === '~').length,
+      passes: seen.filter((c) => c === 'P').length,
+      flips
+    };
   });
   const groups = new Map();
   runs.forEach((r, i) => {
@@ -50,9 +62,13 @@ export function analyse(runs) {
       x.lastRun = i;
     }
   });
-  const flakyCandidates = rows.filter((t) => t.flaky >= 2 || t.flips >= 2).sort((a, b) => b.flips + b.flaky - (a.flips + a.flaky));
+  const flakyCandidates = rows
+    .filter((t) => t.flaky >= 2 || t.flips >= 2)
+    .sort((a, b) => b.flips + b.flaky - (a.flips + a.flaky));
   const alwaysFailing = rows.filter((t) => t.seen >= 2 && t.fails === t.seen);
-  const recurring = [...groups.values()].filter((g) => g.runs >= Math.min(3, runs.length) && runs.length >= 2).sort((a, b) => b.runs - a.runs || b.lastTests - a.lastTests);
+  const recurring = [...groups.values()]
+    .filter((g) => g.runs >= Math.min(3, runs.length) && runs.length >= 2)
+    .sort((a, b) => b.runs - a.runs || b.lastTests - a.lastTests);
   return { flakyCandidates, alwaysFailing, recurring };
 }
 
@@ -61,26 +77,59 @@ const name = (key) => key.split('::').pop();
 export function formatHistory(runs) {
   if (!runs.length) return 'No history yet. Each `/qa triage` adds one run; come back after a few runs.';
   const a = analyse(runs);
-  const lines = ['# QA history', '', `Last ${runs.length} run(s) seen by /qa triage.`, '', '| Run | Report | Tests | Failed | Flaky | Pass rate |', '|---|---|---|---|---|---|'];
-  runs.forEach((r, i) => lines.push(`| ${i + 1} · ${String(r.at).slice(0, 10)} | ${r.report} | ${r.counts?.total ?? '—'} | ${r.counts?.failed ?? '—'} | ${r.counts?.flaky ?? '—'} | ${r.passRate == null ? '—' : `${r.passRate}%`} |`));
+  const lines = [
+    '# QA history',
+    '',
+    `Last ${runs.length} run(s) seen by /qa triage.`,
+    '',
+    '| Run | Report | Tests | Failed | Flaky | Pass rate |',
+    '|---|---|---|---|---|---|'
+  ];
+  runs.forEach((r, i) =>
+    lines.push(
+      `| ${i + 1} · ${String(r.at).slice(0, 10)} | ${r.report} | ${r.counts?.total ?? '—'} | ${r.counts?.failed ?? '—'} | ${r.counts?.flaky ?? '—'} | ${r.passRate == null ? '—' : `${r.passRate}%`} |`
+    )
+  );
   const first = runs.find((r) => r.passRate != null);
   const last = [...runs].reverse().find((r) => r.passRate != null);
-  if (first && last && first !== last) lines.push('', `Pass rate ${first.passRate}% → ${last.passRate}% (${last.passRate >= first.passRate ? '+' : ''}${Math.round((last.passRate - first.passRate) * 10) / 10} points).`);
-  lines.push('', `## Flaky candidates (${a.flakyCandidates.length})`, '', 'Pass in some runs and fail in others. Investigate the cause (data, order, timing); do not add retries or skips.', '');
+  if (first && last && first !== last)
+    lines.push(
+      '',
+      `Pass rate ${first.passRate}% → ${last.passRate}% (${last.passRate >= first.passRate ? '+' : ''}${Math.round((last.passRate - first.passRate) * 10) / 10} points).`
+    );
+  lines.push(
+    '',
+    `## Flaky candidates (${a.flakyCandidates.length})`,
+    '',
+    'Pass in some runs and fail in others. Investigate the cause (data, order, timing); do not add retries or skips.',
+    ''
+  );
   if (a.flakyCandidates.length) {
     lines.push('| Test | Timeline (P pass · F fail · ~ flaky · - not in run) | Flips |', '|---|---|---|');
-    for (const t of a.flakyCandidates.slice(0, 15)) lines.push(`| ${name(t.key).replace(/\|/g, '/')} | ${t.runsSeen.join(' ')} | ${t.flips} |`);
+    for (const t of a.flakyCandidates.slice(0, 15))
+      lines.push(`| ${name(t.key).replace(/\|/g, '/')} | ${t.runsSeen.join(' ')} | ${t.flips} |`);
   } else lines.push('None yet.');
   lines.push('', `## Failing in every run (${a.alwaysFailing.length})`, '');
-  lines.push(a.alwaysFailing.length ? a.alwaysFailing.slice(0, 15).map((t) => `- ${name(t.key)}`).join('\n') : 'None.');
+  lines.push(
+    a.alwaysFailing.length
+      ? a.alwaysFailing
+          .slice(0, 15)
+          .map((t) => `- ${name(t.key)}`)
+          .join('\n')
+      : 'None.'
+  );
   lines.push('', `## Groups that keep coming back (${a.recurring.length})`, '');
   if (a.recurring.length) {
     lines.push('| Type | Seen in runs | Tests last time | Error |', '|---|---|---|---|');
-    for (const g of a.recurring.slice(0, 10)) lines.push(`| ${g.kind} | ${g.runs}/${runs.length} | ${g.lastTests} | ${String(g.error).replace(/\|/g, '/').slice(0, 100)} |`);
+    for (const g of a.recurring.slice(0, 10))
+      lines.push(
+        `| ${g.kind} | ${g.runs}/${runs.length} | ${g.lastTests} | ${String(g.error).replace(/\|/g, '/').slice(0, 100)} |`
+      );
   } else lines.push('None.');
   lines.push('', 'What next?');
   const opts = [];
-  if (a.alwaysFailing.length) opts.push('`/qa triage` then `/qa rerun group <n> yes` — start with tests failing every run');
+  if (a.alwaysFailing.length)
+    opts.push('`/qa triage` then `/qa rerun group <n> yes` — start with tests failing every run');
   if (a.flakyCandidates.length) opts.push('`/qa rerun "<test title>" yes` with `x5` — confirm a flaky candidate');
   opts.push('`/qa locators` — fragile locators across the suite');
   opts.push('`stop`');

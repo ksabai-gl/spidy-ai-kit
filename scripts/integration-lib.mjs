@@ -21,7 +21,9 @@ export function isAtlassianCloud(host) {
  * GitHub Enterprise Server → <host>/api/v3; an api.* or /api/v3 URL is used as is.
  */
 export function githubApiBase(host) {
-  const h = String(host || '').trim().replace(/\/+$/, '');
+  const h = String(host || '')
+    .trim()
+    .replace(/\/+$/, '');
   if (!h) return 'https://api.github.com';
   const bare = h.replace(/^https?:\/\//i, '').toLowerCase();
   if (bare === 'github.com' || bare === 'www.github.com' || bare === 'api.github.com') return 'https://api.github.com';
@@ -30,7 +32,9 @@ export function githubApiBase(host) {
 }
 
 export function parseTransport(value, fallback = 'both') {
-  const v = String(value || fallback).trim().toLowerCase();
+  const v = String(value || fallback)
+    .trim()
+    .toLowerCase();
   return TRANSPORT_VALUES.has(v) ? v : fallback;
 }
 
@@ -44,10 +48,7 @@ export function loadEnvFile(filePath = ENV_FILE) {
     if (i < 0) continue;
     const key = t.slice(0, i).trim();
     let val = t.slice(i + 1).trim();
-    if (
-      (val.startsWith('"') && val.endsWith('"')) ||
-      (val.startsWith("'") && val.endsWith("'"))
-    ) {
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
       val = val.slice(1, -1);
     }
     map[key] = val;
@@ -62,8 +63,8 @@ export function loadConfig(filePath = CONFIG_FILE) {
     transport: {
       jira: 'both',
       confluence: 'both',
-      github: 'both',
-    },
+      github: 'both'
+    }
   };
   if (!fs.existsSync(filePath)) return defaults;
   try {
@@ -71,7 +72,7 @@ export function loadConfig(filePath = CONFIG_FILE) {
     return {
       ...defaults,
       ...data,
-      transport: { ...defaults.transport, ...(data.transport || {}) },
+      transport: { ...defaults.transport, ...(data.transport || {}) }
     };
   } catch {
     return defaults;
@@ -111,9 +112,7 @@ export function shouldWriteGithubMcp(cfg, transport) {
 export function atlassianMcpSkipReason(cfg, transport) {
   if (shouldWriteAtlassianMcp(cfg, transport)) return null;
   const jHost = String(cfg.jiraHost || '').replace(/\/$/, '');
-  const confHost = (
-    cfg.confluenceHost || (isAtlassianCloud(cfg.jiraHost) ? cfg.jiraHost : '')
-  ).replace(/\/$/, '');
+  const confHost = (cfg.confluenceHost || (isAtlassianCloud(cfg.jiraHost) ? cfg.jiraHost : '')).replace(/\/$/, '');
 
   if (jHost && !isAtlassianCloud(jHost)) {
     return (
@@ -123,9 +122,7 @@ export function atlassianMcpSkipReason(cfg, transport) {
     );
   }
   if (confHost && !isAtlassianCloud(confHost)) {
-    return (
-      'Confluence is Server/DC. Rovo MCP is Cloud-only — use fetch-confluence-page.mjs + CONFLUENCE_* env.'
-    );
+    return 'Confluence is Server/DC. Rovo MCP is Cloud-only — use fetch-confluence-page.mjs + CONFLUENCE_* env.';
   }
   if (!cfg.jiraToken) return 'Missing Jira / Atlassian API token.';
   if (isAtlassianCloud(jHost) && !looksLikeEmail(cfg.jiraEmail || '')) {
@@ -143,7 +140,7 @@ export function normalizeTransports(cfg, transport) {
   const out = {
     jira: parseTransport(transport.jira),
     confluence: parseTransport(transport.confluence),
-    github: parseTransport(transport.github),
+    github: parseTransport(transport.github)
   };
   if (cfg.jiraHost && !isAtlassianCloud(cfg.jiraHost) && usesMcp(out.jira)) {
     out.jira = 'rest';
@@ -151,8 +148,7 @@ export function normalizeTransports(cfg, transport) {
   if (cfg.jiraHost && !isAtlassianCloud(cfg.jiraHost) && usesMcp(out.confluence)) {
     out.confluence = 'rest';
   }
-  const confHost =
-    cfg.confluenceHost || (isAtlassianCloud(cfg.jiraHost) ? cfg.jiraHost : '');
+  const confHost = cfg.confluenceHost || (isAtlassianCloud(cfg.jiraHost) ? cfg.jiraHost : '');
   if (confHost && !isAtlassianCloud(confHost) && usesMcp(out.confluence)) {
     out.confluence = 'rest';
   }
@@ -178,10 +174,7 @@ export function jiraAuthHeaders(env) {
 }
 
 export function confluenceAuthHeaders(env) {
-  const host = (
-    env.CONFLUENCE_HOST ||
-    (isAtlassianCloud(env.JIRA_HOST) ? env.JIRA_HOST : '')
-  ).replace(/\/$/, '');
+  const host = (env.CONFLUENCE_HOST || (isAtlassianCloud(env.JIRA_HOST) ? env.JIRA_HOST : '')).replace(/\/$/, '');
   const token = env.CONFLUENCE_TOKEN || env.JIRA_TOKEN || env.ATLASSIAN_API_TOKEN;
   const email = env.JIRA_EMAIL || env.ATLASSIAN_EMAIL;
   const headers = { Accept: 'application/json' };

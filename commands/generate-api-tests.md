@@ -4,7 +4,7 @@ description: API test for one endpoint using the runner already in the repo, inc
 
 # Generate API tests
 
-**Rules:** `<ai-kit>/docs/command-rules.md` → *Rules* (nearest repo `AGENTS.md`, else `<ai-kit>/rules/klearcom-core.md` + `klearcom-api.md`; generic repo → `<ai-kit>/rules/generic.md`).
+**Rules:** `<ai-kit>/docs/command-rules.md` → _Rules_ (nearest repo `AGENTS.md`, else `<ai-kit>/rules/klearcom-core.md` + `klearcom-api.md`; generic repo → `<ai-kit>/rules/generic.md`).
 
 One endpoint, using the runner already in this repo. Not a browser spec, not Postman, not a new framework.
 
@@ -24,15 +24,15 @@ Designing the cases (positive, negatives per rule, smoke) · writing the helper 
 
 When the endpoint is new, the preview lists one row per file (copy the nearest module's shape; never invent a path):
 
-| File | Content | Rule |
-|---|---|---|
-| `src/modules/<module>/endpoints.ts` | legacy / modern constants; never a literal path in a spec | A-1.7 |
-| `src/schemas/<module>/<name>.schema.json` | one per response shape, `additionalProperties: false` unless documented | A-1.6 |
-| `src/payloads/<module>/*.json` | structure with `{{placeholders}}` only | A-1.5 |
-| `src/modules/<module>/helper.ts` | one function per call, no assertions | A-1.4 |
-| `src/modules/<module>/routes.ts` | modern route entry + `writeRoutes` when it changes data | A-6.1 |
-| `tests/<module>/<name>.spec.ts` | `suiteMeta`, `tcMeta({ id, endpoint, tags, smoke? })`, `assert.*` only | A-2.1, A-7.1–A-7.2 |
-| negatives | no/invalid/truncated token, malformed JSON, wrong method, each validation rule data-driven with its exact message | A-3.x |
+| File                                      | Content                                                                                                           | Rule               |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `src/modules/<module>/endpoints.ts`       | legacy / modern constants; never a literal path in a spec                                                         | A-1.7              |
+| `src/schemas/<module>/<name>.schema.json` | one per response shape, `additionalProperties: false` unless documented                                           | A-1.6              |
+| `src/payloads/<module>/*.json`            | structure with `{{placeholders}}` only                                                                            | A-1.5              |
+| `src/modules/<module>/helper.ts`          | one function per call, no assertions                                                                              | A-1.4              |
+| `src/modules/<module>/routes.ts`          | modern route entry + `writeRoutes` when it changes data                                                           | A-6.1              |
+| `tests/<module>/<name>.spec.ts`           | `suiteMeta`, `tcMeta({ id, endpoint, tags, smoke? })`, `assert.*` only                                            | A-2.1, A-7.1–A-7.2 |
+| negatives                                 | no/invalid/truncated token, malformed JSON, wrong method, each validation rule data-driven with its exact message | A-3.x              |
 
 Exactly **one smoke TC per endpoint**. Writes go in `*.writes.spec.ts` with `cleanup.register` **before** the write (A-4.x). Known product defects go in `known-defects.ts`, never in the spec (A-3.5).
 
@@ -45,11 +45,11 @@ Exactly **one smoke TC per endpoint**. Writes go in `*.writes.spec.ts` with `cle
 
 ## Turn 1 — Preview
 
-| Section | Content |
-|---|---|
-| Will apply | files · endpoint · runner · ≤ 5 asserts · rule ids |
-| Will ignore | path · why |
-| Run command | command already in this repo |
+| Section     | Content                                            |
+| ----------- | -------------------------------------------------- |
+| Will apply  | files · endpoint · runner · ≤ 5 asserts · rule ids |
+| Will ignore | path · why                                         |
+| Run command | command already in this repo                       |
 
 **Stop.** Turn 2: write only the Will apply files, run `check-rules.mjs --after`, print the run command. Do not add a client, collection, load script or case tracker.
 

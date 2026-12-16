@@ -22,16 +22,16 @@ Read at most: the failing spec(s), the page object / helper / fixture in the err
 
 ## Step 1 — Decide the failure type (before any edit)
 
-| Type | Signs | You may |
-|---|---|---|
-| **flaky** | Passes on re-run, or triage says flaky | **Do not fix.** Report it. No retries, waits or `test.skip` |
-| **locator / UI change** | Element not found, strict mode, the control moved or was renamed | Update the locator in the **page object** (stable locator, see standards §3) |
-| **config / test data** | Field now mandatory, missing record, duplicate, another module changed a setting | Set the precondition in the test or a fixture and restore it in teardown; unique data |
-| **auth / session** | 401 / 403, login page shown, session expired | Fix the login helper / `storageState` use; ask for a test user with the right rights — never hard-code credentials |
-| **timing** | Timeout while the page is still loading | Wait for the real state (web-first). Never a fixed sleep or a bigger timeout |
-| **assertion — possible defect** | Element found, value is different from the expected one | **Do not change the expected value.** Report it as a possible product bug. Only the user can say the requirement changed |
-| **network / API** · **environment** | 5xx, request failed, connection refused, site down | **Do not fix test code.** Report it; `/qa preflight` checks the URL and setup |
-| **unknown** | The evidence is not enough | Open the trace; if still unclear, say so — do not guess a fix |
+| Type                                | Signs                                                                            | You may                                                                                                                  |
+| ----------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **flaky**                           | Passes on re-run, or triage says flaky                                           | **Do not fix.** Report it. No retries, waits or `test.skip`                                                              |
+| **locator / UI change**             | Element not found, strict mode, the control moved or was renamed                 | Update the locator in the **page object** (stable locator, see standards §3)                                             |
+| **config / test data**              | Field now mandatory, missing record, duplicate, another module changed a setting | Set the precondition in the test or a fixture and restore it in teardown; unique data                                    |
+| **auth / session**                  | 401 / 403, login page shown, session expired                                     | Fix the login helper / `storageState` use; ask for a test user with the right rights — never hard-code credentials       |
+| **timing**                          | Timeout while the page is still loading                                          | Wait for the real state (web-first). Never a fixed sleep or a bigger timeout                                             |
+| **assertion — possible defect**     | Element found, value is different from the expected one                          | **Do not change the expected value.** Report it as a possible product bug. Only the user can say the requirement changed |
+| **network / API** · **environment** | 5xx, request failed, connection refused, site down                               | **Do not fix test code.** Report it; `/qa preflight` checks the URL and setup                                            |
+| **unknown**                         | The evidence is not enough                                                       | Open the trace; if still unclear, say so — do not guess a fix                                                            |
 
 **Verify before fixing.** Run `node <ai-kit>/scripts/run-qa-rerun.mjs --group <n> --apply` (or `--test "<title>"`): it re-runs with no retries and returns Reproducible · Intermittent / flaky · Not reproduced · Environment-related · Inconclusive. Fix only **Reproducible** failures. Not reproduced → investigate, do not change the test. Rerun impossible (no runner, no access) → say "not verified by re-run" in the preview.
 

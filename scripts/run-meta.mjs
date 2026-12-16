@@ -39,7 +39,9 @@ export function defaultBase(cwd = process.cwd()) {
       const json = JSON.parse(fs.readFileSync(path.join(cwd, rel), 'utf8'));
       const value = String(json.prBase || json.baseBranch || '').trim();
       if (value && !value.includes('CONFIRM')) return value;
-    } catch { /* next */ }
+    } catch {
+      /* next */
+    }
   }
   const git = (args) => {
     const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
@@ -58,7 +60,8 @@ export function defaultBase(cwd = process.cwd()) {
  * often has only the remote-tracking one). Bare names stay for PR APIs; use this for diff / merge-base.
  */
 export function gitRef(base, cwd = process.cwd()) {
-  const ok = (ref) => spawnSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd, encoding: 'utf8' }).status === 0;
+  const ok = (ref) =>
+    spawnSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd, encoding: 'utf8' }).status === 0;
   if (!base || ok(base)) return base;
   if (!String(base).startsWith('origin/') && ok(`origin/${base}`)) return `origin/${base}`;
   return base;

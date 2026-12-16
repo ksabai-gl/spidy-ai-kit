@@ -1,6 +1,7 @@
 ---
 description: List available slash commands or explain one. Read-only. No gate. (Claude Code name: /help is built in.)
 ---
+
 # Help
 
 ## Script first
@@ -15,12 +16,12 @@ Follow this command file. Open `<ai-kit>/docs/command-rules.md` only if a rule h
 
 ## Input
 
-| Input | Output |
-|---|---|
-| `/help` | Grouped table of all commands (≤ 20 lines) |
-| `/help <command>` | Purpose · when to use · when NOT to use · 1 example · link to full `.md` |
-| `/help advanced` | The step commands the agents use (`/generate-ui-tests` … `/generate-regression`) |
-| `/help flow` | Next-step chain from `command-rules.md` |
+| Input             | Output                                                                           |
+| ----------------- | -------------------------------------------------------------------------------- |
+| `/help`           | Grouped table of all commands (≤ 20 lines)                                       |
+| `/help <command>` | Purpose · when to use · when NOT to use · 1 example · link to full `.md`         |
+| `/help advanced`  | The step commands the agents use (`/generate-ui-tests` … `/generate-regression`) |
+| `/help flow`      | Next-step chain from `command-rules.md`                                          |
 
 ## Turn 1 — Output (only one turn, no stop)
 
@@ -50,13 +51,13 @@ Type /help <command> for details · /help flow for the chain.
 
 ### `/help <command>` — print exactly this shape
 
-| Field | Value |
-|---|---|
-| Purpose | one line |
-| Use when | one line |
-| Do NOT use when | one line |
-| Example | `/<command> <args>` |
-| Full doc | `<ai-kit>/commands/<command>.md` |
+| Field           | Value                            |
+| --------------- | -------------------------------- |
+| Purpose         | one line                         |
+| Use when        | one line                         |
+| Do NOT use when | one line                         |
+| Example         | `/<command> <args>`              |
+| Full doc        | `<ai-kit>/commands/<command>.md` |
 
 Read the target file from `<ai-kit>/commands/<command>.md` to pull the real purpose — do not invent.
 

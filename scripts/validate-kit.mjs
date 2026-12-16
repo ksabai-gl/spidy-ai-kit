@@ -35,7 +35,9 @@ function listMd(dir) {
 }
 
 function frontMatter(text) {
-  const m = String(text).replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---\n/);
+  const m = String(text)
+    .replace(/\r\n/g, '\n')
+    .match(/^---\n([\s\S]*?)\n---\n/);
   if (!m) return null;
   const fields = {};
   for (const line of m[1].split('\n')) {
@@ -74,14 +76,16 @@ export function validate(root = KIT_ROOT) {
     [/\.cursor\/scripts\//, 'repo-relative .cursor/scripts/ path (use <ai-kit>/scripts/)'],
     [/\.cursor\/hooks\//, 'repo-relative .cursor/hooks/ path (use <ai-kit>/hooks/)'],
     [/tools\/ai-kit\//, 'tools/ai-kit/ path (use <ai-kit>/scripts/)'],
-    [/\.cursor\/commands\//, 'repo-relative .cursor/commands/ path (use <ai-kit>/commands/)'],
+    [/\.cursor\/commands\//, 'repo-relative .cursor/commands/ path (use <ai-kit>/commands/)']
   ];
   for (const f of scan) {
     const text = fs.readFileSync(f, 'utf8');
     const vars = text.match(/\{\{[A-Z][A-Z0-9_]*\}\}/g);
     if (vars) fail(f, `unresolved ${[...new Set(vars)].join(', ')}`);
     for (const [re, why] of LEFTOVER) if (re.test(text)) fail(f, why);
-    for (const m of text.matchAll(/<ai-kit>\/((?:scripts|hooks|docs|commands|agents|rules|templates|code-review)\/[A-Za-z0-9_./-]*[A-Za-z0-9_])(?![-*A-Za-z0-9_])/g)) {
+    for (const m of text.matchAll(
+      /<ai-kit>\/((?:scripts|hooks|docs|commands|agents|rules|templates|code-review)\/[A-Za-z0-9_./-]*[A-Za-z0-9_])(?![-*A-Za-z0-9_])/g
+    )) {
       const target = m[1];
       if (/[<>*]/.test(target)) continue;
       if (!fs.existsSync(path.join(root, target))) fail(f, `names <ai-kit>/${target}, which does not exist`);

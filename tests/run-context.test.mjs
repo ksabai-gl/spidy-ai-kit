@@ -4,7 +4,16 @@ import path from 'node:path';
 import test from 'node:test';
 import { buildContext, renderMarkdown } from '../scripts/run-context.mjs';
 import { classifyHost } from '../scripts/lib/repo.mjs';
-import { cleanup, git, makeApiRepo, makeGenericRepo, makeKitHome, makeUiRepo, run, write } from './fixtures/make-repos.mjs';
+import {
+  cleanup,
+  git,
+  makeApiRepo,
+  makeGenericRepo,
+  makeKitHome,
+  makeUiRepo,
+  run,
+  write
+} from './fixtures/make-repos.mjs';
 
 const envFor = (home) => ({ ...process.env, AI_KIT_HOME: home });
 
@@ -25,7 +34,10 @@ test('repo kind: ui, api and generic are told apart, with evidence', () => {
     assert.equal(u.runner.name, 'playwright');
     assert.ok('lint:changed' in u.scripts && 'check:locators' in u.scripts);
     assert.ok(u.inventory.pages.items.some((p) => p.name === 'LoginPage'));
-    assert.deepEqual(a.inventory.modules.items.map((m) => m.name), ['location']);
+    assert.deepEqual(
+      a.inventory.modules.items.map((m) => m.name),
+      ['location']
+    );
   } finally {
     cleanup(home, ui, api, gen);
   }
@@ -43,7 +55,10 @@ test('rules: core + ui, core + api, core (+ fallback) for generic; the repo AGEN
     assert.equal(u.rules.source, 'AI_KIT_HOME');
     assert.ok(u.rules.files.every((f) => path.isAbsolute(f)));
     assert.ok(u.agentsMd.endsWith('AGENTS.md'));
-    assert.deepEqual(names(buildContext(api, { noCache: true, env: envFor(home) })), ['klearcom-core.md', 'klearcom-api.md']);
+    assert.deepEqual(names(buildContext(api, { noCache: true, env: envFor(home) })), [
+      'klearcom-core.md',
+      'klearcom-api.md'
+    ]);
     const g = buildContext(gen, { noCache: true, env: envFor(home) });
     assert.deepEqual(names(g), ['klearcom-core.md']);
     assert.equal(g.agentsMd, null);
@@ -66,7 +81,11 @@ test('git: branch, base and every kind of changed file are counted', () => {
     assert.equal(c.git.counts.staged, 1);
     assert.equal(c.git.counts.unstaged, 1);
     assert.equal(c.git.counts.untracked, 1);
-    assert.deepEqual(c.git.changed.items, ['pages/LoginPage.ts', 'pages/NewPage.ts', 'tests/settings/untracked.spec.ts']);
+    assert.deepEqual(c.git.changed.items, [
+      'pages/LoginPage.ts',
+      'pages/NewPage.ts',
+      'tests/settings/untracked.spec.ts'
+    ]);
   } finally {
     cleanup(home, ui);
   }
@@ -113,7 +132,12 @@ test('production host: flagged, stage passes, unknown is unknown, env lists over
 
 test('env: names only, never values; credentials in a base URL never leak', () => {
   const home = makeKitHome();
-  const ui = makeUiRepo({ extra: { '.env': 'QA_BASE_URL=https://user:SUPERSECRET99@stage.example.test/x\nQA_ADMIN_PASSWORD=SUPERSECRET99\nQA_TOKEN=\n' } });
+  const ui = makeUiRepo({
+    extra: {
+      '.env':
+        'QA_BASE_URL=https://user:SUPERSECRET99@stage.example.test/x\nQA_ADMIN_PASSWORD=SUPERSECRET99\nQA_TOKEN=\n'
+    }
+  });
   try {
     const c = buildContext(ui, { noCache: true, env: envFor(home) });
     assert.deepEqual(c.env.missingInEnv.items, ['QA_ADMIN_USER']);

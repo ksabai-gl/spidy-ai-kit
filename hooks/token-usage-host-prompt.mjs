@@ -17,7 +17,7 @@ import {
   readCurrent,
   readStdinJson,
   writeCurrent,
-  writeStdoutJson,
+  writeStdoutJson
 } from './token-usage-lib.mjs';
 
 try {
@@ -32,7 +32,7 @@ try {
     conversation_id: payload.session_id || payload.conversation_id || null,
     generation_id: payload.generation_id || null,
     host: 'claude-or-copilot',
-    transcript_path: transcriptPath,
+    transcript_path: transcriptPath
   });
   if (state) writeCurrent(state);
   if (!decision.continue) {
@@ -42,8 +42,8 @@ try {
       reason: message,
       hookSpecificOutput: {
         hookEventName: 'UserPromptSubmit',
-        additionalContext: message,
-      },
+        additionalContext: message
+      }
     });
     process.exit(0);
   }
@@ -55,8 +55,8 @@ try {
     writeStdoutJson({
       hookSpecificOutput: {
         hookEventName: 'UserPromptSubmit',
-        additionalContext: formatCopilotDebugEnableHint({ includeJson: true }),
-      },
+        additionalContext: formatCopilotDebugEnableHint({ includeJson: true })
+      }
     });
     process.exit(0);
   }

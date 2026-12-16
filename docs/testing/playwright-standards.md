@@ -4,11 +4,11 @@ Read by `/generate-ui-tests`, `/generate-regression` (Playwright repos) and thei
 
 ## 1. Read before writing (cite each path in the preview)
 
-| Read | Take from it |
-|------|--------------|
-| `playwright.config.ts` (or `.js`) | `testDir`, `use.baseURL`, `use.storageState`, `projects`, `timeout`, `expect.timeout`, `retries`, `webServer`, `globalSetup` |
-| Fixtures file (`test.extend`, often `fixtures.ts`) | Which `test` / `expect` to import, ready-made pages, users, API clients |
-| 2 nearest specs · 2 page objects | Naming, tags, mocking style, data setup and cleanup |
+| Read                                               | Take from it                                                                                                                 |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `playwright.config.ts` (or `.js`)                  | `testDir`, `use.baseURL`, `use.storageState`, `projects`, `timeout`, `expect.timeout`, `retries`, `webServer`, `globalSetup` |
+| Fixtures file (`test.extend`, often `fixtures.ts`) | Which `test` / `expect` to import, ready-made pages, users, API clients                                                      |
+| 2 nearest specs · 2 page objects                   | Naming, tags, mocking style, data setup and cleanup                                                                          |
 
 Import `test` and `expect` from the repo's fixtures file when one exists, otherwise from `@playwright/test`. Never edit the config or fixtures unless the preview lists that file and the user says yes.
 
@@ -87,17 +87,17 @@ These come from `kc-app-testing/AGENTS.md`. When a rule above and a rule here di
 
 **Four laws:** (1) a test that cannot fail is not a test; (2) wait on UI, URL or response, never `waitForTimeout`; (3) page objects never `expect()` — specs own every assertion; (4) every test is isolated, uses timestamped data, and restores what it changed.
 
-| Area | Rule |
-|---|---|
-| Page objects | `pages/*.ts` extend `BasePage`, return `Promise<void>`, a primitive or a `Locator`. No `expect()` and no `expect.poll`. A required control (Reset, Cancel, Save) is waited for or throws — never `if (!visible) return`. |
-| Specs | `tests/**/*.spec.ts` orchestrate the scenario and own every `expect()`. Case id in the title (`TC-SET-067: …`). |
-| Secrets and env | Read only through `env` from `utils/env.ts`; a missing required value throws a clear error. No `process.env.X \|\| 'fallback'`. New names go in `.env.example` and `utils/env-requirements.ts`. Never commit `.env` or `auth/*.json`. |
-| Auth | Sign in through `LoginPage.loginAsAdmin()` / `loginAsWebsiteUser()`. Never write plain JSON to `localStorage` key `k1` (it is AES-encrypted by the app). A lost admin session is re-login, not `test.skip`. |
-| Ant Design v6 | Options render in a portal on `document.body` — use the last visible `.ant-select-dropdown`, not `selectOption()`. Tables: wait for `tr.ant-table-row` or the spinner to detach. Modals: wait for the `.ant-modal-content` with the title, then hidden after the footer click. |
-| Settings specs | Import `test` / `expect` from `./fixtures`; log with `step()` (one per sheet step), `ok()` (every material check) and `testData()` from `./log` — no `console.log`. Toasts through `helpers/notifications.ts` (`expectSuccessNotice`, `expectFailNotice`), with the text from `seedRegex(settingsData.messages…)`. |
-| Locators | Migrated modules: specs, pages and helpers use only `<module>UiLocators` (no raw `.locator` / `getByRole` / `getByText`). Pre and post modernization factories keep the same names. `QA_POST_MODERNIZATION=false` until the FE ids exist. `npm run check:locators` must pass. |
-| Test data | Countries, companies, messages, MOS and URLs come from `utils/test-data/` (`settingsData`, `locationData`) — to re-target a case, change test-data, not the spec. Dynamic entities carry `runtimeName('…')` or a `Date.now()` suffix. |
-| Cleanup | Capture the original value before mutating; restore **that** value in `finally` / `afterEach`; assert after `finally` only against the captured original. Register cleanup for every record the test creates. |
-| Product mismatch | The stage disagrees with the sheet: call `recordSettingsProductRca(…)` then `throw` (`[Product] TC-…`). Never `test.skip`, drop steps, or weaken the assert. A missing role or env throws `[Account gap]` / `[Security Error]`. |
-| Config | Do not edit `playwright.config.ts`, `utils/env.ts`, `package.json` scripts or `.env.example` to fix one failing test. No `retries`, no `workers` above 1, no default `QA_POST_MODERNIZATION=true`. |
-| Before a PR | `npm run lint:changed` (eslint, then `prettier --check`, then `tsc --noEmit` vs the base branch) and `npm run check:locators` pass. Re-run a fixed case alone: `npx playwright test … --project=chromium-admin --workers=1 --grep "TC-…"`. Clear `STLC_ONE_CASE` and `STLC_CASE_GREP` before a full run. |
+| Area             | Rule                                                                                                                                                                                                                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Page objects     | `pages/*.ts` extend `BasePage`, return `Promise<void>`, a primitive or a `Locator`. No `expect()` and no `expect.poll`. A required control (Reset, Cancel, Save) is waited for or throws — never `if (!visible) return`.                                                                                           |
+| Specs            | `tests/**/*.spec.ts` orchestrate the scenario and own every `expect()`. Case id in the title (`TC-SET-067: …`).                                                                                                                                                                                                    |
+| Secrets and env  | Read only through `env` from `utils/env.ts`; a missing required value throws a clear error. No `process.env.X \|\| 'fallback'`. New names go in `.env.example` and `utils/env-requirements.ts`. Never commit `.env` or `auth/*.json`.                                                                              |
+| Auth             | Sign in through `LoginPage.loginAsAdmin()` / `loginAsWebsiteUser()`. Never write plain JSON to `localStorage` key `k1` (it is AES-encrypted by the app). A lost admin session is re-login, not `test.skip`.                                                                                                        |
+| Ant Design v6    | Options render in a portal on `document.body` — use the last visible `.ant-select-dropdown`, not `selectOption()`. Tables: wait for `tr.ant-table-row` or the spinner to detach. Modals: wait for the `.ant-modal-content` with the title, then hidden after the footer click.                                     |
+| Settings specs   | Import `test` / `expect` from `./fixtures`; log with `step()` (one per sheet step), `ok()` (every material check) and `testData()` from `./log` — no `console.log`. Toasts through `helpers/notifications.ts` (`expectSuccessNotice`, `expectFailNotice`), with the text from `seedRegex(settingsData.messages…)`. |
+| Locators         | Migrated modules: specs, pages and helpers use only `<module>UiLocators` (no raw `.locator` / `getByRole` / `getByText`). Pre and post modernization factories keep the same names. `QA_POST_MODERNIZATION=false` until the FE ids exist. `npm run check:locators` must pass.                                      |
+| Test data        | Countries, companies, messages, MOS and URLs come from `utils/test-data/` (`settingsData`, `locationData`) — to re-target a case, change test-data, not the spec. Dynamic entities carry `runtimeName('…')` or a `Date.now()` suffix.                                                                              |
+| Cleanup          | Capture the original value before mutating; restore **that** value in `finally` / `afterEach`; assert after `finally` only against the captured original. Register cleanup for every record the test creates.                                                                                                      |
+| Product mismatch | The stage disagrees with the sheet: call `recordSettingsProductRca(…)` then `throw` (`[Product] TC-…`). Never `test.skip`, drop steps, or weaken the assert. A missing role or env throws `[Account gap]` / `[Security Error]`.                                                                                    |
+| Config           | Do not edit `playwright.config.ts`, `utils/env.ts`, `package.json` scripts or `.env.example` to fix one failing test. No `retries`, no `workers` above 1, no default `QA_POST_MODERNIZATION=true`.                                                                                                                 |
+| Before a PR      | `npm run lint:changed` (eslint, then `prettier --check`, then `tsc --noEmit` vs the base branch) and `npm run check:locators` pass. Re-run a fixed case alone: `npx playwright test … --project=chromium-admin --workers=1 --grep "TC-…"`. Clear `STLC_ONE_CASE` and `STLC_CASE_GREP` before a full run.           |

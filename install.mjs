@@ -74,7 +74,7 @@ export function resolveHomes(env = process.env) {
     userHome,
     aiHome: env.AI_KIT_HOME || path.join(userHome, '.ai-kit'),
     claudeHome: env.CLAUDE_HOME || path.join(userHome, '.claude'),
-    cursorHome: env.CURSOR_HOME || path.join(userHome, '.cursor'),
+    cursorHome: env.CURSOR_HOME || path.join(userHome, '.cursor')
   };
 }
 
@@ -116,7 +116,9 @@ function readManifest(aiHome) {
 }
 
 function frontMatterDescription(text) {
-  const m = String(text).replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---\n/);
+  const m = String(text)
+    .replace(/\r\n/g, '\n')
+    .match(/^---\n([\s\S]*?)\n---\n/);
   return m ? m[1] : null;
 }
 
@@ -144,7 +146,10 @@ export function plan(opts, homes) {
 
   // 2. Commands and agents for each editor. Never replace a file the installer did not write (unless --force).
   for (const [tool, home] of tools) {
-    for (const [dir, sub] of [['commands', 'commands'], ['agents', 'agents']]) {
+    for (const [dir, sub] of [
+      ['commands', 'commands'],
+      ['agents', 'agents']
+    ]) {
       const root = path.join(KIT, dir);
       for (const file of fs.readdirSync(root).filter((n) => n.endsWith('.md'))) {
         jobs.push({ kind: 'tool', tool, to: path.join(home, sub, file), from: path.join(root, file), render: true });
@@ -156,17 +161,38 @@ export function plan(opts, homes) {
   if (opts.copilot) {
     const repo = path.resolve(opts.copilot);
     for (const file of fs.readdirSync(path.join(KIT, 'commands')).filter((n) => n.endsWith('.md'))) {
-      jobs.push({ kind: 'copilot', to: path.join(repo, '.github', 'prompts', file.replace(/\.md$/, '.prompt.md')), from: path.join(KIT, 'commands', file), render: true, copilot: 'prompt' });
+      jobs.push({
+        kind: 'copilot',
+        to: path.join(repo, '.github', 'prompts', file.replace(/\.md$/, '.prompt.md')),
+        from: path.join(KIT, 'commands', file),
+        render: true,
+        copilot: 'prompt'
+      });
     }
     for (const file of fs.readdirSync(path.join(KIT, 'agents')).filter((n) => n.endsWith('.md'))) {
-      jobs.push({ kind: 'copilot', to: path.join(repo, '.github', 'agents', file.replace(/\.md$/, '.agent.md')), from: path.join(KIT, 'agents', file), render: true });
+      jobs.push({
+        kind: 'copilot',
+        to: path.join(repo, '.github', 'agents', file.replace(/\.md$/, '.agent.md')),
+        from: path.join(KIT, 'agents', file),
+        render: true
+      });
     }
-    jobs.push({ kind: 'copilot', to: path.join(repo, '.github', 'copilot-instructions.md'), from: path.join(KIT, 'templates', 'copilot-instructions.md'), render: true });
+    jobs.push({
+      kind: 'copilot',
+      to: path.join(repo, '.github', 'copilot-instructions.md'),
+      from: path.join(KIT, 'templates', 'copilot-instructions.md'),
+      render: true
+    });
   }
   return jobs;
 }
 
-const ASCII = [[/[—–]/g, '-'], [/→/g, '->'], [/[“”]/g, '"'], [/[‘’]/g, "'"]];
+const ASCII = [
+  [/[—–]/g, '-'],
+  [/→/g, '->'],
+  [/[“”]/g, '"'],
+  [/[‘’]/g, "'"]
+];
 
 function contentFor(job, homes) {
   if (job.content !== undefined) return job.content;
@@ -176,7 +202,8 @@ function contentFor(job, homes) {
     for (const [re, s] of ASCII) text = text.replace(re, s);
     text = text.replace(/\r\n/g, '\n');
     const fm = frontMatterDescription(text);
-    if (fm && !/^\s*mode\s*:/m.test(fm)) text = text.replace(/^---\n([\s\S]*?)\n---\n/, (m, body) => `---\n${body}\nmode: 'agent'\n---\n`);
+    if (fm && !/^\s*mode\s*:/m.test(fm))
+      text = text.replace(/^---\n([\s\S]*?)\n---\n/, (m, body) => `---\n${body}\nmode: 'agent'\n---\n`);
   }
   return text;
 }
@@ -188,16 +215,16 @@ function hooksSnippet(homes) {
     claude: {
       hooks: {
         UserPromptSubmit: [{ hooks: [{ type: 'command', command: q('token-usage-host-prompt.mjs'), timeout: 900 }] }],
-        Stop: [{ hooks: [{ type: 'command', command: q('token-usage-host-stop.mjs'), timeout: 30 }] }],
-      },
+        Stop: [{ hooks: [{ type: 'command', command: q('token-usage-host-stop.mjs'), timeout: 30 }] }]
+      }
     },
     cursor: {
       version: 1,
       hooks: {
         beforeSubmitPrompt: [{ command: q('token-usage-before-prompt.mjs') }],
-        stop: [{ command: q('token-usage-stop.mjs') }],
-      },
-    },
+        stop: [{ command: q('token-usage-stop.mjs') }]
+      }
+    }
   };
 }
 
@@ -243,7 +270,10 @@ export function applyGuardrails(homes, opts, say = console.log) {
     else {
       data.hooks = data.hooks && typeof data.hooks === 'object' ? data.hooks : {};
       const list = (Array.isArray(data.hooks.PreToolUse) ? data.hooks.PreToolUse : []).filter((e) => !isOurs(e));
-      list.push({ matcher: GUARD_MATCHER, hooks: [{ type: 'command', command: guardrailCommand(homes), timeout: 15 }] });
+      list.push({
+        matcher: GUARD_MATCHER,
+        hooks: [{ type: 'command', command: guardrailCommand(homes), timeout: 15 }]
+      });
       data.hooks.PreToolUse = list;
       if (!dry) writeSettings(file, data, exists);
       changed.push(file);
@@ -264,7 +294,9 @@ export function applyGuardrails(homes, opts, say = console.log) {
       }
       if (!dry) writeSettings(file, data, exists);
       changed.push(file);
-      say(`  ✓ guardrails ${dry ? 'would be ' : ''}on for Cursor (${file}) — Cursor's hook format is not verified yet; check the first block`);
+      say(
+        `  ✓ guardrails ${dry ? 'would be ' : ''}on for Cursor (${file}) — Cursor's hook format is not verified yet; check the first block`
+      );
     }
   }
   return changed;
@@ -273,7 +305,10 @@ export function applyGuardrails(homes, opts, say = console.log) {
 /** Remove only the guardrail entries; drop containers this left empty. */
 export function removeGuardrails(homes, say = console.log, dry = false) {
   const removed = [];
-  for (const [file, events] of [[path.join(homes.claudeHome, 'settings.json'), ['PreToolUse']], [path.join(homes.cursorHome, 'hooks.json'), CURSOR_EVENTS]]) {
+  for (const [file, events] of [
+    [path.join(homes.claudeHome, 'settings.json'), ['PreToolUse']],
+    [path.join(homes.cursorHome, 'hooks.json'), CURSOR_EVENTS]
+  ]) {
     const { exists, data } = readSettings(file);
     if (!exists || !data || !data.hooks) continue;
     let touched = false;
@@ -330,7 +365,9 @@ export function applyTokenMeter(homes, opts, say = console.log) {
     data.hooks[ev] = list;
   }
   if (!dry) writeSettings(file, data, exists);
-  say(`  ✓ token meter ${dry ? 'would be ' : ''}on for Claude Code — see usage: node "${fwd(path.join(homes.aiHome, 'hooks', 'token-meter.mjs'))}" --report`);
+  say(
+    `  ✓ token meter ${dry ? 'would be ' : ''}on for Claude Code — see usage: node "${fwd(path.join(homes.aiHome, 'hooks', 'token-meter.mjs'))}" --report`
+  );
   return [file];
 }
 
@@ -383,7 +420,10 @@ function addGlobalIgnore(homes, say) {
   const missing = GIT_IGNORE_ENTRIES.filter((e) => !have.has(e));
   if (!missing.length) return say(`  ✓ global git ignore already lists ${GIT_IGNORE_ENTRIES.join(', ')}`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.appendFileSync(file, `${current && !current.endsWith('\n') ? '\n' : ''}# Klearcom AI kit output\n${missing.join('\n')}\n`);
+  fs.appendFileSync(
+    file,
+    `${current && !current.endsWith('\n') ? '\n' : ''}# Klearcom AI kit output\n${missing.join('\n')}\n`
+  );
   say(`  ✓ added ${missing.join(', ')} to your global git ignore (${file})`);
 }
 
@@ -426,7 +466,9 @@ export function uninstall(homes, opts, say = console.log) {
     fs.rmSync(path.join(homes.aiHome, MANIFEST_NAME), { force: true });
     removeEmptyDirs([path.join(homes.aiHome, MANIFEST_NAME)], homes.userHome);
   }
-  say(`${opts['dry-run'] ? 'Would remove' : 'Removed'} ${removed.length} file(s). Files this installer did not write were left alone.`);
+  say(
+    `${opts['dry-run'] ? 'Would remove' : 'Removed'} ${removed.length} file(s). Files this installer did not write were left alone.`
+  );
   return { removed };
 }
 
@@ -439,7 +481,7 @@ function writeManifest(homes, written, extra = {}) {
     source: fwd(KIT),
     aiHome: fwd(homes.aiHome),
     files: [...new Set(written)].sort(),
-    ...extra,
+    ...extra
   };
   fs.mkdirSync(homes.aiHome, { recursive: true });
   fs.writeFileSync(path.join(homes.aiHome, MANIFEST_NAME), `${JSON.stringify(manifest, null, 2)}\n`);
@@ -477,7 +519,9 @@ export function install(opts, homes, say = console.log) {
     }
     written.push(to);
   }
-  say(`  ✓ ${written.length} file(s) ${dry ? 'would be ' : ''}written${skipped.length ? `, ${skipped.length} skipped` : ''}`);
+  say(
+    `  ✓ ${written.length} file(s) ${dry ? 'would be ' : ''}written${skipped.length ? `, ${skipped.length} skipped` : ''}`
+  );
 
   // Remove files an older install wrote that the kit no longer ships.
   const keep = new Set(written);
@@ -497,7 +541,9 @@ export function install(opts, homes, say = console.log) {
   const reviewFiles = reviewKitTargets(opts, homes);
   const reviewConflicts = reviewFiles.filter((f) => fs.existsSync(f) && !ours.has(path.resolve(f)));
   if (reviewConflicts.length && !opts.force) {
-    say(`  ! code-review kit skipped — ${reviewConflicts.length} same-named file(s) already exist and were not installed by this kit (for example ${reviewConflicts[0]}). Re-run with --force to take them over.`);
+    say(
+      `  ! code-review kit skipped — ${reviewConflicts.length} same-named file(s) already exist and were not installed by this kit (for example ${reviewConflicts[0]}). Re-run with --force to take them over.`
+    );
   } else if (dry) {
     say('  would run the code-review kit installer (--global)');
     written.push(...reviewFiles.map((f) => path.resolve(f)));
@@ -507,13 +553,20 @@ export function install(opts, homes, say = console.log) {
     if (opts['reports-dir']) args.push('--reports-dir', opts['reports-dir']);
     const r = spawnSync(process.execPath, args, {
       encoding: 'utf8',
-      env: { ...process.env, AI_KIT_USER_HOME: homes.userHome, CLAUDE_HOME: homes.claudeHome, CURSOR_HOME: homes.cursorHome },
+      env: {
+        ...process.env,
+        AI_KIT_USER_HOME: homes.userHome,
+        CLAUDE_HOME: homes.claudeHome,
+        CURSOR_HOME: homes.cursorHome
+      }
     });
     if (r.status !== 0) {
       say(`  ! code-review kit installer failed:\n${(r.stderr || r.stdout || '').trim()}`);
       return { ok: false, written, skipped };
     }
-    say('  ✓ code-review kit installed (/verify-code, /pr-code-review, /re-review, /review-report, /address-review, /verify-functional, /review-help)');
+    say(
+      '  ✓ code-review kit installed (/verify-code, /pr-code-review, /re-review, /review-report, /address-review, /verify-functional, /review-help)'
+    );
     for (const f of reviewFiles) if (fs.existsSync(f)) written.push(path.resolve(f));
   }
 
@@ -561,7 +614,9 @@ function runReviewHook(homes, repo, remove) {
     console.error('code-review kit is not installed yet. Run: node install.mjs');
     process.exit(1);
   }
-  const r = spawnSync(process.execPath, [installer, remove ? '--unhook' : '--hook', path.resolve(String(repo))], { stdio: 'inherit' });
+  const r = spawnSync(process.execPath, [installer, remove ? '--unhook' : '--hook', path.resolve(String(repo))], {
+    stdio: 'inherit'
+  });
   if (r.status !== 0) process.exit(r.status || 1);
 }
 
@@ -590,7 +645,13 @@ export function copyCi(homes, repo, opts, say = console.log) {
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help || opts.h) {
-    console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0].replace(/^#!.*\n\/\*\*\n/, '').replace(/^ \* ?/gm, ''));
+    console.log(
+      fs
+        .readFileSync(fileURLToPath(import.meta.url), 'utf8')
+        .split('*/')[0]
+        .replace(/^#!.*\n\/\*\*\n/, '')
+        .replace(/^ \* ?/gm, '')
+    );
     return;
   }
   if (!['claude', 'cursor', 'both'].includes(opts.tool)) {
@@ -614,7 +675,9 @@ function main() {
   if (opts['with-hooks']) {
     const h = hooksSnippet(homes);
     console.log('\nOptional token-usage hooks (not applied — merge by hand):');
-    console.log(`\nClaude Code (${path.join(homes.claudeHome, 'settings.json')}):\n${JSON.stringify(h.claude, null, 2)}`);
+    console.log(
+      `\nClaude Code (${path.join(homes.claudeHome, 'settings.json')}):\n${JSON.stringify(h.claude, null, 2)}`
+    );
     console.log(`\nCursor (${path.join(homes.cursorHome, 'hooks.json')}):\n${JSON.stringify(h.cursor, null, 2)}`);
   }
   if (!opts['dry-run']) {

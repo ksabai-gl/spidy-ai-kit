@@ -10,21 +10,21 @@ Concrete before/after cases from real tickets. Agents should read this **before*
 
 ### Good (matches repo convention)
 
-| File | Change |
-|------|--------|
-| `src/components/TabPanel.tsx` | Register lazy `ActivityStreamPanel` + one `case 'activity-stream'` in the switch |
-| `src/components/tabPanels/ActivityStreamPanel.tsx` | New placeholder component using `PanelContent` |
+| File                                               | Change                                                                           |
+| -------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `src/components/TabPanel.tsx`                      | Register lazy `ActivityStreamPanel` + one `case 'activity-stream'` in the switch |
+| `src/components/tabPanels/ActivityStreamPanel.tsx` | New placeholder component using `PanelContent`                                   |
 
 **Why it's right:** In this repo, `data.tabs` comes from the BFF and is already filtered by feature flag server-side. `selectTabs` only translates labels; it doesn't gate visibility. Client trusts the BFF.
 
 ### Bad (over-scoped, 7 files)
 
-| File added | Why it was wrong |
-|------------|-------------------|
+| File added                                                                           | Why it was wrong                                             |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
 | `src/util/selectors.ts` — `selectActivityStreamEnabled` + `selectTabs(config)` param | **Duplicates BFF concern.** No existing tab is client-gated. |
-| `src/util/selectors.test.ts` — 7 new tests | Testing the duplicated concern above. |
-| `src/routes/.../tab/$tabId.tsx` — pass `config` to `selectTabs` | Unnecessary — BFF already filters. |
-| `src/routes/.../tab/-$tabId.test.tsx` — FF on/off route tests | Testing the duplicated concern. |
+| `src/util/selectors.test.ts` — 7 new tests                                           | Testing the duplicated concern above.                        |
+| `src/routes/.../tab/$tabId.tsx` — pass `config` to `selectTabs`                      | Unnecessary — BFF already filters.                           |
+| `src/routes/.../tab/-$tabId.test.tsx` — FF on/off route tests                        | Testing the duplicated concern.                              |
 
 ### Rule that catches it
 
@@ -46,17 +46,17 @@ Select-String -Path src\util\selectors.ts -Pattern "featureFlags\?\.\[" -List
 
 ### Good (one file)
 
-| File | Change |
-|------|--------|
+| File               | Change                                               |
+| ------------------ | ---------------------------------------------------- |
 | `src/util/name.ts` | Change `data.name.first` → `data?.name?.first ?? ''` |
 
 ### Bad (drive-by refactor)
 
-| File added | Why it was wrong |
-|------------|-------------------|
-| `src/util/name.ts` | Renamed function, added JSDoc, extracted constants |
-| `src/util/name.test.ts` | Rewrote existing tests to match new signature |
-| `src/components/Header.tsx` | "While I'm here" — swapped to new function name |
+| File added                  | Why it was wrong                                   |
+| --------------------------- | -------------------------------------------------- |
+| `src/util/name.ts`          | Renamed function, added JSDoc, extracted constants |
+| `src/util/name.test.ts`     | Rewrote existing tests to match new signature      |
+| `src/components/Header.tsx` | "While I'm here" — swapped to new function name    |
 
 ### Rule that catches it
 
@@ -86,17 +86,17 @@ Select-String -Path src\util\selectors.ts -Pattern "featureFlags\?\.\[" -List
 
 **Applied**
 
-| File | Change | What it does now |
-|------|--------|------------------|
-| `src/components/TabPanel.tsx` | edit | Renders `ActivityStreamPanel` when tab id is `activity-stream` |
-| `src/components/tabPanels/ActivityStreamPanel.tsx` | new | Placeholder panel, follows `NotesTabPanel` pattern |
+| File                                               | Change | What it does now                                               |
+| -------------------------------------------------- | ------ | -------------------------------------------------------------- |
+| `src/components/TabPanel.tsx`                      | edit   | Renders `ActivityStreamPanel` when tab id is `activity-stream` |
+| `src/components/tabPanels/ActivityStreamPanel.tsx` | new    | Placeholder panel, follows `NotesTabPanel` pattern             |
 
 **Verification**
 
-| Check | Result |
-|-------|--------|
-| Lint (changed files) | ✅ |
-| Build / typecheck | ✅ |
+| Check                                | Result     |
+| ------------------------------------ | ---------- |
+| Lint (changed files)                 | ✅         |
+| Build / typecheck                    | ✅         |
 | Existing tests hitting changed files | ✅ 12 pass |
 
 **Next**
@@ -117,32 +117,32 @@ Select-String -Path src\util\selectors.ts -Pattern "featureFlags\?\.\[" -List
 
 Moved here so `<ai-kit>/docs/command-rules.md` stays short. Agents: skim when unsure; do not re-open the long catalog mid-command unless needed.
 
-| Wrong | Right |
-|---|---|
-| Long essays / recap of command-rules | Tables and bullets only |
-| Invent Playwright because “every app needs e2e” | Cite `package.json`; stop if no runner |
-| `/check` fail → edit or `/verify-code` same turn | Stop; fix after yes, or explicit waive |
-| Treat “yes” or `/verify-code` as a waive | Waive only if they say so explicitly |
-| Invent Prettier / sonar-scanner / Veracode | Only tools in `package.json` |
-| Lint/test/build inside `/verify-code` | That belongs to `/check` |
-| N/A or `/generate-ui-tests` before opening the manifest | Search first; cite evidence |
-| Rewrite production so a new test passes | Keep the failing test; report it |
-| Test code written before the `/qa` scope is approved | Scope and cases first; write after yes |
-| Next command after failed gate / Ready: No / preview stop | Say what you need |
-| Three “you could also run…” commands | One `Next: /<command>` when finished |
-| Invent a PRD when search found nothing | Ask; stop |
-| Crawl a wiki space with no ticket link | Linked page only, or ask |
-| Plan/code while a must-ask is unanswered | Ask with suggested answer; stop |
-| Ready: No without searching repo / comments / linked page | Search first |
-| Blocking question with no suggested answer | Offer A/B + your pick |
-| Internal labels (`P0`, `[ASSUMED]`) in the user question | Plain English |
-| Extra files / duplicate helpers | Extend the existing path |
-| `/update-context` without asking | Ask permission first |
-| Apply a PR-suggested patch unchecked | Classify vs this repo first |
-| Commit / push / PR in the Preview turn | Preview → stop → yes |
-| `/ship` merges base or the PR | Open PR only |
-| Installer `--force` over files you did not install | Skip and report; `--force` only when asked |
-| `/ship` on `<base>` or with unasked kit/md/reports | Feature branch only; refuse the extras |
+| Wrong                                                     | Right                                      |
+| --------------------------------------------------------- | ------------------------------------------ |
+| Long essays / recap of command-rules                      | Tables and bullets only                    |
+| Invent Playwright because “every app needs e2e”           | Cite `package.json`; stop if no runner     |
+| `/check` fail → edit or `/verify-code` same turn          | Stop; fix after yes, or explicit waive     |
+| Treat “yes” or `/verify-code` as a waive                  | Waive only if they say so explicitly       |
+| Invent Prettier / sonar-scanner / Veracode                | Only tools in `package.json`               |
+| Lint/test/build inside `/verify-code`                     | That belongs to `/check`                   |
+| N/A or `/generate-ui-tests` before opening the manifest   | Search first; cite evidence                |
+| Rewrite production so a new test passes                   | Keep the failing test; report it           |
+| Test code written before the `/qa` scope is approved      | Scope and cases first; write after yes     |
+| Next command after failed gate / Ready: No / preview stop | Say what you need                          |
+| Three “you could also run…” commands                      | One `Next: /<command>` when finished       |
+| Invent a PRD when search found nothing                    | Ask; stop                                  |
+| Crawl a wiki space with no ticket link                    | Linked page only, or ask                   |
+| Plan/code while a must-ask is unanswered                  | Ask with suggested answer; stop            |
+| Ready: No without searching repo / comments / linked page | Search first                               |
+| Blocking question with no suggested answer                | Offer A/B + your pick                      |
+| Internal labels (`P0`, `[ASSUMED]`) in the user question  | Plain English                              |
+| Extra files / duplicate helpers                           | Extend the existing path                   |
+| `/update-context` without asking                          | Ask permission first                       |
+| Apply a PR-suggested patch unchecked                      | Classify vs this repo first                |
+| Commit / push / PR in the Preview turn                    | Preview → stop → yes                       |
+| `/ship` merges base or the PR                             | Open PR only                               |
+| Installer `--force` over files you did not install        | Skip and report; `--force` only when asked |
+| `/ship` on `<base>` or with unasked kit/md/reports        | Feature branch only; refuse the extras     |
 
 ---
 

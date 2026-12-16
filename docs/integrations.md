@@ -17,11 +17,11 @@ Pressing Enter on **`both`** does not enable MCP on Server/DC; a verified **200 
 
 ## Command routing
 
-| Service | REST (scripts) | MCP |
-|---------|----------------|-----|
-| Jira | `<ai-kit>/scripts/fetch-jira-issue.mjs` | Atlassian Rovo |
-| Confluence | `<ai-kit>/scripts/fetch-confluence-page.mjs` | Atlassian Rovo |
-| GitHub | `<ai-kit>/scripts/run-create-pr.mjs` (`GITHUB_TOKEN`) | GitHub MCP when transport allows |
+| Service    | REST (scripts)                                        | MCP                              |
+| ---------- | ----------------------------------------------------- | -------------------------------- |
+| Jira       | `<ai-kit>/scripts/fetch-jira-issue.mjs`               | Atlassian Rovo                   |
+| Confluence | `<ai-kit>/scripts/fetch-confluence-page.mjs`          | Atlassian Rovo                   |
+| GitHub     | `<ai-kit>/scripts/run-create-pr.mjs` (`GITHUB_TOKEN`) | GitHub MCP when transport allows |
 
 Details and the full env list: [integrations-transport.md](./integrations-transport.md).
 

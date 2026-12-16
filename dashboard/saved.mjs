@@ -9,7 +9,10 @@ import path from 'node:path';
 const MAX_ITEMS = 300;
 const MAX_TEXT = 40_000;
 const savedFile = (env) => path.join(env.AI_KIT_HOME || path.join(os.homedir(), '.ai-kit'), 'saved.json');
-const clean = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ').slice(0, max);
+const clean = (v, max) =>
+  String(v ?? '')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ')
+    .slice(0, max);
 
 export function listSaved(env = process.env) {
   try {
@@ -40,7 +43,7 @@ export function saveResult({ key, kind, title, target, text, meta } = {}, env = 
     target: clean(target, 300),
     text: body,
     meta: meta && typeof meta === 'object' && JSON.stringify(meta).length <= 2000 ? meta : undefined,
-    at: new Date().toISOString(),
+    at: new Date().toISOString()
   };
   const items = [item, ...listSaved(env).filter((x) => !item.key || x.key !== item.key)].slice(0, MAX_ITEMS);
   write(items, env);

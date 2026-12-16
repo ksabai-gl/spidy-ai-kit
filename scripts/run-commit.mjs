@@ -18,7 +18,7 @@ const NEVER = [
   /(^|\/)mcp\.json$/i,
   /(^|\/)coverage\//,
   /(^|\/)node_modules\//,
-  /^docs\/reports\//,
+  /^docs\/reports\//
 ];
 const KIT = [
   /(^|\/)AGENTS\.md$/i,
@@ -28,7 +28,7 @@ const KIT = [
   /^\.claude\//,
   /^\.github\/prompts\//,
   /^\.github\/instructions\//,
-  /^docs\/command-rules\.md$/,
+  /^docs\/command-rules\.md$/
 ];
 
 function parseArgs(argv) {
@@ -40,7 +40,7 @@ function git(args) {
     cwd: process.cwd(),
     encoding: 'utf8',
     timeout: 20_000,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'Never' },
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'Never' }
   });
 }
 
@@ -60,11 +60,10 @@ function changedFiles() {
   const lines = [
     ...gitOut(['diff', '--name-only', '--cached']).split(/\r?\n/),
     ...gitOut(['diff', '--name-only']).split(/\r?\n/),
-    ...gitOut(['ls-files', '--others', '--exclude-standard']).split(/\r?\n/),
+    ...gitOut(['ls-files', '--others', '--exclude-standard']).split(/\r?\n/)
   ];
   return [...new Set(lines.map((line) => line.trim()).filter(Boolean))];
 }
-
 
 function commitType(files, branch) {
   if (files.length && files.every((file) => /\.(test|spec)\./.test(file))) return 'test';
@@ -130,7 +129,7 @@ function runNpmScript(pm, script) {
     cwd: process.cwd(),
     encoding: 'utf8',
     shell: process.platform === 'win32',
-    timeout: 180_000,
+    timeout: 180_000
   });
   return result.status === 0;
 }
@@ -195,17 +194,13 @@ function prechecks() {
     if (!ok) failed = true;
   }
   if (!scripts.lint || !formatName) {
-    lines.push(
-      `Install yourself, or skip: ${installCommand(pm)}`,
-    );
-    lines.push(
-      'Then add package.json scripts named lint and format:check. This script does not install them.',
-    );
+    lines.push(`Install yourself, or skip: ${installCommand(pm)}`);
+    lines.push('Then add package.json scripts named lint and format:check. This script does not install them.');
   }
   if (!typeName && usesTypeScript(root)) {
     lines.push(`Install yourself, or skip: ${typecheckInstallCommand(pm)}`);
     lines.push(
-      'Then add a package.json script named typecheck, for example "typecheck": "tsc --noEmit". This script does not install it.',
+      'Then add a package.json script named typecheck, for example "typecheck": "tsc --noEmit". This script does not install it.'
     );
   }
   lines.push(...extra.lines);
@@ -263,7 +258,9 @@ function main() {
 
   if (!opts.apply) {
     console.log('');
-    console.log('Preview only. Nothing was committed. Reply /ship yes to commit the Will commit files. This does not push.');
+    console.log(
+      'Preview only. Nothing was committed. Reply /ship yes to commit the Will commit files. This does not push.'
+    );
     process.exit(safe.length ? 0 : 1);
   }
 
@@ -272,7 +269,10 @@ function main() {
     process.exit(1);
   }
   const staged = new Set(
-    gitOut(['diff', '--name-only', '--cached']).split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
+    gitOut(['diff', '--name-only', '--cached'])
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
   );
   for (const file of refused) {
     if (staged.has(file)) git(['restore', '--staged', '--', file]);

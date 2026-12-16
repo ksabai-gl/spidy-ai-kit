@@ -6,7 +6,8 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const SOURCE = /\.(js|jsx|mjs|cjs|ts|tsx|vue|css|scss|sass|py|pyi|go|java|kt|kts|scala|rs|cs|fs|vb|rb|php|c|cc|cpp|h|hpp|swift)$/i;
+const SOURCE =
+  /\.(js|jsx|mjs|cjs|ts|tsx|vue|css|scss|sass|py|pyi|go|java|kt|kts|scala|rs|cs|fs|vb|rb|php|c|cc|cpp|h|hpp|swift)$/i;
 
 export function usesTypeScript(root) {
   if (fs.existsSync(path.join(root, 'tsconfig.json'))) return true;
@@ -47,7 +48,7 @@ export function executeTask(task, timeoutMs = 180_000) {
     cwd: process.cwd(),
     encoding: 'utf8',
     shell: process.platform === 'win32',
-    timeout: timeoutMs,
+    timeout: timeoutMs
   });
   const out = `${result.stdout || ''}${result.stderr || ''}`.trim();
   const missing =
@@ -70,7 +71,7 @@ function task(fields) {
     detail: fields.detail || '',
     install: fields.install || '',
     pattern: fields.pattern || null,
-    failIfStdout: Boolean(fields.failIfStdout),
+    failIfStdout: Boolean(fields.failIfStdout)
   };
 }
 
@@ -125,66 +126,80 @@ function mavenTasks(root, gate) {
   const tasks = [];
   const lintGoal = ['checkstyle', 'pmd', 'spotbugs'].find((name) => new RegExp(name, 'i').test(pom));
   if (lintGoal) {
-    tasks.push(task({
-      ecosystem: 'maven',
-      check: 'lint',
-      cmd: bin,
-      args: ['-q', `${lintGoal}:check`],
-      display: `${bin} -q ${lintGoal}:check`,
-      pattern,
-    }));
+    tasks.push(
+      task({
+        ecosystem: 'maven',
+        check: 'lint',
+        cmd: bin,
+        args: ['-q', `${lintGoal}:check`],
+        display: `${bin} -q ${lintGoal}:check`,
+        pattern
+      })
+    );
   } else {
-    tasks.push(task({
-      ecosystem: 'maven',
-      check: 'lint',
-      skip: true,
-      detail: 'no Checkstyle, PMD, or SpotBugs in pom.xml',
-      pattern,
-    }));
+    tasks.push(
+      task({
+        ecosystem: 'maven',
+        check: 'lint',
+        skip: true,
+        detail: 'no Checkstyle, PMD, or SpotBugs in pom.xml',
+        pattern
+      })
+    );
   }
   if (/spotless/i.test(pom)) {
-    tasks.push(task({
-      ecosystem: 'maven',
-      check: 'format',
-      cmd: bin,
-      args: ['-q', 'spotless:check'],
-      display: `${bin} -q spotless:check`,
-      pattern,
-    }));
+    tasks.push(
+      task({
+        ecosystem: 'maven',
+        check: 'format',
+        cmd: bin,
+        args: ['-q', 'spotless:check'],
+        display: `${bin} -q spotless:check`,
+        pattern
+      })
+    );
   } else {
-    tasks.push(task({
-      ecosystem: 'maven',
-      check: 'format',
-      skip: true,
-      detail: 'no Spotless in pom.xml',
-      pattern,
-    }));
+    tasks.push(
+      task({
+        ecosystem: 'maven',
+        check: 'format',
+        skip: true,
+        detail: 'no Spotless in pom.xml',
+        pattern
+      })
+    );
   }
-  tasks.push(task({
-    ecosystem: 'maven',
-    check: 'typecheck',
-    cmd: bin,
-    args: ['-q', '-DskipTests', 'compile'],
-    display: `${bin} -q -DskipTests compile`,
-    pattern,
-  }));
+  tasks.push(
+    task({
+      ecosystem: 'maven',
+      check: 'typecheck',
+      cmd: bin,
+      args: ['-q', '-DskipTests', 'compile'],
+      display: `${bin} -q -DskipTests compile`,
+      pattern
+    })
+  );
   if (gate) {
-    tasks.push(task({
-      ecosystem: 'maven',
-      check: 'test',
-      cmd: bin,
-      args: ['-q', 'test'],
-      display: `${bin} -q test`,
-      pattern,
-    }));
-    tasks.push(task({
-      ecosystem: 'maven',
-      check: 'build',
-      cmd: bin,
-      args: ['-q', '-DskipTests', 'package'],
-      display: `${bin} -q -DskipTests package`,
-      pattern,
-    }));
+    tasks.push(
+      task({
+        ecosystem: 'maven',
+        check: 'test',
+        cmd: bin,
+        args: ['-q', 'test'],
+        display: `${bin} -q test`,
+        pattern
+      })
+    );
+    tasks.push(
+      task({
+        ecosystem: 'maven',
+        check: 'build',
+        cmd: bin,
+        args: ['-q', '-DskipTests', 'package'],
+        display: `${bin} -q -DskipTests package`,
+        pattern
+      })
+    );
   }
   return tasks;
 }
@@ -203,7 +218,7 @@ function gradleTasks(root, gate) {
       cmd: bin,
       args: ['checkstyleMain'],
       display: `${bin} checkstyleMain`,
-      pattern,
+      pattern
     }),
     task({
       ecosystem: 'gradle',
@@ -213,7 +228,7 @@ function gradleTasks(root, gate) {
       cmd: bin,
       args: ['spotlessCheck'],
       display: `${bin} spotlessCheck`,
-      pattern,
+      pattern
     }),
     task({
       ecosystem: 'gradle',
@@ -221,36 +236,58 @@ function gradleTasks(root, gate) {
       cmd: bin,
       args: [compile],
       display: `${bin} ${compile}`,
-      pattern,
-    }),
+      pattern
+    })
   ];
   if (/checkstyle|pmd|spotbugs/i.test(text)) tasks[0].skip = false;
   if (/spotless/i.test(text)) tasks[1].skip = false;
   if (gate) {
     tasks.push(task({ ecosystem: 'gradle', check: 'test', cmd: bin, args: ['test'], display: `${bin} test`, pattern }));
-    tasks.push(task({ ecosystem: 'gradle', check: 'build', cmd: bin, args: ['assemble'], display: `${bin} assemble`, pattern }));
+    tasks.push(
+      task({ ecosystem: 'gradle', check: 'build', cmd: bin, args: ['assemble'], display: `${bin} assemble`, pattern })
+    );
   }
   return tasks;
 }
 
 function goTasks(root, gate) {
   const pattern = /\.go$|go\.mod$/i;
-  const lintConfig = ['.golangci.yml', '.golangci.yaml', '.golangci.toml'].some((name) => fs.existsSync(path.join(root, name)));
+  const lintConfig = ['.golangci.yml', '.golangci.yaml', '.golangci.toml'].some((name) =>
+    fs.existsSync(path.join(root, name))
+  );
   const tasks = [
     lintConfig
-      ? task({ ecosystem: 'go', check: 'lint', cmd: 'golangci-lint', args: ['run'], display: 'golangci-lint run', pattern })
+      ? task({
+          ecosystem: 'go',
+          check: 'lint',
+          cmd: 'golangci-lint',
+          args: ['run'],
+          display: 'golangci-lint run',
+          pattern
+        })
       : task({
           ecosystem: 'go',
           check: 'lint',
           skip: true,
           detail: 'no golangci-lint config',
           install: 'go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest',
-          pattern,
+          pattern
         }),
-    task({ ecosystem: 'go', check: 'format', cmd: 'gofmt', args: ['-l', '.'], display: 'gofmt -l .', pattern, failIfStdout: true }),
-    task({ ecosystem: 'go', check: 'typecheck', cmd: 'go', args: ['vet', './...'], display: 'go vet ./...', pattern }),
+    task({
+      ecosystem: 'go',
+      check: 'format',
+      cmd: 'gofmt',
+      args: ['-l', '.'],
+      display: 'gofmt -l .',
+      pattern,
+      failIfStdout: true
+    }),
+    task({ ecosystem: 'go', check: 'typecheck', cmd: 'go', args: ['vet', './...'], display: 'go vet ./...', pattern })
   ];
-  if (gate) tasks.push(task({ ecosystem: 'go', check: 'test', cmd: 'go', args: ['test', './...'], display: 'go test ./...', pattern }));
+  if (gate)
+    tasks.push(
+      task({ ecosystem: 'go', check: 'test', cmd: 'go', args: ['test', './...'], display: 'go test ./...', pattern })
+    );
   return tasks;
 }
 
@@ -259,28 +296,49 @@ function rustTasks(root, gate) {
   const pattern = /\.rs$|Cargo\.toml$/i;
   const tasks = [
     /clippy/i.test(text) || fs.existsSync(path.join(root, 'clippy.toml'))
-      ? task({ ecosystem: 'rust', check: 'lint', cmd: 'cargo', args: ['clippy', '--', '-D', 'warnings'], display: 'cargo clippy -- -D warnings', pattern })
+      ? task({
+          ecosystem: 'rust',
+          check: 'lint',
+          cmd: 'cargo',
+          args: ['clippy', '--', '-D', 'warnings'],
+          display: 'cargo clippy -- -D warnings',
+          pattern
+        })
       : task({
           ecosystem: 'rust',
           check: 'lint',
           skip: true,
           detail: 'clippy is not declared',
           install: 'rustup component add clippy',
-          pattern,
+          pattern
         }),
-    task({ ecosystem: 'rust', check: 'format', cmd: 'cargo', args: ['fmt', '--check'], display: 'cargo fmt --check', pattern }),
-    task({ ecosystem: 'rust', check: 'typecheck', cmd: 'cargo', args: ['check'], display: 'cargo check', pattern }),
+    task({
+      ecosystem: 'rust',
+      check: 'format',
+      cmd: 'cargo',
+      args: ['fmt', '--check'],
+      display: 'cargo fmt --check',
+      pattern
+    }),
+    task({ ecosystem: 'rust', check: 'typecheck', cmd: 'cargo', args: ['check'], display: 'cargo check', pattern })
   ];
-  if (gate) tasks.push(task({ ecosystem: 'rust', check: 'test', cmd: 'cargo', args: ['test'], display: 'cargo test', pattern }));
+  if (gate)
+    tasks.push(
+      task({ ecosystem: 'rust', check: 'test', cmd: 'cargo', args: ['test'], display: 'cargo test', pattern })
+    );
   return tasks;
 }
 
 function pythonManifest(root) {
-  return ['pyproject.toml', 'requirements.txt', 'Pipfile', 'setup.py', 'setup.cfg'].some((name) => fs.existsSync(path.join(root, name)));
+  return ['pyproject.toml', 'requirements.txt', 'Pipfile', 'setup.py', 'setup.cfg'].some((name) =>
+    fs.existsSync(path.join(root, name))
+  );
 }
 
 function pythonText(root) {
-  return ['pyproject.toml', 'requirements.txt', 'Pipfile', 'setup.py', 'setup.cfg'].map((name) => readText(root, name)).join('\n');
+  return ['pyproject.toml', 'requirements.txt', 'Pipfile', 'setup.py', 'setup.cfg']
+    .map((name) => readText(root, name))
+    .join('\n');
 }
 
 function pythonTasks(root, gate) {
@@ -288,47 +346,91 @@ function pythonTasks(root, gate) {
   const pattern = /\.py$|pyproject\.toml$|requirements.*\.txt$|Pipfile$/i;
   const has = (name) => new RegExp(`\\b${name}\\b`, 'i').test(text);
   const tasks = [];
-  if (has('ruff')) tasks.push(task({ ecosystem: 'python', check: 'lint', cmd: 'ruff', args: ['check', '.'], display: 'ruff check .', pattern }));
-  else if (has('flake8')) tasks.push(task({ ecosystem: 'python', check: 'lint', cmd: 'flake8', args: ['.'], display: 'flake8 .', pattern }));
-  else if (has('pylint')) tasks.push(task({ ecosystem: 'python', check: 'lint', cmd: 'pylint', args: ['.'], display: 'pylint .', pattern }));
+  if (has('ruff'))
+    tasks.push(
+      task({ ecosystem: 'python', check: 'lint', cmd: 'ruff', args: ['check', '.'], display: 'ruff check .', pattern })
+    );
+  else if (has('flake8'))
+    tasks.push(task({ ecosystem: 'python', check: 'lint', cmd: 'flake8', args: ['.'], display: 'flake8 .', pattern }));
+  else if (has('pylint'))
+    tasks.push(task({ ecosystem: 'python', check: 'lint', cmd: 'pylint', args: ['.'], display: 'pylint .', pattern }));
   else {
-    tasks.push(task({
-      ecosystem: 'python',
-      check: 'lint',
-      skip: true,
-      detail: 'no ruff, flake8, or pylint declared',
-      install: 'pip install ruff',
-      pattern,
-    }));
+    tasks.push(
+      task({
+        ecosystem: 'python',
+        check: 'lint',
+        skip: true,
+        detail: 'no ruff, flake8, or pylint declared',
+        install: 'pip install ruff',
+        pattern
+      })
+    );
   }
-  if (has('ruff')) tasks.push(task({ ecosystem: 'python', check: 'format', cmd: 'ruff', args: ['format', '--check', '.'], display: 'ruff format --check .', pattern }));
-  else if (has('black')) tasks.push(task({ ecosystem: 'python', check: 'format', cmd: 'black', args: ['--check', '.'], display: 'black --check .', pattern }));
+  if (has('ruff'))
+    tasks.push(
+      task({
+        ecosystem: 'python',
+        check: 'format',
+        cmd: 'ruff',
+        args: ['format', '--check', '.'],
+        display: 'ruff format --check .',
+        pattern
+      })
+    );
+  else if (has('black'))
+    tasks.push(
+      task({
+        ecosystem: 'python',
+        check: 'format',
+        cmd: 'black',
+        args: ['--check', '.'],
+        display: 'black --check .',
+        pattern
+      })
+    );
   else {
-    tasks.push(task({
-      ecosystem: 'python',
-      check: 'format',
-      skip: true,
-      detail: 'no ruff or black declared',
-      install: 'pip install ruff',
-      pattern,
-    }));
+    tasks.push(
+      task({
+        ecosystem: 'python',
+        check: 'format',
+        skip: true,
+        detail: 'no ruff or black declared',
+        install: 'pip install ruff',
+        pattern
+      })
+    );
   }
-  if (has('mypy')) tasks.push(task({ ecosystem: 'python', check: 'typecheck', cmd: 'mypy', args: ['.'], display: 'mypy .', pattern }));
-  else if (has('pyright')) tasks.push(task({ ecosystem: 'python', check: 'typecheck', cmd: 'pyright', args: ['.'], display: 'pyright .', pattern }));
+  if (has('mypy'))
+    tasks.push(task({ ecosystem: 'python', check: 'typecheck', cmd: 'mypy', args: ['.'], display: 'mypy .', pattern }));
+  else if (has('pyright'))
+    tasks.push(
+      task({ ecosystem: 'python', check: 'typecheck', cmd: 'pyright', args: ['.'], display: 'pyright .', pattern })
+    );
   else {
-    tasks.push(task({
-      ecosystem: 'python',
-      check: 'typecheck',
-      skip: true,
-      detail: 'no mypy or pyright declared',
-      install: 'pip install mypy',
-      pattern,
-    }));
+    tasks.push(
+      task({
+        ecosystem: 'python',
+        check: 'typecheck',
+        skip: true,
+        detail: 'no mypy or pyright declared',
+        install: 'pip install mypy',
+        pattern
+      })
+    );
   }
   if (gate) {
-    tasks.push(has('pytest')
-      ? task({ ecosystem: 'python', check: 'test', cmd: 'pytest', args: [], display: 'pytest', pattern })
-      : task({ ecosystem: 'python', check: 'test', skip: true, detail: 'no pytest declared', install: 'pip install pytest', pattern }));
+    tasks.push(
+      has('pytest')
+        ? task({ ecosystem: 'python', check: 'test', cmd: 'pytest', args: [], display: 'pytest', pattern })
+        : task({
+            ecosystem: 'python',
+            check: 'test',
+            skip: true,
+            detail: 'no pytest declared',
+            install: 'pip install pytest',
+            pattern
+          })
+    );
   }
   return tasks;
 }
@@ -344,17 +446,41 @@ function dotnetManifest(root) {
 function dotnetTasks(gate) {
   const pattern = /\.(cs|fs|vb|csproj|sln)$/i;
   const tasks = [
-    task({ ecosystem: 'dotnet', check: 'format', cmd: 'dotnet', args: ['format', '--verify-no-changes'], display: 'dotnet format --verify-no-changes', pattern }),
-    task({ ecosystem: 'dotnet', check: 'typecheck', cmd: 'dotnet', args: ['build', '--nologo'], display: 'dotnet build --nologo', pattern }),
+    task({
+      ecosystem: 'dotnet',
+      check: 'format',
+      cmd: 'dotnet',
+      args: ['format', '--verify-no-changes'],
+      display: 'dotnet format --verify-no-changes',
+      pattern
+    }),
+    task({
+      ecosystem: 'dotnet',
+      check: 'typecheck',
+      cmd: 'dotnet',
+      args: ['build', '--nologo'],
+      display: 'dotnet build --nologo',
+      pattern
+    }),
     task({
       ecosystem: 'dotnet',
       check: 'lint',
       skip: true,
       detail: 'no separate lint command; format covers analyzers',
-      pattern,
-    }),
+      pattern
+    })
   ];
-  if (gate) tasks.push(task({ ecosystem: 'dotnet', check: 'test', cmd: 'dotnet', args: ['test', '--nologo'], display: 'dotnet test --nologo', pattern }));
+  if (gate)
+    tasks.push(
+      task({
+        ecosystem: 'dotnet',
+        check: 'test',
+        cmd: 'dotnet',
+        args: ['test', '--nologo'],
+        display: 'dotnet test --nologo',
+        pattern
+      })
+    );
   return tasks;
 }
 
@@ -369,14 +495,28 @@ function phpTasks(root, gate) {
   const fromScript = (check, names, install) => {
     const name = names.find((item) => scripts[item]);
     if (!name) {
-      return task({ ecosystem: 'php', check, skip: true, detail: `no ${names.join(' or ')} script in composer.json`, install, pattern });
+      return task({
+        ecosystem: 'php',
+        check,
+        skip: true,
+        detail: `no ${names.join(' or ')} script in composer.json`,
+        install,
+        pattern
+      });
     }
-    return task({ ecosystem: 'php', check, cmd: 'composer', args: ['run', name], display: `composer run ${name}`, pattern });
+    return task({
+      ecosystem: 'php',
+      check,
+      cmd: 'composer',
+      args: ['run', name],
+      display: `composer run ${name}`,
+      pattern
+    });
   };
   const tasks = [
     fromScript('lint', ['lint', 'phpcs'], 'composer require --dev squizlabs/php_codesniffer'),
     fromScript('format', ['format', 'format:check'], 'composer require --dev friendsofphp/php-cs-fixer'),
-    fromScript('typecheck', ['typecheck', 'phpstan', 'psalm'], 'composer require --dev phpstan/phpstan'),
+    fromScript('typecheck', ['typecheck', 'phpstan', 'psalm'], 'composer require --dev phpstan/phpstan')
   ];
   if (gate) tasks.push(fromScript('test', ['test'], 'composer require --dev phpunit/phpunit'));
   return tasks;
@@ -386,16 +526,27 @@ function rubyTasks(root) {
   const gemfile = readText(root, 'Gemfile');
   const pattern = /\.rb$|Gemfile$/i;
   if (/\brubocop\b/i.test(gemfile)) {
-    return [task({ ecosystem: 'ruby', check: 'lint', cmd: 'bundle', args: ['exec', 'rubocop'], display: 'bundle exec rubocop', pattern })];
+    return [
+      task({
+        ecosystem: 'ruby',
+        check: 'lint',
+        cmd: 'bundle',
+        args: ['exec', 'rubocop'],
+        display: 'bundle exec rubocop',
+        pattern
+      })
+    ];
   }
-  return [task({
-    ecosystem: 'ruby',
-    check: 'lint',
-    skip: true,
-    detail: 'rubocop is not in the Gemfile',
-    install: 'gem install rubocop',
-    pattern,
-  })];
+  return [
+    task({
+      ecosystem: 'ruby',
+      check: 'lint',
+      skip: true,
+      detail: 'rubocop is not in the Gemfile',
+      install: 'gem install rubocop',
+      pattern
+    })
+  ];
 }
 
 function makeTargets(root) {
@@ -413,13 +564,14 @@ function makeTasks(root, gate) {
   const pattern = null;
   const pick = (check, candidates) => {
     const name = candidates.find((item) => names.has(item));
-    if (!name) return task({ ecosystem: 'make', check, skip: true, detail: `no ${candidates[0]} target in Makefile`, pattern });
+    if (!name)
+      return task({ ecosystem: 'make', check, skip: true, detail: `no ${candidates[0]} target in Makefile`, pattern });
     return task({ ecosystem: 'make', check, cmd: 'make', args: [name], display: `make ${name}`, pattern });
   };
   const tasks = [
     pick('lint', ['lint']),
     pick('format', ['format-check', 'format', 'fmt']),
-    pick('typecheck', ['typecheck', 'check']),
+    pick('typecheck', ['typecheck', 'check'])
   ];
   if (gate) {
     tasks.push(pick('test', ['test']));

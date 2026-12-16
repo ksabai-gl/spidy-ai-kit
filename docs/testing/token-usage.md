@@ -4,10 +4,10 @@
 
 ## By host (what works today)
 
-| Host | Auto log? | How it works |
-|------|-----------|--------------|
-| **Cursor** | **Yes** | `.cursor/hooks.json` → stamp + stop → `.cursor/token-usage/log.jsonl` (tokens on stop payload) |
-| **Claude Code** | **Yes (best-effort)** | `.claude/settings.json` hooks → same log; tokens from payload **or** `transcript_path` JSONL |
+| Host                                        | Auto log?             | How it works                                                                                              |
+| ------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Cursor**                                  | **Yes**               | `.cursor/hooks.json` → stamp + stop → `.cursor/token-usage/log.jsonl` (tokens on stop payload)            |
+| **Claude Code**                             | **Yes (best-effort)** | `.claude/settings.json` hooks → same log; tokens from payload **or** `transcript_path` JSONL              |
 | **GitHub Copilot** (VS Code Agent, Preview) | **Yes (best-effort)** | `.github/hooks/token-usage.json` → same log; tokens from `chatSessions` `promptTokens`/`completionTokens` |
 
 All three use the **same** log and summarize script:
@@ -25,23 +25,23 @@ node <ai-kit>/hooks/token-usage-summarize.mjs --command /<name> --latest
 
 ## How it works (Cursor)
 
-| Step | Mechanism |
-|------|-----------|
-| 1. User runs `/qa <KEY>` (etc.) | `beforeSubmitPrompt` hook stamps `.cursor/token-usage/current.json` |
-| 1b. Bare `/check` | Same hook **blocks** the Agent (`continue: false`) and shows the terminal script — **no model call / no history tax** |
-| 2. Agent turn ends | `stop` hook appends a row to `.cursor/token-usage/log.jsonl` (+ `last-turn.json`) |
-| 3. Tokens present on the payload | Row includes `input_tokens`, `output_tokens`, `cache_*`, `total_tokens` |
-| 4. Report | `/qa report` runs `token-usage-summarize.mjs` for totals (no per-command table) |
+| Step                             | Mechanism                                                                                                             |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 1. User runs `/qa <KEY>` (etc.)  | `beforeSubmitPrompt` hook stamps `.cursor/token-usage/current.json`                                                   |
+| 1b. Bare `/check`                | Same hook **blocks** the Agent (`continue: false`) and shows the terminal script — **no model call / no history tax** |
+| 2. Agent turn ends               | `stop` hook appends a row to `.cursor/token-usage/log.jsonl` (+ `last-turn.json`)                                     |
+| 3. Tokens present on the payload | Row includes `input_tokens`, `output_tokens`, `cache_*`, `total_tokens`                                               |
+| 4. Report                        | `/qa report` runs `token-usage-summarize.mjs` for totals (no per-command table)                                       |
 
 ## How it works (Claude Code / Copilot)
 
-| Step | Mechanism |
-|------|-----------|
-| 1. User submits a slash command | `UserPromptSubmit` → `token-usage-host-prompt.mjs` stamps `current.json` |
-| 1b. Bare `/check` | Same hook **blocks** (`decision: block`) and shows the terminal script |
-| 2. Turn ends | `Stop` → `token-usage-host-stop.mjs` appends a log row |
-| 3. Tokens | From hook payload if present; else sum `usage` objects in `transcript_path` since stamp |
-| 4. Report | Same as Cursor |
+| Step                            | Mechanism                                                                               |
+| ------------------------------- | --------------------------------------------------------------------------------------- |
+| 1. User submits a slash command | `UserPromptSubmit` → `token-usage-host-prompt.mjs` stamps `current.json`                |
+| 1b. Bare `/check`               | Same hook **blocks** (`decision: block`) and shows the terminal script                  |
+| 2. Turn ends                    | `Stop` → `token-usage-host-stop.mjs` appends a log row                                  |
+| 3. Tokens                       | From hook payload if present; else sum `usage` objects in `transcript_path` since stamp |
+| 4. Report                       | Same as Cursor                                                                          |
 
 Config (optional; the installer prints it with `node install.mjs --with-hooks`, templates in `<ai-kit>/templates/`):
 
@@ -75,9 +75,9 @@ When the host reports `cache_read_tokens` / `cache_write_tokens` (Cursor, Claude
 | — of which never cached  | <n> |
 ```
 
-**Confirmed** (Cursor community forum, corroborated independently by a third-party CLI's reverse-engineering of the same stop-hook payload — not an assumption): Cursor's own `input_tokens` is **inclusive** of `cache_read_tokens` + `cache_write_tokens`. This is the *opposite* of Anthropic's raw API (which reports only the tokens after the last cache breakpoint, excluding cache). So for Cursor's logged numbers: `never cached = input − cache_read − cache_write`, clamped at zero — that's the only portion billed at full fresh price.
+**Confirmed** (Cursor community forum, corroborated independently by a third-party CLI's reverse-engineering of the same stop-hook payload — not an assumption): Cursor's own `input_tokens` is **inclusive** of `cache_read_tokens` + `cache_write_tokens`. This is the _opposite_ of Anthropic's raw API (which reports only the tokens after the last cache breakpoint, excluding cache). So for Cursor's logged numbers: `never cached = input − cache_read − cache_write`, clamped at zero — that's the only portion billed at full fresh price.
 
-Also confirmed (Anthropic's public pricing, checked directly): a cache **read** costs ~10% of the base input price (a 90% discount) on most Claude models; a cache **write** costs *more* than a fresh token the first time (125%–200%) and only pays off once it's read back.
+Also confirmed (Anthropic's public pricing, checked directly): a cache **read** costs ~10% of the base input price (a 90% discount) on most Claude models; a cache **write** costs _more_ than a fresh token the first time (125%–200%) and only pays off once it's read back.
 
 Real measured example on this kit (`/qa <KEY>`, 3 turns, one ticket):
 
@@ -97,43 +97,46 @@ Paste the printed table under **Metrics → Token usage by command**. Only inclu
 
 ## Saving tokens without losing anything
 
-| Habit | Why |
-|---|---|
-| New chat per ticket and after the scope is saved (`/qa <KEY>` resumes from it) | Every model turn re-sends the whole chat |
-| Slash commands or exact phrases for scripts | The hook answers with 0 tokens |
-| Hooks on (Copilot agent hooks Preview; Claude Code trusted folder) | Otherwise scripts go through the model |
-| `rest`, not MCP | MCP tool lists ride on every prompt |
-| Medium model for the testers, strongest for `qa-scope` (approved models only) | Same quality on fixed-scope steps, lower cost |
-| `AGENTS.md` unchanged during the day | Stable prompt start → cache hits |
-| `[CONFIRM]` filled, `AGENTS.md` / `qa-context.md` short | Fewer searches and questions; smaller every-prompt context |
+| Habit                                                                                          | Why                                                                   |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| New chat per ticket and after the scope is saved (`/qa <KEY>` resumes from it)                 | Every model turn re-sends the whole chat                              |
+| Slash commands or exact phrases for scripts                                                    | The hook answers with 0 tokens                                        |
+| Hooks on (Copilot agent hooks Preview; Claude Code trusted folder)                             | Otherwise scripts go through the model                                |
+| `rest`, not MCP                                                                                | MCP tool lists ride on every prompt                                   |
+| Medium model for the testers, strongest for `qa-scope` (approved models only)                  | Same quality on fixed-scope steps, lower cost                         |
+| `AGENTS.md` unchanged during the day                                                           | Stable prompt start → cache hits                                      |
+| `[CONFIRM]` filled, `AGENTS.md` / `qa-context.md` short                                        | Fewer searches and questions; smaller every-prompt context            |
 | Generated folders excluded (`.cursorignore`, Claude `Read` denies; Copilot: content exclusion) | Not indexed or attached. `test-results/` stays readable for `/qa fix` |
-| Exact test / file named; `/qa triage` instead of pasted logs; fix by group | Less searching, cleaned evidence, one context for many tests |
+| Exact test / file named; `/qa triage` instead of pasted logs; fix by group                     | Less searching, cleaned evidence, one context for many tests          |
 
 **Optional, Copilot only.** If VS Code reads `AGENTS.md` for your team (AGENTS.md support turned on in Copilot Chat settings), `.github/copilot-instructions.md` repeats the same rules on every prompt. You may shorten it to a pointer — "Rules: see AGENTS.md" plus the Copilot-only section — to save about 1,000 tokens per prompt. Do **not** do this where that setting is off: Copilot would lose the rules.
 
 ## Limits
 
-| Limitation | Implication |
-|------------|-------------|
-| Slash commands are not billable units | Attribution = last stamped `/command` until the next stamp |
-| This turn’s stop runs **after** the reply | Summarize uses the **latest completed** log row (fallback: last measured turn). |
-| Hook payload may omit tokens (CLI / older builds) | Log still records the turn; summarize omits Tokens if no measured rows |
-| Subagents excluded from parent stop | Enterprise teams needing full spend → Admin usage-events API (offline), not this log |
+| Limitation                                        | Implication                                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Slash commands are not billable units             | Attribution = last stamped `/command` until the next stamp                           |
+| This turn’s stop runs **after** the reply         | Summarize uses the **latest completed** log row (fallback: last measured turn).      |
+| Hook payload may omit tokens (CLI / older builds) | Log still records the turn; summarize omits Tokens if no measured rows               |
+| Subagents excluded from parent stop               | Enterprise teams needing full spend → Admin usage-events API (offline), not this log |
 
 ## Enable / verify
 
 ### Cursor
+
 1. Merge the Cursor hook JSON that `node install.mjs --with-hooks` prints into `~/.cursor/hooks.json`.
 2. Cursor → **Settings → Hooks** — confirm project hooks load.
 3. Run any `/command`, then check `.cursor/token-usage/log.jsonl`.
 4. `node <ai-kit>/hooks/token-usage-summarize.mjs --command /<name> --latest` (on demand).
 
 ### Claude Code
+
 1. Confirm `.claude/settings.json` includes the kit `hooks` block (merge if you already have settings).
 2. Run a slash command in Claude Code → check `log.jsonl` for `source: claude-or-copilot-hook-stop`.
 3. Same summarize command as Cursor.
 
 ### Copilot (VS Code Agent, Preview)
+
 1. Confirm `.github/hooks/token-usage.json` is present.
 2. VS Code: enable Agent hooks for the workspace if prompted / allowed by org policy.
 3. **Token source (primary):** `workspaceStorage/<ws>/chatSessions/<sessionId>.jsonl` → `promptTokens` / `completionTokens`. **`summarize --latest` reads this live** (before Stop appends `log.jsonl`). Stop still appends `token_source: copilot-chat-session` for `/qa report`.

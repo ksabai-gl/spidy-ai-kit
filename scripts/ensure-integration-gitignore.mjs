@@ -67,7 +67,7 @@ export function mergeIgnoreBlock(existingContent, block = IGNORE_BLOCK) {
     changed: true,
     path: '',
     message: 'appended block',
-    content: `${trimmed}${sep}${block}\n`,
+    content: `${trimmed}${sep}${block}\n`
   };
 }
 
@@ -80,7 +80,7 @@ export function ensureIntegrationGitignore(repoRoot, { dryRun = false } = {}) {
       gitRoot: null,
       gitignorePath: '',
       changed: false,
-      message: 'not a git repo — skipped .gitignore (secrets stay in ~/.ai-kit/ outside git)',
+      message: 'not a git repo — skipped .gitignore (secrets stay in ~/.ai-kit/ outside git)'
     };
   }
 
@@ -93,7 +93,7 @@ export function ensureIntegrationGitignore(repoRoot, { dryRun = false } = {}) {
       gitRoot,
       gitignorePath,
       changed: false,
-      message: 'patterns already in .gitignore',
+      message: 'patterns already in .gitignore'
     };
   }
 
@@ -106,7 +106,7 @@ export function ensureIntegrationGitignore(repoRoot, { dryRun = false } = {}) {
     gitRoot,
     gitignorePath,
     changed: true,
-    message: dryRun ? 'would append integration secret patterns' : 'appended integration secret patterns',
+    message: dryRun ? 'would append integration secret patterns' : 'appended integration secret patterns'
   };
 }
 
@@ -131,7 +131,5 @@ Home profile paths (~/.ai-kit/, ~/.cursor/mcp.json) are outside git — this gua
   process.exit(result.ok ? 0 : 0);
 }
 
-const isMain =
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 if (isMain) main();

@@ -26,11 +26,13 @@ export function reasonOf(line) {
 
 export function scanText(text) {
   const out = [];
-  String(text).split(/\r?\n/).forEach((line, i) => {
-    const t = line.trim();
-    if (!t || t.startsWith('//') || t.startsWith('*')) return;
-    if (PW_FRAGILE_LOCATOR.test(line)) out.push({ line: i + 1, reason: reasonOf(line), text: t.slice(0, 120) });
-  });
+  String(text)
+    .split(/\r?\n/)
+    .forEach((line, i) => {
+      const t = line.trim();
+      if (!t || t.startsWith('//') || t.startsWith('*')) return;
+      if (PW_FRAGILE_LOCATOR.test(line)) out.push({ line: i + 1, reason: reasonOf(line), text: t.slice(0, 120) });
+    });
   return out;
 }
 
@@ -44,20 +46,41 @@ export function locatorHealth(files, read, rev, isPw = (f) => usesPlaywright(f, 
     const imp = impactOf([f], files, rev)[0];
     rows.push({ file: f, hits, specs: imp.specs.length, modules: imp.modules });
   }
-  return rows.sort((a, b) => b.specs * b.hits.length - a.specs * a.hits.length || b.specs - a.specs || b.hits.length - a.hits.length);
+  return rows.sort(
+    (a, b) => b.specs * b.hits.length - a.specs * a.hits.length || b.specs - a.specs || b.hits.length - a.hits.length
+  );
 }
 
 export function formatLocators(rows, scanned) {
   const total = rows.reduce((n, r) => n + r.hits.length, 0);
-  const lines = ['# QA locator health', '', `${scanned} Playwright file(s) scanned · ${total} fragile locator(s) in ${rows.length} file(s).`, ''];
+  const lines = [
+    '# QA locator health',
+    '',
+    `${scanned} Playwright file(s) scanned · ${total} fragile locator(s) in ${rows.length} file(s).`,
+    ''
+  ];
   if (!rows.length) return [...lines, 'No fragile locators found.'].join('\n');
   const by = {};
   for (const r of rows) for (const h of r.hits) by[h.reason] = (by[h.reason] || 0) + 1;
-  lines.push(`By type: ${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ')}`, '');
+  lines.push(
+    `By type: ${Object.entries(by)
+      .sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => `${k} ${v}`)
+      .join(' · ')}`,
+    ''
+  );
   lines.push('| File | Fragile | Used by specs | Modules | Example |', '|---|---|---|---|---|');
-  for (const r of rows.slice(0, 20)) lines.push(`| ${r.file} | ${r.hits.length} | ${r.specs} | ${r.modules.join(', ') || '—'} | :${r.hits[0].line} ${r.hits[0].reason} — \`${r.hits[0].text.replace(/\|/g, '/').replace(/`/g, "'")}\` |`);
+  for (const r of rows.slice(0, 20))
+    lines.push(
+      `| ${r.file} | ${r.hits.length} | ${r.specs} | ${r.modules.join(', ') || '—'} | :${r.hits[0].line} ${r.hits[0].reason} — \`${r.hits[0].text.replace(/\|/g, '/').replace(/`/g, "'")}\` |`
+    );
   if (rows.length > 20) lines.push('', `${rows.length - 20} more file(s) in .cursor/last-run/qa-locators.json.`);
-  lines.push('', 'Fix the top file first: replace each with a role + name, label, or test ID that the page really has (ask the app team for a `data-testid` where none exists). Re-run its specs with `--retries=0`.', '', 'What next?');
+  lines.push(
+    '',
+    'Fix the top file first: replace each with a role + name, label, or test ID that the page really has (ask the app team for a `data-testid` where none exists). Re-run its specs with `--retries=0`.',
+    '',
+    'What next?'
+  );
   lines.push(`1. \`/qa fix "${rows[0].file}"\` — replace its fragile locators (preview first)`);
   lines.push(`2. \`/qa impact ${rows[0].file}\` — see every spec it can break`);
   lines.push('3. `stop`');
@@ -68,11 +91,17 @@ function main() {
   const root = process.cwd();
   const sub = process.argv.slice(2).find((a) => !a.startsWith('--'));
   const all = listCode(root);
-  const scope = sub ? all.filter((f) => f.startsWith(sub.replace(/\\/g, '/').replace(/\/$/, '') + '/') || f === sub) : all;
+  const scope = sub
+    ? all.filter((f) => f.startsWith(sub.replace(/\\/g, '/').replace(/\/$/, '') + '/') || f === sub)
+    : all;
   const cache = new Map();
   const read = (f) => {
     if (!cache.has(f)) {
-      try { cache.set(f, fs.readFileSync(path.join(root, f), 'utf8')); } catch { cache.set(f, ''); }
+      try {
+        cache.set(f, fs.readFileSync(path.join(root, f), 'utf8'));
+      } catch {
+        cache.set(f, '');
+      }
     }
     return cache.get(f);
   };
@@ -83,7 +112,10 @@ function main() {
   const pwFiles = scope.filter(isPw);
   const rows = locatorHealth(pwFiles, read, rev, isPw);
   lastRunDir(root);
-  fs.writeFileSync(path.join(root, '.cursor', 'last-run', 'qa-locators.json'), `${JSON.stringify({ at: new Date().toISOString(), rows }, null, 2)}\n`);
+  fs.writeFileSync(
+    path.join(root, '.cursor', 'last-run', 'qa-locators.json'),
+    `${JSON.stringify({ at: new Date().toISOString(), rows }, null, 2)}\n`
+  );
   console.log(formatLocators(rows, pwFiles.length));
   return 0;
 }

@@ -21,7 +21,7 @@ import {
   readCurrent,
   readLogLines,
   resolveCopilotChatSessionPath,
-  summarizeLog,
+  summarizeLog
 } from './token-usage-lib.mjs';
 
 function parseArgs(argv) {
@@ -43,27 +43,19 @@ function normalizeCommand(c) {
 }
 
 function chatTotal(entries) {
-  return entries
-    .filter((e) => e.tokens_present)
-    .reduce((sum, e) => sum + (e.total_tokens || 0), 0);
+  return entries.filter((e) => e.tokens_present).reduce((sum, e) => sum + (e.total_tokens || 0), 0);
 }
 
 function chatInput(entries) {
-  return entries
-    .filter((e) => e.tokens_present)
-    .reduce((sum, e) => sum + (e.input_tokens || 0), 0);
+  return entries.filter((e) => e.tokens_present).reduce((sum, e) => sum + (e.input_tokens || 0), 0);
 }
 
 function chatOutput(entries) {
-  return entries
-    .filter((e) => e.tokens_present)
-    .reduce((sum, e) => sum + (e.output_tokens || 0), 0);
+  return entries.filter((e) => e.tokens_present).reduce((sum, e) => sum + (e.output_tokens || 0), 0);
 }
 
 function chatCacheRead(entries) {
-  return entries
-    .filter((e) => e.tokens_present)
-    .reduce((sum, e) => sum + (e.cache_read_tokens || 0), 0);
+  return entries.filter((e) => e.tokens_present).reduce((sum, e) => sum + (e.cache_read_tokens || 0), 0);
 }
 
 function pickLatest(entries, command) {
@@ -133,7 +125,7 @@ function tryLiveCopilotTokens(command) {
   if (!isCopilotTranscriptPath(transcriptPath)) return null;
   const sessionPath = resolveCopilotChatSessionPath(transcriptPath);
   const fromSession = extractTokensFromCopilotChatSession(sessionPath, {
-    sinceIso: current.stamped_at || null,
+    sinceIso: current.stamped_at || null
   });
   if (!fromSession) return null;
   return {
@@ -141,7 +133,7 @@ function tryLiveCopilotTokens(command) {
     output_tokens: fromSession.output_tokens,
     total_tokens: fromSession.total_tokens,
     model: fromSession.model || null,
-    token_source: 'copilot-chat-session-live',
+    token_source: 'copilot-chat-session-live'
   };
 }
 
@@ -153,17 +145,13 @@ function printLatest(entries, command) {
       input: live.input_tokens ?? 0,
       output: live.output_tokens ?? 0,
       total: live.total_tokens ?? (live.input_tokens ?? 0) + (live.output_tokens ?? 0),
-      model: live.model,
+      model: live.model
     });
     return;
   }
 
   const lastMeasured = pickLatest(entries, command);
-  const needle = command
-    ? command.startsWith('/')
-      ? command
-      : `/${command}`
-    : null;
+  const needle = command ? (command.startsWith('/') ? command : `/${command}`) : null;
   const lastAny = needle
     ? [...entries].reverse().find((e) => e.command === needle) || entries[entries.length - 1]
     : entries[entries.length - 1];
@@ -172,19 +160,15 @@ function printLatest(entries, command) {
     const cur = readCurrent();
     const needle = normalizeCommand(command);
     if (cur?.command && needle && cur.command === needle) {
-      console.log(
-        'This slash-command turn is still open — the Stop hook logs tokens after the assistant finishes.',
-      );
-      console.log(
-        'No measured tokens yet (do not invent). Optional after this message completes:',
-      );
+      console.log('This slash-command turn is still open — the Stop hook logs tokens after the assistant finishes.');
+      console.log('No measured tokens yet (do not invent). Optional after this message completes:');
       console.log(`  node <ai-kit>/hooks/token-usage-summarize.mjs --command ${needle} --latest`);
     } else {
       console.log('No measured token rows in log yet.');
     }
     if (lastAny && lastAny.tokens_present === false) {
       console.log(
-        `Hook ran for ${lastAny.command || 'command'} but host sent no usage (${lastAny.omit_reason || lastAny.token_source || 'unknown'}).`,
+        `Hook ran for ${lastAny.command || 'command'} but host sent no usage (${lastAny.omit_reason || lastAny.token_source || 'unknown'}).`
       );
     }
     const dbg = readCopilotDebugFileLoggingSetting();
@@ -195,7 +179,7 @@ function printLatest(entries, command) {
       String(lastAny?.token_source || '').includes('copilot');
     if (looksCopilot) {
       console.log(
-        'Copilot: could not read promptTokens from chatSessions yet — finish the turn / confirm Agent hooks, then re-run summarize.',
+        'Copilot: could not read promptTokens from chatSessions yet — finish the turn / confirm Agent hooks, then re-run summarize.'
       );
       if (dbg.enabled === false) {
         console.log('');
@@ -217,7 +201,7 @@ function printLatest(entries, command) {
     total: lastMeasured.total_tokens ?? (lastMeasured.input_tokens ?? 0) + (lastMeasured.output_tokens ?? 0),
     model: lastMeasured.model || lastMeasured.model_id || null,
     cacheRead: lastMeasured.cache_read_tokens ?? 0,
-    cacheWrite: lastMeasured.cache_write_tokens ?? 0,
+    cacheWrite: lastMeasured.cache_write_tokens ?? 0
   });
 }
 
@@ -248,11 +232,11 @@ if (opts.latest) {
           this_command_total: last?.total_tokens ?? 0,
           chat_total: chatTotal(entries),
           chat_input: chatInput(entries),
-          chat_output: chatOutput(entries),
+          chat_output: chatOutput(entries)
         },
         null,
-        2,
-      ),
+        2
+      )
     );
   } else {
     printLatest(entries, opts.command);
@@ -262,7 +246,7 @@ if (opts.latest) {
 
 const summary = summarizeLog(withTokens, {
   command: opts.command,
-  since: opts.since,
+  since: opts.since
 });
 
 if (opts.json) {
@@ -274,11 +258,11 @@ if (opts.json) {
         chat_total: chatTotal(entries),
         chat_input: chatInput(entries),
         chat_output: chatOutput(entries),
-        by_command: summary,
+        by_command: summary
       },
       null,
-      2,
-    ),
+      2
+    )
   );
   process.exit(0);
 }
@@ -296,7 +280,7 @@ for (const row of summary) {
   const cacheWrite = row.cache_write_tokens || 0;
   const neverCached = Math.max(row.input_tokens - cacheRead - cacheWrite, 0);
   console.log(
-    `| ${row.command} | ${row.turns} | ${row.input_tokens} | ${row.output_tokens} | ${row.total_tokens} | ${cacheRead} | ${neverCached} |`,
+    `| ${row.command} | ${row.turns} | ${row.input_tokens} | ${row.output_tokens} | ${row.total_tokens} | ${cacheRead} | ${neverCached} |`
   );
 }
 const totalCacheRead = chatCacheRead(entries);
@@ -305,16 +289,18 @@ const totalCacheWrite = entries
   .reduce((sum, e) => sum + (e.cache_write_tokens || 0), 0);
 const totalNeverCached = Math.max(chatInput(entries) - totalCacheRead - totalCacheWrite, 0);
 console.log(
-  `| **chat total** | ${withTokens.length} | **${chatInput(entries)}** | **${chatOutput(entries)}** | **${chatTotal(entries)}** | **${totalCacheRead}** | **${totalNeverCached}** |`,
+  `| **chat total** | ${withTokens.length} | **${chatInput(entries)}** | **${chatOutput(entries)}** | **${chatTotal(entries)}** | **${totalCacheRead}** | **${totalNeverCached}** |`
 );
 console.log('');
 console.log(
-  '"Input" is Cursor\'s own total, INCLUSIVE of cache read/write (confirmed: Cursor forum + independent third-party reverse-engineering — not Anthropic\'s raw API convention, which excludes cache). "Never cached" = Input - cache read - cache write; that portion alone paid full fresh price. Cache read is billed ~10% of fresh price on most Claude models; cache write costs ~125-200% of fresh (one-time, pays off once read back).',
+  '"Input" is Cursor\'s own total, INCLUSIVE of cache read/write (confirmed: Cursor forum + independent third-party reverse-engineering — not Anthropic\'s raw API convention, which excludes cache). "Never cached" = Input - cache read - cache write; that portion alone paid full fresh price. Cache read is billed ~10% of fresh price on most Claude models; cache write costs ~125-200% of fresh (one-time, pays off once read back).'
 );
 const withAgents = entries.filter((e) => e.tokens_present && typeof e.subagent_total_tokens === 'number');
 if (withAgents.length) {
   const agentTotal = withAgents.reduce((sum, e) => sum + e.subagent_total_tokens, 0);
-  console.log(`Sub-agents (included in the totals above): ${agentTotal} tokens over ${withAgents.length} turn(s) — Claude Code only; Cursor and Copilot: use the tool's own usage view for agent turns.`);
+  console.log(
+    `Sub-agents (included in the totals above): ${agentTotal} tokens over ${withAgents.length} turn(s) — Claude Code only; Cursor and Copilot: use the tool's own usage view for agent turns.`
+  );
 }
 console.log('Source: `.cursor/token-usage/log.jsonl` (not Usage Summary).');
 console.log('One command: --latest --command /<name>');

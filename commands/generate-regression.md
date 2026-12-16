@@ -4,7 +4,7 @@ description: Critical end-to-end path in the shared Playwright + TypeScript regr
 
 # Generate regression
 
-**Rules:** follow `<ai-kit>/docs/command-rules.md` → *Rules*: the nearest repo `AGENTS.md` first, else `<ai-kit>/rules/klearcom-core.md` plus `klearcom-ui.md` or `klearcom-api.md` for this repo kind.
+**Rules:** follow `<ai-kit>/docs/command-rules.md` → _Rules_: the nearest repo `AGENTS.md` first, else `<ai-kit>/rules/klearcom-core.md` plus `klearcom-ui.md` or `klearcom-api.md` for this repo kind.
 
 ## Script first
 
@@ -45,11 +45,11 @@ Follow [`<ai-kit>/docs/testing/playwright-standards.md`](<ai-kit>/docs/testing/p
 
 ## Turn 1 — Preview
 
-| Section | Content |
-|---------|---------|
-| Will apply | spec path · page-object path · critical path · ≤ 5 expects |
-| Fails when | each expect → the broken behaviour that turns it red |
-| Will ignore | path · why (single screen, other team, missing runner) |
+| Section     | Content                                                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------------------------- |
+| Will apply  | spec path · page-object path · critical path · ≤ 5 expects                                                       |
+| Fails when  | each expect → the broken behaviour that turns it red                                                             |
+| Will ignore | path · why (single screen, other team, missing runner)                                                           |
 | Run command | Playwright command already in this repo, plus `--retries=0 --repeat-each=3` for the new spec. 0 tests run = fail |
 
 **Stop.**

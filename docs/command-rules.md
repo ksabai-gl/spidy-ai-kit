@@ -10,31 +10,31 @@ More examples: [`docs/examples/good-vs-bad.md`](examples/good-vs-bad.md).
 
 ## Output style (all commands)
 
-| Rule | What it means |
-|---|---|
-| **Tables over prose** | Any list of 2+ items → table with columns. Never a wall of bullets. |
-| **Bullets over paragraphs** | If not a table, ≤ 3 short bullets. Never a paragraph unless the user asked "explain". |
-| **One question at a time** | Ask **one** thing: `yes / no / skip`, `A / B`, or a value. Never a multi-part list. |
-| **Confirmation gates are explicit** | Before create/edit/push/PR: preview → stop → wait for `yes / apply / go / continue`. `Status: Ready` in a plan is **not** approval to write files. |
-| **Report what you did, not what you can do** | After apply: list files changed with a one-line reason each. No feature tour, no "next you could…". |
-| **Say what you decided and why** | Every assumption in one line: *"Chose X because `path/file` already does it that way."* If wrong, one word from the user reverts it. |
-| **No unsolicited work** | Do not generate tests, docs, refactors, or "helpful" extras. Do them only when the user runs the command for them. |
-| **Learn from prior cases** | Before proposing changes, skim [`docs/examples/good-vs-bad.md`](examples/good-vs-bad.md). |
+| Rule                                         | What it means                                                                                                                                      |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Tables over prose**                        | Any list of 2+ items → table with columns. Never a wall of bullets.                                                                                |
+| **Bullets over paragraphs**                  | If not a table, ≤ 3 short bullets. Never a paragraph unless the user asked "explain".                                                              |
+| **One question at a time**                   | Ask **one** thing: `yes / no / skip`, `A / B`, or a value. Never a multi-part list.                                                                |
+| **Confirmation gates are explicit**          | Before create/edit/push/PR: preview → stop → wait for `yes / apply / go / continue`. `Status: Ready` in a plan is **not** approval to write files. |
+| **Report what you did, not what you can do** | After apply: list files changed with a one-line reason each. No feature tour, no "next you could…".                                                |
+| **Say what you decided and why**             | Every assumption in one line: _"Chose X because `path/file` already does it that way."_ If wrong, one word from the user reverts it.               |
+| **No unsolicited work**                      | Do not generate tests, docs, refactors, or "helpful" extras. Do them only when the user runs the command for them.                                 |
+| **Learn from prior cases**                   | Before proposing changes, skim [`docs/examples/good-vs-bad.md`](examples/good-vs-bad.md).                                                          |
 
 ---
 
 ## Efficiency & scope rules (read first)
 
-| # | Rule | What it means in practice |
-|---|---|---|
-| **0.A** | **Changed files only — tests** | Test commands write tests for changed files only: uncommitted and untracked files, `git diff --name-only <base>...HEAD`, and `docs/reports/<TICKET>-test-scope.md` when it exists. A file does not need a commit. **Read caps:** UI / API / regression ≤ 2 specs + 2 page objects. |
-| **0.B** | **Changed files only — review** | `/verify-code` and `/check` use staged, unstaged, untracked, and branch commits. They do not review unchanged existing files. Coverage is for those files only. Threshold: `sdlc.config.json` `coverage_min_pct` (default 80). |
-| **0.C** | **Changed files only — run tests** | Run the runner on changed test files only, unless the user says "run all". |
-| **0.D** | **User input is authoritative** | A fact the user gave is the source — do not re-search to "verify". Cite once, continue. |
-| **0.E** | **No duplicate searches** | Do not repeat a search already run this session. If inconclusive once → **ask**. |
-| **0.F** | **Answer questions directly** | A plain mid-command question → 1–3 lines first, then resume the command. |
-| **0.G** | **Anti-hallucination** | Never invent acceptance criteria, paths, APIs, coverage, or lint output. Every number from a real run. Where the repo has no rule, standard practice for the detected tool is allowed and labelled `assumption: standard practice`; repo facts (paths, URLs, users, expected values, test IDs) never come from general knowledge. |
-| **0.H** | **Tokens logged by hooks** | Do not print a token table after each command. `/qa report` shows the totals. Never invent numbers. |
+| #       | Rule                               | What it means in practice                                                                                                                                                                                                                                                                                                         |
+| ------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **0.A** | **Changed files only — tests**     | Test commands write tests for changed files only: uncommitted and untracked files, `git diff --name-only <base>...HEAD`, and `docs/reports/<TICKET>-test-scope.md` when it exists. A file does not need a commit. **Read caps:** UI / API / regression ≤ 2 specs + 2 page objects.                                                |
+| **0.B** | **Changed files only — review**    | `/verify-code` and `/check` use staged, unstaged, untracked, and branch commits. They do not review unchanged existing files. Coverage is for those files only. Threshold: `sdlc.config.json` `coverage_min_pct` (default 80).                                                                                                    |
+| **0.C** | **Changed files only — run tests** | Run the runner on changed test files only, unless the user says "run all".                                                                                                                                                                                                                                                        |
+| **0.D** | **User input is authoritative**    | A fact the user gave is the source — do not re-search to "verify". Cite once, continue.                                                                                                                                                                                                                                           |
+| **0.E** | **No duplicate searches**          | Do not repeat a search already run this session. If inconclusive once → **ask**.                                                                                                                                                                                                                                                  |
+| **0.F** | **Answer questions directly**      | A plain mid-command question → 1–3 lines first, then resume the command.                                                                                                                                                                                                                                                          |
+| **0.G** | **Anti-hallucination**             | Never invent acceptance criteria, paths, APIs, coverage, or lint output. Every number from a real run. Where the repo has no rule, standard practice for the detected tool is allowed and labelled `assumption: standard practice`; repo facts (paths, URLs, users, expected values, test IDs) never come from general knowledge. |
+| **0.H** | **Tokens logged by hooks**         | Do not print a token table after each command. `/qa report` shows the totals. Never invent numbers.                                                                                                                                                                                                                               |
 
 ### Terminal scripts — offer first
 
@@ -57,14 +57,14 @@ Prefer a **fresh chat** after `docs/reports/<TICKET>-test-scope.md` is saved —
 
 ### Agent mode (`/qa`)
 
-| Rule | What it means |
-|---|---|
+| Rule                 | What it means                                                                                                                                                         |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | One context per step | In Claude Code each step is a sub-agent from `~/.claude/agents/` (installed by the kit). Elsewhere, offer a new chat at each stop; the hand-off files carry the state |
-| Short returns | A sub-agent returns ≤ 10 lines. Its full work stays in `docs/reports/<TICKET>-*.md` |
-| Same step rules | Agents follow the step command files and this file. Nothing is copied |
-| Who writes | Testers write test files only. `test-fixer` edits tests, page objects, fixtures and data only. Nobody edits `AGENTS.md` |
-| Stops | Scope + cases · combined test preview · report sign-off. No answer = wait |
-| Loops | ≤ 2 fix attempts after a failure, then stop and show it |
+| Short returns        | A sub-agent returns ≤ 10 lines. Its full work stays in `docs/reports/<TICKET>-*.md`                                                                                   |
+| Same step rules      | Agents follow the step command files and this file. Nothing is copied                                                                                                 |
+| Who writes           | Testers write test files only. `test-fixer` edits tests, page objects, fixtures and data only. Nobody edits `AGENTS.md`                                               |
+| Stops                | Scope + cases · combined test preview · report sign-off. No answer = wait                                                                                             |
+| Loops                | ≤ 2 fix attempts after a failure, then stop and show it                                                                                                               |
 
 ## Rules (read before you write, fix or review a test)
 
@@ -118,23 +118,23 @@ Chat-only turns (`/verify-code`, `/qa report`) still **stop** after output. The 
 
 ### Next-step chain (suggest one)
 
-| After | Next | Skip when |
-|-------|------|-----------|
-| `/qa` tests written | `/check` | — |
-| `/check` | `/ship` | Critical → fix, then `/check` again |
-| `/qa` | `/qa report yes` | — |
-| `/generate-ui-tests` | `/check` | Run one only when asked |
-| `/generate-api-tests` | `/check` | Run one only when asked |
-| `/generate-regression` | `/check` | Run one only when asked |
-| `/check` **fail** (or a test run fails) | `/check address`, or that test command's `address` | User already knows the fix and will edit directly |
-| address fix applied | Re-run the original script (`/check yes` or the test command) | — |
-| `/check` **pass** (or waived) | `/verify-code` | — |
-| `/verify-code` | `/qa report` | — |
-| `/qa report` | `/ship` | — |
-| `/ship` | (none — PR is open) | Reviewer comments: `/ship comments` → `/address-review` |
-| `/update-context` | the command they were running | — |
-| Kit out of date on this machine | `git pull` in the kit repo, then `node install.mjs --update` | — |
-| Lost / need overview | `/help` (read-only, no gate, no follow-up) | — |
+| After                                   | Next                                                          | Skip when                                               |
+| --------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------- |
+| `/qa` tests written                     | `/check`                                                      | —                                                       |
+| `/check`                                | `/ship`                                                       | Critical → fix, then `/check` again                     |
+| `/qa`                                   | `/qa report yes`                                              | —                                                       |
+| `/generate-ui-tests`                    | `/check`                                                      | Run one only when asked                                 |
+| `/generate-api-tests`                   | `/check`                                                      | Run one only when asked                                 |
+| `/generate-regression`                  | `/check`                                                      | Run one only when asked                                 |
+| `/check` **fail** (or a test run fails) | `/check address`, or that test command's `address`            | User already knows the fix and will edit directly       |
+| address fix applied                     | Re-run the original script (`/check yes` or the test command) | —                                                       |
+| `/check` **pass** (or waived)           | `/verify-code`                                                | —                                                       |
+| `/verify-code`                          | `/qa report`                                                  | —                                                       |
+| `/qa report`                            | `/ship`                                                       | —                                                       |
+| `/ship`                                 | (none — PR is open)                                           | Reviewer comments: `/ship comments` → `/address-review` |
+| `/update-context`                       | the command they were running                                 | —                                                       |
+| Kit out of date on this machine         | `git pull` in the kit repo, then `node install.mjs --update`  | —                                                       |
+| Lost / need overview                    | `/help` (read-only, no gate, no follow-up)                    | —                                                       |
 
 **Analysis-only (chat is the output — still no product code):** `/verify-code`, `/qa report` (write `docs/reports/` only if the user asks to save). `/qa <KEY>` writes `docs/reports/<TICKET>-test-scope.md`. `/check` runs scripts and reports — still **no product file edits**.
 
@@ -142,15 +142,15 @@ Chat-only turns (`/verify-code`, `/qa report`) still **stop** after output. The 
 
 ### Quick wrong / right
 
-| Wrong | Right |
-|---|---|
+| Wrong                                                              | Right                                      |
+| ------------------------------------------------------------------ | ------------------------------------------ |
 | Invent Playwright / Prettier / Sonar / tools not in `package.json` | Cite the manifest; stop and ask if missing |
-| Edit or push in the same turn as Preview | Preview tables → stop → wait for yes |
-| Patch production so a new test passes | Keep the failing test; report it |
-| N/A before searching | Cite path or `package.json` |
-| Failed gate → `/verify-code` or silent continue | Stop; fix after yes, or explicit waive |
-| Several “you could also run…” commands | One `Next: /<command>` when finished |
-| `/ship` merges base or the PR | Open PR only; never merges base |
+| Edit or push in the same turn as Preview                           | Preview tables → stop → wait for yes       |
+| Patch production so a new test passes                              | Keep the failing test; report it           |
+| N/A before searching                                               | Cite path or `package.json`                |
+| Failed gate → `/verify-code` or silent continue                    | Stop; fix after yes, or explicit waive     |
+| Several “you could also run…” commands                             | One `Next: /<command>` when finished       |
+| `/ship` merges base or the PR                                      | Open PR only; never merges base            |
 
 Full cases: [`docs/examples/good-vs-bad.md`](examples/good-vs-bad.md).
 
@@ -178,7 +178,7 @@ Then re-run: /<name> <original args>
 
 **Rule 2 — Follow the file exactly.** No skipping turns or inventing an “improved” flow.
 
-**Rule 3 — Missing rules → say so.** If the repo has no `AGENTS.md`, use the global rules (see *Rules* above) and mark each assumption. Do not fill gaps silently.
+**Rule 3 — Missing rules → say so.** If the repo has no `AGENTS.md`, use the global rules (see _Rules_ above) and mark each assumption. Do not fill gaps silently.
 
 **Rule 4 — Target repo is explicit or current.** `/command <repo-path>` → that path; else the current working folder. Never guess a sibling.
 

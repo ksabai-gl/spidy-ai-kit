@@ -2,11 +2,11 @@
 
 The global standard for Klearcom test repos. Commands (`/qa`, `/check`, `/verify-code`, `/pr-code-review`, ...) load these files at run time; nothing is copied into a repo.
 
-| File | Applies to |
-|------|-----------|
-| [klearcom-core.md](klearcom-core.md) | Every Klearcom test repo (ids `C-n.m`) |
-| [klearcom-ui.md](klearcom-ui.md) | Playwright UI / e2e (`kc-app-testing`, `kc-e2e-test`) (ids `U-n.m`) |
-| [klearcom-api.md](klearcom-api.md) | API testing (`kc-api-testing`) (ids `A-n.m`) |
+| File                                 | Applies to                                                          |
+| ------------------------------------ | ------------------------------------------------------------------- |
+| [klearcom-core.md](klearcom-core.md) | Every Klearcom test repo (ids `C-n.m`)                              |
+| [klearcom-ui.md](klearcom-ui.md)     | Playwright UI / e2e (`kc-app-testing`, `kc-e2e-test`) (ids `U-n.m`) |
+| [klearcom-api.md](klearcom-api.md)   | API testing (`kc-api-testing`) (ids `A-n.m`)                        |
 
 ## Which rules apply
 

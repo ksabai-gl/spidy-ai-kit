@@ -16,17 +16,17 @@ Scope and test-case design · writing specs / page objects · deciding a failure
 
 ## Commands
 
-| You type | Runs | Model? |
-|---|---|---|
-| `/qa <KEY>` · `/qa <KEY> all` | scope + cases → testers → run → report | yes |
-| `/qa <KEY> ui` (alias `e2e`) · `api` | that layer: `ui-tester` / `api-tester` | yes |
-| `/qa <KEY> regression` | `regression-writer`, one critical-path spec | yes |
-| `/qa <KEY> cd` | `ui` + `api` (+ `regression`), then the CD run | yes |
-| `/qa <KEY> csv` | scope + cases, also `docs/reports/<KEY>-test-cases.csv` | yes |
+| You type                                                                                                                                               | Runs                                                                                 | Model? |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ------ |
+| `/qa <KEY>` · `/qa <KEY> all`                                                                                                                          | scope + cases → testers → run → report                                               | yes    |
+| `/qa <KEY> ui` (alias `e2e`) · `api`                                                                                                                   | that layer: `ui-tester` / `api-tester`                                               | yes    |
+| `/qa <KEY> regression`                                                                                                                                 | `regression-writer`, one critical-path spec                                          | yes    |
+| `/qa <KEY> cd`                                                                                                                                         | `ui` + `api` (+ `regression`), then the CD run                                       | yes    |
+| `/qa <KEY> csv`                                                                                                                                        | scope + cases, also `docs/reports/<KEY>-test-cases.csv`                              | yes    |
 | `/qa affected` · `cd` · `report` · `triage` · `rerun` · `impact` · `preflight` · `history` · `locators` · `coverage` · `defects` · `context` · `rules` | scripts run by the hook, no model (arguments: `<ai-kit>/docs/testing/qa-scripts.md`) | **no** |
-| `/qa fix group <n>` · `/qa fix <test>` · pasted error | `test-fixer`: type first, test-side fix, re-run | yes |
-| `/qa rca <TC-ID>` | record a product mismatch (UI), see below | yes |
-| `/qa <KEY> ui from-recording` + recording | `ui-tester`: recording → page objects + spec | yes |
+| `/qa fix group <n>` · `/qa fix <test>` · pasted error                                                                                                  | `test-fixer`: type first, test-side fix, re-run                                      | yes    |
+| `/qa rca <TC-ID>`                                                                                                                                      | record a product mismatch (UI), see below                                            | yes    |
+| `/qa <KEY> ui from-recording` + recording                                                                                                              | `ui-tester`: recording → page objects + spec                                         | yes    |
 
 Plain words map the same way ("only API tests for ATS-123", a pasted error → `/qa fix`, a report file → `/qa triage <file>`); confirm the mapping in one line first.
 

@@ -24,7 +24,11 @@ const WARN = 'check';
 const FAIL = 'missing';
 
 function read(file) {
-  try { return fs.readFileSync(file, 'utf8'); } catch { return ''; }
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    return '';
+  }
 }
 
 export function configFile(dir) {
@@ -35,7 +39,11 @@ export function configFile(dir) {
 /** A config path as Node resolves it: as written, or with a .ts / .js / .mjs / .cjs extension. */
 export function resolveFile(dir, f) {
   const base = path.resolve(dir, f);
-  return ['', '.ts', '.js', '.mjs', '.cjs', '.mts', '.cts'].map((e) => base + e).find((p) => fs.existsSync(p) && fs.statSync(p).isFile()) || null;
+  return (
+    ['', '.ts', '.js', '.mjs', '.cjs', '.mts', '.cts']
+      .map((e) => base + e)
+      .find((p) => fs.existsSync(p) && fs.statSync(p).isFile()) || null
+  );
 }
 
 export function readConfig(raw) {
@@ -52,13 +60,15 @@ export function readConfig(raw) {
     baseURLEnv: baseEnv ? baseEnv[1] : null,
     storageState: str('storageState'),
     globalSetup: str('globalSetup'),
-    globalTeardown: str('globalTeardown'),
+    globalTeardown: str('globalTeardown')
   };
 }
 
 export function envNames(texts) {
   const names = new Set();
-  for (const t of texts) for (const m of String(t).matchAll(/process\.env\.([A-Z][A-Z0-9_]+)|process\.env\[['"]([A-Z][A-Z0-9_]+)['"]\]/g)) names.add(m[1] || m[2]);
+  for (const t of texts)
+    for (const m of String(t).matchAll(/process\.env\.([A-Z][A-Z0-9_]+)|process\.env\[['"]([A-Z][A-Z0-9_]+)['"]\]/g))
+      names.add(m[1] || m[2]);
   for (const n of ['CI', 'NODE_ENV', 'DEBUG', 'PWDEBUG', 'HOME', 'PATH', 'USER', 'PORT']) names.delete(n);
   return [...names].sort();
 }
@@ -90,7 +100,12 @@ function dotenvNames(dir) {
 }
 
 function browsersInstalled() {
-  const dirs = [process.env.PLAYWRIGHT_BROWSERS_PATH, path.join(os.homedir(), '.cache', 'ms-playwright'), path.join(os.homedir(), 'AppData', 'Local', 'ms-playwright'), path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright')].filter(Boolean);
+  const dirs = [
+    process.env.PLAYWRIGHT_BROWSERS_PATH,
+    path.join(os.homedir(), '.cache', 'ms-playwright'),
+    path.join(os.homedir(), 'AppData', 'Local', 'ms-playwright'),
+    path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright')
+  ].filter(Boolean);
   return dirs.some((d) => fs.existsSync(d) && fs.readdirSync(d).some((n) => /^(chromium|firefox|webkit)/.test(n)));
 }
 
@@ -118,15 +133,29 @@ export async function preflight({ root = process.cwd(), dir = null, url = null }
   const testDir = path.resolve(suite, cfg.testDir);
   const specs = listFiles(testDir, /\.(spec|test)\.[cm]?[jt]sx?$/);
   add('Test folder', specs.length ? OK : FAIL, `${path.relative(root, testDir) || '.'} · ${specs.length} spec file(s)`);
-  add('@playwright/test installed', playwrightCli(suite) ? OK : FAIL, playwrightCli(suite) ? 'found' : 'run your package install in the suite folder');
-  add('Browsers installed', browsersInstalled() ? OK : WARN, browsersInstalled() ? 'found' : 'not found in the default folder — run `npx playwright install` if tests cannot start a browser');
+  add(
+    '@playwright/test installed',
+    playwrightCli(suite) ? OK : FAIL,
+    playwrightCli(suite) ? 'found' : 'run your package install in the suite folder'
+  );
+  add(
+    'Browsers installed',
+    browsersInstalled() ? OK : WARN,
+    browsersInstalled()
+      ? 'found'
+      : 'not found in the default folder — run `npx playwright install` if tests cannot start a browser'
+  );
 
   // Every URL the suite can reach (all baseURLs, env values, `||` fallbacks). Production is never contacted.
   const targets = suiteTargets(suite);
   const all = [...new Set([...(url ? [url] : []), ...targets.urls])];
   const prod = all.filter((u) => /^https?:\/\//i.test(u) && looksLikeProd(u));
   if (prod.length) {
-    add('Base URL', FAIL, `${prod.map((u) => new URL(u).origin).join(', ')} looks like production — refused, not contacted. Use a test environment.`);
+    add(
+      'Base URL',
+      FAIL,
+      `${prod.map((u) => new URL(u).origin).join(', ')} looks like production — refused, not contacted. Use a test environment.`
+    );
   } else if (all.length) {
     for (const u of all.slice(0, 3)) {
       const r = await reachable(u);
@@ -135,23 +164,45 @@ export async function preflight({ root = process.cwd(), dir = null, url = null }
   }
   const envSel = url ? null : envSelection(root, null);
   const envGuard = envSel ? prodCheck(targets, null, envSel) : null;
-  if (envGuard && !prod.length) add('Test environment', envGuard.ok ? OK : FAIL, envGuard.ok ? `${envGuard.note} — the suite picks its site from this` : envGuard.why);
+  if (envGuard && !prod.length)
+    add(
+      'Test environment',
+      envGuard.ok ? OK : FAIL,
+      envGuard.ok ? `${envGuard.note} — the suite picks its site from this` : envGuard.why
+    );
   else if (!url && targets.unresolved.length) add('Base URL', FAIL, `cannot verify: ${targets.unresolved.join('; ')}`);
-  if (!envGuard && !url && !targets.unresolved.length && !all.length && !targets.found) add('Base URL', WARN, 'no baseURL in the config — tests must use full URLs; pass one: /qa preflight <test-url>');
+  if (!envGuard && !url && !targets.unresolved.length && !all.length && !targets.found)
+    add('Base URL', WARN, 'no baseURL in the config — tests must use full URLs; pass one: /qa preflight <test-url>');
 
-  const extra = [cfg.globalSetup, cfg.globalTeardown].filter(Boolean).map((f) => read(resolveFile(suite, f) || path.resolve(suite, f)));
+  const extra = [cfg.globalSetup, cfg.globalTeardown]
+    .filter(Boolean)
+    .map((f) => read(resolveFile(suite, f) || path.resolve(suite, f)));
   const names = envNames([cfgText, ...extra, ...specs.slice(0, 200).map(read)]);
   const fromFile = dotenvNames(suite);
   const missing = names.filter((n) => !process.env[n] && !fromFile.has(n));
-  if (names.length) add('Env variables', missing.length ? WARN : OK, missing.length ? `not set here: ${missing.slice(0, 12).join(', ')}${missing.length > 12 ? ' …' : ''} (may be set by CI or a loader)` : `${names.length} referenced, all set`);
+  if (names.length)
+    add(
+      'Env variables',
+      missing.length ? WARN : OK,
+      missing.length
+        ? `not set here: ${missing.slice(0, 12).join(', ')}${missing.length > 12 ? ' …' : ''} (may be set by CI or a loader)`
+        : `${names.length} referenced, all set`
+    );
 
   if (cfg.storageState) {
     const f = path.resolve(suite, cfg.storageState);
     const exists = fs.existsSync(f);
     const made = cfg.globalSetup && /storageState/.test(extra[0] || '');
-    add('Saved login (storageState)', exists ? OK : made ? WARN : FAIL, exists ? path.relative(root, f) : made ? 'created by globalSetup at run time' : `${cfg.storageState} not found`);
+    add(
+      'Saved login (storageState)',
+      exists ? OK : made ? WARN : FAIL,
+      exists ? path.relative(root, f) : made ? 'created by globalSetup at run time' : `${cfg.storageState} not found`
+    );
   }
-  for (const [label, f] of [['globalSetup', cfg.globalSetup], ['globalTeardown', cfg.globalTeardown]]) {
+  for (const [label, f] of [
+    ['globalSetup', cfg.globalSetup],
+    ['globalTeardown', cfg.globalTeardown]
+  ]) {
     if (f) add(label, resolveFile(suite, f) ? OK : FAIL, f);
   }
   return { suite, rows };
@@ -160,10 +211,24 @@ export async function preflight({ root = process.cwd(), dir = null, url = null }
 export function formatPreflight({ suite, rows }, root = process.cwd()) {
   const bad = rows.filter((r) => r.result === FAIL).length;
   const warn = rows.filter((r) => r.result === WARN).length;
-  const lines = [`# QA preflight${suite ? ` — ${path.relative(root, suite) || '.'}` : ''}`, '', '| Check | Result | Note |', '|---|---|---|'];
+  const lines = [
+    `# QA preflight${suite ? ` — ${path.relative(root, suite) || '.'}` : ''}`,
+    '',
+    '| Check | Result | Note |',
+    '|---|---|---|'
+  ];
   for (const r of rows) lines.push(`| ${r.check} | ${r.result} | ${r.note} |`);
-  lines.push('', bad ? `${bad} missing — fix these before running, or failures will be environment noise.` : warn ? `Ready, with ${warn} item(s) to check.` : 'Ready to run.');
-  lines.push('Project-specific prerequisites (site settings, mandatory fields, templates, test users): see the UI tests / Regression sections of `docs/testing/qa-context.md`. Nothing was changed.');
+  lines.push(
+    '',
+    bad
+      ? `${bad} missing — fix these before running, or failures will be environment noise.`
+      : warn
+        ? `Ready, with ${warn} item(s) to check.`
+        : 'Ready to run.'
+  );
+  lines.push(
+    'Project-specific prerequisites (site settings, mandatory fields, templates, test users): see the UI tests / Regression sections of `docs/testing/qa-context.md`. Nothing was changed.'
+  );
   return lines.join('\n');
 }
 
@@ -180,7 +245,10 @@ async function main() {
   const text = formatPreflight(result);
   console.log(text);
   lastRunDir(process.cwd());
-  fs.writeFileSync(path.join(process.cwd(), '.cursor', 'last-run', 'qa-preflight.json'), `${JSON.stringify({ at: new Date().toISOString(), ...result }, null, 2)}\n`);
+  fs.writeFileSync(
+    path.join(process.cwd(), '.cursor', 'last-run', 'qa-preflight.json'),
+    `${JSON.stringify({ at: new Date().toISOString(), ...result }, null, 2)}\n`
+  );
   return result.rows.some((r) => r.result === FAIL) ? 1 : 0;
 }
 

@@ -1,6 +1,7 @@
 ---
 description: Add a lasting rule to this repo's AGENTS.md. Leads only.
 ---
+
 # Update context
 
 ## Script first

@@ -15,7 +15,7 @@ const NEVER = [
   /(^|\/)mcp\.json$/i,
   /(^|\/)coverage\//,
   /(^|\/)node_modules\//,
-  /^docs\/reports\//,
+  /^docs\/reports\//
 ];
 const KIT = [
   /(^|\/)AGENTS\.md$/i,
@@ -24,7 +24,7 @@ const KIT = [
   /^\.claude\//,
   /^\.github\/prompts\//,
   /^\.github\/copilot-instructions\.md$/i,
-  /^docs\/command-rules\.md$/,
+  /^docs\/command-rules\.md$/
 ];
 
 function parseArgs(argv) {
@@ -43,7 +43,7 @@ function git(args) {
     cwd: process.cwd(),
     encoding: 'utf8',
     timeout: 60_000,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'Never' },
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'Never' }
   });
 }
 
@@ -89,7 +89,10 @@ function main() {
 
   const baseRef = resolveBase(opts.base);
   const files = baseRef
-    ? gitOut(['diff', '--name-only', `${baseRef}...HEAD`]).split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
+    ? gitOut(['diff', '--name-only', `${baseRef}...HEAD`])
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean)
     : [];
   const blocked = files.filter((file) => classify(file) !== 'ticket');
   console.log('');

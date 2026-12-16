@@ -32,11 +32,26 @@ test('kit install: no manifest FAILs, matching version PASSes, an older install 
 
 test('healthy UI repo: every check passes (gh may only warn) and the run is ok', () => {
   const home = makeKitHome({ manifest: { version: kitVersion() } });
-  const ui = makeUiRepo({ extra: { 'AGENTS.md': `# Rules\n${POINTER}`, '.env': 'QA_BASE_URL=x\nQA_ADMIN_USER=x\nQA_ADMIN_PASSWORD=x\nQA_TOKEN=x\n' } });
+  const ui = makeUiRepo({
+    extra: {
+      'AGENTS.md': `# Rules\n${POINTER}`,
+      '.env': 'QA_BASE_URL=x\nQA_ADMIN_USER=x\nQA_ADMIN_PASSWORD=x\nQA_TOKEN=x\n'
+    }
+  });
   try {
     const r = runDoctor({ repo: ui, env: envFor(home) });
     assert.equal(r.ok, true, JSON.stringify(r.rows.filter((x) => x.status === 'FAIL')));
-    for (const check of ['Node', 'Kit install', 'Git repo', 'Rules', 'Repo kind', 'Env names', 'Target host', 'Rule drift']) assert.equal(status(r, check), 'PASS', check);
+    for (const check of [
+      'Node',
+      'Kit install',
+      'Git repo',
+      'Rules',
+      'Repo kind',
+      'Env names',
+      'Target host',
+      'Rule drift'
+    ])
+      assert.equal(status(r, check), 'PASS', check);
     assert.ok(['PASS', 'WARN'].includes(status(r, 'GitHub CLI')));
     assert.equal(r.kind, 'ui');
   } finally {
@@ -62,7 +77,9 @@ test('target host: production FAILs, unknown WARNs, stage PASSes', () => {
 
 test('env names: missing names are listed (names only); no .env warns; values never appear', () => {
   const home = makeKitHome({ manifest: { version: kitVersion() } });
-  const partial = makeUiRepo({ extra: { '.env': 'QA_BASE_URL=https://u:TOPSECRET77@stage.example.test\nQA_ADMIN_USER=TOPSECRET77\n' } });
+  const partial = makeUiRepo({
+    extra: { '.env': 'QA_BASE_URL=https://u:TOPSECRET77@stage.example.test\nQA_ADMIN_USER=TOPSECRET77\n' }
+  });
   const none = makeUiRepo();
   try {
     const r = runDoctor({ repo: partial, env: envFor(home) });
@@ -71,7 +88,10 @@ test('env names: missing names are listed (names only); no .env warns; values ne
     assert.match(row.detail, /QA_ADMIN_PASSWORD, QA_TOKEN/);
     assert.equal(JSON.stringify(r).includes('TOPSECRET77'), false);
     assert.equal(runDoctor({ repo: none, env: envFor(home) }).rows.find((x) => x.check === 'Env names').status, 'WARN');
-    assert.match(runDoctor({ repo: none, env: envFor(home) }).rows.find((x) => x.check === 'Env names').detail, /no \.env/);
+    assert.match(
+      runDoctor({ repo: none, env: envFor(home) }).rows.find((x) => x.check === 'Env names').detail,
+      /no \.env/
+    );
   } finally {
     cleanup(home, partial, none);
   }
@@ -79,7 +99,9 @@ test('env names: missing names are listed (names only); no .env warns; values ne
 
 test('rule drift: a contradicting AGENTS.md FAILs the doctor, a missing pointer only WARNs', () => {
   const home = makeKitHome({ manifest: { version: kitVersion() } });
-  const bad = makeUiRepo({ extra: { 'AGENTS.md': `# Rules\n${POINTER}\n## Waits\nIt is fine to use waitForTimeout when the page is slow.\n` } });
+  const bad = makeUiRepo({
+    extra: { 'AGENTS.md': `# Rules\n${POINTER}\n## Waits\nIt is fine to use waitForTimeout when the page is slow.\n` }
+  });
   const noPointer = makeUiRepo();
   try {
     const b = runDoctor({ repo: bad, env: envFor(home) });
@@ -115,9 +137,18 @@ test('CLI: markdown table, --json, exit 1 on a FAIL, exit 2 on a missing repo', 
     assert.equal(out.status, 1, 'no manifest in the temp home is a FAIL');
     assert.match(out.stdout, /\| Check \| Status \| Detail \| Fix \|/);
     assert.match(out.stdout, /Kit install \| FAIL/);
-    const j = run('run-doctor.mjs', ['--repo', ui, '--json'], { AI_KIT_HOME: home, CLAUDE_HOME: path.join(home, '.claude') });
+    const j = run('run-doctor.mjs', ['--repo', ui, '--json'], {
+      AI_KIT_HOME: home,
+      CLAUDE_HOME: path.join(home, '.claude')
+    });
     assert.equal(JSON.parse(j.stdout).totals.fail, 1);
-    assert.equal(run('run-doctor.mjs', ['--repo', path.join(ui, 'nope')], { AI_KIT_HOME: home, CLAUDE_HOME: path.join(home, '.claude') }).status, 2);
+    assert.equal(
+      run('run-doctor.mjs', ['--repo', path.join(ui, 'nope')], {
+        AI_KIT_HOME: home,
+        CLAUDE_HOME: path.join(home, '.claude')
+      }).status,
+      2
+    );
     assert.equal(run('run-doctor.mjs', ['--bogus']).status, 2);
   } finally {
     cleanup(home, ui);
@@ -132,7 +163,10 @@ test('token meter: WARN when the hook is missing, PASS with the number of logged
     const claude = path.join(home, '.claude');
     fs.mkdirSync(claude, { recursive: true });
     const cmd = (ev) => ({ hooks: [{ type: 'command', command: `node "x/hooks/token-meter.mjs" --event ${ev}` }] });
-    fs.writeFileSync(path.join(claude, 'settings.json'), JSON.stringify({ hooks: { UserPromptSubmit: [cmd('prompt')], Stop: [cmd('stop')] } }));
+    fs.writeFileSync(
+      path.join(claude, 'settings.json'),
+      JSON.stringify({ hooks: { UserPromptSubmit: [cmd('prompt')], Stop: [cmd('stop')] } })
+    );
     fs.mkdirSync(path.join(home, 'token-usage'), { recursive: true });
     fs.writeFileSync(path.join(home, 'token-usage', 'log.jsonl'), '{}\n{}\n');
     const r = tokenMeterCheck(env);

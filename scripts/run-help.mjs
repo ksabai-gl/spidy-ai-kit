@@ -100,7 +100,8 @@ function main() {
   if (!topic || topic === '--help' || topic === '-h') {
     console.log(LIST);
     const notice = updateNotice();
-    if (notice) console.log(`
+    if (notice)
+      console.log(`
 ${notice}`);
     process.exit(0);
   }

@@ -13,7 +13,16 @@
     "test": "node scripts/validate-kit.mjs && node --test --test-concurrency=1 tests/*.test.mjs && node --test --test-concurrency=1 code-review/tests/*.test.mjs",
     "doctor": "node scripts/run-doctor.mjs",
     "evals": "node scripts/run-evals.mjs",
-    "dashboard": "node dashboard/server.mjs --open"
+    "dashboard": "node dashboard/server.mjs --open",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "quality": "npm run lint && npm run format:check && npm run validate"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.0",
+    "prettier": "^3.2.5"
   },
   "engines": {
     "node": ">=18"

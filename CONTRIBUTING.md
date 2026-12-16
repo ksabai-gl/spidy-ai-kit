@@ -4,13 +4,13 @@ Edit the sources in this repo, never the installed copies in `~/.ai-kit`, `~/.cl
 
 ## Where things live
 
-| Change | Edit |
-|---|---|
-| Slash command | `commands/<name>.md` (front matter `description`, ≤ 8 KB) |
-| Agent | `agents/<name>.md` (≤ 6 KB) |
-| Klearcom rule | `rules/klearcom-*.md`, then the review overlay `code-review/cursor/skills/code-review/overlays/klearcom.md` if a check is added or removed |
-| Deterministic step | `scripts/run-*.mjs`, with a test in `tests/` |
-| Code-review kit | `code-review/` |
+| Change             | Edit                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Slash command      | `commands/<name>.md` (front matter `description`, ≤ 8 KB)                                                                                  |
+| Agent              | `agents/<name>.md` (≤ 6 KB)                                                                                                                |
+| Klearcom rule      | `rules/klearcom-*.md`, then the review overlay `code-review/cursor/skills/code-review/overlays/klearcom.md` if a check is added or removed |
+| Deterministic step | `scripts/run-*.mjs`, with a test in `tests/`                                                                                               |
+| Code-review kit    | `code-review/`                                                                                                                             |
 
 Refer to kit files as `<ai-kit>/<path>`; the installer renders it to the installed absolute path. Never write a repo-relative `.cursor/scripts/` style path.
 
@@ -23,10 +23,10 @@ Refer to kit files as `<ai-kit>/<path>`; the installer renders it to the install
 
 ## Versioning
 
-| Change | Bump |
-|---|---|
-| Wording, typo, script bug | patch |
-| New command, rule, script | minor |
+| Change                                             | Bump  |
+| -------------------------------------------------- | ----- |
+| Wording, typo, script bug                          | patch |
+| New command, rule, script                          | minor |
 | Remove or rename a command; change installed paths | major |
 
 Update `package.json` and add a `CHANGELOG.md` entry.

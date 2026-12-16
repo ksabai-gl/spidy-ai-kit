@@ -70,7 +70,8 @@ function persistLastRun(entry) {
 
 const UI_SUITE = /\b(playwright\s+test|cypress\s+run|wdio)\b/;
 const ODD_MODE = /--last-failed|merge-reports|show-report|codegen|--ui\b|--debug\b/;
-const PROD_ASSIGN = /\b(ENV|ENVIRONMENT|TEST_ENV|TARGET_ENV|APP_ENV|STAGE|TEST_ENVIRONMENT)=(prod|production|prd|live)\b/i;
+const PROD_ASSIGN =
+  /\b(ENV|ENVIRONMENT|TEST_ENV|TARGET_ENV|APP_ENV|STAGE|TEST_ENVIRONMENT)=(prod|production|prd|live)\b/i;
 
 /** No `test` script: a test repo's own suite script (test:e2e, e2e, else the first plain `playwright test` one). */
 export function suiteScript(scripts) {
@@ -94,7 +95,7 @@ export async function uiSuiteGuard(root, command, envUrl, env = process.env) {
   const own = m ? { name: m[1], value: m[2], script: 'this script' } : null;
   const suite = /playwright\s+test/.test(String(command)) ? findSuiteDir(root) : null;
   if (!suite) {
-    if (!envUrl) return { ok: false, why: 'this suite\'s target cannot be verified (no Playwright config read)' };
+    if (!envUrl) return { ok: false, why: "this suite's target cannot be verified (no Playwright config read)" };
     return prodCheck({ urls: [], unresolved: [], found: true }, envUrl, own, env);
   }
   return prodCheck(suiteTargets(suite, env), envUrl, own || (envUrl ? null : envSelection(root, null, env)), env);
@@ -132,7 +133,9 @@ async function main() {
   const guard = await uiSuiteGuard(root, pkg.scripts[opts.script], opts.env);
   if (!guard.ok) {
     const refused = guard.why;
-    console.log(`# Tests\n\nRefused: ${refused}. UI suites run against a test environment only. Pass one with \`--env <test-url>\`, or name it: \`/qa rerun … env=<name>\`.\n`);
+    console.log(
+      `# Tests\n\nRefused: ${refused}. UI suites run against a test environment only. Pass one with \`--env <test-url>\`, or name it: \`/qa rerun … env=<name>\`.\n`
+    );
     process.exit(1);
   }
 
@@ -160,8 +163,10 @@ async function main() {
       ...process.env,
       ...(guard.env || {}),
       ...(opts.ci || opts.env ? { CI: 'true' } : {}),
-      ...(opts.env ? { BASE_URL: opts.env, API_BASE_URL: opts.env, TEST_BASE_URL: opts.env, PLAYWRIGHT_BASE_URL: opts.env } : {}),
-    },
+      ...(opts.env
+        ? { BASE_URL: opts.env, API_BASE_URL: opts.env, TEST_BASE_URL: opts.env, PLAYWRIGHT_BASE_URL: opts.env }
+        : {})
+    }
   });
   const code = r.status === null ? 1 : r.status;
   const out = `${r.stdout || ''}${r.stderr || ''}`.trim();
@@ -174,7 +179,7 @@ async function main() {
     ms,
     ts: new Date().toISOString(),
     files: opts.files,
-    output: clip(out, 20000),
+    output: clip(out, 20000)
   });
 
   console.log(`# Tests`);

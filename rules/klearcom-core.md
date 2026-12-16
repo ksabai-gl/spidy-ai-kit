@@ -6,12 +6,12 @@ Rule ids (`C-n`) are cited by `/pr-code-review`, `/verify-code` and the Klearcom
 
 ## Four laws
 
-| Id | Law | Meaning |
-|----|-----|---------|
-| C-1 | Genuine assertion | Every test asserts an outcome that can fail. No tautology. |
-| C-2 | State-driven sync | Wait on UI, URL, response or state. Never on time. |
-| C-3 | Encapsulation | Helpers, page objects and clients never assert (UI: `expect`; API: no `expect` in `assert`). Specs own the assertions. |
-| C-4 | Zero side-effects | Isolated tests, unique data, teardown restores what the test changed. |
+| Id  | Law               | Meaning                                                                                                                |
+| --- | ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| C-1 | Genuine assertion | Every test asserts an outcome that can fail. No tautology.                                                             |
+| C-2 | State-driven sync | Wait on UI, URL, response or state. Never on time.                                                                     |
+| C-3 | Encapsulation     | Helpers, page objects and clients never assert (UI: `expect`; API: no `expect` in `assert`). Specs own the assertions. |
+| C-4 | Zero side-effects | Isolated tests, unique data, teardown restores what the test changed.                                                  |
 
 ## Rules
 

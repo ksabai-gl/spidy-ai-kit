@@ -16,7 +16,7 @@ export const DEFAULT_PROJECT = Object.freeze({
     core: 'klearcom-core.md',
     ui: 'klearcom-ui.md',
     api: 'klearcom-api.md',
-    generic: 'generic.md',
+    generic: 'generic.md'
   }),
   /** Code-review overlay (code-review/cursor/skills/code-review/overlays/<name>.md) for repos of this project. */
   reviewOverlay: 'klearcom',
@@ -24,7 +24,7 @@ export const DEFAULT_PROJECT = Object.freeze({
   repoMatch: Object.freeze({
     prefixes: Object.freeze(['kc-']),
     names: Object.freeze(['verify-pro-ivrflow']),
-    keywords: Object.freeze(['klearcom']),
+    keywords: Object.freeze(['klearcom'])
   }),
   /** Extra hosts for the guardrails. Added to hooks/guardrails.default.json, never replacing it. */
   productionHosts: Object.freeze([]),
@@ -32,7 +32,7 @@ export const DEFAULT_PROJECT = Object.freeze({
   /** Shown when a command is blocked for reaching production. Empty: built from the non-production hosts. */
   stageHint: '',
   /** Ticket system used by /qa <KEY> and /setup. Only 'jira' is supported today. */
-  ticketSystem: 'jira',
+  ticketSystem: 'jira'
 });
 
 export function projectConfigFile(env = process.env) {
@@ -65,19 +65,19 @@ export function loadProject(env = process.env) {
       core: file(r.core, d.rules.core),
       ui: file(r.ui, d.rules.ui),
       api: file(r.api, d.rules.api),
-      generic: file(r.generic, d.rules.generic),
+      generic: file(r.generic, d.rules.generic)
     },
     reviewOverlay: user.reviewOverlay === null ? null : str(user.reviewOverlay, d.reviewOverlay),
     repoMatch: {
       prefixes: strList(m.prefixes, d.repoMatch.prefixes),
       names: strList(m.names, d.repoMatch.names),
-      keywords: strList(m.keywords, d.repoMatch.keywords).map((k) => k.toLowerCase()),
+      keywords: strList(m.keywords, d.repoMatch.keywords).map((k) => k.toLowerCase())
     },
     productionHosts: strList(user.productionHosts, d.productionHosts),
     nonProductionHosts: strList(user.nonProductionHosts, d.nonProductionHosts),
     stageHint: str(user.stageHint, d.stageHint),
     ticketSystem: str(user.ticketSystem, d.ticketSystem).toLowerCase(),
-    source: Object.keys(user).length ? projectConfigFile(env) : 'default',
+    source: Object.keys(user).length ? projectConfigFile(env) : 'default'
   };
 }
 

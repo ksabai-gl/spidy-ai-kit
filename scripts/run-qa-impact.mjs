@@ -19,10 +19,23 @@ import { lastRunDir } from './lib/last-run.mjs';
 import { defaultBase, runMeta } from './run-meta.mjs';
 import { changedFiles as branchChanges } from './select-affected-tests.mjs';
 
-const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', 'playwright-report', 'test-results', '.cursor', '.claude', '.github', 'docs']);
+const SKIP_DIRS = new Set([
+  'node_modules',
+  '.git',
+  'dist',
+  'build',
+  'coverage',
+  'playwright-report',
+  'test-results',
+  '.cursor',
+  '.claude',
+  '.github',
+  'docs'
+]);
 const CODE = /\.[cm]?[jt]sx?$/i;
 const SPEC = /\.(spec|test)\.[cm]?[jt]sx?$/i;
-const SHARED = /(^|\/)(playwright\.config\.[cm]?[jt]s|global[-.]?(setup|teardown)\.[cm]?[jt]s|fixtures?(\/|\.[cm]?[jt]s$)|test-data\/|testdata\/|\.env)/i;
+const SHARED =
+  /(^|\/)(playwright\.config\.[cm]?[jt]s|global[-.]?(setup|teardown)\.[cm]?[jt]s|fixtures?(\/|\.[cm]?[jt]s$)|test-data\/|testdata\/|\.env)/i;
 
 export function listCode(root) {
   const out = [];
@@ -46,12 +59,22 @@ export function parseJsonc(text) {
     const c = s[i];
     if (str) {
       out += c;
-      if (c === '\\') { out += s[++i] || ''; continue; }
+      if (c === '\\') {
+        out += s[++i] || '';
+        continue;
+      }
       if (c === '"') str = false;
-    } else if (c === '"') { str = true; out += c; }
-    else if (c === '/' && s[i + 1] === '/') { while (i < s.length && s[i] !== '\n') i++; out += '\n'; }
-    else if (c === '/' && s[i + 1] === '*') { i += 2; while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) i++; i++; }
-    else out += c;
+    } else if (c === '"') {
+      str = true;
+      out += c;
+    } else if (c === '/' && s[i + 1] === '/') {
+      while (i < s.length && s[i] !== '\n') i++;
+      out += '\n';
+    } else if (c === '/' && s[i + 1] === '*') {
+      i += 2;
+      while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) i++;
+      i++;
+    } else out += c;
   }
   return JSON.parse(out.replace(/,(\s*[}\]])/g, '$1'));
 }
@@ -61,17 +84,27 @@ export function readAliases(root) {
     const cfg = parseJsonc(fs.readFileSync(path.join(root, 'tsconfig.json'), 'utf8'));
     const base = (cfg.compilerOptions && cfg.compilerOptions.baseUrl) || '.';
     const paths = (cfg.compilerOptions && cfg.compilerOptions.paths) || {};
-    return Object.entries(paths).map(([k, v]) => ({ prefix: k.replace(/\*$/, ''), target: path.posix.join(base, String(v[0] || '').replace(/\*$/, '')) }));
+    return Object.entries(paths).map(([k, v]) => ({
+      prefix: k.replace(/\*$/, ''),
+      target: path.posix.join(base, String(v[0] || '').replace(/\*$/, ''))
+    }));
   } catch {
     return [];
   }
 }
 
-const strip = (f) => f.replace(/\\/g, '/').replace(/\.[cm]?[jt]sx?$/i, '').replace(/\/index$/, '');
+const strip = (f) =>
+  f
+    .replace(/\\/g, '/')
+    .replace(/\.[cm]?[jt]sx?$/i, '')
+    .replace(/\/index$/, '');
 
 export function importsOf(text) {
-  return [...String(text).matchAll(/(?:import|export)\s[^'"`]*?from\s*['"`]([^'"`]+)['"`]|require\(\s*['"`]([^'"`]+)['"`]\s*\)|import\(\s*['"`]([^'"`]+)['"`]\s*\)/g)]
-    .map((m) => m[1] || m[2] || m[3]);
+  return [
+    ...String(text).matchAll(
+      /(?:import|export)\s[^'"`]*?from\s*['"`]([^'"`]+)['"`]|require\(\s*['"`]([^'"`]+)['"`]\s*\)|import\(\s*['"`]([^'"`]+)['"`]\s*\)/g
+    )
+  ].map((m) => m[1] || m[2] || m[3]);
 }
 
 /** Map: file → files that import it. */
@@ -117,7 +150,11 @@ export function impactOf(changed, files, rev) {
     const queue = [c];
     const specs = new Set(SPEC.test(c) ? [c] : []);
     // Config and global setup are loaded by the runner, not imported, so the graph never reaches the specs.
-    if (SUITE_WIDE.test(c)) for (const f of suiteSpecs(c, files)) { specs.add(f); seen.add(f); }
+    if (SUITE_WIDE.test(c))
+      for (const f of suiteSpecs(c, files)) {
+        specs.add(f);
+        seen.add(f);
+      }
     while (queue.length) {
       const cur = queue.shift();
       for (const user of rev.get(cur) || []) {
@@ -145,7 +182,9 @@ export function baseBranch(argv = process.argv, root = process.cwd()) {
       const json = JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
       const value = String(json.prBase || json.baseBranch || '').trim();
       if (value && !value.includes('CONFIRM')) return value;
-    } catch { /* try the next file */ }
+    } catch {
+      /* try the next file */
+    }
   }
   return defaultBase(root);
 }
@@ -161,13 +200,31 @@ export function formatImpact(rows) {
   const order = { High: 0, Medium: 1, Low: 2 };
   const overall = rows.reduce((a, r) => (order[r.risk] < order[a] ? r.risk : a), 'Low');
   const all = [...new Set(rows.flatMap((r) => r.specs))].sort();
-  const lines = ['# QA impact', '', `Overall risk: **${overall}** · ${all.length} spec(s) to re-run`, '', '| Changed file | Used by specs | Modules | Risk |', '|---|---|---|---|'];
-  for (const r of rows) lines.push(`| ${r.file} | ${r.specs.length} | ${r.modules.join(', ') || '—'} | ${r.risk}${r.shared ? ' (shared config / fixtures)' : ''} |`);
+  const lines = [
+    '# QA impact',
+    '',
+    `Overall risk: **${overall}** · ${all.length} spec(s) to re-run`,
+    '',
+    '| Changed file | Used by specs | Modules | Risk |',
+    '|---|---|---|---|'
+  ];
+  for (const r of rows)
+    lines.push(
+      `| ${r.file} | ${r.specs.length} | ${r.modules.join(', ') || '—'} | ${r.risk}${r.shared ? ' (shared config / fixtures)' : ''} |`
+    );
   if (all.length) {
-    lines.push('', 'Re-run all affected specs (no retries, so flaky passes do not hide a break):', '', '```', `npx playwright test ${all.slice(0, 40).join(' ')} --retries=0`, '```');
+    lines.push(
+      '',
+      'Re-run all affected specs (no retries, so flaky passes do not hide a break):',
+      '',
+      '```',
+      `npx playwright test ${all.slice(0, 40).join(' ')} --retries=0`,
+      '```'
+    );
     if (all.length > 40) lines.push(`(${all.length - 40} more in .cursor/last-run/qa-impact.json)`);
   }
-  if (overall === 'High') lines.push('', 'High risk: re-run every module listed before you push, and tell the owners of the other modules.');
+  if (overall === 'High')
+    lines.push('', 'High risk: re-run every module listed before you push, and tell the owners of the other modules.');
   return lines.join('\n');
 }
 
@@ -184,14 +241,21 @@ function main() {
   const cache = new Map();
   const read = (f) => {
     if (!cache.has(f)) {
-      try { cache.set(f, fs.readFileSync(path.join(root, f), 'utf8')); } catch { cache.set(f, ''); }
+      try {
+        cache.set(f, fs.readFileSync(path.join(root, f), 'utf8'));
+      } catch {
+        cache.set(f, '');
+      }
     }
     return cache.get(f);
   };
   const rev = buildReverseGraph(files, read, readAliases(root));
   const rows = impactOf(changed, files, rev);
   lastRunDir(root);
-  fs.writeFileSync(path.join(root, '.cursor', 'last-run', 'qa-impact.json'), `${JSON.stringify({ at: new Date().toISOString(), ...runMeta(), rows }, null, 2)}\n`);
+  fs.writeFileSync(
+    path.join(root, '.cursor', 'last-run', 'qa-impact.json'),
+    `${JSON.stringify({ at: new Date().toISOString(), ...runMeta(), rows }, null, 2)}\n`
+  );
   console.log(formatImpact(rows));
   return 0;
 }

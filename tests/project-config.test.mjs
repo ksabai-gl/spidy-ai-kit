@@ -21,7 +21,7 @@ const ACME = write('acme.json', {
   reviewOverlay: null,
   repoMatch: { prefixes: ['acme-'], names: [], keywords: ['acme'] },
   productionHosts: ['acme.com'],
-  nonProductionHosts: ['staging.acme.com'],
+  nonProductionHosts: ['staging.acme.com']
 });
 const guardEnv = (project) => ({
   ...process.env,
@@ -30,7 +30,7 @@ const guardEnv = (project) => ({
   AI_KIT_GUARDRAILS_LOG: path.join(dir, 'audit.jsonl'),
   BASE_URL: '',
   KC_PROD_HOSTS: '',
-  KC_NONPROD_HOSTS: '',
+  KC_NONPROD_HOSTS: ''
 });
 
 test('no project file: Klearcom defaults, same as before', () => {
@@ -68,7 +68,10 @@ test('rule files follow the project names', () => {
   const rules = fs.mkdtempSync(path.join(dir, 'rules-'));
   for (const f of ['acme-core.md', 'acme-ui.md']) fs.writeFileSync(path.join(rules, f), '# x\n');
   const p = loadProject({ AI_KIT_PROJECT_CONFIG: ACME });
-  assert.deepEqual(ruleFilesFor('ui', rules, p).files.map((f) => path.basename(f)), ['acme-core.md', 'acme-ui.md']);
+  assert.deepEqual(
+    ruleFilesFor('ui', rules, p).files.map((f) => path.basename(f)),
+    ['acme-core.md', 'acme-ui.md']
+  );
 });
 
 test('guardrails: project hosts are added, Klearcom production stays blocked', () => {
@@ -86,7 +89,10 @@ test('guardrails: no project file keeps the Klearcom hosts and stage hint', () =
   const env = guardEnv(MISSING);
   const cfg = loadConfig(env);
   assert.deepEqual(cfg.productionHosts, ['klearcom.net', 'klearcom.com']);
-  assert.equal(stageHintFor(cfg), 'Use stage (stage.klearcom.net / stageapi.klearcom.net) or another test environment.');
+  assert.equal(
+    stageHintFor(cfg),
+    'Use stage (stage.klearcom.net / stageapi.klearcom.net) or another test environment.'
+  );
   const r = evaluate({ tool_name: 'Bash', tool_input: { command: 'curl https://app.klearcom.net/x' }, cwd: dir }, env);
   assert.equal(r.decision, 'deny');
 });

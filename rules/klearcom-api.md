@@ -4,20 +4,20 @@ Extends [klearcom-core.md](klearcom-core.md). Source: `kc-api-testing/AGENTS.md`
 
 ## A-1 Where code lives
 
-| Id | Concern | Location | Rule |
-|----|---------|----------|------|
-| A-1.1 | Specs | `tests/<module>/*.spec.ts` | Orchestrate calls and assertions. Import from `../../fixtures` and the module barrel `../../src/modules/<module>`. |
-| A-1.2 | Data-changing specs | `tests/<module>/*.writes.spec.ts` | The only place a test may change shared data (A-4). |
-| A-1.3 | Module code | `src/modules/<module>/` | `endpoints`, `schemas`, `data`, `test-data.json`, `helper`, `routes`, `known-defects`, `index` (manifest). Registered once in `src/modules/index.ts`. |
-| A-1.4 | Calls | `src/modules/<module>/helper.ts` | One function per API call; builds the body from a payload template. No assertions. Helpers that read lists throw on a failed call. |
-| A-1.5 | Request bodies | `src/payloads/<module>/*.json` | Structure only, with `{{placeholders}}`; values come from helpers, `test-data.json` or `dataGenerator` at run time. |
-| A-1.6 | Response contracts | `src/schemas/<module>/*.schema.json` | One per response shape; `additionalProperties: false` unless documented. |
-| A-1.7 | Routes | `src/modules/<module>/endpoints.ts` | Legacy and modern constants. Never a literal path in a spec. |
-| A-1.8 | Legacy → modern map, write routes | `src/modules/<module>/routes.ts` | Every modernised route (`mutating` required) and `writeRoutes` (every route that changes data). Startup fails if they disagree. |
-| A-1.9 | Known defects | `src/modules/<module>/known-defects.ts` | One entry per defect/risk: id, kind, title, affected TC ids, **signature**, ticket. Never referenced from specs. |
-| A-1.10 | Settings | `config/env.ts` | The only reader of settings. |
-| A-1.11 | Console step log | `utils/logger.ts` | Specs never call it. The `_testLog` fixture prints the tree and the verdict (A-8). |
-| A-1.12 | Framework | `src/{auth,client,assertions,compare,known-defects,security,reporting,helpers}` | Module-agnostic: no module names or paths. Covered by `framework-tests/`. |
+| Id     | Concern                           | Location                                                                        | Rule                                                                                                                                                  |
+| ------ | --------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A-1.1  | Specs                             | `tests/<module>/*.spec.ts`                                                      | Orchestrate calls and assertions. Import from `../../fixtures` and the module barrel `../../src/modules/<module>`.                                    |
+| A-1.2  | Data-changing specs               | `tests/<module>/*.writes.spec.ts`                                               | The only place a test may change shared data (A-4).                                                                                                   |
+| A-1.3  | Module code                       | `src/modules/<module>/`                                                         | `endpoints`, `schemas`, `data`, `test-data.json`, `helper`, `routes`, `known-defects`, `index` (manifest). Registered once in `src/modules/index.ts`. |
+| A-1.4  | Calls                             | `src/modules/<module>/helper.ts`                                                | One function per API call; builds the body from a payload template. No assertions. Helpers that read lists throw on a failed call.                    |
+| A-1.5  | Request bodies                    | `src/payloads/<module>/*.json`                                                  | Structure only, with `{{placeholders}}`; values come from helpers, `test-data.json` or `dataGenerator` at run time.                                   |
+| A-1.6  | Response contracts                | `src/schemas/<module>/*.schema.json`                                            | One per response shape; `additionalProperties: false` unless documented.                                                                              |
+| A-1.7  | Routes                            | `src/modules/<module>/endpoints.ts`                                             | Legacy and modern constants. Never a literal path in a spec.                                                                                          |
+| A-1.8  | Legacy → modern map, write routes | `src/modules/<module>/routes.ts`                                                | Every modernised route (`mutating` required) and `writeRoutes` (every route that changes data). Startup fails if they disagree.                       |
+| A-1.9  | Known defects                     | `src/modules/<module>/known-defects.ts`                                         | One entry per defect/risk: id, kind, title, affected TC ids, **signature**, ticket. Never referenced from specs.                                      |
+| A-1.10 | Settings                          | `config/env.ts`                                                                 | The only reader of settings.                                                                                                                          |
+| A-1.11 | Console step log                  | `utils/logger.ts`                                                               | Specs never call it. The `_testLog` fixture prints the tree and the verdict (A-8).                                                                    |
+| A-1.12 | Framework                         | `src/{auth,client,assertions,compare,known-defects,security,reporting,helpers}` | Module-agnostic: no module names or paths. Covered by `framework-tests/`.                                                                             |
 
 ## A-2 Assertions
 

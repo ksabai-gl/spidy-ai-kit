@@ -13,15 +13,6 @@
     "env": {}
   },
   "dod": {
-    "categories": [
-      "convention",
-      "tests",
-      "i18n",
-      "accessibility",
-      "security",
-      "performance",
-      "dependencies",
-      "scope"
-    ]
+    "categories": ["convention", "tests", "i18n", "accessibility", "security", "performance", "dependencies", "scope"]
   }
 }

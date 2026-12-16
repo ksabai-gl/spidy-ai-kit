@@ -10,7 +10,7 @@ export function git(args) {
     cwd: process.cwd(),
     encoding: 'utf8',
     timeout: 20_000,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'Never' },
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'Never' }
   });
 }
 

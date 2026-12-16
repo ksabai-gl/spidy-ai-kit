@@ -4,13 +4,7 @@
  * Usage: node fetch-confluence-page.mjs <pageId|full URL>
  */
 import fs from 'node:fs';
-import {
-  ENV_FILE,
-  confluenceAuthHeaders,
-  isAtlassianCloud,
-  loadEnvFile,
-  truncate,
-} from './integration-lib.mjs';
+import { ENV_FILE, confluenceAuthHeaders, isAtlassianCloud, loadEnvFile, truncate } from './integration-lib.mjs';
 
 function applyEnv(map) {
   for (const [k, v] of Object.entries(map)) {
@@ -54,22 +48,27 @@ async function main() {
   }
   const data = await res.json();
   const html = data.body?.storage?.value || '';
-  const plain = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const plain = html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   console.log(
     JSON.stringify(
       {
         id: data.id,
         title: data.title || '',
         version: data.version?.number,
-        body: truncate(plain, 8000),
+        body: truncate(plain, 8000)
       },
       null,
-      2,
-    ),
+      2
+    )
   );
 }
 
 main().catch((e) => {
-  console.error(e.name === 'TimeoutError' ? 'No answer in 20 s. Check VPN and the host in ~/.ai-kit/integrations.env.' : e.message);
+  console.error(
+    e.name === 'TimeoutError' ? 'No answer in 20 s. Check VPN and the host in ~/.ai-kit/integrations.env.' : e.message
+  );
   process.exit(1);
 });

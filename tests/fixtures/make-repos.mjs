@@ -35,7 +35,11 @@ export function write(root, files) {
 }
 
 export function git(root, ...args) {
-  const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', '-c', 'commit.gpgsign=false', ...args], { cwd: root, encoding: 'utf8' });
+  const r = spawnSync(
+    'git',
+    ['-c', 'user.name=t', '-c', 'user.email=t@example.test', '-c', 'commit.gpgsign=false', ...args],
+    { cwd: root, encoding: 'utf8' }
+  );
   if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
   return r.stdout;
 }
@@ -46,12 +50,19 @@ export function initGit(root) {
   git(root, 'commit', '-q', '-m', 'init');
 }
 
-const PKG = (extra = {}) => JSON.stringify({
-  name: 'fixture', private: true,
-  scripts: { lint: 'eslint .', 'lint:changed': 'node scripts/lint-changed.mjs', 'check:locators': 'node scripts/check-locators.mjs', test: 'playwright test' },
-  devDependencies: { '@playwright/test': '1.48.0' },
-  ...extra,
-});
+const PKG = (extra = {}) =>
+  JSON.stringify({
+    name: 'fixture',
+    private: true,
+    scripts: {
+      lint: 'eslint .',
+      'lint:changed': 'node scripts/lint-changed.mjs',
+      'check:locators': 'node scripts/check-locators.mjs',
+      test: 'playwright test'
+    },
+    devDependencies: { '@playwright/test': '1.48.0' },
+    ...extra
+  });
 
 export function makeUiRepo({ baseUrl = 'https://stage.example.test', git: useGit = true, extra = {} } = {}) {
   const root = tmp('kc-ui-');
@@ -64,10 +75,11 @@ export function makeUiRepo({ baseUrl = 'https://stage.example.test', git: useGit
     'utils/fixtures.ts': 'export const test = {};\n',
     'utils/env.ts': "export const env = { baseUrl: process.env.QA_BASE_URL ?? '' };\n",
     'utils/test-data/settings.ts': "export const settingsData = { countries: { australia: 'Australia' } };\n",
-    'tests/settings/a.spec.ts': "import { test, expect } from './fixtures';\ntest('TC-SET-001: ok', async ({ page }) => {\n  await expect(page.locator('h1')).toBeVisible();\n});\n",
+    'tests/settings/a.spec.ts':
+      "import { test, expect } from './fixtures';\ntest('TC-SET-001: ok', async ({ page }) => {\n  await expect(page.locator('h1')).toBeVisible();\n});\n",
     '.env.example': 'QA_BASE_URL=\nQA_ADMIN_USER=\nQA_ADMIN_PASSWORD=\nQA_TOKEN=\n',
     'AGENTS.md': '# Klearcom test automation rules\n\nKeep specs small.\n',
-    ...extra,
+    ...extra
   });
   if (useGit) initGit(root);
   return root;
@@ -91,10 +103,10 @@ export function makeApiRepo({ git: useGit = true, extra = {} } = {}) {
       '    assert.response(res, 200, LocationSchemas.list);',
       '  });',
       '});',
-      '',
+      ''
     ].join('\n'),
     '.env.example': 'BASE_URL=\nAPI_TOKEN_KEY=\nALLOW_WRITES=\n',
-    ...extra,
+    ...extra
   });
   if (useGit) initGit(root);
   return root;
@@ -105,7 +117,7 @@ export function makeGenericRepo({ git: useGit = true, extra = {} } = {}) {
   write(root, {
     'package.json': JSON.stringify({ name: 'g', private: true, scripts: { test: 'node --test' } }),
     'test/a.spec.js': "import test from 'node:test';\ntest('a', () => {});\n",
-    ...extra,
+    ...extra
   });
   if (useGit) initGit(root);
   return root;
@@ -115,7 +127,8 @@ export function makeGenericRepo({ git: useGit = true, extra = {} } = {}) {
 export function makeKitHome({ manifest = null } = {}) {
   const home = tmp('kc-home-');
   fs.mkdirSync(path.join(home, 'rules'), { recursive: true });
-  for (const f of ['klearcom-core.md', 'klearcom-ui.md', 'klearcom-api.md']) fs.copyFileSync(path.join(KIT, 'rules', f), path.join(home, 'rules', f));
+  for (const f of ['klearcom-core.md', 'klearcom-ui.md', 'klearcom-api.md'])
+    fs.copyFileSync(path.join(KIT, 'rules', f), path.join(home, 'rules', f));
   if (manifest) fs.writeFileSync(path.join(home, '.install-manifest.json'), JSON.stringify(manifest));
   return home;
 }
@@ -123,7 +136,9 @@ export function makeKitHome({ manifest = null } = {}) {
 /** Run a script as a process; returns { status, stdout, stderr }. */
 export function run(script, args = [], env = {}) {
   const r = spawnSync(process.execPath, [path.join(SCRIPTS, script), ...args], {
-    encoding: 'utf8', env: { ...process.env, ...env }, timeout: 60_000,
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+    timeout: 60_000
   });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }

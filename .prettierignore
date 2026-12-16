@@ -1,0 +1,10 @@
+node_modules
+dist
+build
+.git
+.cache
+coverage
+.env*
+*.lock
+*.log
+docs/DEBRANDING.md

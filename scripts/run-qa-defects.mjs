@@ -38,16 +38,21 @@ export function parseKnownDefects(text, file = '') {
     const body = code.slice(i, end + 1);
     if (/\bid\s*:\s*['"`]/.test(body) && /\bkind\s*:\s*['"`]/.test(body)) {
       const get = (re) => (body.match(re) || [])[2];
-      const sig = body.match(/\bsignature\s*:\s*(\/(?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\\n[])+\/[a-z]*|(['"`])(?:\\.|(?!\2).)*\2|[^\s,][^,]*)/s);
+      const sig = body.match(
+        /\bsignature\s*:\s*(\/(?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\\n[])+\/[a-z]*|(['"`])(?:\\.|(?!\2).)*\2|[^\s,][^,]*)/s
+      );
       entries.push({
         id: (body.match(/\bid\s*:\s*(['"`])(.*?)\1/) || [])[2],
         kind: get(/\bkind\s*:\s*(['"`])(.*?)\1/),
-        title: get(/\btitle\s*:\s*(['"`])((?:\\.|(?!\1).)*)\1/s)?.replace(/\s+/g, ' ').trim() || '',
+        title:
+          get(/\btitle\s*:\s*(['"`])((?:\\.|(?!\1).)*)\1/s)
+            ?.replace(/\s+/g, ' ')
+            .trim() || '',
         tests: quoted((body.match(/\b(?:tests|tcIds|tcs|testCases)\s*:\s*\[([^\]]*)\]/) || [])[1] || ''),
         signature: sig ? sig[1].trim() : null,
         ticket: get(/\b(?:ticket|jira|issue)\s*:\s*(['"`])(.*?)\1/) || null,
         source: get(/\bsource\s*:\s*(['"`])(.*?)\1/) || null,
-        file: norm(file),
+        file: norm(file)
       });
       i = end + 1;
     } else i++;
@@ -83,7 +88,10 @@ function findReport(root, given) {
   if (given) return path.resolve(given);
   const dir = path.join(root, 'reports');
   if (!isDir(dir)) return null;
-  const jsons = fs.readdirSync(dir).filter((n) => n.endsWith('.json')).map((n) => path.join(dir, n))
+  const jsons = fs
+    .readdirSync(dir)
+    .filter((n) => n.endsWith('.json'))
+    .map((n) => path.join(dir, n))
     .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
   for (const f of jsons) if (readReport(f)) return f;
   return null;
@@ -105,7 +113,9 @@ function nowPassingFromMd(root) {
 export function analyse({ repo = process.cwd(), report = null } = {}) {
   const root = path.resolve(repo);
   if (!isDir(path.join(root, 'src', 'modules'))) return { error: 'not an API repo: src/modules/ not found' };
-  const files = walk(root, 'src/modules', { exts: new Set(['.ts']), max: 400 }).filter((f) => /\/known-defects\.ts$/.test(f));
+  const files = walk(root, 'src/modules', { exts: new Set(['.ts']), max: 400 }).filter((f) =>
+    /\/known-defects\.ts$/.test(f)
+  );
   const entries = files.flatMap((f) => parseKnownDefects(readText(path.join(root, f)), f));
   const specTcs = new Set();
   for (const f of walk(root, 'tests', { exts: new Set(['.ts']), max: 600 }).filter((x) => /\.spec\.ts$/.test(x))) {
@@ -124,18 +134,30 @@ export function analyse({ repo = process.cwd(), report = null } = {}) {
     if (!e.tests.length) flags.push('no-tests');
     if (!e.ticket && !e.source) flags.push('no-ticket');
     const ran = results && e.tests.length && e.tests.every((t) => results.has(t));
-    if ((ran && e.tests.every((t) => results.get(t) === true) && e.kind === 'defect') || mdPassing.has(e.id)) flags.push('now-passing');
+    if ((ran && e.tests.every((t) => results.get(t) === true) && e.kind === 'defect') || mdPassing.has(e.id))
+      flags.push('now-passing');
     return { id: e.id, kind: e.kind, file: e.file, tests: e.tests, signature: sig, title: e.title.slice(0, 90), flags };
   });
   const count = (flag) => rows.filter((r) => r.flags.includes(flag)).length;
   const totals = {
-    entries: rows.length, stale: count('stale'), noSignature: count('no-signature'), weakSignature: count('weak-signature'),
-    nowPassing: count('now-passing'), noTicket: count('no-ticket'), noTests: count('no-tests'),
+    entries: rows.length,
+    stale: count('stale'),
+    noSignature: count('no-signature'),
+    weakSignature: count('weak-signature'),
+    nowPassing: count('now-passing'),
+    noTicket: count('no-ticket'),
+    noTests: count('no-tests')
   };
   return {
-    tool: 'run-qa-defects', version: 1, root: norm(root), report: reportFile ? norm(reportFile) : null, specTcIds: specTcs.size,
-    rows: rows.slice(0, MAX_ROWS), truncated: Math.max(0, rows.length - MAX_ROWS), totals,
-    ok: totals.stale === 0 && totals.noSignature === 0 && totals.weakSignature === 0,
+    tool: 'run-qa-defects',
+    version: 1,
+    root: norm(root),
+    report: reportFile ? norm(reportFile) : null,
+    specTcIds: specTcs.size,
+    rows: rows.slice(0, MAX_ROWS),
+    truncated: Math.max(0, rows.length - MAX_ROWS),
+    totals,
+    ok: totals.stale === 0 && totals.noSignature === 0 && totals.weakSignature === 0
   };
 }
 
@@ -159,11 +181,15 @@ function main() {
   if (flags.json) console.log(JSON.stringify(res, null, 2));
   else {
     const t = res.totals;
-    console.log(`known defects · ${t.entries} entr${t.entries === 1 ? 'y' : 'ies'} · ${t.stale} stale · ${t.noSignature + t.weakSignature} unpinned · ${t.nowPassing} now passing`
-      + `${res.report ? ` · report ${res.report}` : ' · no Playwright JSON report found'}`);
+    console.log(
+      `known defects · ${t.entries} entr${t.entries === 1 ? 'y' : 'ies'} · ${t.stale} stale · ${t.noSignature + t.weakSignature} unpinned · ${t.nowPassing} now passing` +
+        `${res.report ? ` · report ${res.report}` : ' · no Playwright JSON report found'}`
+    );
     for (const r of res.rows) {
       if (!r.flags.length) continue;
-      console.log(`${r.id.padEnd(5)} ${r.kind.padEnd(7)} ${r.flags.join(', ').padEnd(34)} ${r.tests.join(' ') || '(no TCs)'}  ${r.title}`);
+      console.log(
+        `${r.id.padEnd(5)} ${r.kind.padEnd(7)} ${r.flags.join(', ').padEnd(34)} ${r.tests.join(' ') || '(no TCs)'}  ${r.title}`
+      );
     }
     if (res.truncated) console.log(`… ${res.truncated} more entries (use --json)`);
     if (t.nowPassing) console.log('now passing: verify the fix, then remove the entry from known-defects.ts');

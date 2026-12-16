@@ -4,12 +4,12 @@ CD tests prove the build **after deploy**: subsystem UI (`/generate-ui-tests`), 
 
 ## Commands
 
-| You type | Does | Model? |
-|---|---|---|
-| `/qa <KEY> cd` | `qa-scope` picks UI / API / regression for the change → testers preview → yes → write | yes |
-| `/qa cd` | Lists the suites: `package.json` scripts named smoke / subsystem / acceptance / sanity / post-deploy run by default; Playwright suite folders and other scripts run only when named | no |
-| `/qa cd <test-env-url> [suite] yes` | Runs the default suites (or the named one) against that environment with `CI=true` and `BASE_URL` / `API_BASE_URL` / `TEST_BASE_URL` / `PLAYWRIGHT_BASE_URL` set | no |
-| `/qa cd stage` | Prints a pipeline-stage preview for the CI file already here (GitHub Actions, or the CI file already here) | no |
+| You type                            | Does                                                                                                                                                                                | Model? |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `/qa <KEY> cd`                      | `qa-scope` picks UI / API / regression for the change → testers preview → yes → write                                                                                               | yes    |
+| `/qa cd`                            | Lists the suites: `package.json` scripts named smoke / subsystem / acceptance / sanity / post-deploy run by default; Playwright suite folders and other scripts run only when named | no     |
+| `/qa cd <test-env-url> [suite] yes` | Runs the default suites (or the named one) against that environment with `CI=true` and `BASE_URL` / `API_BASE_URL` / `TEST_BASE_URL` / `PLAYWRIGHT_BASE_URL` set                    | no     |
+| `/qa cd stage`                      | Prints a pipeline-stage preview for the CI file already here (GitHub Actions, or the CI file already here)                                                                          | no     |
 
 Terminal: `node <ai-kit>/scripts/run-cd-tests.mjs [--apply --env <url>] [--suite <id>] [--stage]`.
 

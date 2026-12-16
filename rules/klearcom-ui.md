@@ -25,16 +25,16 @@ Extends [klearcom-core.md](klearcom-core.md). Source: `kc-app-testing/AGENTS.md`
 
 ## U-3 STLC quality checklist (every Settings TC)
 
-| Id | Rule | How |
-|----|------|-----|
-| U-3.1 | Confirmation, error and notification messages are **asserted** | `expectSuccessNotice` / `expectFailNotice` / `expectSuccessNoticeWithText` (or field-validation `expect`) with `seedRegex(settingsData.messages...)`. Never "toast appeared" without the body when the sheet names the text. |
-| U-3.2 | Those messages are **printed in the console and captured in the report** | Assert inside `ok`; return `{ toast }` for success toasts; fail paths still log via `ok` / `logFailed`. |
-| U-3.3 | Every user step is **named in the console log** | One `step('...')` per sheet step, in order; material outcomes in `ok('...')`. |
-| U-3.4 | Input data (valid and invalid) is **visible in console and report** | `testData('...', { ... })` with the seeds used; values from `settingsData`. |
-| U-3.5 | Spec matches the **Excel / RCA sheet**: every step executed and asserted | `step` lines map 1:1 to sheet steps; messages/outcomes come from test-data. Stage disagrees: `recordSettingsProductRca` + throw (U-9); never skip steps or green-wash. |
-| U-3.6 | The TC **passes consistently** re-run alone on Chromium | `npx playwright test ... --project=chromium-admin --workers=1 --grep "TC-SET-xxx"`. A pass that fails on the next single re-run is not done; fix flake (waits, locators, isolation), never add `retries` or sleeps. |
-| U-3.7 | Locators identify the **correct** field, table, row or dialog | Role/label/test-id factories on `settingsUiLocators`. No unexplained `.first()`, `.nth(n)` or hardcoded row index; scope by country/text/filter/row key. A required `.first()` ("any row after filter") carries a comment. |
-| U-3.8 | Actions and assertions use `await`; wait for the **expected result** | No `waitForTimeout` / sleeps; web-first `expect`, `waitFor`, `waitForResponse`, `waitForUiIdle`. |
+| Id    | Rule                                                                     | How                                                                                                                                                                                                                          |
+| ----- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| U-3.1 | Confirmation, error and notification messages are **asserted**           | `expectSuccessNotice` / `expectFailNotice` / `expectSuccessNoticeWithText` (or field-validation `expect`) with `seedRegex(settingsData.messages...)`. Never "toast appeared" without the body when the sheet names the text. |
+| U-3.2 | Those messages are **printed in the console and captured in the report** | Assert inside `ok`; return `{ toast }` for success toasts; fail paths still log via `ok` / `logFailed`.                                                                                                                      |
+| U-3.3 | Every user step is **named in the console log**                          | One `step('...')` per sheet step, in order; material outcomes in `ok('...')`.                                                                                                                                                |
+| U-3.4 | Input data (valid and invalid) is **visible in console and report**      | `testData('...', { ... })` with the seeds used; values from `settingsData`.                                                                                                                                                  |
+| U-3.5 | Spec matches the **Excel / RCA sheet**: every step executed and asserted | `step` lines map 1:1 to sheet steps; messages/outcomes come from test-data. Stage disagrees: `recordSettingsProductRca` + throw (U-9); never skip steps or green-wash.                                                       |
+| U-3.6 | The TC **passes consistently** re-run alone on Chromium                  | `npx playwright test ... --project=chromium-admin --workers=1 --grep "TC-SET-xxx"`. A pass that fails on the next single re-run is not done; fix flake (waits, locators, isolation), never add `retries` or sleeps.          |
+| U-3.7 | Locators identify the **correct** field, table, row or dialog            | Role/label/test-id factories on `settingsUiLocators`. No unexplained `.first()`, `.nth(n)` or hardcoded row index; scope by country/text/filter/row key. A required `.first()` ("any row after filter") carries a comment.   |
+| U-3.8 | Actions and assertions use `await`; wait for the **expected result**     | No `waitForTimeout` / sleeps; web-first `expect`, `waitFor`, `waitForResponse`, `waitForUiIdle`.                                                                                                                             |
 
 ## U-4 Configuration and environment (restrict changes)
 

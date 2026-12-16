@@ -51,7 +51,8 @@ export function findSuiteDir(root = process.cwd()) {
     const d1 = path.join(root, a.name);
     if (has(d1)) return d1;
     for (const b of fs.readdirSync(d1, { withFileTypes: true })) {
-      if (b.isDirectory() && !skip.has(b.name) && !b.name.startsWith('.') && has(path.join(d1, b.name))) return path.join(d1, b.name);
+      if (b.isDirectory() && !skip.has(b.name) && !b.name.startsWith('.') && has(path.join(d1, b.name)))
+        return path.join(d1, b.name);
     }
   }
   return null;
@@ -82,8 +83,13 @@ export function suiteTargets(suiteDir, env = process.env) {
   for (const m of text.matchAll(/baseURL\s*:\s*([^,}\n]+)/g)) {
     const expr = m[1].trim();
     const lit = expr.match(/^(['"`])(https?:\/\/[^'"`]+)\1$/);
-    if (lit) { urls.push(lit[2]); continue; }
-    const envRef = expr.match(/^process\.env(?:\.([A-Za-z0-9_]+)|\[['"]([A-Za-z0-9_]+)['"]\])(?:\s*(?:\|\||\?\?)\s*(['"`])(https?:\/\/[^'"`]+)\3)?$/);
+    if (lit) {
+      urls.push(lit[2]);
+      continue;
+    }
+    const envRef = expr.match(
+      /^process\.env(?:\.([A-Za-z0-9_]+)|\[['"]([A-Za-z0-9_]+)['"]\])(?:\s*(?:\|\||\?\?)\s*(['"`])(https?:\/\/[^'"`]+)\3)?$/
+    );
     if (envRef) {
       const name = envRef[1] || envRef[2];
       if (env[name]) urls.push(env[name]);
@@ -106,13 +112,23 @@ export function stripComments(text) {
     const c = s[i];
     if (quote) {
       out += c;
-      if (c === '\\') { out += s[++i] || ''; continue; }
+      if (c === '\\') {
+        out += s[++i] || '';
+        continue;
+      }
       if (c === quote) quote = null;
-    } else if (c === "'" || c === '"' || c === '`') { quote = c; out += c; }
-    else if (c === '/' && s[i + 1] === '/') { while (i < s.length && s[i] !== '\n') i++; if (i < s.length) out += '\n'; }
-    else if (c === '/' && s[i + 1] === '*') {
+    } else if (c === "'" || c === '"' || c === '`') {
+      quote = c;
+      out += c;
+    } else if (c === '/' && s[i + 1] === '/') {
+      while (i < s.length && s[i] !== '\n') i++;
+      if (i < s.length) out += '\n';
+    } else if (c === '/' && s[i + 1] === '*') {
       i += 2;
-      while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) { if (s[i] === '\n') out += '\n'; i++; }
+      while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) {
+        if (s[i] === '\n') out += '\n';
+        i++;
+      }
       i++;
     } else out += c;
   }
@@ -130,7 +146,11 @@ const PROD_ENV = /^(prod|production|prd|live)$/i;
  */
 export function scriptEnv(root) {
   let scripts = {};
-  try { scripts = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts || {}; } catch { return null; }
+  try {
+    scripts = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts || {};
+  } catch {
+    return null;
+  }
   const found = [];
   for (const [script, cmd] of Object.entries(scripts)) {
     if (!/playwright\s+test/.test(String(cmd))) continue;
@@ -166,31 +186,59 @@ export function prodCheck(targets, declared, envSel = null, env = process.env) {
   const overridden = (k) => envSel && envSel.name === k && !PROD_ENV.test(String(envSel.value));
   const prodVar = Object.keys(env).find((k) => ENV_VARS.test(k) && PROD_ENV.test(String(env[k])) && !overridden(k));
   if (prodVar) return { ok: false, why: `${prodVar}=${env[prodVar]} selects production` };
-  if (envSel && PROD_ENV.test(String(envSel.value))) return { ok: false, why: `environment "${envSel.value}" is production` };
-  if (envSel && !envSel.name) return { ok: false, why: `--env ${envSel.value} given, but no package.json test script shows which variable picks the environment` };
+  if (envSel && PROD_ENV.test(String(envSel.value)))
+    return { ok: false, why: `environment "${envSel.value}" is production` };
+  if (envSel && !envSel.name)
+    return {
+      ok: false,
+      why: `--env ${envSel.value} given, but no package.json test script shows which variable picks the environment`
+    };
   const prod = targets.urls.filter((u) => looksLikeProd(u));
-  if (prod.length) return { ok: false, why: `the suite's base URL looks like production (${prod.map((u) => { try { return new URL(u).origin; } catch { return u; } }).join(', ')})` };
-  const selected = envSel && envSel.name ? { env: { [envSel.name]: envSel.value }, note: `${envSel.name}=${envSel.value} (from ${envSel.script})` } : {};
+  if (prod.length)
+    return {
+      ok: false,
+      why: `the suite's base URL looks like production (${prod
+        .map((u) => {
+          try {
+            return new URL(u).origin;
+          } catch {
+            return u;
+          }
+        })
+        .join(', ')})`
+    };
+  const selected =
+    envSel && envSel.name
+      ? { env: { [envSel.name]: envSel.value }, note: `${envSel.name}=${envSel.value} (from ${envSel.script})` }
+      : {};
   if (declared) {
-    if (!/^https?:\/\//i.test(declared) || looksLikeProd(declared)) return { ok: false, why: `--target ${declared} is not a test-environment URL` };
+    if (!/^https?:\/\//i.test(declared) || looksLikeProd(declared))
+      return { ok: false, why: `--target ${declared} is not a test-environment URL` };
     return { ok: true, ...selected };
   }
   // A configured baseURL that cannot be read is never approved by an environment name.
-  if (targets.unresolved.length) return { ok: false, why: `the base URL cannot be verified (${targets.unresolved.join('; ')})` };
+  if (targets.unresolved.length)
+    return { ok: false, why: `the base URL cannot be verified (${targets.unresolved.join('; ')})` };
   // No baseURL in the config: the suite picks its site from an environment name, as its own test script does.
   if (envSel && envSel.name) return { ok: true, ...selected };
-  if (!targets.found) return { ok: false, why: 'the config has no baseURL, so the URLs the tests use cannot be verified' };
+  if (!targets.found)
+    return { ok: false, why: 'the config has no baseURL, so the URLs the tests use cannot be verified' };
   return { ok: true };
 }
 
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const lastTitle = (t) => String(t || '').split(' › ').filter(Boolean).pop() || '';
+const lastTitle = (t) =>
+  String(t || '')
+    .split(' › ')
+    .filter(Boolean)
+    .pop() || '';
 
 /** Results that belong to this exact test: same full title, same file and project when triage knew them. */
 export function sameTest(result, target) {
   if (!target.exact) return !lastTitle(target.title) || result.title.endsWith(lastTitle(target.title));
   if (result.title !== target.title) return false;
-  if (target.file && result.file && !result.file.replace(/\\/g, '/').endsWith(target.file.replace(/\\/g, '/'))) return false;
+  if (target.file && result.file && !result.file.replace(/\\/g, '/').endsWith(target.file.replace(/\\/g, '/')))
+    return false;
   if (target.project && result.project && result.project !== target.project) return false;
   return true;
 }
@@ -200,7 +248,14 @@ export function targetsFrom(opts, triage) {
   if (opts.test) return [{ title: opts.test, file: '', project: '', exact: false, kind: null, error: null }];
   const g = (triage?.groups || []).find((x) => x.id === opts.group);
   if (!g) return [];
-  return g.tests.map((t) => ({ title: t.title, file: t.file || '', project: t.project || '', exact: true, kind: g.kind, error: g.error }));
+  return g.tests.map((t) => ({
+    title: t.title,
+    file: t.file || '',
+    project: t.project || '',
+    exact: true,
+    kind: g.kind,
+    error: g.error
+  }));
 }
 
 export function argsFor(target, times) {
@@ -217,21 +272,39 @@ export function argsFor(target, times) {
 /** Compare the re-run results for one test with its original failure. */
 export function verdict(results, original) {
   const ran = results.filter((r) => r.status === 'passed' || r.status === 'failed' || r.status === 'flaky');
-  if (!ran.length) return { status: 'Inconclusive', note: 'the test did not run (not found, skipped, or the run failed to start)' };
+  if (!ran.length)
+    return { status: 'Inconclusive', note: 'the test did not run (not found, skipped, or the run failed to start)' };
   const fails = ran.filter((r) => r.status !== 'passed');
   const passes = ran.length - fails.length;
-  if (!fails.length) return { status: 'Not reproduced', note: `passed ${passes}/${ran.length} — investigate before changing the test (data, order, environment)` };
+  if (!fails.length)
+    return {
+      status: 'Not reproduced',
+      note: `passed ${passes}/${ran.length} — investigate before changing the test (data, order, environment)`
+    };
   const kinds = [...new Set(fails.map((r) => kindOf(r.rawError)))];
-  if (kinds.includes('environment')) return { status: 'Environment-related', note: `failed ${fails.length}/${ran.length} with an environment error` };
-  if (passes) return { status: 'Intermittent / flaky', note: `passed ${passes}/${ran.length}, failed ${fails.length}/${ran.length} — do not patch with waits or retries` };
+  if (kinds.includes('environment'))
+    return { status: 'Environment-related', note: `failed ${fails.length}/${ran.length} with an environment error` };
+  if (passes)
+    return {
+      status: 'Intermittent / flaky',
+      note: `passed ${passes}/${ran.length}, failed ${fails.length}/${ran.length} — do not patch with waits or retries`
+    };
   const same = !original?.kind || kinds.includes(original.kind);
   return same
     ? { status: 'Reproducible failure', note: `failed ${fails.length}/${ran.length}, same type (${kinds[0]})` }
-    : { status: 'Reproducible — different error', note: `failed ${fails.length}/${ran.length}, now ${kinds[0]} (was ${original.kind})`, error: cleanError(fails[0].rawError) };
+    : {
+        status: 'Reproducible — different error',
+        note: `failed ${fails.length}/${ran.length}, now ${kinds[0]} (was ${original.kind})`,
+        error: cleanError(fails[0].rawError)
+      };
 }
 
 function readJson(file) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
 }
 
 function main() {
@@ -250,7 +323,9 @@ function main() {
   }
   const suite = opts.dir ? path.resolve(opts.dir) : findSuiteDir(root);
   if (!suite) {
-    console.log('No playwright.config found (repo root or two levels down). Re-run with --dir <suite folder>. For other runners, run your own command and paste the result.');
+    console.log(
+      'No playwright.config found (repo root or two levels down). Re-run with --dir <suite folder>. For other runners, run your own command and paste the result.'
+    );
     return 1;
   }
   const cli = playwrightCli(suite);
@@ -258,21 +333,30 @@ function main() {
   const envSel = envSelection(root, opts.env);
   const guard = prodCheck(suiteTargets(suite), opts.target, envSel);
   if (!guard.ok) {
-    console.log(`Refused: ${guard.why}. Re-runs can create test data, so production must be ruled out first. Point baseURL at a test environment (or set its env variable), state the test URL (\`/qa rerun … <test-url> yes\`), or name the test environment (\`/qa rerun … env=<name> yes\`).`);
+    console.log(
+      `Refused: ${guard.why}. Re-runs can create test data, so production must be ruled out first. Point baseURL at a test environment (or set its env variable), state the test URL (\`/qa rerun … <test-url> yes\`), or name the test environment (\`/qa rerun … env=<name> yes\`).`
+    );
     return 1;
   }
-  console.log(`# QA rerun — ${opts.group ? `group ${opts.group}` : opts.test}\n\nSuite: ${rel} · ${targets.length} test(s) · ${opts.times} run(s) each · no retries${guard.note ? ` · ${guard.note}` : ''}\n`);
+  console.log(
+    `# QA rerun — ${opts.group ? `group ${opts.group}` : opts.test}\n\nSuite: ${rel} · ${targets.length} test(s) · ${opts.times} run(s) each · no retries${guard.note ? ` · ${guard.note}` : ''}\n`
+  );
   if (!opts.apply) {
     for (const t of targets.slice(0, 10)) console.log(`- ${t.title}${t.file ? ` (${t.file})` : ''}`);
     if (targets.length > 10) console.log(`- … ${targets.length - 10} more`);
-    const shown = argsFor(targets[0], opts.times).map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(' ');
+    const shown = argsFor(targets[0], opts.times)
+      .map((a) => (/\s/.test(a) ? `"${a}"` : a))
+      .join(' ');
     console.log(['', 'Command for each test:', '', '```', `npx playwright ${shown}`, '```', ''].join('\n'));
     console.log('Preview only. Nothing ran. Re-running may create test data on the test site.');
-    if (!cli) console.log('Note: @playwright/test is not installed in that folder — run your package install there first.');
+    if (!cli)
+      console.log('Note: @playwright/test is not installed in that folder — run your package install there first.');
     return 0;
   }
   if (!cli) {
-    console.log(`Inconclusive: @playwright/test is not installed for ${rel}. Run your package install there, then \`retry\`.`);
+    console.log(
+      `Inconclusive: @playwright/test is not installed for ${rel}. Run your package install there, then \`retry\`.`
+    );
     return 1;
   }
   const rows = [];
@@ -283,28 +367,59 @@ function main() {
       encoding: 'utf8',
       timeout: 540_000,
       maxBuffer: 16 * 1024 * 1024,
-      env: { ...process.env, ...(guard.env || {}), PLAYWRIGHT_JSON_OUTPUT_NAME: out, CI: process.env.CI || '' },
+      env: { ...process.env, ...(guard.env || {}), PLAYWRIGHT_JSON_OUTPUT_NAME: out, CI: process.env.CI || '' }
     });
-    const data = readJson(out) || (() => { try { return JSON.parse(r.stdout); } catch { return null; } })();
-    try { fs.unlinkSync(out); } catch { /* none */ }
+    const data =
+      readJson(out) ||
+      (() => {
+        try {
+          return JSON.parse(r.stdout);
+        } catch {
+          return null;
+        }
+      })();
+    try {
+      fs.unlinkSync(out);
+    } catch {
+      /* none */
+    }
     const results = data ? fromPlaywrightJson(data).filter((x) => sameTest(x, t)) : [];
     const v = verdict(results, t);
     if (!data && r.error) v.note = `run did not start: ${r.error.message}`;
     rows.push({ title: t.title, file: t.file, original: t.kind, runs: results.length, ...v });
   }
   console.log('| Test | Runs | Status | Note |\n|---|---|---|---|');
-  for (const x of rows) console.log(`| ${x.title.replace(/\|/g, '/').slice(0, 80)} | ${x.runs} | ${x.status} | ${x.note} |`);
+  for (const x of rows)
+    console.log(`| ${x.title.replace(/\|/g, '/').slice(0, 80)} | ${x.runs} | ${x.status} | ${x.note} |`);
   const count = (s) => rows.filter((x) => x.status === s).length;
-  const summary = { reproducible: count('Reproducible failure') + count('Reproducible — different error'), flaky: count('Intermittent / flaky'), notReproduced: count('Not reproduced'), environment: count('Environment-related'), inconclusive: count('Inconclusive') };
+  const summary = {
+    reproducible: count('Reproducible failure') + count('Reproducible — different error'),
+    flaky: count('Intermittent / flaky'),
+    notReproduced: count('Not reproduced'),
+    environment: count('Environment-related'),
+    inconclusive: count('Inconclusive')
+  };
   fs.mkdirSync(path.dirname(triageFile), { recursive: true });
-  fs.writeFileSync(path.join(lastRunDir(root), 'qa-rerun.json'), `${JSON.stringify({ at: new Date().toISOString(), group: opts.group, test: opts.test, times: opts.times, summary, rows }, null, 2)}\n`);
+  fs.writeFileSync(
+    path.join(lastRunDir(root), 'qa-rerun.json'),
+    `${JSON.stringify({ at: new Date().toISOString(), group: opts.group, test: opts.test, times: opts.times, summary, rows }, null, 2)}\n`
+  );
   if (triage && opts.group) {
     const g = triage.groups.find((x) => x.id === opts.group);
     g.rerun = { at: new Date().toISOString(), times: opts.times, summary };
-    g.status = summary.reproducible === rows.length ? 'confirmed (re-run)' : summary.flaky ? 'intermittent (re-run)' : summary.notReproduced === rows.length ? 'not reproduced (re-run)' : 'mixed (re-run)';
+    g.status =
+      summary.reproducible === rows.length
+        ? 'confirmed (re-run)'
+        : summary.flaky
+          ? 'intermittent (re-run)'
+          : summary.notReproduced === rows.length
+            ? 'not reproduced (re-run)'
+            : 'mixed (re-run)';
     fs.writeFileSync(triageFile, `${JSON.stringify(triage, null, 2)}\n`);
   }
-  console.log(`\nReproducible ${summary.reproducible} · flaky ${summary.flaky} · not reproduced ${summary.notReproduced} · environment ${summary.environment} · inconclusive ${summary.inconclusive}\n\nWhat next?`);
+  console.log(
+    `\nReproducible ${summary.reproducible} · flaky ${summary.flaky} · not reproduced ${summary.notReproduced} · environment ${summary.environment} · inconclusive ${summary.inconclusive}\n\nWhat next?`
+  );
   const opts2 = [];
   const target = opts.group ? `group ${opts.group}` : `"${opts.test}"`;
   const defect = targets[0]?.kind === 'assertion — possible defect';
@@ -312,7 +427,8 @@ function main() {
     opts2.push('raise a bug — the failure repeats and the expected value stays as it is');
     opts2.push(`\`/qa fix ${target}\` — only if the requirement really changed (a person confirms)`);
   } else if (summary.reproducible) opts2.push(`\`/qa fix ${target}\` — confirmed failure, fix the test-side cause`);
-  if (summary.flaky || summary.notReproduced) opts2.push('leave the flaky / not reproduced ones — report them, do not patch');
+  if (summary.flaky || summary.notReproduced)
+    opts2.push('leave the flaky / not reproduced ones — report them, do not patch');
   if (summary.environment) opts2.push('check the environment, then `retry`');
   opts2.push('`/qa triage` — back to the list');
   opts2.slice(0, 4).forEach((o, i) => console.log(`${i + 1}. ${o}`));

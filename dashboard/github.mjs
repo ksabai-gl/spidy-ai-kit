@@ -25,20 +25,31 @@ export function clearGithubCache() {
 
 /** owner / repo / API base from the repo's origin remote. Null when it is not on GitHub. */
 export function remoteOf(repoPath, savedApi = '') {
-  const r = spawnSync('git', ['-C', repoPath, 'remote', 'get-url', 'origin'], { encoding: 'utf8', windowsHide: true, timeout: 10_000 });
+  const r = spawnSync('git', ['-C', repoPath, 'remote', 'get-url', 'origin'], {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 10_000
+  });
   const url = String(r.stdout || '').trim();
   const m = /^(?:git@([^:]+):|https?:\/\/(?:[^@/]+@)?([^/]+)\/)([^/]+)\/(.+?)(?:\.git)?\/?$/.exec(url);
   if (!m) return null;
   const host = (m[1] || m[2] || '').toLowerCase();
   if (!/github/.test(host) && !savedApi) return null;
-  return { owner: m[3], repo: m[4], host, api: host === 'github.com' ? 'https://api.github.com' : githubApiBase(savedApi || `https://${host}`) };
+  return {
+    owner: m[3],
+    repo: m[4],
+    host,
+    api: host === 'github.com' ? 'https://api.github.com' : githubApiBase(savedApi || `https://${host}`)
+  };
 }
 
 const HINT = {
   saved: 'Change or disconnect the GitHub token on the Connections page.',
-  GH_TOKEN: 'GH_TOKEN is set in your environment variables and overrides your gh login. Remove it (Windows: Start → "Edit environment variables for your account"), then restart the terminal and the dashboard.',
-  GITHUB_TOKEN: 'GITHUB_TOKEN is set in your environment variables. Remove or renew it (Windows: Start → "Edit environment variables for your account"), then restart the terminal and the dashboard.',
-  gh: 'Run gh auth login (or gh auth refresh) in a terminal.',
+  GH_TOKEN:
+    'GH_TOKEN is set in your environment variables and overrides your gh login. Remove it (Windows: Start → "Edit environment variables for your account"), then restart the terminal and the dashboard.',
+  GITHUB_TOKEN:
+    'GITHUB_TOKEN is set in your environment variables. Remove or renew it (Windows: Start → "Edit environment variables for your account"), then restart the terminal and the dashboard.',
+  gh: 'Run gh auth login (or gh auth refresh) in a terminal.'
 };
 
 /** The gh login's own token, read with the env tokens switched off (gh prefers GH_TOKEN over its login). */
@@ -47,14 +58,24 @@ const NO_ENV_TOKENS = { GH_TOKEN: '', GITHUB_TOKEN: '', GH_ENTERPRISE_TOKEN: '' 
 function ghLoginToken(user = null) {
   const args = ['auth', 'token'];
   if (user) args.push('--hostname', 'github.com', '--user', user);
-  const r = spawnSync('gh', args, { encoding: 'utf8', windowsHide: true, timeout: 10_000, env: { ...process.env, ...NO_ENV_TOKENS } });
+  const r = spawnSync('gh', args, {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 10_000,
+    env: { ...process.env, ...NO_ENV_TOKENS }
+  });
   const tok = String(r.stdout || '').trim();
   return r.status === 0 && tok ? tok : '';
 }
 
 /** Every account gh is logged in with (gh auth status), which one is active. Env tokens are switched off. */
 export function ghAccounts() {
-  const r = spawnSync('gh', ['auth', 'status'], { encoding: 'utf8', windowsHide: true, timeout: 15_000, env: { ...process.env, ...NO_ENV_TOKENS } });
+  const r = spawnSync('gh', ['auth', 'status'], {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 15_000,
+    env: { ...process.env, ...NO_ENV_TOKENS }
+  });
   if (r.error) return { installed: false, accounts: [] };
   return { installed: true, accounts: parseGhStatus(`${r.stdout || ''}\n${r.stderr || ''}`) };
 }
@@ -81,9 +102,19 @@ export function parseGhStatus(text) {
 /** gh auth switch: make another logged-in account the active one. */
 export function ghSwitch(user, host = 'github.com') {
   if (!/^[A-Za-z0-9-]{1,39}$/.test(String(user || ''))) return { error: 'not a GitHub user name' };
-  const r = spawnSync('gh', ['auth', 'switch', '--hostname', host, '--user', user], { encoding: 'utf8', windowsHide: true, timeout: 20_000, env: { ...process.env, ...NO_ENV_TOKENS } });
+  const r = spawnSync('gh', ['auth', 'switch', '--hostname', host, '--user', user], {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 20_000,
+    env: { ...process.env, ...NO_ENV_TOKENS }
+  });
   if (r.error) return { error: 'GitHub CLI (gh) is not installed' };
-  if (r.status !== 0) return { error: String(r.stderr || r.stdout || 'gh auth switch failed').trim().slice(0, 300) };
+  if (r.status !== 0)
+    return {
+      error: String(r.stderr || r.stdout || 'gh auth switch failed')
+        .trim()
+        .slice(0, 300)
+    };
   cache.clear();
   return { ok: true };
 }
@@ -154,7 +185,15 @@ export const githubPreference = () => preference;
 
 async function checkToken(api, token, fetchImpl) {
   try {
-    const res = await fetchImpl(`${api}/user`, { headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'User-Agent': 'ai-kit-dashboard' }, redirect: 'error', signal: AbortSignal.timeout(15_000) });
+    const res = await fetchImpl(`${api}/user`, {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'User-Agent': 'ai-kit-dashboard'
+      },
+      redirect: 'error',
+      signal: AbortSignal.timeout(15_000)
+    });
     if (!res.ok) return { ok: false, status: res.status };
     let body = {};
     try {
@@ -186,10 +225,14 @@ export function githubToken(envFile, env = process.env, fetchImpl = fetch) {
   }
   const api = githubApiBase(saved.GITHUB_API_URL || env.GITHUB_API_URL || '');
   let candidates = [
-    { source: 'saved', label: 'the token saved in Connections', token: saved.GITHUB_TOKEN || saved.GH_TOKEN || saved.GITHUB_PERSONAL_ACCESS_TOKEN },
+    {
+      source: 'saved',
+      label: 'the token saved in Connections',
+      token: saved.GITHUB_TOKEN || saved.GH_TOKEN || saved.GITHUB_PERSONAL_ACCESS_TOKEN
+    },
     { source: 'GH_TOKEN', label: 'the GH_TOKEN environment variable', token: env.GH_TOKEN },
     { source: 'GITHUB_TOKEN', label: 'the GITHUB_TOKEN environment variable', token: env.GITHUB_TOKEN },
-    { source: 'gh', label: 'your gh login', token: null },
+    { source: 'gh', label: 'your gh login', token: null }
   ];
   // The account picked in "GitHub access" goes first; the rest stay as fallbacks.
   if (preference === 'saved') candidates = [candidates[0], ...candidates.slice(1)];
@@ -207,18 +250,44 @@ export function githubToken(envFile, env = process.env, fetchImpl = fetch) {
       if (!token || seen.has(token)) continue;
       seen.add(token);
       const r = await checkToken(api, token, fetchImpl);
-      if (r.ok) return { token, source: c.source, label: c.label, login: r.login, api: saved.GITHUB_API_URL || '', problems };
-      if (r.ok === null) fallback = fallback || { token, source: c.source, label: c.label, login: null, api: saved.GITHUB_API_URL || '', problems, unverified: true };
+      if (r.ok)
+        return { token, source: c.source, label: c.label, login: r.login, api: saved.GITHUB_API_URL || '', problems };
+      if (r.ok === null)
+        fallback = fallback || {
+          token,
+          source: c.source,
+          label: c.label,
+          login: null,
+          api: saved.GITHUB_API_URL || '',
+          problems,
+          unverified: true
+        };
       else problems.push({ source: c.source, label: c.label, status: r.status, hint: HINT[c.source] });
     }
-    return fallback || { token: '', source: 'none', label: 'no working token', login: null, api: saved.GITHUB_API_URL || '', problems };
+    return (
+      fallback || {
+        token: '',
+        source: 'none',
+        label: 'no working token',
+        login: null,
+        api: saved.GITHUB_API_URL || '',
+        problems
+      }
+    );
   });
 }
 
 /** What the page may know about GitHub auth: the source and account, never a token. */
 export async function githubAuthInfo(envFile, env = process.env, fetchImpl = fetch) {
   const t = await githubToken(envFile, env, fetchImpl);
-  return { source: t.source, label: t.label, login: t.login, unverified: !!t.unverified, problems: t.problems, ok: !!t.token };
+  return {
+    source: t.source,
+    label: t.label,
+    login: t.login,
+    unverified: !!t.unverified,
+    problems: t.problems,
+    ok: !!t.token
+  };
 }
 
 /**
@@ -229,11 +298,22 @@ export function viaGh(api, p, token) {
   const host = /^https:\/\/api\.github\.com/i.test(api) ? null : new URL(api).host;
   const args = ['api', '-H', 'Accept: application/vnd.github+json', p.replace(/^\//, '')];
   if (host) args.splice(1, 0, '--hostname', host);
-  const r = spawnSync('gh', args, { encoding: 'utf8', windowsHide: true, timeout: 30_000, maxBuffer: 20 * 1024 * 1024, env: { ...process.env, GH_TOKEN: token, GITHUB_TOKEN: '', ...(host ? { GH_ENTERPRISE_TOKEN: token } : {}) } });
+  const r = spawnSync('gh', args, {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 30_000,
+    maxBuffer: 20 * 1024 * 1024,
+    env: { ...process.env, GH_TOKEN: token, GITHUB_TOKEN: '', ...(host ? { GH_ENTERPRISE_TOKEN: token } : {}) }
+  });
   if (r.error) return { error: r.error.code === 'ENOENT' ? 'nogh' : r.error.message };
   if (r.status !== 0) {
     const m = /HTTP (\d{3})/.exec(r.stderr || '');
-    return { status: m ? Number(m[1]) : 0, error: String(r.stderr || '').trim().slice(0, 200) };
+    return {
+      status: m ? Number(m[1]) : 0,
+      error: String(r.stderr || '')
+        .trim()
+        .slice(0, 200)
+    };
   }
   try {
     return { body: JSON.parse(r.stdout || 'null') };
@@ -248,16 +328,23 @@ async function call(api, p, token, fetchImpl) {
   let res;
   try {
     res = await fetchImpl(`${api}${p}`, {
-      headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'User-Agent': 'ai-kit-dashboard', 'X-GitHub-Api-Version': '2022-11-28' },
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'User-Agent': 'ai-kit-dashboard',
+        'X-GitHub-Api-Version': '2022-11-28'
+      },
       redirect: 'error',
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(20_000)
     });
   } catch (e) {
     // No answer at all: try the same request through gh, which uses the proxy settings.
     const g = viaGh(api, p, token);
     if (g.body !== undefined) return g.body;
     if (g.status) throw new Error(accessReason(g.status, g.error));
-    throw new Error(`${NET_HINT}${g.error === 'nogh' ? '. Installing GitHub CLI (gh) lets the dashboard go through the proxy' : ''}`);
+    throw new Error(
+      `${NET_HINT}${g.error === 'nogh' ? '. Installing GitHub CLI (gh) lets the dashboard go through the proxy' : ''}`
+    );
   }
   if (!res.ok) {
     const left = res.headers?.get?.('x-ratelimit-remaining');
@@ -276,11 +363,15 @@ async function call(api, p, token, fetchImpl) {
 export function accessReason(status, message = '', rateLeft = null, sso = null) {
   const m = String(message || '');
   if (status === 401) return 'the GitHub token was not accepted (expired or wrong)';
-  if (status === 403 && (sso || /SAML|SSO/i.test(m))) return 'the organisation uses SSO: on GitHub open Settings → Developer settings → your token → Configure SSO → Authorize for the organisation';
+  if (status === 403 && (sso || /SAML|SSO/i.test(m)))
+    return 'the organisation uses SSO: on GitHub open Settings → Developer settings → your token → Configure SSO → Authorize for the organisation';
   if (status === 403 && rateLeft === '0') return 'GitHub rate limit reached; try again in a few minutes';
-  if (status === 403 && /fine-grained|not been approved|pending|policy/i.test(m)) return 'the organisation has not approved this fine-grained token yet (an org owner approves it under Settings → Personal access tokens → Pending requests)';
-  if (status === 403) return `the token has no permission here${m ? ` (${m})` : ''}: give it Contents and Pull requests read access`;
-  if (status === 404) return 'the token cannot see this repo: for a fine-grained token set Resource owner = the organisation and include this repo under Repository access (or use your gh login)';
+  if (status === 403 && /fine-grained|not been approved|pending|policy/i.test(m))
+    return 'the organisation has not approved this fine-grained token yet (an org owner approves it under Settings → Personal access tokens → Pending requests)';
+  if (status === 403)
+    return `the token has no permission here${m ? ` (${m})` : ''}: give it Contents and Pull requests read access`;
+  if (status === 404)
+    return 'the token cannot see this repo: for a fine-grained token set Resource owner = the organisation and include this repo under Repository access (or use your gh login)';
   return `GitHub answered ${status}${m ? `: ${m}` : ''}`;
 }
 
@@ -292,16 +383,26 @@ export async function checkRepoAccess({ repos, envFile, fetchImpl = fetch }) {
   await Promise.all(
     repos.map(async (r) => {
       const rem = remoteOf(r.path, tok.api);
-      if (!rem) return out.push({ repo: r.name, ok: false, skipped: true, reason: 'no GitHub origin remote in this clone' });
+      if (!rem)
+        return out.push({ repo: r.name, ok: false, skipped: true, reason: 'no GitHub origin remote in this clone' });
       try {
         const d = await call(rem.api, `/repos/${rem.owner}/${rem.repo}`, tok.token, fetchImpl);
-        out.push({ repo: r.name, full: `${rem.owner}/${rem.repo}`, ok: true, private: !!d.private, canPush: !!d.permissions?.push });
+        out.push({
+          repo: r.name,
+          full: `${rem.owner}/${rem.repo}`,
+          ok: true,
+          private: !!d.private,
+          canPush: !!d.permissions?.push
+        });
       } catch (e) {
         out.push({ repo: r.name, full: `${rem.owner}/${rem.repo}`, ok: false, reason: e.message });
       }
-    }),
+    })
   );
-  return { auth: { label: tok.label, login: tok.login, source: tok.source }, repos: out.sort((a, b) => a.repo.localeCompare(b.repo)) };
+  return {
+    auth: { label: tok.label, login: tok.login, source: tok.source },
+    repos: out.sort((a, b) => a.repo.localeCompare(b.repo))
+  };
 }
 
 /**
@@ -513,14 +614,21 @@ function shapePr(repo, p) {
     sha: typeof p.head?.sha === 'string' ? p.head.sha.slice(0, 40) : null,
     base: p.base?.ref,
     reviewers: (p.requested_reviewers || []).map(login),
-    labels: (p.labels || []).map((l) => l.name).slice(0, 6),
+    labels: (p.labels || []).map((l) => l.name).slice(0, 6)
   };
 }
 
 /** Pull requests of every local repo that lives on GitHub. state: open | closed | all. */
 export async function listPRs({ repos, state = 'open', envFile, fetchImpl = fetch }) {
   const tok = await githubToken(envFile, process.env, fetchImpl);
-  if (!tok.token) return { error: tok.problems.length ? `No working GitHub token: ${tok.problems.map((p) => `${p.label} was rejected (${p.status})`).join('; ')}. ${tok.problems[0].hint}` : 'Connect GitHub first (Connections), or log in with gh auth login.', items: [], repos: [] };
+  if (!tok.token)
+    return {
+      error: tok.problems.length
+        ? `No working GitHub token: ${tok.problems.map((p) => `${p.label} was rejected (${p.status})`).join('; ')}. ${tok.problems[0].hint}`
+        : 'Connect GitHub first (Connections), or log in with gh auth login.',
+      items: [],
+      repos: []
+    };
   const st = ['open', 'closed', 'all'].includes(state) ? state : 'open';
   const out = [];
   const status = [];
@@ -530,17 +638,28 @@ export async function listPRs({ repos, state = 'open', envFile, fetchImpl = fetc
       if (!rem) return status.push({ repo: r.name, skipped: 'not a GitHub repo' });
       try {
         const list = await cached(`prs:${rem.owner}/${rem.repo}:${st}`, 3 * MINUTES, () =>
-          call(rem.api, `/repos/${rem.owner}/${rem.repo}/pulls?state=${st}&per_page=50&sort=updated&direction=desc`, tok.token, fetchImpl),
+          call(
+            rem.api,
+            `/repos/${rem.owner}/${rem.repo}/pulls?state=${st}&per_page=50&sort=updated&direction=desc`,
+            tok.token,
+            fetchImpl
+          )
         );
         for (const p of list) out.push({ ...shapePr(r.name, p), owner: rem.owner, ghRepo: rem.repo });
         status.push({ repo: r.name, owner: rem.owner, count: list.length });
       } catch (e) {
         status.push({ repo: r.name, error: e.message });
       }
-    }),
+    })
   );
   out.sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
-  return { items: out, repos: status.sort((a, b) => a.repo.localeCompare(b.repo)), source: tok.label, login: tok.login, problems: tok.problems };
+  return {
+    items: out,
+    repos: status.sort((a, b) => a.repo.localeCompare(b.repo)),
+    source: tok.label,
+    login: tok.login,
+    problems: tok.problems
+  };
 }
 
 /** One PR: size, commits, last committer, every reviewer's latest decision. */
@@ -554,14 +673,15 @@ export async function prDetails({ repoPath, repoName, number, envFile, fetchImpl
     const [p, reviews, commits] = await Promise.all([
       call(rem.api, base, tok.token, fetchImpl),
       call(rem.api, `${base}/reviews?per_page=100`, tok.token, fetchImpl),
-      call(rem.api, `${base}/commits?per_page=100`, tok.token, fetchImpl),
+      call(rem.api, `${base}/commits?per_page=100`, tok.token, fetchImpl)
     ]);
     const latest = new Map();
     for (const rv of reviews) {
       if (!rv.user || rv.state === 'PENDING') continue;
       const prev = latest.get(rv.user.login);
       // A comment after an approval does not undo the approval.
-      if (!prev || rv.state !== 'COMMENTED' || prev.state === 'COMMENTED') latest.set(rv.user.login, { user: rv.user.login, state: rv.state, at: rv.submitted_at, bot: isBot(rv.user) });
+      if (!prev || rv.state !== 'COMMENTED' || prev.state === 'COMMENTED')
+        latest.set(rv.user.login, { user: rv.user.login, state: rv.state, at: rv.submitted_at, bot: isBot(rv.user) });
     }
     const last = commits[commits.length - 1];
     const committers = [...new Set(commits.map((c) => c.author?.login || c.commit?.author?.name).filter(Boolean))];
@@ -574,12 +694,19 @@ export async function prDetails({ repoPath, repoName, number, envFile, fetchImpl
       mergedBy: p.merged_by ? login(p.merged_by) : null,
       mergeable: p.mergeable_state || null,
       lastCommit: last
-        ? { sha: last.sha.slice(0, 8), author: last.author?.login || last.commit?.author?.name || 'unknown', date: last.commit?.committer?.date || last.commit?.author?.date, message: String(last.commit?.message || '').split('\n')[0].slice(0, 160) }
+        ? {
+            sha: last.sha.slice(0, 8),
+            author: last.author?.login || last.commit?.author?.name || 'unknown',
+            date: last.commit?.committer?.date || last.commit?.author?.date,
+            message: String(last.commit?.message || '')
+              .split('\n')[0]
+              .slice(0, 160)
+          }
         : null,
       committers,
       reviews: [...latest.values()].sort((a, b) => String(a.at).localeCompare(String(b.at))),
       approvedBy: [...latest.values()].filter((r) => r.state === 'APPROVED').map((r) => r.user),
-      changesRequestedBy: [...latest.values()].filter((r) => r.state === 'CHANGES_REQUESTED').map((r) => r.user),
+      changesRequestedBy: [...latest.values()].filter((r) => r.state === 'CHANGES_REQUESTED').map((r) => r.user)
     };
   });
 }
@@ -596,7 +723,18 @@ export async function people({ repos, days = 90, envFile, fetchImpl = fetch }) {
     const perRepo = [];
     let scanned = 0;
     const bump = (map, who, k, n = 1) => {
-      const o = map.get(who) || { who, opened: 0, open: 0, merged: 0, closed: 0, reviews: 0, approvals: 0, changes: 0, week: 0, repos: new Set() };
+      const o = map.get(who) || {
+        who,
+        opened: 0,
+        open: 0,
+        merged: 0,
+        closed: 0,
+        reviews: 0,
+        approvals: 0,
+        changes: 0,
+        week: 0,
+        repos: new Set()
+      };
       o[k] += n;
       map.set(who, o);
       return o;
@@ -606,14 +744,25 @@ export async function people({ repos, days = 90, envFile, fetchImpl = fetch }) {
       if (!rem) continue;
       let list = [];
       try {
-        list = await call(rem.api, `/repos/${rem.owner}/${rem.repo}/pulls?state=all&per_page=100&sort=created&direction=desc`, tok.token, fetchImpl);
+        list = await call(
+          rem.api,
+          `/repos/${rem.owner}/${rem.repo}/pulls?state=all&per_page=100&sort=created&direction=desc`,
+          tok.token,
+          fetchImpl
+        );
       } catch (e) {
         perRepo.push({ repo: r.name, error: e.message });
         continue;
       }
       const recent = list.filter((p) => Date.parse(p.created_at) >= since && !isBot(p.user));
       scanned += recent.length;
-      perRepo.push({ repo: r.name, prs: recent.length, merged: recent.filter((p) => p.merged_at).length, open: recent.filter((p) => p.state === 'open').length, week: recent.filter((p) => Date.parse(p.created_at) >= week).length });
+      perRepo.push({
+        repo: r.name,
+        prs: recent.length,
+        merged: recent.filter((p) => p.merged_at).length,
+        open: recent.filter((p) => p.state === 'open').length,
+        week: recent.filter((p) => Date.parse(p.created_at) >= week).length
+      });
       for (const p of recent) {
         const a = bump(authors, login(p.user), 'opened');
         a.repos.add(r.name);
@@ -626,7 +775,16 @@ export async function people({ repos, days = 90, envFile, fetchImpl = fetch }) {
       const pick = recent.slice(0, 25);
       for (let i = 0; i < pick.length; i += 5) {
         const batch = await Promise.all(
-          pick.slice(i, i + 5).map((p) => call(rem.api, `/repos/${rem.owner}/${rem.repo}/pulls/${p.number}/reviews?per_page=100`, tok.token, fetchImpl).catch(() => [])),
+          pick
+            .slice(i, i + 5)
+            .map((p) =>
+              call(
+                rem.api,
+                `/repos/${rem.owner}/${rem.repo}/pulls/${p.number}/reviews?per_page=100`,
+                tok.token,
+                fetchImpl
+              ).catch(() => [])
+            )
         );
         batch.forEach((rvs, j) => {
           const seen = new Set();
@@ -649,7 +807,7 @@ export async function people({ repos, days = 90, envFile, fetchImpl = fetch }) {
       authors: flat(authors).sort((a, b) => b.opened - a.opened),
       reviewers: flat(reviewers).sort((a, b) => b.reviews - a.reviews),
       repos: perRepo,
-      note: 'Based on the newest 100 PRs of each repo; reviews from the newest 25. Bots are left out.',
+      note: 'Based on the newest 100 PRs of each repo; reviews from the newest 25. Bots are left out.'
     };
   });
 }
@@ -664,7 +822,7 @@ const SOURCES = [
   ['coderabbit', /coderabbit/i],
   ['sonar', /sonar/i],
   ['codacy', /codacy/i],
-  ['github-actions', /github-actions/i],
+  ['github-actions', /github-actions/i]
 ];
 export function commentSource(user) {
   const l = login(user);
@@ -675,15 +833,30 @@ export function commentSource(user) {
 /** High / Medium / Low from the words a reviewer used (labels like "Critical", "nit", 🔴 …); people default to Medium. */
 export function commentPriority(body, source = 'person') {
   const t = String(body || '');
-  if (/\b(critical|blocker|blocking|security|vulnerab\w*|injection|leak\w*|data loss|severity:\s*(critical|high)|high severity|p0|p1)\b|🔴|🚨/i.test(t)) return 'High';
-  if (/\b(nit|nitpick|minor|optional|style|typo|cosmetic|low|consider|could|maybe|suggestion)\b|🟡|🔵|💡/i.test(t) && !/\b(must|bug|wrong|broken|fails?)\b/i.test(t)) return 'Low';
-  if (/\b(major|bug|must|incorrect|wrong|broken|fails?|error|medium|race|missing|should not)\b|🟠|⚠/i.test(t)) return 'Medium';
+  if (
+    /\b(critical|blocker|blocking|security|vulnerab\w*|injection|leak\w*|data loss|severity:\s*(critical|high)|high severity|p0|p1)\b|🔴|🚨/i.test(
+      t
+    )
+  )
+    return 'High';
+  if (
+    /\b(nit|nitpick|minor|optional|style|typo|cosmetic|low|consider|could|maybe|suggestion)\b|🟡|🔵|💡/i.test(t) &&
+    !/\b(must|bug|wrong|broken|fails?)\b/i.test(t)
+  )
+    return 'Low';
+  if (/\b(major|bug|must|incorrect|wrong|broken|fails?|error|medium|race|missing|should not)\b|🟠|⚠/i.test(t))
+    return 'Medium';
   return source === 'person' ? 'Medium' : 'Low';
 }
 
-const summaryLike = (body, source) => source !== 'person' && (String(body).length > 1800 || /^#{1,3}\s*(summary|walkthrough|overview|pr summary)/im.test(String(body)));
+const summaryLike = (body, source) =>
+  source !== 'person' &&
+  (String(body).length > 1800 || /^#{1,3}\s*(summary|walkthrough|overview|pr summary)/im.test(String(body)));
 const clip = (s, n) => {
-  const t = String(s || '').replace(/<!--[\s\S]*?-->/g, '').replace(/<details>[\s\S]*?<\/details>/g, '').trim();
+  const t = String(s || '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<details>[\s\S]*?<\/details>/g, '')
+    .trim();
   return t.length > n ? `${t.slice(0, n)}…` : t;
 };
 
@@ -698,11 +871,12 @@ export async function prComments({ repoPath, repoName, number, envFile, fetchImp
     const [inline, reviews, issue] = await Promise.all([
       call(rem.api, `${base}/pulls/${number}/comments?per_page=100`, tok.token, fetchImpl),
       call(rem.api, `${base}/pulls/${number}/reviews?per_page=100`, tok.token, fetchImpl),
-      call(rem.api, `${base}/issues/${number}/comments?per_page=100`, tok.token, fetchImpl),
+      call(rem.api, `${base}/issues/${number}/comments?per_page=100`, tok.token, fetchImpl)
     ]);
     const points = [];
     const replies = new Map();
-    for (const c of inline) if (c.in_reply_to_id) replies.set(c.in_reply_to_id, [...(replies.get(c.in_reply_to_id) || []), c]);
+    for (const c of inline)
+      if (c.in_reply_to_id) replies.set(c.in_reply_to_id, [...(replies.get(c.in_reply_to_id) || []), c]);
     for (const c of inline) {
       if (c.in_reply_to_id) continue;
       const source = commentSource(c.user);
@@ -720,26 +894,60 @@ export async function prComments({ repoPath, repoName, number, envFile, fetchImp
         outdated: c.position === null && c.line === null,
         body: clip(c.body, 1500),
         // The few diff lines GitHub shows with the comment: enough to judge most comments without reading files.
-        hunk: String(c.diff_hunk || '').split('\n').slice(-14).join('\n').slice(0, 1600),
+        hunk: String(c.diff_hunk || '')
+          .split('\n')
+          .slice(-14)
+          .join('\n')
+          .slice(0, 1600),
         commit: c.commit_id || null,
         replies: thread.length,
         thread: thread.slice(0, 6).map((t) => ({ author: login(t.user), body: clip(t.body, 500), at: t.created_at })),
         lastReplyBy: thread.length ? login(thread[thread.length - 1].user) : null,
         at: c.created_at,
-        url: c.html_url,
+        url: c.html_url
       });
     }
     for (const r of reviews) {
       if (!r.body || !r.body.trim()) continue;
       const source = commentSource(r.user);
-      points.push({ id: `r${r.id}`, kind: summaryLike(r.body, source) ? 'summary' : 'review', repo: repoName, pr: number, author: login(r.user), source, priority: r.state === 'CHANGES_REQUESTED' ? 'High' : commentPriority(r.body, source), state: r.state, body: clip(r.body, 1500), at: r.submitted_at, url: r.html_url });
+      points.push({
+        id: `r${r.id}`,
+        kind: summaryLike(r.body, source) ? 'summary' : 'review',
+        repo: repoName,
+        pr: number,
+        author: login(r.user),
+        source,
+        priority: r.state === 'CHANGES_REQUESTED' ? 'High' : commentPriority(r.body, source),
+        state: r.state,
+        body: clip(r.body, 1500),
+        at: r.submitted_at,
+        url: r.html_url
+      });
     }
     for (const c of issue) {
       const source = commentSource(c.user);
-      points.push({ id: `i${c.id}`, kind: summaryLike(c.body, source) ? 'summary' : 'conversation', repo: repoName, pr: number, author: login(c.user), source, priority: commentPriority(c.body, source), body: clip(c.body, 1500), at: c.created_at, url: c.html_url });
+      points.push({
+        id: `i${c.id}`,
+        kind: summaryLike(c.body, source) ? 'summary' : 'conversation',
+        repo: repoName,
+        pr: number,
+        author: login(c.user),
+        source,
+        priority: commentPriority(c.body, source),
+        body: clip(c.body, 1500),
+        at: c.created_at,
+        url: c.html_url
+      });
     }
     const rank = { High: 0, Medium: 1, Low: 2 };
     points.sort((a, b) => rank[a.priority] - rank[b.priority] || String(b.at).localeCompare(String(a.at)));
-    return { points, counts: { High: points.filter((p) => p.priority === 'High').length, Medium: points.filter((p) => p.priority === 'Medium').length, Low: points.filter((p) => p.priority === 'Low').length } };
+    return {
+      points,
+      counts: {
+        High: points.filter((p) => p.priority === 'High').length,
+        Medium: points.filter((p) => p.priority === 'Medium').length,
+        Low: points.filter((p) => p.priority === 'Low').length
+      }
+    };
   });
 }
