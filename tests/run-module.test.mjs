@@ -407,6 +407,27 @@ test('module tiles: the TC IDs in the code, the last full run and the newest run
   }
 });
 
+test("parallel runner hooks: the kit recorder's parallel run says when the branch's run-parallel.mts lacks them", () => {
+  const runner = path.join(REPO.path, 'scripts', 'run-parallel.mts');
+  const kitParallel = { ...CONFIG, runCommand: { ...CONFIG.runCommand, parallel: { cmd: 'node {recorder}/record.mjs --parallel --modules {module}' } } };
+  try {
+    assert.equal(runOptions(REPO, ENV).modes.parallel.hooks, null, 'a repo command the kit cannot check');
+    assert.equal(runModulePlan(REPO, { module: 'alpha', mode: 'parallel' }, ENV, 'node').hooks, null);
+    assert.equal(runModulePlan(REPO, { module: 'alpha', mode: 'single' }, ENV, 'node').hooks, null, 'single runs need no hooks');
+    writeConfig(kitParallel);
+    assert.deepEqual(runOptions(REPO, ENV).modes.parallel.hooks, { stop: false, progress: false }, 'no run-parallel.mts');
+    fs.writeFileSync(runner, "// an older runner\nconst x = process.env.PW_GREP;\n");
+    assert.deepEqual(runOptions(REPO, ENV).modes.parallel.hooks, { stop: false, progress: false }, 'a runner before the hooks');
+    assert.equal('hooks' in runOptions(REPO, ENV).modes.single, false);
+    fs.writeFileSync(runner, "const STOP_FILE = process.env.KCT_STOP_FILE;\nconst EXTRA = process.env.KCT_EXTRA_REPORTERS;\n");
+    assert.deepEqual(runOptions(REPO, ENV).modes.parallel.hooks, { stop: true, progress: true });
+    assert.deepEqual(runModulePlan(REPO, { module: 'alpha', mode: 'parallel' }, ENV, 'node').hooks, { stop: true, progress: true }, 'the run job carries them');
+  } finally {
+    fs.rmSync(runner, { force: true });
+    writeConfig(CONFIG);
+  }
+});
+
 test('looksLikeProd: whole host labels only, the path and query do not count', async () => {
   const { looksLikeProd } = await import('../scripts/run-cd-tests.mjs');
   for (const u of ['https://stage.example.com', 'stage.example', 'https://api.stage.example/v1', 'stageapi.example.net', 'https://qa1.example.test', 'http://localhost:3000', '127.0.0.1:8080', 'http://[::1]:3000', 'app-uat.example.com', 'pre-prod.example.com', 'sandbox', 'printer.local'])

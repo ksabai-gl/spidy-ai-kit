@@ -320,6 +320,7 @@ tr.click:hover .rh-sticky{background:var(--panel-2)}
 .rh-rm-mode .ic svg{width:15px;height:15px}
 .rh-rm-mode b{display:block;font-size:13px;color:var(--text)}
 .rh-rm-mode small{display:block;font-size:11.5px;color:var(--faint);line-height:1.35;margin-top:1px}
+.rh-rm-mode small.rh-rm-nohook{color:var(--warn);display:flex;gap:4px;align-items:center;margin-top:3px}.rh-rm-nohook svg{width:12px;height:12px;flex:none}
 .rh-rm-mode.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,var(--panel))}
 .rh-rm-mode.on .ic{background:var(--brand);color:#fff}
 .rh-rm-tgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
@@ -966,6 +967,16 @@ function runsHtml(v) {
 
 const RUN_FORM = { module: '', mode: '', label: '', grep: '', grepInvert: '', project: '', headed: false, accounts: 0, sweep: true, env: [], switches: null, before: null, retries: '', reruns: 0, allure: false };
 
+/** A parallel run whose branch's scripts/run-parallel.mts lacks a run-history hook ('stop' or 'progress'). */
+const runnerLacks = (j, hook) => j.mode === 'parallel' && !!j.hooks && !j.hooks[hook];
+
+/** Why a parallel run has no live counts or no gentle stop: its runner predates the hooks (other branches have them). */
+function noHooksNote(j) {
+  const miss = [runnerLacks(j, 'progress') && 'live counts', runnerLacks(j, 'stop') && '“Stop after current tests”'].filter(Boolean);
+  if (!miss.length) return '';
+  return `<div class="notice warn no-x" style="margin-top:8px">${icon('warn')}<div class="small">No ${miss.join(' and no ')} for this run: this branch’s <code>scripts/run-parallel.mts</code> has no run-history hooks (the branches with them have <code>KCT_EXTRA_REPORTERS</code> and <code>KCT_STOP_FILE</code> in it). The run goes to the end and is recorded then; Stop now ends it at once and records nothing. A single-runner run has both.</div></div>`;
+}
+
 /** The banner of the module run: running (step, time, usual time, stops) or just ended (until closed). */
 function runLiveHtml(v) {
   const j = v.runJob;
@@ -979,7 +990,9 @@ function runLiveHtml(v) {
     const usual = j.lastFull?.durationS;
     const step = j.keeping ? 'keeping the report…' : j.continuing ? 'starting the next step…' : j.step ? esc(j.step.label) : '';
     // Stop after current tests needs the repo's stop command while the recorded run goes; before it, not starting it is enough.
-    const soft = !j.stopAsked && !j.stopNow && (v.commands?.stop || j.step?.kind === 'before' || j.continuing);
+    // A parallel run whose runner has no stop hook goes to the end once it runs: then only Stop now is left.
+    const noSoft = runnerLacks(j, 'stop') && j.step?.kind !== 'before' && !j.continuing;
+    const soft = !j.stopAsked && !j.stopNow && !noSoft && (v.commands?.stop || j.step?.kind === 'before' || j.continuing);
     return `<div class="card rh-live rh-prog" style="--c:var(--brand)"><div class="rh-prog-head"><span class="rh-dot rh-pulse" style="--c:var(--brand);width:10px;height:10px"></span><div class="t"><b>Running ${what}</b> <span class="muted small">· ${step} · <span id="rh-run-time">${esc(since(j.startedAt))}</span>${usual ? ` · the last full run took ${esc(dur(usual))}` : ''}${j.stopNow ? ' · <b>stopping now</b>: the processes are ending, nothing is recorded' : j.stopAsked && j.continuing ? ' · <b>stop asked</b>: no further step starts' : j.stopAsked ? ' · <b>stop asked</b>: the running tests finish, nothing new starts' : ''}</span></div>
       ${out}${!soft ? '' : `<button class="btn" data-run-soft title="The TCs running now finish and are recorded; a TC that starts while they finish is interrupted (its clean-up runs), and no later step runs. Recorded as a partial run.">${icon('pause')} Stop after current tests</button>`}${j.stopNow ? '' : `<button class="btn ghost" data-run-stop="${esc(j.id)}" title="Ends the processes at once: not recorded, and the tests' own clean-up does not run">${icon('stop')} Stop now</button>`}</div><div id="rh-prog-body">${progressHtml(j)}</div></div>`;
   }
@@ -1012,6 +1025,9 @@ function progBar(c, total, small) {
  */
 function progressHtml(j) {
   const p = j.progress;
+  // Before the run starts (a step before it) the counts are not due yet either way.
+  const warn = j.step?.kind === 'before' ? '' : noHooksNote(j);
+  if (!p && warn) return warn;
   if (!p) {
     const msg = j.step?.kind === 'before' ? 'The counts show once the run starts.' : j.continuing ? 'Starting the next step…' : `Starting: the counts show when the first TCs start${j.mode === 'parallel' ? ' (the parallel runner checks the accounts first)' : ''}.`;
     return `<div class="rh-prog-note">${esc(msg)}</div>`;
@@ -1056,7 +1072,7 @@ function progressHtml(j) {
     const now = nowOf(p.procs);
     if (now.length) html += `<div class="rh-prog-note rh-now" title="${esc(now.join('\n'))}">Now: ${esc(now.join(' · '))}</div>`;
   }
-  return html;
+  return html + warn;
 }
 
 /**
@@ -1210,8 +1226,14 @@ async function openRunModule() {
     out.push([`One TC: ${t.some[0]}`, `${esc4re(t.some[0])}\\b`]);
     return out;
   };
+  // This branch's parallel runner predates the run-history hooks: said on the Parallel card before the run starts.
+  const noHooksTag = () => {
+    const h = o.modes.parallel?.hooks;
+    const miss = h ? [!h.progress && 'live counts', !h.stop && 'stop after current tests'].filter(Boolean) : [];
+    return miss.length ? `<small class="rh-rm-nohook" title="This branch’s scripts/run-parallel.mts has no run-history hooks (KCT_EXTRA_REPORTERS, KCT_STOP_FILE; other branches have them): the run goes to the end and is recorded then, and Stop now records nothing.">${icon('warn')} No ${miss.join(' or ')} on this branch</small>` : '';
+  };
   const modeCard = (k) =>
-    `<button type="button" class="rh-rm-mode ${f.mode === k ? 'on' : ''}" data-mode="${k}" role="radio" aria-checked="${f.mode === k}"><span class="ic">${icon(k === 'parallel' ? 'users' : 'play')}</span><span class="tx"><b>${k === 'parallel' ? 'Parallel' : 'Single runner'}</b><small>${k === 'parallel' ? 'One account per shard; the repo’s parallel runner splits the tests.' : 'One Playwright process with the repo’s own workers.'}</small></span><span class="rd" aria-hidden="true"></span></button>`;
+    `<button type="button" class="rh-rm-mode ${f.mode === k ? 'on' : ''}" data-mode="${k}" role="radio" aria-checked="${f.mode === k}"><span class="ic">${icon(k === 'parallel' ? 'users' : 'play')}</span><span class="tx"><b>${k === 'parallel' ? 'Parallel' : 'Single runner'}</b><small>${k === 'parallel' ? 'One account per shard; the repo’s parallel runner splits the tests.' : 'One Playwright process with the repo’s own workers.'}</small>${k === 'parallel' ? noHooksTag() : ''}</span><span class="rd" aria-hidden="true"></span></button>`;
   const envRows = () =>
     f.env
       .map(

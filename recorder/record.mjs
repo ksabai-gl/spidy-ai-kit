@@ -688,11 +688,7 @@ function clearAuth() {
  * file (KCT_STOP_FILE) and so adds the stop watcher to each shard; without that hook it goes on to the end.
  */
 export function parallelCanStop(root = ROOT) {
-  try {
-    return fs.readFileSync(path.join(root, 'scripts', 'run-parallel.mts'), 'utf8').includes('KCT_STOP_FILE');
-  } catch {
-    return false;
-  }
+  return lib.parallelHooks(root).stop;
 }
 
 /**
@@ -957,6 +953,11 @@ function recordRun(o, s) {
   if (o.parallel) {
     // run-parallel.mts makes its own config per shard; record from its merged blobs afterwards.
     // KCT_EXTRA_REPORTERS: the repo's run-parallel adds these to every shard (stop after current tests, live counts).
+    const hooks = lib.parallelHooks(ROOT);
+    if (!hooks.stop || !hooks.progress)
+      say(
+        `this branch's scripts/run-parallel.mts has no ${[!hooks.progress && 'KCT_EXTRA_REPORTERS (live counts)', !hooks.stop && 'KCT_STOP_FILE (stop after current tests)'].filter(Boolean).join(' or ')} hook: the run goes to the end and is recorded then`,
+      );
     code = node([TSX_CLI, 'scripts/run-parallel.mts', ...args], {
       ...env,
       PW_RETRIES: String(s.retries),

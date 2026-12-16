@@ -334,6 +334,22 @@ function moduleTcIds(root, module, pattern = DEFAULT_TC_PATTERN) {
 const moduleTcCount = (root, module, pattern) => moduleTcIds(root, module, pattern).length;
 
 /**
+ * The run-history hooks of the repo's parallel runner (scripts/run-parallel.mts), which a recorded parallel run needs:
+ * stop (it reads KCT_STOP_FILE, so "Stop after current tests" works) and progress (it adds KCT_EXTRA_REPORTERS to every
+ * shard, so the live counts are written). A branch whose runner predates them runs to the end with no live counts.
+ * { found, stop, progress }.
+ */
+function parallelHooks(root) {
+  let text;
+  try {
+    text = fs.readFileSync(path.join(root, 'scripts', 'run-parallel.mts'), 'utf8');
+  } catch {
+    return { found: false, stop: false, progress: false };
+  }
+  return { found: true, stop: text.includes('KCT_STOP_FILE'), progress: text.includes('KCT_EXTRA_REPORTERS') };
+}
+
+/**
  * The modules of a test repo: the folders under <root>/tests with a spec file that has a test whose title starts with
  * a TC ID (tcPattern; at any depth, up to 6 folders down). A new tests/<folder> of TCs is a module without any
  * setting; a folder of helpers, data or tests without TC IDs (clean-up sweeps, a smoke check) is not, since nothing of
@@ -491,6 +507,7 @@ module.exports = {
   testModules,
   moduleTcCount,
   moduleTcIds,
+  parallelHooks,
   parseRunFile,
   pruneRuns,
   runFileInfo,

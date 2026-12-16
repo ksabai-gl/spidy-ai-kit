@@ -35,7 +35,7 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { looksLikeProd } from '../scripts/run-cd-tests.mjs';
-import { configPath, recordedRuns, resolveScript, runHistoryFolder, splitCommand } from './run-history.mjs';
+import { configPath, RECORDER_DIR, recordedRuns, resolveScript, runHistoryFolder, splitCommand } from './run-history.mjs';
 
 // The kit recorder's helpers (its rule for which tests/ folders are modules).
 const recorderLib = createRequire(import.meta.url)('../recorder/lib.cjs');
@@ -116,6 +116,16 @@ export function nodeCommand(repoPath, tpl, what) {
   return { script: sc.shown, full: sc.full, words: words.slice(2) };
 }
 
+/**
+ * The hooks of the repo's parallel runner ({ stop, progress }, see recorder/lib.cjs parallelHooks) when a mode runs the
+ * kit recorder's parallel run ({recorder}/record.mjs --parallel); null for any other command, which the kit cannot check.
+ */
+function runnerHooks(repoPath, c) {
+  if (!c || c.error || !c.words?.includes('--parallel') || path.relative(path.resolve(c.full), path.join(RECORDER_DIR, 'record.mjs')) !== '') return null;
+  const h = recorderLib.parallelHooks(repoPath);
+  return { stop: h.stop, progress: h.progress };
+}
+
 export const fill = (words, values) => words.map((w) => w.replace(/\{(\w+)\}/g, (all, k) => (k in values ? values[k] : all)));
 export const quote = (a) => (/^[\w\-.:/\\=,@]+$/.test(a) ? a : `"${String(a).replace(/"/g, '\\"')}"`);
 
@@ -184,7 +194,7 @@ export function runOptions(repo, env = process.env, { counts = false } = {}) {
     const m = rc[mode];
     if (!m?.cmd) continue;
     const ok = nodeCommand(repo.path, m.cmd, `runCommand.${mode}`);
-    modes[mode] = ok.error ? { error: ok.error } : { options: OPTION_KEYS.filter((k) => typeof m.options?.[k] === 'string') };
+    modes[mode] = ok.error ? { error: ok.error } : { options: OPTION_KEYS.filter((k) => typeof m.options?.[k] === 'string'), ...(mode === 'parallel' ? { hooks: runnerHooks(repo.path, ok) } : {}) };
   }
   const usable = Object.values(modes).some((m) => !m.error);
   // The newest full run of each module, and the newest run of any scope (a filtered run is partial).
@@ -353,6 +363,8 @@ export function runModulePlan(repo, o = {}, env = process.env, nodePath = proces
     module: mod.id,
     title: mod.title,
     mode,
+    // A parallel run of a branch whose runner has no hooks: no live counts, no stop after current tests.
+    hooks: mode === 'parallel' ? runnerHooks(repo.path, base) : null,
     label,
     switches: ticked,
     retries,
