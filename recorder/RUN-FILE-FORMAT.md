@@ -18,7 +18,7 @@ UTF-8 CSV. Line 1 is the format tag, line 2 the header, then one line per TC, th
 ```
 #kc-run-history,v1
 run_id,run_type,parent_run_id,rerun_no,label,run_started_at,run_finished_at,run_status,run_scope,team,runner,machine,env,branch,commit,module,spec_file,project,tc_id,title,status,attempts,duration_s,error
-20261210-203015_GL_satish-taji_a3f9,automation,,,after FE 14403,2026-12-10T15:00:15.000Z,...,complete,full,GL,Satish Taji,LT-042,stage.example,kct_runHistory,1a2b3c4,company-tenancy,01-list-view.spec.ts,chromium-admin,TC-CMP-001,TC-CMP-001 Verify the Companies list loads,Pass,1,41.2,
+20261210-203015_GL_test-user_a3f9,automation,,,after FE 14403,2026-12-10T15:00:15.000Z,...,complete,full,GL,Test User,LT-042,stage.example,kct_runHistory,1a2b3c4,company-tenancy,01-list-view.spec.ts,chromium-admin,TC-CMP-001,TC-CMP-001 Verify the Companies list loads,Pass,1,41.2,
 #END,112
 ```
 
@@ -77,7 +77,7 @@ In the computed AB, `gl` is the latest **recorded** result of the TC (Pass, Fail
 {
   "version": 1,
   "categories": {
-    "20261210-204004_GL_satish-taji_b4b9": {
+    "20261210-204004_GL_test-user_b4b9": {
       "TC-CMP-002": { "value": "Environment issue", "at": "2026-12-11T06:10:00.000Z" }
     }
   }

@@ -65,7 +65,7 @@ node $HOME/.ai-kit/recorder/record.mjs --flush                                  
 node $HOME/.ai-kit/recorder/record.mjs --stop                                         # stop the running run after its current tests
 ```
 
-Any other argument goes to Playwright (or to `run-parallel.mts` with `--parallel`). Each recorded run ends with one line, e.g. `Run history: recorded 112 TCs (88 pass, 20 fail, 2 flaky, 2 skipped) → 20261210-203015_GL_satish-taji_a3f9.csv`.
+Any other argument goes to Playwright (or to `run-parallel.mts` with `--parallel`). Each recorded run ends with one line, e.g. `Run history: recorded 112 TCs (88 pass, 20 fail, 2 flaky, 2 skipped) → 20261210-203015_GL_test-user_a3f9.csv`.
 
 **Full and partial runs.** A run of a whole module (`tests/<module>`, or every module) is **full**. A run of part of it is **partial** (`run_scope=partial`, ending with `, partial run`): `--grep`, `--grep-invert`, `--last-failed`, `--only-changed`, `-x` / `--max-failures`, `--shard`, a spec file or `file:line`, a name filter, `STLC_ONE_CASE` / `STLC_CASE_GREP` / `PW_GREP` / `PW_GREP_INVERT` in the root `.env` (with `--parallel` only `PW_GREP` / `PW_GREP_INVERT`, as `run-parallel` clears `STLC_*` for its shards), or a run stopped with Ctrl+C or the global timeout. `--project` makes a run partial only when a recorded module also has tests in a project that was not chosen: `record.mjs` then lists the tests (`playwright test --list`, no browser, a few seconds). company-tenancy and settings run in `chromium-admin` only, so `--project=chromium-admin` keeps them full; the other five modules have tests in both projects. A partial run:
 
