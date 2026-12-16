@@ -1,23 +1,11 @@
-// Netlify Function: Main API Handler
-// Routes API calls to appropriate handlers
-
 exports.handler = async (event) => {
-  const path = event.path;
-
-  // Parse the API path
-  const pathMatch = path.match(/^\/\.netlify\/functions\/api(\/.*)$/);
-  if (!pathMatch) {
-    return {
-      statusCode: 404,
-      body: JSON.stringify({ error: 'API endpoint not found' })
-    };
-  }
-
-  const apiPath = pathMatch[1];
+  const path = event.path || '';
+  const method = event.httpMethod || 'GET';
+  
+  console.log('API:', path, 'Method:', method);
 
   try {
-    // Overview endpoint
-    if (apiPath === '/overview' && event.httpMethod === 'GET') {
+    if (path.includes('overview')) {
       return {
         statusCode: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -26,16 +14,12 @@ exports.handler = async (event) => {
           status: 'ready',
           repos: [],
           projects: [],
-          settings: {
-            allowEdits: false,
-            theme: 'auto'
-          }
+          settings: { allowEdits: false, theme: 'auto' }
         })
       };
     }
 
-    // Settings endpoint
-    if (apiPath === '/settings' && event.httpMethod === 'GET') {
+    if (path.includes('settings')) {
       return {
         statusCode: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -48,26 +32,32 @@ exports.handler = async (event) => {
       };
     }
 
-    // Repos endpoint
-    if (apiPath === '/repos' && event.httpMethod === 'GET') {
+    if (path.includes('repos')) {
       return {
         statusCode: 200,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          repos: []
-        })
+        body: JSON.stringify({ repos: [] })
       };
     }
 
-    // Default: endpoint not found
+    if (path.includes('queue') || path.includes('jobs') || 
+        path.includes('projects') || path.includes('pulse')) {
+      return {
+        statusCode: 200,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: [] })
+      };
+    }
+
     return {
       statusCode: 404,
-      body: JSON.stringify({ error: `Endpoint ${apiPath} not found` })
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ error: 'Not found', path })
     };
   } catch (error) {
-    console.error('API Error:', error);
     return {
       statusCode: 500,
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ error: error.message })
     };
   }
