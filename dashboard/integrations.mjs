@@ -76,7 +76,7 @@ export const SERVICES = {
     keys: ['GITHUB_TOKEN', 'GITHUB_PERSONAL_ACCESS_TOKEN', 'GH_TOKEN', 'GITHUB_API_URL', 'GITHUB_TRANSPORT'],
     used: 'PR reviews (diff, comments, CI), /ship, posting review comments',
     tokenHelp:
-      'Fine-grained token for the klearcom-in repos: Contents, Pull requests and Metadata read-only. Add Pull requests write only if you post review comments.',
+      'Fine-grained token for your repos: Contents, Pull requests and Metadata read-only. Add Pull requests write only if you post review comments.',
     tokenUrl: 'https://github.com/settings/personal-access-tokens/new'
   },
   jira: {

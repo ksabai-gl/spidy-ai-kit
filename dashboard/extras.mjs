@@ -559,10 +559,10 @@ export function listProjects(env = process.env) {
   } catch {
     /* no profiles yet */
   }
-  if (!out.some((p) => p.slug === 'klearcom'))
+  if (!out.some((p) => p.slug === 'default'))
     out.unshift({
       ...JSON.parse(JSON.stringify(DEFAULT_PROJECT)),
-      slug: 'klearcom',
+      slug: 'default',
       builtIn: true,
       folders: { root: '', reportsDir: '' }
     });

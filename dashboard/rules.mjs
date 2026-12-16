@@ -305,7 +305,7 @@ Exported ${new Date().toISOString().slice(0, 16).replace('T', ' ')} from the AI 
 
 ${listed.join('\n')}
 
-Two ways to bring them in (on a new branch of ai-kit-Klearcom, then raise a PR):
+Two ways to bring them in (on a new branch of the ai-kit repo, then raise a PR):
 
 1. **As an overlay (quickest):** copy the files to \`code-review/cursor/skills/code-review/overlays/\` and rename
    \`name: local-…\` in the front matter (for example \`name: team-frontend\`).
