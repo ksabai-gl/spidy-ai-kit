@@ -516,13 +516,13 @@ test('GitHub auth: an expired token is skipped and named; the working one is use
   const fake = async (url, init) => ({
     ok: init.headers.Authorization === 'Bearer gho_goodgoodgoodgood1111',
     status: init.headers.Authorization === 'Bearer gho_goodgoodgoodgood1111' ? 200 : 401,
-    json: async () => ({ login: 'vetrivel-gl' }),
+    json: async () => ({ login: 'test-user-1' }),
     headers: { get: () => null },
   });
   const t = await githubToken(envFile, { GH_TOKEN: 'gho_goodgoodgoodgood1111' }, fake);
   assert.equal(t.token, 'gho_goodgoodgoodgood1111');
   assert.equal(t.source, 'GH_TOKEN');
-  assert.equal(t.login, 'vetrivel-gl');
+  assert.equal(t.login, 'test-user-1');
   assert.equal(t.problems[0].source, 'saved');
   assert.equal(t.problems[0].status, 401);
   clearGithubCache();
@@ -613,14 +613,14 @@ import { accessReason, parseGhStatus, setGithubPreference } from '../dashboard/g
 
 test('round 6: gh accounts are read from gh auth status; GitHub refusals say what to do', () => {
   const text = `github.com
-  âœ“ Logged in to github.com account vetrivel-gl (keyring)
+  âœ” Logged in to github.com account test-user-1 (keyring)
   - Active account: true
   - Git operations protocol: https
-  âœ“ Logged in to github.com account vetririshi (keyring)
+  âœ” Logged in to github.com account test-user-2 (keyring)
   - Active account: false
   âœ” Logged in to github.com account test-account-3 (keyring)
   - Active account: false`;
-  assert.deepEqual(parseGhStatus(text).map((a) => `${a.user}:${a.active}`), ['vetrivel-gl:true', 'vetririshi:false', 'test-account-3:false']);
+  assert.deepEqual(parseGhStatus(text).map((a) => `${a.user}:${a.active}`), ['test-user-1:true', 'test-user-2:false', 'test-account-3:false']);
   assert.equal(parseGhStatus('  âœ“ Logged in to github.com as old-user (oauth_token)')[0].active, true, 'older gh: the only account is active');
   assert.match(accessReason(404), /Resource owner = the organisation/);
   assert.match(accessReason(403, 'Resource protected by organization SAML enforcement.'), /SSO/);
