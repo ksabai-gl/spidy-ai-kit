@@ -11,6 +11,22 @@
     />
   </head>
   <body>
+    <script>
+      // Initialize cloud mode detection and configuration
+      // This runs before app.js loads
+      window.__INIT_PROMISE__ = (async () => {
+        try {
+          const { initializeDataAPI, setDataAPI, showConnectionStatus } = await import('./cloud-config.mjs');
+          const dataAPI = await initializeDataAPI();
+          setDataAPI(dataAPI);
+          showConnectionStatus();
+        } catch (err) {
+          console.error('Failed to initialize cloud config:', err);
+          // Fall back to local mode
+          window.__CLOUD_MODE__ = false;
+        }
+      })();
+    </script>
     <div class="app">
       <aside class="side">
         <div class="brand">
